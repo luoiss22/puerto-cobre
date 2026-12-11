@@ -1,0 +1,92 @@
+[gd_scene format=3]
+
+[sub_resource type="Environment" id="Environment_sunset"]
+background_mode = 1
+background_color = Color(0.78, 0.58, 0.47, 1)
+ambient_light_source = 3
+ambient_light_color = Color(0.68, 0.76, 0.8, 1)
+ambient_light_energy = 0.7
+tonemap_mode = 2
+
+[sub_resource type="StandardMaterial3D" id="Material_ground"]
+albedo_color = Color(0.69, 0.63, 0.51, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_ground"]
+material = SubResource("Material_ground")
+size = Vector3(64, 1, 64)
+
+[sub_resource type="BoxShape3D" id="Shape_ground"]
+size = Vector3(64, 1, 64)
+
+[sub_resource type="StandardMaterial3D" id="Material_road"]
+albedo_color = Color(0.23, 0.28, 0.3, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_road"]
+material = SubResource("Material_road")
+size = Vector3(10, 0.04, 64)
+
+[sub_resource type="StandardMaterial3D" id="Material_building"]
+albedo_color = Color(0.73, 0.49, 0.39, 1)
+roughness = 1.0
+
+[sub_resource type="BoxMesh" id="Mesh_building"]
+material = SubResource("Material_building")
+size = Vector3(10, 12, 12)
+
+[sub_resource type="BoxShape3D" id="Shape_building"]
+size = Vector3(10, 12, 12)
+
+[node name="PuertoCobre" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_sunset")
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-35, -30, 0)
+light_color = Color(1, 0.8, 0.6, 1)
+light_energy = 1.8
+shadow_enabled = true
+
+[node name="Ground" type="StaticBody3D" parent="."]
+position = Vector3(0, -0.5, 0)
+
+[node name="Mesh" type="MeshInstance3D" parent="Ground"]
+mesh = SubResource("Mesh_ground")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Ground"]
+shape = SubResource("Shape_ground")
+
+[node name="Road" type="MeshInstance3D" parent="."]
+position = Vector3(0, 0.025, 0)
+mesh = SubResource("Mesh_road")
+
+[node name="Buildings" type="Node3D" parent="."]
+
+[node name="West" type="StaticBody3D" parent="Buildings"]
+position = Vector3(-13, 6, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Buildings/West"]
+mesh = SubResource("Mesh_building")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/West"]
+shape = SubResource("Shape_building")
+
+[node name="East" type="StaticBody3D" parent="Buildings"]
+position = Vector3(13, 6, -8)
+
+[node name="Mesh" type="MeshInstance3D" parent="Buildings/East"]
+mesh = SubResource("Mesh_building")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Buildings/East"]
+shape = SubResource("Shape_building")
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]
+position = Vector3(0, 1, 8)
+
+[node name="PreviewCamera" type="Camera3D" parent="."]
+position = Vector3(0, 9, 22)
+rotation_degrees = Vector3(-17, 0, 0)
+current = true
+fov = 65.0

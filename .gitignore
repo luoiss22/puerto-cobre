@@ -1,0 +1,18 @@
+# Godot
+.godot/
+.import/
+export.cfg
+export_credentials.cfg
+
+# Exportaciones locales
+builds/
+exports/
+
+# Editor y sistema
+.idea/
+.vscode/
+*.tmp
+*.bak
+Thumbs.db
+.DS_Store
+desktop.ini
