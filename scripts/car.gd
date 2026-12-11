@@ -12,8 +12,8 @@ var signed_speed: float = 0.0
 @onready var front_left: Node3D = $Visual/Model/Sedan/FrontLeft
 @onready var front_right: Node3D = $Visual/Model/Sedan/FrontRight
 @onready var wheel_meshes: Array[MeshInstance3D] = [
-	$Visual/Model/Sedan/FrontLeft/Mesh, $Visual/Model/Sedan/FrontRight/Mesh2,
-	$Visual/Model/Sedan/BackLeft/Mesh3, $Visual/Model/Sedan/BackRight/Mesh4,
+	$Visual/Model/Sedan/FrontLeft/WheelFrontLeft, $Visual/Model/Sedan/FrontRight/WheelFrontRight,
+	$Visual/Model/Sedan/BackLeft/WheelBackLeft, $Visual/Model/Sedan/BackRight/WheelBackRight,
 ]
 
 

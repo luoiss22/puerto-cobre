@@ -1,6 +1,6 @@
 extends Node3D
 
-const PLAYER_SPAWN := Vector3(0.0, 0.05, 12.0)
+const PLAYER_SPAWN := Vector3(0.0, 0.05, 10.0)
 const CAR_SPAWN := Transform3D(Basis.IDENTITY, Vector3(3.0, 0.05, 8.0))
 
 var _current_vehicle: DriveableCar

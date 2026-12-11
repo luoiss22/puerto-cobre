@@ -45,6 +45,8 @@ Ejecuta `Modelar.cmd` para abrir el personaje y el coche en Blender 5.3.1
 La copia portable de Blender está en `%LOCALAPPDATA%\Programs\Blender\blender-5.3.1-windows-x64`
 
 La escena usa metros y contiene ambos modelos con las escalas del juego
+Los GLB ya incluyen su escala y orientación hacia el eje -Z
+Las escenas de Godot instancian estos modelos sin escalas adicionales
 Conserva el esqueleto y las animaciones del personaje al editarlo
 Las ruedas del coche son objetos separados
 Exporta los modelos terminados como GLB a `assets/models/` para utilizarlos en Godot
@@ -55,8 +57,8 @@ La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git
 
 ## Trabajo pendiente
 
-- Revisar dentro del juego los modelos recién integrados
-- Mejorar las fachadas y los materiales del barrio
+- Confirmar con el teclado del jugador la entrada, conducción y salida del coche
+- Continuar el trabajo visual del barrio
 - Añadir tráfico, misión de entrega y persecución policial
 
 Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos

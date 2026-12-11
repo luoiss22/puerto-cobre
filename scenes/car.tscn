@@ -20,5 +20,3 @@ shape = SubResource("Body")
 [node name="Visual" type="Node3D" parent="."]
 
 [node name="Model" parent="Visual" instance=ExtResource("2")]
-position = Vector3(0, 0.7, 0)
-scale = Vector3(2.37, 2.37, 2.37)

@@ -21,5 +21,3 @@ shape = SubResource("Capsule")
 [node name="Visual" type="Node3D" parent="."]
 
 [node name="Model" parent="Visual" instance=ExtResource("2")]
-rotation_degrees = Vector3(0, 180, 0)
-scale = Vector3(0.39, 0.39, 0.39)

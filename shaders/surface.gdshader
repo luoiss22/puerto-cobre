@@ -13,9 +13,9 @@ void vertex() {
 }
 
 void fragment() {
-	float fine = grain(floor(world_position * (asphalt ? 110.0 : 42.0)));
+	float fine = grain(floor(world_position * (asphalt ? 24.0 : 7.0)));
 	float broad = grain(floor(world_position * 2.0));
-	float variation = mix(0.87, 1.07, fine) * mix(0.94, 1.02, broad);
+	float variation = mix(0.97, 1.03, fine) * mix(0.98, 1.02, broad);
 	if (asphalt) {
 		float seam = step(0.985, fract(world_position.x * 0.17 + sin(world_position.z * 0.19) * 0.02));
 		variation *= 1.0 - seam * 0.13;
