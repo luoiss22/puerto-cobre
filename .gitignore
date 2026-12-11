@@ -1,5 +1,6 @@
 # Godot
 .godot/
+.tools/
 .import/
 export.cfg
 export_credentials.cfg
@@ -13,6 +14,8 @@ exports/
 .vscode/
 *.tmp
 *.bak
+*.blend1
+*.blend2
 Thumbs.db
 .DS_Store
 desktop.ini

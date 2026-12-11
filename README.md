@@ -1,40 +1,62 @@
 # Puerto Cobre
 
-Proyecto personal para Luis, hecho con Godot 4 y GDScript
-La idea es crear un juego de mundo abierto con estética de los GTA de PSP
+Juego personal para Luis, hecho con Godot 4 y GDScript
+La referencia visual son los GTA de PSP
 
-## Abrir el proyecto
+## Abrir el juego
 
-1. Abre Godot 4 con la edición estándar
-2. Selecciona **Importar** en el administrador de proyectos
-3. Elige el archivo `project.godot` de este repositorio
-4. Abre el proyecto
-5. Pulsa **F6** en `scenes/main.tscn` para ver la escena inicial
+Ejecuta `Jugar.cmd` en esta computadora
+El archivo usa la copia portable de Godot ubicada en `.tools/godot/`
 
-La escena inicial contiene una calle, dos edificios, iluminación de atardecer y una cámara fija
-El punto `PlayerSpawn` marca dónde colocar al personaje
+En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
-## Estado
+## Controles
 
-Este repositorio contiene la base del proyecto de Godot
-El personaje controlable, los vehículos y las misiones están pendientes de implementación en Godot
+| Tecla | A pie | En el coche |
+| --- | --- | --- |
+| WASD o flechas | Mover respecto a la cámara | Acelerar, frenar, retroceder y dirigir |
+| Ratón | Girar la cámara | Mirar alrededor del coche |
+| Shift | Correr | Acelerar más |
+| Espacio | Saltar | Freno de mano |
+| E | Subir al coche cercano | Bajar cuando el coche esté detenido |
+| R | Volver al inicio | Recuperar el coche |
+| Esc o P | Pausar | Pausar |
 
-La [primera versión para navegador](https://puerto-cobre-luis-1211.santosmartinezluisen.chatgpt.site) queda como referencia del juego
+## Editar el juego
 
-## Siguiente trabajo
-
-- Añadir movimiento del personaje y cámara en tercera persona
-- Implementar un coche con entrada y salida
-- Construir el barrio y añadir tráfico
-- Incorporar la misión de entrega y la persecución policial
-
-## Archivos
+Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 
 | Ruta | Contenido |
 | --- | --- |
-| `project.godot` | Configuración de Godot y escena de inicio |
-| `scenes/main.tscn` | Escena 3D inicial |
-| `icon.svg` | Icono del proyecto |
+| `scenes/main.tscn` | Escena principal |
+| `scenes/player.tscn` | Personaje con modelo animado |
+| `scenes/car.tscn` | Coche con carrocería y ruedas separadas |
+| `scenes/camera_rig.tscn` | Cámara con SpringArm3D |
+| `scripts/game.gd` | Interacción, pausa y recuperación |
+| `scripts/player.gd` | Movimiento y selección de animaciones |
+| `scripts/car.gd` | Conducción y animación de ruedas |
+| `scripts/world.gd` | Calles y edificios |
+| `assets/models/` | Modelos GLB usados por Godot |
+| `art/puerto_cobre.blend` | Escena editable en Blender |
 
-Godot guarda sus archivos de importación en `.godot/`, que Git ignora
-Guarda las futuras exportaciones en `builds/` o `exports/`
+## Modelar en Blender
+
+Ejecuta `Modelar.cmd` para abrir el personaje y el coche en Blender 5.3.1
+La copia portable de Blender está en `%LOCALAPPDATA%\Programs\Blender\blender-5.3.1-windows-x64`
+
+La escena usa metros y contiene ambos modelos con las escalas del juego
+Conserva el esqueleto y las animaciones del personaje al editarlo
+Las ruedas del coche son objetos separados
+Exporta los modelos terminados como GLB a `assets/models/` para utilizarlos en Godot
+Conserva los nombres y la jerarquía de las piezas al reemplazar los archivos
+
+La carpeta `art/` contiene un archivo `.gdignore` para que Godot importe las exportaciones GLB
+La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git
+
+## Trabajo pendiente
+
+- Revisar dentro del juego los modelos recién integrados
+- Mejorar las fachadas y los materiales del barrio
+- Añadir tráfico, misión de entrega y persecución policial
+
+Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos
