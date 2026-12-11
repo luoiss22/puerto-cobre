@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://fmqj77dl8tfl"
-path="res://.godot/imported/sedan.glb-932b80f89f08c7704a72cbb110370396.scn"
+uid="uid://ds0kbuw8ep7j7"
+path="res://.godot/imported/cobre_gt.glb-a8732d0b86ae5883845ef790af5e90cf.scn"
 
 [deps]
 
-source_file="res://assets/models/sedan.glb"
-dest_files=["res://.godot/imported/sedan.glb-932b80f89f08c7704a72cbb110370396.scn"]
+source_file="res://assets/models/cobre_gt.glb"
+dest_files=["res://.godot/imported/cobre_gt.glb-a8732d0b86ae5883845ef790af5e90cf.scn"]
 
 [params]
 

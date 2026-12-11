@@ -8,6 +8,7 @@ export_credentials.cfg
 # Exportaciones locales
 builds/
 exports/
+art/previews/
 
 # Editor y sistema
 .idea/

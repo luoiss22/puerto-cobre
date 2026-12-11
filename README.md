@@ -38,6 +38,9 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/world.gd` | Calles y edificios |
 | `assets/models/` | Modelos GLB usados por Godot |
 | `art/puerto_cobre.blend` | Escena editable en Blender |
+| `art/cobre_gt.blend` | Carrocería propia del Cobre GT |
+| `art/luis.blend` | Personaje con ropa y accesorios modelados |
+| `tools/build_models.py` | Generador de modelos, exportaciones y vistas de Blender |
 
 ## Modelar en Blender
 
@@ -45,12 +48,20 @@ Ejecuta `Modelar.cmd` para abrir el personaje y el coche en Blender 5.3.1
 La copia portable de Blender está en `%LOCALAPPDATA%\Programs\Blender\blender-5.3.1-windows-x64`
 
 La escena usa metros y contiene ambos modelos con las escalas del juego
-Los GLB ya incluyen su escala y orientación hacia el eje -Z
+Los modelos se exportan en metros y orientados hacia el eje -Z de Godot
 Las escenas de Godot instancian estos modelos sin escalas adicionales
 Conserva el esqueleto y las animaciones del personaje al editarlo
 Las ruedas del coche son objetos separados
 Exporta los modelos terminados como GLB a `assets/models/` para utilizarlos en Godot
 Conserva los nombres y la jerarquía de las piezas al reemplazar los archivos
+
+Ejecuta `Modelar.cmd /generar` para reconstruir los modelos, las escenas editables y sus vistas con Blender
+El generador reemplaza los archivos de `art/` y las exportaciones `assets/models/cobre_gt.glb` y `assets/models/luis.glb`
+Las modificaciones manuales de esos archivos deben incorporarse al generador antes de reconstruirlos
+La referencia animada del personaje se conserva en `art/reference/man_base.glb`
+
+La carrocería y las ruedas del Cobre GT se construyen con mallas, modificadores y materiales de Blender
+El personaje usa la base animada de Quaternius y vestuario modelado para este proyecto
 
 La carpeta `art/` contiene un archivo `.gdignore` para que Godot importe las exportaciones GLB
 La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git

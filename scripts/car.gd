@@ -9,11 +9,11 @@ var driver_active: bool = false
 var signed_speed: float = 0.0
 
 @onready var visual: Node3D = $Visual
-@onready var front_left: Node3D = $Visual/Model/Sedan/FrontLeft
-@onready var front_right: Node3D = $Visual/Model/Sedan/FrontRight
+@onready var front_left: Node3D = $Visual/Model/CobreGT/FrontLeft
+@onready var front_right: Node3D = $Visual/Model/CobreGT/FrontRight
 @onready var wheel_meshes: Array[MeshInstance3D] = [
-	$Visual/Model/Sedan/FrontLeft/WheelFrontLeft, $Visual/Model/Sedan/FrontRight/WheelFrontRight,
-	$Visual/Model/Sedan/BackLeft/WheelBackLeft, $Visual/Model/Sedan/BackRight/WheelBackRight,
+	$Visual/Model/CobreGT/FrontLeft/WheelFrontLeft, $Visual/Model/CobreGT/FrontRight/WheelFrontRight,
+	$Visual/Model/CobreGT/BackLeft/WheelBackLeft, $Visual/Model/CobreGT/BackRight/WheelBackRight,
 ]
 
 
@@ -49,7 +49,7 @@ func _physics_process(delta: float) -> void:
 	front_left.rotation.y = steer * 0.4
 	front_right.rotation.y = steer * 0.4
 	for tire in wheel_meshes:
-		tire.rotate_object_local(Vector3.RIGHT, -signed_speed * delta / 0.33)
+		tire.rotate_object_local(Vector3.RIGHT, signed_speed * delta / 0.33)
 	visual.rotation.z = lerpf(visual.rotation.z, -steer * signed_speed * 0.0018, 1.0 - exp(-6.0 * delta))
 
 
