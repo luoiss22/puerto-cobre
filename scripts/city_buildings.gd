@@ -26,6 +26,10 @@ const SHOP_NAMES := ["CAFÉ BAHÍA", "PALMA  SUR", "HOTEL SIERRA", "MERCADO  24"
 const SHOP_COLORS := ["116267", "af4c2f", "1e566b", "a03732", "146767", "304964", "b75629", "9b3828"]
 
 var _draw_distance: float = 230.0
+# Los marcos y vidrios de las ventanas son la parte más pesada de las fachadas (0.8k a 1.6k triángulos
+# por ventana) y casi no tienen LOD útil. Más allá de esta distancia se cambian por su versión simple.
+const WINDOW_DETAIL_RANGE := 75.0
+var _far_meshes: Dictionary = {}
 
 
 func build(blocks: Array[Vector2]) -> void:
@@ -56,7 +60,10 @@ func build(blocks: Array[Vector2]) -> void:
 						if surface_overrides[surface] != null:
 							mesh.surface_set_material(surface, surface_overrides[surface])
 				prepared_meshes[key] = mesh
-			parts.append({"key": key, "mesh": prepared_meshes[key], "material": part.material_override, "transform": inverse * part.global_transform})
+			var detail := not String(part.name).ends_with("Part0")
+			if detail and not _far_meshes.has(key):
+				_far_meshes[key] = _simplified(prepared_meshes[key])
+			parts.append({"key": key, "mesh": prepared_meshes[key], "material": part.material_override, "transform": inverse * part.global_transform, "detail": detail})
 		_modules[StringName(module.name)] = parts
 	library.free()
 	_roof_material.albedo_color = Color("777d78")
@@ -76,6 +83,7 @@ func build(blocks: Array[Vector2]) -> void:
 		_flush_batches()
 	_modules.clear()
 	_colliders.clear()
+	_far_meshes.clear()
 
 
 func _profile_distance() -> float:
@@ -91,6 +99,11 @@ func refresh_draw_distance() -> void:
 		if node is MultiMeshInstance3D:
 			var solid: bool = node.multimesh.mesh == _volume_mesh
 			node.visibility_range_end = _draw_distance + 40.0 if solid else _draw_distance
+			match node.get_meta("detail", ""):
+				"near":
+					node.visibility_range_end = minf(_draw_distance, WINDOW_DETAIL_RANGE)
+				"far":
+					node.visible = _draw_distance > WINDOW_DETAIL_RANGE
 		elif node is Label3D:
 			node.visibility_range_end = minf(_draw_distance, 120.0)
 
@@ -112,6 +125,13 @@ func _add_building(style: BuildingStyle, location: Vector3, x_offset: float, sid
 	collider.shape = _colliders[size]
 	collider.position.y = height * 0.5 + 0.1
 	body.add_child(collider)
+	# El volumen del edificio tapa lo que está detrás: Godot deja de dibujar las manzanas ocultas
+	var occluder := OccluderInstance3D.new()
+	var block := BoxOccluder3D.new()
+	block.size = Vector3(width - 0.5, height - 0.2, depth - 0.5)
+	occluder.occluder = block
+	occluder.position = location + Vector3.UP * (height * 0.5)
+	add_child(occluder)
 	_box(Vector3(width - 0.45, height - 0.3, depth - 0.45), location + Vector3.UP * (height * 0.5), _interior_material)
 	_box(Vector3(width + 0.15, 0.20, depth + 0.15), location + Vector3.UP * (height + 0.1), _roof_material)
 	var origins: Array[Vector3] = [Vector3(-width/2, 0, -depth/2), Vector3(width/2, 0, -depth/2), Vector3(width/2, 0, depth/2), Vector3(-width/2, 0, depth/2)]
@@ -126,10 +146,13 @@ func _add_building(style: BuildingStyle, location: Vector3, x_offset: float, sid
 		if street:
 			var brand := STYLES.find(style)
 			_frontage(facade, columns * 3.0, brand, style, shop, side == entrance_side)
+		# Los lados que dan al patio entre los cuatro edificios de la manzana casi no se ven desde la
+		# calle; llevan muro liso en vez de ventanas, que es lo que más triángulos cuesta
+		var window_module := style.window_module if street else _plain_wall(style)
 		for floor_index in range(1 if shop else 0, style.floors):
 			var column := 0
 			while column < columns:
-				var module_name := style.window_module
+				var module_name := window_module
 				var span := 1
 				if floor_index == 0 and side == entrance_side and column == 1:
 					module_name = style.door_module
@@ -140,6 +163,30 @@ func _add_building(style: BuildingStyle, location: Vector3, x_offset: float, sid
 		for column in range(columns):
 			var cornice := origins[side] + face_basis * Vector3(column * 3.0, height, 0.0)
 			_place_module(style.cornice_module, Transform3D(face_basis, location + cornice))
+
+
+func _simplified(mesh: Mesh) -> Mesh:
+	# Copia la malla usando como base su primer LOD, que el importador ya generó
+	var result := ArrayMesh.new()
+	for surface in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(surface)
+		var data := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
+		var lods: Array = data.get("lods", [])
+		if not lods.is_empty():
+			var raw: PackedByteArray = lods[0]["index_data"]
+			var wide: bool = int(data.get("vertex_count", 0)) > 65535
+			var indices := PackedInt32Array()
+			indices.resize(raw.size() / (4 if wide else 2))
+			for i in indices.size():
+				indices[i] = raw.decode_u32(i * 4) if wide else raw.decode_u16(i * 2)
+			arrays[Mesh.ARRAY_INDEX] = indices
+		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		result.surface_set_material(surface, mesh.surface_get_material(surface))
+	return result
+
+
+func _plain_wall(style: BuildingStyle) -> StringName:
+	return &"BrickWall" if String(style.window_module).begins_with("Brick") else &"ApartmentWall"
 
 
 func _finish(hex: String) -> StandardMaterial3D:
@@ -234,7 +281,7 @@ func _place_module(module_name: StringName, placement: Transform3D) -> void:
 	for part: Dictionary in _modules[module_name]:
 		var key: String = part.key
 		if not _batches.has(key):
-			_batches[key] = {"mesh": part.mesh, "material": part.material, "transforms": []}
+			_batches[key] = {"mesh": part.mesh, "material": part.material, "transforms": [], "far": _far_meshes.get(key) if part.detail else null}
 		_batches[key].transforms.append(placement * part.transform)
 
 
@@ -256,6 +303,27 @@ func _flush_batches() -> void:
 			instance.visibility_range_end = _draw_distance
 		instance.visibility_range_end_margin = 10.0
 		add_child(instance)
+		if batch.get("far") != null:
+			# Cerca se dibuja la ventana completa y lejos la simplificada, con el mismo acomodo
+			instance.set_meta("detail", "near")
+			instance.visibility_range_end = minf(_draw_distance, WINDOW_DETAIL_RANGE)
+			instance.visibility_range_end_margin = 0.0
+			var far := MultiMesh.new()
+			far.transform_format = MultiMesh.TRANSFORM_3D
+			far.mesh = batch.far
+			far.instance_count = multimesh.instance_count
+			for index in far.instance_count:
+				far.set_instance_transform(index, batch.transforms[index])
+			var distant := MultiMeshInstance3D.new()
+			distant.multimesh = far
+			distant.material_override = batch.material
+			distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			distant.set_meta("detail", "far")
+			distant.visibility_range_begin = WINDOW_DETAIL_RANGE
+			distant.visibility_range_end = _draw_distance
+			distant.visibility_range_end_margin = 10.0
+			distant.visible = _draw_distance > WINDOW_DETAIL_RANGE
+			add_child(distant)
 	_batches.clear()
 
 
