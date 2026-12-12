@@ -1,5 +1,7 @@
 extends Node3D
 
+const MeshLod := preload("res://scripts/mesh_lod.gd")
+const DETAIL_RANGE := 48.0
 const PALM_SCENE: PackedScene = preload("res://assets/city/palms/palm_tree.glb")
 const MODEL_HEIGHT := 1.9044979
 const MODEL_BOTTOM := -0.9594723
@@ -40,23 +42,18 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		collision.shape = trunk
 		body.add_child(collision)
 		add_child(body)
+	var far_mesh := MeshLod.simplified(mesh)
 	for sector: Array in sectors.values():
-		_draw_sector(mesh, sector)
+		var near_palms := MeshLod.batch(mesh, sector)
+		near_palms.visibility_range_end = DETAIL_RANGE
+		add_child(near_palms)
+		var far_palms := MeshLod.batch(far_mesh, sector)
+		far_palms.visibility_range_begin = DETAIL_RANGE
+		far_palms.visibility_range_end = 128.0
+		far_palms.visibility_range_end_margin = 8.0
+		far_palms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(far_palms)
 	source.free()
-
-
-func _draw_sector(mesh: Mesh, placements: Array) -> void:
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = mesh
-	batch.instance_count = placements.size()
-	for index in placements.size():
-		batch.set_instance_transform(index, placements[index])
-	var visual := MultiMeshInstance3D.new()
-	visual.multimesh = batch
-	visual.visibility_range_end = 128.0
-	visual.visibility_range_end_margin = 8.0
-	add_child(visual)
 
 
 func _find_mesh(node: Node) -> MeshInstance3D:
