@@ -1,0 +1,37 @@
+{
+  "license": "CC0-1.0",
+  "kits": [
+    {
+      "id": "modular_urban_apartments_facade",
+      "source": "https://polyhaven.com/a/modular_urban_apartments_facade",
+      "resolution": "1k"
+    },
+    {
+      "id": "modular_factory_facade",
+      "source": "https://polyhaven.com/a/modular_factory_facade",
+      "resolution": "1k"
+    }
+  ],
+  "vehicles": [
+    {
+      "id": "blue-sedan-car",
+      "source": "https://mint.gg/free-3d-models/blue-sedan-car",
+      "download": "https://cdn.mint.gg/owned-artifacts/43db89e05569e4e4adcf7db0336787d73cfb8854fd1ed22977dfcf25cf6bf369"
+    },
+    {
+      "id": "brown-hatchback-car",
+      "source": "https://mint.gg/free-3d-models/brown-hatchback-car",
+      "download": "https://cdn.mint.gg/owned-artifacts/ccad8fc8868b3dddea8094966191aafefd36dbadf2632e75088ff0cf8e0618e4"
+    },
+    {
+      "id": "compact-cargo-van",
+      "source": "https://mint.gg/free-3d-models/compact-cargo-van",
+      "download": "https://cdn.mint.gg/owned-artifacts/bea2c3c6534c03a9f603fcdc10938fce1fc1c11112679aa1fdd5c2d1345409bc"
+    },
+    {
+      "id": "yellow-taxi-cab",
+      "source": "https://mint.gg/free-3d-models/yellow-taxi-cab",
+      "download": "https://cdn.mint.gg/owned-artifacts/6b6203883c279bfad13d080cf069b777eb0ae4cc70e04533f9e52360c744ad91"
+    }
+  ]
+}

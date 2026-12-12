@@ -66,10 +66,46 @@ El personaje usa la base animada de Quaternius y vestuario modelado para este pr
 La carpeta `art/` contiene un archivo `.gdignore` para que Godot importe las exportaciones GLB
 La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git
 
+## Barrio y variedad
+
+El barrio contiene cuatro manzanas con 16 edificios exteriores y ocho estilos
+Los estilos combinan fachadas de apartamentos y de fábrica, de una a seis plantas
+Las ventanas, puertas, ladrillo y cornisas proceden de dos kits de Poly Haven con texturas de 1K
+Los edificios tienen colisión y permanecen cerrados
+
+Hay cinco modelos de vehículo: Cobre GT, sedán Costa S, compacto Bahía, furgón Costa y Taxi Cobre
+La escena contiene 13 vehículos estacionados y cuatro en circulación
+Acércate a un vehículo detenido y pulsa E para conducirlo
+Los coches de tráfico siguen un recorrido y frenan al detectar obstáculos delante
+Al tomar uno, queda bajo tu control hasta que bajes
+
+Hay 24 peatones animados que recorren las banquetas
+Comparten la base del personaje y varían los colores de la ropa
+
+| Ruta | Contenido |
+| --- | --- |
+| `scenes/vehicles.tscn` | Distribución de coches y recorrido del tráfico |
+| `assets/vehicles/*.tres` | Modelo, dimensiones y conducción de cada vehículo |
+| `assets/city/styles/*.tres` | Plantas, anchura y módulos de cada estilo de edificio |
+| `scripts/city_buildings.gd` | Construcción y agrupación de las fachadas |
+| `scripts/pedestrian.gd` | Recorridos y vestuario de peatones |
+| `art/urban_modules.blend` | Piezas de fachadas editables |
+| `assets/city/sources.json` | Fuentes y licencia de las descargas |
+
+Para obtener las fuentes originales y reconstruir las exportaciones urbanas:
+
+```powershell
+python tools/fetch_urban_assets.py C:/ruta/cache-urban-assets
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/import_urban_assets.py -- C:/ruta/cache-urban-assets
+```
+
+Este proceso escribe las exportaciones de `assets/city/`, los cuatro vehículos descargados de `assets/vehicles/` y `art/urban_modules.blend`
+Los estilos de edificio y la distribución de la ciudad se editan en sus recursos y escenas
+
 ## Trabajo pendiente
 
-- Confirmar con el teclado del jugador la entrada, conducción y salida del coche
-- Continuar el trabajo visual del barrio
-- Añadir tráfico, misión de entrega y persecución policial
+- Incorporar más modelos de personas y sus animaciones
+- Añadir misión de entrega y persecución policial
+- Ampliar el mapa y el detalle de las calles
 
 Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos

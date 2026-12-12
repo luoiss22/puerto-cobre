@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildingStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/building_style.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "MERCADO DE LA ESQUINA"
+floors = 2
+columns = 3
+depth_columns = 3
+window_module = &"BrickWindowMedium"
+door_module = &"BrickDoor"
+cornice_module = &"BrickCornice"

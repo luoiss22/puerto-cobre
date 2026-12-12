@@ -1,0 +1,54 @@
+{
+  "ApartmentWindowLarge": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "ApartmentWindowDouble": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "ApartmentWindowSmall": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "ApartmentDoor": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "ApartmentWall": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "ApartmentCornice": {
+    "width": 3.0,
+    "height": 0.2
+  },
+  "BrickWindowLarge": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "BrickWindowMedium": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "BrickWindowTall": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "BrickDoor": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "BrickGarage": {
+    "width": 6.0,
+    "height": 3.0
+  },
+  "BrickWall": {
+    "width": 3.0,
+    "height": 3.0
+  },
+  "BrickCornice": {
+    "width": 3.0,
+    "height": 0.152
+  }
+}

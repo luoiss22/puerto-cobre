@@ -1,20 +1,21 @@
 extends Node3D
 
-const PLAYER_SPAWN := Vector3(0.0, 0.05, 10.0)
-const CAR_SPAWN := Transform3D(Basis.IDENTITY, Vector3(3.0, 0.05, 8.0))
+const PLAYER_SPAWN := Vector3(8.1, 0.05, 18.0)
 
 var _current_vehicle: DriveableCar
+var _vehicles: Array[DriveableCar] = []
 var _exit_query := PhysicsShapeQueryParameters3D.new()
 var _notice_time: float = 0.0
 
 @onready var player: PlayerController = $Player
-@onready var car: DriveableCar = $Car
 @onready var camera_rig: FollowCameraRig = $CameraRig
 @onready var hud: GameHud = $HUD
 
 
 func _ready() -> void:
 	_register_inputs()
+	for vehicle: DriveableCar in get_tree().get_nodes_in_group("driveable_cars"):
+		_vehicles.append(vehicle)
 	player.view_camera = camera_rig.camera
 	_exit_query.shape = player.body_shape.shape
 	_exit_query.collision_mask = 3
@@ -36,10 +37,14 @@ func _register_inputs() -> void:
 		if not InputMap.has_action(action):
 			InputMap.add_action(action)
 		for key: int in bindings[action]:
-			var event := InputEventKey.new()
-			event.physical_keycode = key
-			if not InputMap.action_has_event(action, event):
-				InputMap.action_add_event(action, event)
+			var physical := InputEventKey.new()
+			physical.physical_keycode = key
+			if not InputMap.action_has_event(action, physical):
+				InputMap.action_add_event(action, physical)
+			var logical := InputEventKey.new()
+			logical.keycode = key
+			if not InputMap.action_has_event(action, logical):
+				InputMap.action_add_event(action, logical)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -62,22 +67,38 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("interact"):
 		if _current_vehicle != null:
 			_try_exit()
-		elif player.global_position.distance_to(car.global_position) < 3.8 and absf(car.signed_speed) < 1.5:
-			_enter_car()
+		else:
+			var nearby := _nearest_vehicle()
+			if nearby != null:
+				_enter_car(nearby)
 	_update_hud()
-	if player.global_position.y < -10.0 or car.global_position.y < -10.0:
+	if player.visible and player.global_position.y < -10.0:
 		_recover()
 
 
-func _enter_car() -> void:
+func _nearest_vehicle() -> DriveableCar:
+	var nearest: DriveableCar
+	var distance := 3.8
+	for vehicle in _vehicles:
+		if absf(vehicle.signed_speed) >= 1.5:
+			continue
+		var candidate_distance := player.global_position.distance_to(vehicle.global_position)
+		if candidate_distance < distance:
+			distance = candidate_distance
+			nearest = vehicle
+	return nearest
+
+
+func _enter_car(car: DriveableCar) -> void:
 	_current_vehicle = car
 	player.sit_in_vehicle()
-	car.driver_active = true
+	car.take_control()
 	camera_rig.follow(car, true)
-	_notice("COBRE GT  /  Listo para salir")
+	_notice(car.definition.title + "  /  Listo para salir")
 
 
 func _try_exit() -> void:
+	var car := _current_vehicle
 	if absf(car.signed_speed) > 1.5:
 		_notice("Frena antes de bajar del coche")
 		return
@@ -104,14 +125,15 @@ func _try_exit() -> void:
 
 func _update_hud() -> void:
 	var driving := _current_vehicle != null
-	var near_car := player.global_position.distance_to(car.global_position) < 3.8
+	var nearby := _nearest_vehicle() if not driving else null
 	var prompt := ""
-	if driving and absf(car.signed_speed) <= 1.5:
+	if driving and absf(_current_vehicle.signed_speed) <= 1.5:
 		prompt = "E   BAJAR DEL COCHE"
-	elif not driving and near_car and absf(car.signed_speed) < 1.5:
-		prompt = "E   SUBIR AL COBRE GT"
-	var speed := absf(car.signed_speed) * 3.6 if driving else Vector2(player.velocity.x, player.velocity.z).length() * 3.6
-	hud.update_status(driving, speed, prompt)
+	elif nearby != null:
+		prompt = "E   SUBIR A " + nearby.definition.title
+	var speed := absf(_current_vehicle.signed_speed) * 3.6 if driving else Vector2(player.velocity.x, player.velocity.z).length() * 3.6
+	var title := _current_vehicle.definition.title if driving else "A PIE"
+	hud.update_status(driving, speed, prompt, title)
 	if _notice_time <= 0.0:
 		hud.show_notice("")
 
@@ -122,8 +144,9 @@ func _notice(text: String) -> void:
 
 
 func _recover() -> void:
-	car.reset_at(CAR_SPAWN)
-	if _current_vehicle == null:
+	if _current_vehicle != null:
+		_current_vehicle.recover()
+	else:
 		player.stand_at(PLAYER_SPAWN)
 	camera_rig.snap_to_target()
 	_notice("De vuelta al inicio")
@@ -137,8 +160,8 @@ func _toggle_pause() -> void:
 
 
 func _restart() -> void:
-	car.park()
-	car.reset_at(CAR_SPAWN)
+	for vehicle in _vehicles:
+		vehicle.restart()
 	_current_vehicle = null
 	player.stand_at(PLAYER_SPAWN)
 	camera_rig.follow(player, false)

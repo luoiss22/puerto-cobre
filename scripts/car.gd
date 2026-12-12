@@ -1,41 +1,69 @@
 class_name DriveableCar
 extends CharacterBody3D
 
-@export var forward_speed: float = 29.0
-@export var reverse_speed: float = 9.0
-@export var acceleration: float = 17.0
+@export var definition: VehicleDefinition
+@export var traffic_route: PackedVector3Array
+@export var route_start_index: int = 0
 
-var driver_active: bool = false
+var _driver_active: bool = false
 var signed_speed: float = 0.0
+var _spawn: Transform3D
+var _initial_route: PackedVector3Array
+var _route_index: int = 0
+var _obstacle_query := PhysicsRayQueryParameters3D.new()
+var front_left: Node3D
+var front_right: Node3D
+var wheel_meshes: Array[MeshInstance3D] = []
 
 @onready var visual: Node3D = $Visual
-@onready var front_left: Node3D = $Visual/Model/CobreGT/FrontLeft
-@onready var front_right: Node3D = $Visual/Model/CobreGT/FrontRight
-@onready var wheel_meshes: Array[MeshInstance3D] = [
-	$Visual/Model/CobreGT/FrontLeft/WheelFrontLeft, $Visual/Model/CobreGT/FrontRight/WheelFrontRight,
-	$Visual/Model/CobreGT/BackLeft/WheelBackLeft, $Visual/Model/CobreGT/BackRight/WheelBackRight,
-]
+
+
+func _ready() -> void:
+	var model := definition.model.instantiate() as Node3D
+	model.name = "Model"
+	visual.add_child(model)
+	front_left = model.find_child("FrontLeft", true, false)
+	front_right = model.find_child("FrontRight", true, false)
+	for wheel_name in ["WheelFrontLeft", "WheelFrontRight", "WheelBackLeft", "WheelBackRight"]:
+		wheel_meshes.append(model.find_child(wheel_name, true, false))
+	var shape := BoxShape3D.new()
+	shape.size = definition.collision_size
+	$CollisionShape3D.shape = shape
+	$CollisionShape3D.position.y = shape.size.y * 0.5
+	_spawn = global_transform
+	_initial_route = traffic_route.duplicate()
+	_route_index = route_start_index
+	_obstacle_query.exclude = [get_rid()]
+	_obstacle_query.collision_mask = 7
+	add_to_group("driveable_cars")
 
 
 func _physics_process(delta: float) -> void:
-	var throttle := Input.get_axis("move_back", "move_forward") if driver_active else 0.0
-	var steer := Input.get_axis("move_right", "move_left") if driver_active else 0.0
-	var handbrake := driver_active and Input.is_action_pressed("jump_brake")
+	var throttle := 0.0
+	var steer := 0.0
+	if _driver_active:
+		throttle = Input.get_axis("move_back", "move_forward")
+		steer = Input.get_axis("move_right", "move_left")
+	elif not traffic_route.is_empty():
+		var controls := _traffic_controls()
+		steer = controls.x
+		throttle = controls.y
+	var handbrake := _driver_active and Input.is_action_pressed("jump_brake")
 	var forward := -global_basis.z
 	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
 	signed_speed = horizontal.dot(forward)
 	if not is_zero_approx(throttle):
 		var changing_direction := throttle * signed_speed < -0.5
-		var force := 34.0 if changing_direction else acceleration
+		var force := 34.0 if changing_direction else definition.acceleration
 		signed_speed += throttle * force * delta
 	else:
 		signed_speed = move_toward(signed_speed, 0.0, 3.5 * delta)
-	var maximum := forward_speed * (1.16 if Input.is_action_pressed("sprint") and driver_active else 1.0)
-	signed_speed = clampf(signed_speed, -reverse_speed, maximum)
+	var maximum := definition.top_speed * (1.16 if Input.is_action_pressed("sprint") and _driver_active else 1.0)
+	signed_speed = clampf(signed_speed, -9.0, maximum)
 	if handbrake:
 		signed_speed = move_toward(signed_speed, 0.0, 24.0 * delta)
 	var turning := clampf(absf(signed_speed) / 5.0, 0.0, 1.0)
-	var steering_rate := lerpf(1.8, 1.05, clampf(absf(signed_speed) / forward_speed, 0.0, 1.0))
+	var steering_rate := lerpf(1.8, 1.05, clampf(absf(signed_speed) / definition.top_speed, 0.0, 1.0))
 	rotate_y(steer * turning * steering_rate * signf(signed_speed) * delta)
 	forward = -global_basis.z
 	var lateral := horizontal - forward * horizontal.dot(forward)
@@ -49,18 +77,52 @@ func _physics_process(delta: float) -> void:
 	front_left.rotation.y = steer * 0.4
 	front_right.rotation.y = steer * 0.4
 	for tire in wheel_meshes:
-		tire.rotate_object_local(Vector3.RIGHT, signed_speed * delta / 0.33)
+		tire.rotate_object_local(Vector3.RIGHT, signed_speed * delta / definition.wheel_radius)
 	visual.rotation.z = lerpf(visual.rotation.z, -steer * signed_speed * 0.0018, 1.0 - exp(-6.0 * delta))
+	if global_position.y < -10.0:
+		recover()
+
+
+func _traffic_controls() -> Vector2:
+	var offset := traffic_route[_route_index] - global_position
+	offset.y = 0.0
+	if offset.length() < 5.0:
+		_route_index = (_route_index + 1) % traffic_route.size()
+		offset = traffic_route[_route_index] - global_position
+		offset.y = 0.0
+	var forward := -global_basis.z
+	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
+	var target_speed := 6.0 if absf(heading) > 0.55 else 10.0
+	_obstacle_query.from = global_position + Vector3.UP * 0.7 + forward * (definition.collision_size.z * 0.5 + 0.2)
+	_obstacle_query.to = _obstacle_query.from + forward * maxf(4.0, absf(signed_speed) * 0.8)
+	if not get_world_3d().direct_space_state.intersect_ray(_obstacle_query).is_empty():
+		target_speed = 0.0
+	var throttle := 1.0 if signed_speed < target_speed - 0.5 else 0.0
+	if signed_speed > target_speed + 1.5:
+		throttle = -1.0
+	return Vector2(clampf(heading * 1.8, -1.0, 1.0), throttle)
+
+
+func take_control() -> void:
+	_driver_active = true
+	traffic_route.clear()
 
 
 func park() -> void:
-	driver_active = false
+	_driver_active = false
 	velocity = Vector3.ZERO
 	signed_speed = 0.0
 
 
-func reset_at(spawn: Transform3D) -> void:
-	global_transform = spawn
+func recover() -> void:
+	global_transform = _spawn
 	velocity = Vector3.ZERO
 	signed_speed = 0.0
 	visual.rotation = Vector3.ZERO
+	_route_index = route_start_index
+
+
+func restart() -> void:
+	park()
+	traffic_route = _initial_route.duplicate()
+	recover()

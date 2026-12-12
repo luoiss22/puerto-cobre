@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/compact-cargo-van.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "FURGÓN COSTA"
+model = ExtResource("2")
+collision_size = Vector3(2.1, 2.403, 4.8)
+wheel_radius = 0.35
+top_speed = 23.0
+acceleration = 12.0

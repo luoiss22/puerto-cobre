@@ -106,9 +106,9 @@ func _build_pause(root: Control) -> void:
 	_pause_overlay.hide()
 
 
-func update_status(driving: bool, speed_kmh: float, prompt: String) -> void:
+func update_status(driving: bool, speed_kmh: float, prompt: String, vehicle_title: String) -> void:
 	_speed.text = str(roundi(speed_kmh))
-	_mode.text = "COBRE GT" if driving else "A PIE"
+	_mode.text = vehicle_title
 	_prompt.text = prompt
 	_controls.text = "WASD  Conducir     SHIFT  Acelerar     ESPACIO  Freno de mano\nRATÓN  Mirar     E  Bajar     R  Recuperar     ESC  Pausa" if driving else "WASD  Mover     SHIFT  Correr     ESPACIO  Saltar\nRATÓN  Mirar     E  Subir     R  Recuperar     ESC  Pausa"
 

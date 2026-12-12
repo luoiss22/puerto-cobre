@@ -1,0 +1,98 @@
+[gd_scene format=3]
+
+[ext_resource type="PackedScene" path="res://scenes/car.tscn" id="car"]
+[ext_resource type="Resource" path="res://assets/vehicles/blue-sedan-car.tres" id="v0"]
+[ext_resource type="Resource" path="res://assets/vehicles/brown-hatchback-car.tres" id="v1"]
+[ext_resource type="Resource" path="res://assets/vehicles/compact-cargo-van.tres" id="v2"]
+[ext_resource type="Resource" path="res://assets/vehicles/yellow-taxi-cab.tres" id="v3"]
+
+[node name="Vehicles" type="Node3D"]
+process_mode = 1
+
+[node name="Parked1" parent="." instance=ExtResource("car")]
+position = Vector3(-5.2, 0.05, -4)
+rotation_degrees = Vector3(0, 180, 0)
+definition = ExtResource("v0")
+
+[node name="Parked2" parent="." instance=ExtResource("car")]
+position = Vector3(5.2, 0.05, -20)
+rotation_degrees = Vector3(0, 0, 0)
+definition = ExtResource("v1")
+
+[node name="Parked3" parent="." instance=ExtResource("car")]
+position = Vector3(-5.2, 0.05, 28)
+rotation_degrees = Vector3(0, 180, 0)
+definition = ExtResource("v2")
+
+[node name="Parked4" parent="." instance=ExtResource("car")]
+position = Vector3(46.8, 0.05, -16)
+rotation_degrees = Vector3(0, 180, 0)
+definition = ExtResource("v3")
+
+[node name="Parked5" parent="." instance=ExtResource("car")]
+position = Vector3(57.2, 0.05, 20)
+rotation_degrees = Vector3(0, 0, 0)
+definition = ExtResource("v0")
+
+[node name="Parked6" parent="." instance=ExtResource("car")]
+position = Vector3(-46.8, 0.05, -25)
+rotation_degrees = Vector3(0, 0, 0)
+definition = ExtResource("v1")
+
+[node name="Parked7" parent="." instance=ExtResource("car")]
+position = Vector3(-57.2, 0.05, 15)
+rotation_degrees = Vector3(0, 180, 0)
+definition = ExtResource("v2")
+
+[node name="Parked8" parent="." instance=ExtResource("car")]
+position = Vector3(5.2, 0.05, 62)
+rotation_degrees = Vector3(0, 0, 0)
+definition = ExtResource("v3")
+
+[node name="Parked9" parent="." instance=ExtResource("car")]
+position = Vector3(35, 0.05, -46.8)
+rotation_degrees = Vector3(0, -90, 0)
+definition = ExtResource("v0")
+
+[node name="Parked10" parent="." instance=ExtResource("car")]
+position = Vector3(-25, 0.05, 46.8)
+rotation_degrees = Vector3(0, 90, 0)
+definition = ExtResource("v3")
+
+[node name="Parked11" parent="." instance=ExtResource("car")]
+position = Vector3(-22, 0.05, -57.2)
+rotation_degrees = Vector3(0, 90, 0)
+definition = ExtResource("v1")
+
+[node name="Parked12" parent="." instance=ExtResource("car")]
+position = Vector3(30, 0.05, 57.2)
+rotation_degrees = Vector3(0, -90, 0)
+definition = ExtResource("v2")
+
+[node name="Traffic1" parent="." instance=ExtResource("car")]
+position = Vector3(20, 0.05, 2.7)
+rotation_degrees = Vector3(0, -90, 0)
+definition = ExtResource("v0")
+traffic_route = PackedVector3Array(8, 0.05, 2.7, 44, 0.05, 2.7, 49.3, 0.05, 8, 49.3, 0.05, 44, 44, 0.05, 49.3, 8, 0.05, 49.3, 2.7, 0.05, 44, 2.7, 0.05, 8)
+route_start_index = 1
+
+[node name="Traffic2" parent="." instance=ExtResource("car")]
+position = Vector3(49.3, 0.05, 25)
+rotation_degrees = Vector3(0, 180, 0)
+definition = ExtResource("v1")
+traffic_route = PackedVector3Array(8, 0.05, 2.7, 44, 0.05, 2.7, 49.3, 0.05, 8, 49.3, 0.05, 44, 44, 0.05, 49.3, 8, 0.05, 49.3, 2.7, 0.05, 44, 2.7, 0.05, 8)
+route_start_index = 3
+
+[node name="Traffic3" parent="." instance=ExtResource("car")]
+position = Vector3(25, 0.05, 49.3)
+rotation_degrees = Vector3(0, 90, 0)
+definition = ExtResource("v2")
+traffic_route = PackedVector3Array(8, 0.05, 2.7, 44, 0.05, 2.7, 49.3, 0.05, 8, 49.3, 0.05, 44, 44, 0.05, 49.3, 8, 0.05, 49.3, 2.7, 0.05, 44, 2.7, 0.05, 8)
+route_start_index = 5
+
+[node name="Traffic4" parent="." instance=ExtResource("car")]
+position = Vector3(2.7, 0.05, 25)
+rotation_degrees = Vector3(0, 0, 0)
+definition = ExtResource("v3")
+traffic_route = PackedVector3Array(8, 0.05, 2.7, 44, 0.05, 2.7, 49.3, 0.05, 8, 49.3, 0.05, 44, 44, 0.05, 49.3, 8, 0.05, 49.3, 2.7, 0.05, 44, 2.7, 0.05, 8)
+route_start_index = 7

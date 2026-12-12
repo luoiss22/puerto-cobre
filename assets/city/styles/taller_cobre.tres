@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="BuildingStyle" format=3]
+
+[ext_resource type="Script" path="res://scripts/building_style.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+title = "TALLER COBRE"
+floors = 2
+columns = 4
+depth_columns = 4
+window_module = &"BrickWindowMedium"
+door_module = &"BrickGarage"
+cornice_module = &"BrickCornice"

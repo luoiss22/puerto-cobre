@@ -25,3 +25,25 @@ La licencia SIL Open Font License está en `assets/fonts/OFL.txt`
 
 - [Godot Engine, licencia MIT](https://godotengine.org/license/)
 - [Blender, licencia GNU GPL](https://www.blender.org/about/license/)
+
+## Fachadas de Poly Haven
+
+Dos kits publicados bajo [CC0](https://polyhaven.com/license), descargados con sus texturas de 1K
+Se seleccionaron y combinaron paredes, ventanas, puertas y cornisas para construir los edificios del barrio
+
+- [Modular Urban Apartments Facade](https://polyhaven.com/a/modular_urban_apartments_facade)
+- [Modular Factory Facade](https://polyhaven.com/a/modular_factory_facade)
+
+Las piezas preparadas se conservan en `art/urban_modules.blend` y se exportan a `assets/city/urban_modules.glb`
+
+## Vehículos de Mint
+
+Cuatro modelos descargados como GLB con textura, publicados bajo CC0 según sus páginas de origen
+Se adaptaron la escala, orientación, colisión y separación de las ruedas para la conducción
+
+- [Blue Sedan Car](https://mint.gg/free-3d-models/blue-sedan-car) — Costa S
+- [Brown Hatchback Car](https://mint.gg/free-3d-models/brown-hatchback-car) — Bahía
+- [Compact Cargo Van](https://mint.gg/free-3d-models/compact-cargo-van) — Furgón Costa
+- [Yellow Taxi Cab](https://mint.gg/free-3d-models/yellow-taxi-cab) — Taxi Cobre
+
+Los enlaces de descarga originales están registrados en `assets/city/sources.json`

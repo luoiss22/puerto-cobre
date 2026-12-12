@@ -1,7 +1,6 @@
 extends Node3D
 
 const ROADS: Array[float] = [-52.0, 0.0, 52.0]
-const SHOP_NAMES: Array[String] = ["ABARROTES", "HOTEL MAR", "COBRE FM", "BOTICA COSTA"]
 const SURFACE_SHADER: Shader = preload("res://shaders/surface.gdshader")
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
@@ -20,16 +19,10 @@ func _ready() -> void:
 			if not near_crossing:
 				_box(Vector3(0.15, 0.03, 3.0), Vector3(road, 0.055, step), Color("e6c786"), self)
 				_box(Vector3(3.0, 0.03, 0.15), Vector3(step, 0.06, road), Color("e6c786"), self)
-	var colors: Array[Color] = [Color("bf947b"), Color("9ca995"), Color("c2ad8d"), Color("73959b")]
-	var number := 0
 	for center_x in [-26.0, 26.0]:
 		for center_z in [-26.0, 26.0]:
 			_box(Vector3(37.0, 0.14, 37.0), Vector3(center_x, 0.055, center_z), Color("d2bfa1"), self)
-			for dx in [-8.0, 8.0]:
-				for dz in [-8.0, 8.0]:
-					var height := 8.0 + float(number % 4) * 3.0
-					_building(Vector3(center_x + dx, 0.0, center_z + dz), height, colors[number % colors.size()], SHOP_NAMES[number % SHOP_NAMES.size()])
-					number += 1
+	add_child(CityBuildings.new())
 	for side in [-1.0, 1.0]:
 		_solid_box(Vector3(1.0, 1.5, 184.0), Vector3(side * 92.0, 0.75, 0.0), Color("a6a090"))
 		_solid_box(Vector3(184.0, 1.5, 1.0), Vector3(0.0, 0.75, side * 92.0), Color("a6a090"))
@@ -59,42 +52,27 @@ func _ready() -> void:
 	welcome.position = Vector3(0.0, 5.5, -86.0)
 	add_child(welcome)
 	_flush_geometry()
+	_populate_sidewalks()
 
 
-func _building(base: Vector3, height: float, color: Color, shop_name: String) -> void:
-	_solid_box(Vector3(12.0, height, 12.0), base + Vector3.UP * height * 0.5, color)
-	_box(Vector3(12.5, 0.3, 12.5), base + Vector3.UP * (height + 0.15), Color("dfc9a7"), self)
-	for floor_index in range(2, int(height) - 1, 3):
-		for window in [-3.6, 0.0, 3.6]:
-			_box(Vector3(1.5, 1.5, 0.06), base + Vector3(window, floor_index, 6.04), Color("405d68"), self)
-			_box(Vector3(1.5, 1.5, 0.06), base + Vector3(window, floor_index, -6.04), Color("405d68"), self)
-			_box(Vector3(0.06, 1.5, 1.5), base + Vector3(6.04, floor_index, window), Color("405d68"), self)
-			_box(Vector3(0.06, 1.5, 1.5), base + Vector3(-6.04, floor_index, window), Color("405d68"), self)
-			for side in [-1.0, 1.0]:
-				_box(Vector3(1.9, 0.16, 0.32), base + Vector3(window, floor_index - 0.85, side * 6.13), Color("b9b3a1"), self)
-				_box(Vector3(1.9, 0.12, 0.16), base + Vector3(window, floor_index + 0.85, side * 6.09), Color("d6cbb1"), self)
-				_box(Vector3(0.12, 1.7, 0.16), base + Vector3(window - 0.84, floor_index, side * 6.09), Color("d6cbb1"), self)
-				_box(Vector3(0.12, 1.7, 0.16), base + Vector3(window + 0.84, floor_index, side * 6.09), Color("d6cbb1"), self)
-				_box(Vector3(0.06, 1.5, 0.1), base + Vector3(window, floor_index, side * 6.09), Color("8a9c98"), self)
-	_box(Vector3(2.1, 2.8, 0.16), base + Vector3(0.0, 1.4, 6.13), Color("304852"), self)
-	_box(Vector3(0.08, 2.8, 0.2), base + Vector3(0.0, 1.4, 6.19), Color("9aa69b"), self)
-	for stripe in range(14):
-		var fabric := Color("427d78") if stripe % 2 == 0 else Color("ddcfaa")
-		_box(Vector3(0.8, 0.12, 1.6), base + Vector3(-5.2 + stripe * 0.8, 3.1, 6.65), fabric, self, Vector3(-0.12, 0.0, 0.0))
-	_box(Vector3(11.6, 0.22, 0.22), base + Vector3(0.0, 0.45, 6.15), Color("8c877b"), self)
-	_box(Vector3(2.3, 1.0, 1.6), base + Vector3(3.0, height + 0.8, -2.0), Color("99a59c"), self)
-	for vent in range(5):
-		_box(Vector3(1.8, 0.055, 0.04), base + Vector3(3.0, height + 0.5 + vent * 0.13, -1.17), Color("546463"), self)
-	var shop := Label3D.new()
-	shop.text = shop_name
-	shop.font = preload("res://assets/fonts/barlow-condensed.ttf")
-	shop.font_size = 64
-	shop.pixel_size = 0.015
-	shop.modulate = Color("f4dfaf")
-	shop.outline_modulate = Color("24434d")
-	shop.outline_size = 12
-	shop.position = base + Vector3(0.0, 3.8, 6.18)
-	add_child(shop)
+func _populate_sidewalks() -> void:
+	var outfit := 0
+	for center_x in [-26.0, 26.0]:
+		for center_z in [-26.0, 26.0]:
+			var route := PackedVector3Array([
+				Vector3(center_x - 17.2, 0.05, center_z - 17.2),
+				Vector3(center_x + 17.2, 0.05, center_z - 17.2),
+				Vector3(center_x + 17.2, 0.05, center_z + 17.2),
+				Vector3(center_x - 17.2, 0.05, center_z + 17.2),
+			])
+			for index in range(6):
+				var pedestrian := Pedestrian.new()
+				pedestrian.route = route
+				pedestrian.start_segment = index % 4
+				pedestrian.start_fraction = 0.25 if index < 4 else 0.72
+				pedestrian.outfit = outfit
+				outfit += 1
+				add_child(pedestrian)
 
 
 func _palm(base: Vector3) -> void:
