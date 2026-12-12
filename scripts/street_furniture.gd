@@ -1,5 +1,9 @@
 extends Node3D
 
+const MeshLod := preload("res://scripts/mesh_lod.gd")
+const DETAIL_RANGE := 35.0
+var _far_meshes: Dictionary[Mesh, Mesh] = {}
+
 const LAMP_SCENE: PackedScene = preload("res://assets/city/furniture/street_lamp_01/street_lamp_01_1k.gltf")
 const SIDE_OFFSET := 17.94
 const LAMP_SPACING: Array[float] = [-13.0, 1.0]
@@ -19,6 +23,7 @@ func build(centers: Array[Vector2]) -> void:
 					_add_lamp(placements, batches, pole_shape, Vector3(center.x + side * SIDE_OFFSET, CityGrid.SIDEWALK_Y, center.y + along), 0.0 if side > 0.0 else PI)
 				_add_lamp(placements, batches, pole_shape, Vector3(center.x + along, CityGrid.SIDEWALK_Y, center.y + side * SIDE_OFFSET), PI * 0.5 if side > 0.0 else -PI * 0.5)
 		_collect_meshes(source, Transform3D.IDENTITY, placements, batches)
+	_far_meshes.clear()
 	source.free()
 
 
@@ -42,20 +47,20 @@ func _collect_meshes(node: Node, parent_transform: Transform3D, placements: Arra
 	if node is MeshInstance3D:
 		var source := node as MeshInstance3D
 		if source.mesh:
-			var batch := MultiMesh.new()
-			batches.append(batch)
-			batch.transform_format = MultiMesh.TRANSFORM_3D
-			batch.mesh = source.mesh
-			batch.instance_count = placements.size()
-			for index in placements.size():
-				batch.set_instance_transform(index, placements[index] * local_transform)
-			var instance := MultiMeshInstance3D.new()
-			instance.multimesh = batch
-			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			instance.visibility_range_end = 65.0
-			instance.visibility_range_end_margin = 10.0
-			instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-			add_child(instance)
+			if not _far_meshes.has(source.mesh):
+				_far_meshes[source.mesh] = MeshLod.simplified(source.mesh, 0.10)
+			# Ambos lotes se inclinan y desaparecen juntos al derribar un farol.
+			var near_lamps := MeshLod.batch(source.mesh, placements, local_transform)
+			near_lamps.visibility_range_end = DETAIL_RANGE
+			var far_lamps := MeshLod.batch(_far_meshes[source.mesh], placements, local_transform)
+			far_lamps.visibility_range_begin = DETAIL_RANGE
+			far_lamps.visibility_range_end = 65.0
+			far_lamps.visibility_range_end_margin = 10.0
+			far_lamps.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			for instance: MultiMeshInstance3D in [near_lamps, far_lamps]:
+				instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				batches.append(instance.multimesh)
+				add_child(instance)
 	for child in node.get_children():
 		_collect_meshes(child, local_transform, placements, batches)
 

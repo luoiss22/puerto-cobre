@@ -1,6 +1,7 @@
 class_name CityBuildings
 extends Node3D
 
+const MeshLod := preload("res://scripts/mesh_lod.gd")
 const MODULE_LIBRARY: PackedScene = preload("res://assets/city/urban_modules.glb")
 const STYLES: Array[BuildingStyle] = [
 	preload("res://assets/city/styles/apartamentos_mar.tres"),
@@ -62,7 +63,7 @@ func build(blocks: Array[Vector2]) -> void:
 				prepared_meshes[key] = mesh
 			var detail := not String(part.name).ends_with("Part0")
 			if detail and not _far_meshes.has(key):
-				_far_meshes[key] = _simplified(prepared_meshes[key])
+				_far_meshes[key] = MeshLod.simplified(prepared_meshes[key])
 			parts.append({"key": key, "mesh": prepared_meshes[key], "material": part.material_override, "transform": inverse * part.global_transform, "detail": detail})
 		_modules[StringName(module.name)] = parts
 	library.free()
@@ -163,26 +164,6 @@ func _add_building(style: BuildingStyle, location: Vector3, x_offset: float, sid
 		for column in range(columns):
 			var cornice := origins[side] + face_basis * Vector3(column * 3.0, height, 0.0)
 			_place_module(style.cornice_module, Transform3D(face_basis, location + cornice))
-
-
-func _simplified(mesh: Mesh) -> Mesh:
-	# Copia la malla usando como base su primer LOD, que el importador ya generó
-	var result := ArrayMesh.new()
-	for surface in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(surface)
-		var data := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
-		var lods: Array = data.get("lods", [])
-		if not lods.is_empty():
-			var raw: PackedByteArray = lods[0]["index_data"]
-			var wide: bool = int(data.get("vertex_count", 0)) > 65535
-			var indices := PackedInt32Array()
-			indices.resize(raw.size() / (4 if wide else 2))
-			for i in indices.size():
-				indices[i] = raw.decode_u32(i * 4) if wide else raw.decode_u16(i * 2)
-			arrays[Mesh.ARRAY_INDEX] = indices
-		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		result.surface_set_material(surface, mesh.surface_get_material(surface))
-	return result
 
 
 func _plain_wall(style: BuildingStyle) -> StringName:
