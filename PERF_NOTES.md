@@ -11,22 +11,36 @@ También puede pasar que Windows corra Godot en la Intel UHD. Revisar Configurac
 
 ## Hecho (commits)
 - 55dbfd7 Jolt Physics: tick de física de ~15.3 ms a ~4.5 ms (headless, --fixed-fps 60).
-- 583b698 Edificios: occlusion culling (BoxOccluder3D por edificio), caras interiores de manzana con muro liso, y marcos de ventana más allá de 75 m con malla simplificada (`_simplified` en `scripts/city_buildings.gd`, usa el LOD más bajo del mesh como índice). llvmpipe: 2818 ms a 1476 ms por frame.
-- ff5347e + WIP siguiente: sol a 2 cortes y propiedades de sombra corregidas (`directional_shadow_mode = 1`, `directional_shadow_blend_splits`, `directional_shadow_max_distance = 70`). llvmpipe: ~1365 ms a ~1116 ms.
+- 583b698 Edificios: occlusion culling (BoxOccluder3D por edificio), muro liso hacia el patio y ventanas simplificadas a partir de 75 m. La función que aprovecha el primer LOD importado se comparte ahora en `scripts/mesh_lod.gd`. llvmpipe pasó de 2818 a 1476 ms por cuadro.
+- ff5347e y d7e3d13 corrigieron las propiedades del sol. Con dos cortes a 70 m, llvmpipe pasó de ~1365 a ~1116 ms por cuadro en aquella sesión.
+
+## Mediciones del 12 de diciembre de 2026
+
+Godot 4.8 stable, GL Compatibility, 1152 × 648, perfil normal. Cambios acumulados en WSL con llvmpipe, Xvfb y `SHOTS=1` en `_perf/sh/run.sh`. Cada fila corresponde a una corrida desde las cuatro vistas iniciales. Los tiempos pueden variar con la carga del equipo.
+
+| Commit | Cambio | ms por cuadro | Llamadas de dibujo |
+| --- | --- | ---: | ---: |
+| d7e3d13 | Base | 3078.7 | 1023 |
+| b57f3b8 | Sesgo normal del sol en 2.0 | 3166.6 | 1023 |
+| 81bece4 | Edificios a 150 m y niebla exponencial | 3103.0 | 926 |
+| 858ff09 | Faroles simplificados desde 35 m | 3117.4 | 925 |
+| 17b350d | Palmeras simplificadas sin sombra desde 48 m | 2905.0 | 920 |
+| 984d0fb | Tres vehículos simplificados desde 28 m | 2791.1 | 893 |
+
+Las rayas desaparecieron en las cuatro capturas con dos cortes a 70 m. La niebla de profundidad al 100 % dejaba siluetas blancas contra el cielo. Se eligió `fog_density = 0.0036` con `fog_sky_affect = 0.16`. El valor de `ajustes.cfg` prevalece sobre el de `scripts/ajustes.gd`.
+
+Los faroles pasan de 30,610 a 1,050 triángulos por instancia y las palmeras de 19,100 a 12,694. Con las ruedas incluidas, Bahía GT pasa de 130,382 a 51,534, Brasa V8 de 140,620 a 53,948 y Sierra 4x4 de 176,380 a 66,809. Se contaron los índices de las mallas completas y simplificadas. Godot también aplica LOD automático a las completas.
+
+En Windows, Godot confirmó la RTX 3050 Laptop. Se usó una copia temporal de `_perf/perf.tscn` fuera de pantalla, sin VSync ni captura del ratón. Las corridas cortas de 12 muestras variaron de 8.9 a 45.1 ms. Al ampliar el calentamiento y cada vista a 60 cuadros, d7e3d13 dio 9.6, 13.7 y 12.4 ms, y 984d0fb dio 10.6, 19.6 y 11.2 ms. La mediana pasó de 12.4 a 11.2 ms y las llamadas de dibujo de 1020 a 893. La dispersión impide asegurar esa mejora durante el juego.
 
 ## Pendiente
-- BUG VISUAL del último commit (WIP): con 2 cortes y 70 m aparecen rayas de shadow acne en la banqueta (ver capturas de `_perf`). Ni quitar blend_splits ni subir shadow_bias a 0.1 lo quitan. Probar shadow_normal_bias, `rendering/lights_and_shadows/directional_shadow/size` o volver a 4 cortes con max_distance 70 y comparar. Si no se arregla rápido, revertir a `directional_shadow_mode = 2` dejando corregidos los otros dos nombres.
-- Distancia de dibujo: medido en llvmpipe 230 m = 1376 ms, 150 m = 1182, 120 m = 1099. Propuesta: default 150 en `scripts/ajustes.gd` (`distancia_dibujo`) y subir `fog_density` (0.0017) para tapar el corte. Revisar capturas antes.
-- Palmeras sin sombra: -44 ms aprox. (1145 a 1101). Palma de 19 k tris con LOD solo a 12.7 k; hacer malla simplificada para lejos o sombra solo cerca.
-- Faroles: `street_lamp_01_1k.gltf` 30 k tris por farol, multimesh por manzana. Crear versión lejana con `_simplified` o decimar el glTF.
-- Coches del jugador pesados: grand-tourer 87 k, muscle-coupe 102 k, boxy-off-roader 137 k tris.
 - IA lejana (peatones/tráfico) sin throttling; con Jolt ya pesa poco.
 - Medir en la PC real del usuario (antes/después) con el contador de FPS del HUD (tecla toggle_fps) y modo rendimiento F4.
 
 ## Cómo medir (Linux, sin GPU)
 Herramientas en `_perf/` (no las usa el juego):
 - `_perf/sh/run.sh <variante>`: corre `_perf/perf.tscn` en xvfb con llvmpipe, 4 vistas desde el spawn, imprime `RESULT ... frame_ms=`. Con `SHOTS=1` guarda capturas en /home/user/shots. Variantes en `_perf/perf.gd` (`_apply_variant`): noshadow, nobuild, nopalms, nocars, split2, split4, palmnoshadow, d150, d120, lod4, perf, noblend, bias, showmode. Se combinan con coma. Ajustar la ruta del binario de Godot 4.8 en el script.
-- `_perf/tri.tscn`: triángulos reales en pantalla tras LOD x instancias. No fiarse del contador de primitivas de Godot en Compatibility: no multiplica instancias de multimesh con LOD.
+- `_perf/tri.tscn` estima triángulos por LOD e instancias. Puede sumar ambas versiones de una malla porque omite `visibility_range_begin`. El contador de primitivas en Compatibility tampoco multiplica las instancias de MultiMesh con LOD.
 - `_perf/ft.tscn`: tiempo por frame headless con `--fixed-fps 60`, con perfilado por sistema (`_perf/prof.gd`).
 - Importar primero con Godot 4.8 (`--headless --import`); con 4.3 el proyecto falla (usa diccionarios tipados).
 - Ruido de llvmpipe: repetir una medición da diferencias de ~10 ms. Cada corrida tarda ~2-3 min.
