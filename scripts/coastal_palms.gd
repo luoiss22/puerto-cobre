@@ -51,7 +51,6 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		far_palms.visibility_range_begin = DETAIL_RANGE
 		far_palms.visibility_range_end = 128.0
 		far_palms.visibility_range_end_margin = 8.0
-		far_palms.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(far_palms)
 	source.free()
 
