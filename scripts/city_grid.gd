@@ -1,0 +1,150 @@
+class_name CityGrid
+extends RefCounted
+
+## Cuadrícula de calles compartida por el mapa, el tráfico y la policía
+
+const PITCH := 52.0
+const ROAD_HALF := 7.0
+const BLOCK_SIZE := 37.0
+const SIDEWALK_Y := 0.125
+const CROSSWALK_OFFSET := 8.8
+const ASPHALT_HALF := ROAD_HALF + 0.3
+const LAWN_HALF := 15.5
+const PATH_HALF := 1.5
+
+enum Ground { PAVEMENT, GRASS, DIRT }
+
+static var _park_cells := {}
+static var _street_limit := 0.0
+
+
+static func register_ground(parks: Array[Vector2]) -> void:
+	_street_limit = half_extent()
+	_park_cells.clear()
+	for center in parks:
+		_park_cells[(center / PITCH).floor()] = true
+
+
+static func near_loose_ground(point: Vector3) -> bool:
+	# En una avenida interior plana las cuatro ruedas siempre pisan asfalto
+	return point.y > 0.055 or maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0
+
+
+static func ground_at(point: Vector3) -> Ground:
+	var position := Vector2(point.x, point.z)
+	var cell := (position / PITCH).floor()
+	var local := (position - (cell + Vector2.ONE * 0.5) * PITCH).abs()
+	if _park_cells.has(cell) and maxf(local.x, local.y) <= LAWN_HALF:
+		if maxf(local.x, local.y) <= 2.5:
+			return Ground.PAVEMENT
+		return Ground.DIRT if minf(local.x, local.y) <= PATH_HALF else Ground.GRASS
+	# Las avenidas continúan hasta el borde exterior del mapa
+	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF:
+		var road_x := clampf(roundf(point.x / PITCH) * PITCH, -_street_limit, _street_limit)
+		var road_z := clampf(roundf(point.z / PITCH) * PITCH, -_street_limit, _street_limit)
+		if minf(absf(point.x - road_x), absf(point.z - road_z)) > ASPHALT_HALF:
+			return Ground.DIRT
+	return Ground.PAVEMENT
+
+
+static func on_sidewalk(point: Vector3) -> bool:
+	var limit := half_extent()
+	return absf(point.x) < limit and absf(point.z) < limit \
+		and absf(point.x - nearest_road(point.x)) >= ROAD_HALF + 0.5 \
+		and absf(point.z - nearest_road(point.z)) >= ROAD_HALF + 0.5
+
+
+static func _settings() -> Node:
+	return (Engine.get_main_loop() as SceneTree).root.get_node("Ajustes")
+
+
+static func blocks_per_side() -> int:
+	var count := clampi(int(_settings().entero("mapa", "manzanas_por_lado")), 2, 16)
+	if count % 2 == 1:
+		count += 1
+	return count
+
+
+static func half_extent() -> float:
+	return float(blocks_per_side()) * 0.5 * PITCH
+
+
+static func border() -> float:
+	return half_extent() + 40.0
+
+
+static func roads() -> Array[float]:
+	var result: Array[float] = []
+	var count := blocks_per_side()
+	for index in range(count + 1):
+		result.append((float(index) - float(count) * 0.5) * PITCH)
+	return result
+
+
+static func block_centers() -> Array[Vector2]:
+	var result: Array[Vector2] = []
+	var lines := roads()
+	for ix in range(lines.size() - 1):
+		for iz in range(lines.size() - 1):
+			result.append(Vector2(lines[ix] + PITCH * 0.5, lines[iz] + PITCH * 0.5))
+	return result
+
+
+static func is_park(center: Vector2) -> bool:
+	if center.length() < 40.0:
+		return false
+	var settings := _settings()
+	var generator := RandomNumberGenerator.new()
+	generator.seed = hash([roundi(center.x), roundi(center.y), int(settings.entero("mapa", "semilla"))])
+	return generator.randf() < float(settings.num("mapa", "porcentaje_parques"))
+
+
+static func nearest_road(value: float) -> float:
+	var limit := half_extent()
+	return clampf(roundf(value / PITCH) * PITCH, -limit, limit)
+
+
+## Siguiente punto hacia el objetivo siguiendo las calles
+static func pursuit_waypoint(from: Vector3, to: Vector3) -> Vector3:
+	var rx := nearest_road(from.x)
+	var rz := nearest_road(from.z)
+	var tx := nearest_road(to.x)
+	var tz := nearest_road(to.z)
+	var on_vertical := absf(from.x - rx) < ROAD_HALF + 1.5
+	var on_horizontal := absf(from.z - rz) < ROAD_HALF + 1.5
+	if not on_vertical and not on_horizontal:
+		if absf(from.x - rx) < absf(from.z - rz):
+			return Vector3(rx, from.y, from.z)
+		return Vector3(from.x, from.y, rz)
+	var same_x := is_equal_approx(tx, rx)
+	var same_z := is_equal_approx(tz, rz)
+	if on_vertical and on_horizontal:
+		if same_x and same_z:
+			return to
+		if not same_x and (same_z or absf(to.x - from.x) > absf(to.z - from.z)):
+			return Vector3(tx, from.y, rz)
+		return Vector3(rx, from.y, tz)
+	if on_vertical:
+		return Vector3(rx, from.y, to.z if same_x else tz)
+	return Vector3(to.x if same_z else tx, from.y, rz)
+
+
+## Lleva un punto a la calle más cercana
+static func snap_to_road(point: Vector3) -> Dictionary:
+	var rx := nearest_road(point.x)
+	var rz := nearest_road(point.z)
+	var limit := half_extent()
+	if absf(point.x - rx) < absf(point.z - rz):
+		return {"position": Vector3(rx, 0.05, clampf(point.z, -limit, limit)), "vertical": true}
+	return {"position": Vector3(clampf(point.x, -limit, limit), 0.05, rz), "vertical": false}
+
+
+static func loop_route(center: Vector2) -> PackedVector3Array:
+	var lo := center - Vector2.ONE * CityGrid.PITCH * 0.5
+	var hi := center + Vector2.ONE * CityGrid.PITCH * 0.5
+	return PackedVector3Array([
+		Vector3(lo.x + 8.0, 0.05, lo.y + 2.7), Vector3(hi.x - 8.0, 0.05, lo.y + 2.7),
+		Vector3(hi.x - 2.7, 0.05, lo.y + 8.0), Vector3(hi.x - 2.7, 0.05, hi.y - 8.0),
+		Vector3(hi.x - 8.0, 0.05, hi.y - 2.7), Vector3(lo.x + 8.0, 0.05, hi.y - 2.7),
+		Vector3(lo.x + 2.7, 0.05, hi.y - 8.0), Vector3(lo.x + 2.7, 0.05, lo.y + 8.0),
+	])

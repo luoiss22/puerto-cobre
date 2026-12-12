@@ -1,36 +1,88 @@
 extends Node3D
 
-const ROADS: Array[float] = [-52.0, 0.0, 52.0]
 const SURFACE_SHADER: Shader = preload("res://shaders/surface.gdshader")
+const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
+const CIVILIAN_CARS: Array[VehicleDefinition] = [
+	preload("res://assets/vehicles/blue-sedan-car.tres"),
+	preload("res://assets/vehicles/brown-hatchback-car.tres"),
+	preload("res://assets/vehicles/compact-cargo-van.tres"),
+	preload("res://assets/vehicles/yellow-taxi-cab.tres"),
+]
+const ASPHALT := Color("3c494d")
+const SIDEWALK := Color("d2bfa1")
+
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
+var _solid_boxes: Dictionary[Vector3, BoxShape3D] = {}
+var _palm_bases: Array[Vector3] = []
+var _rng := RandomNumberGenerator.new()
+var _blocks: Array[Vector2] = []
+var _parks: Array[Vector2] = []
 
 
 func _ready() -> void:
-	_solid_box(Vector3(188.0, 1.0, 188.0), Vector3(0.0, -0.5, 0.0), Color("b6a38a"))
-	for road in ROADS:
-		_box(Vector3(14.0, 0.04, 184.0), Vector3(road, 0.02, 0.0), Color("3c494d"), self)
-		_box(Vector3(184.0, 0.04, 14.0), Vector3(0.0, 0.025, road), Color("3c494d"), self)
-		for step in range(-88, 89, 9):
-			var near_crossing := false
-			for crossing in ROADS:
-				if absf(step - crossing) < 11.0:
-					near_crossing = true
-			if not near_crossing:
-				_box(Vector3(0.15, 0.03, 3.0), Vector3(road, 0.055, step), Color("e6c786"), self)
-				_box(Vector3(3.0, 0.03, 0.15), Vector3(step, 0.06, road), Color("e6c786"), self)
-	for center_x in [-26.0, 26.0]:
-		for center_z in [-26.0, 26.0]:
-			_box(Vector3(37.0, 0.14, 37.0), Vector3(center_x, 0.055, center_z), Color("d2bfa1"), self)
-	add_child(CityBuildings.new())
+	_rng.seed = Ajustes.entero("mapa", "semilla")
+	var lines := CityGrid.roads()
+	var border := CityGrid.border()
+	var ground_size := Vector3(border * 2.0 + 4.0, 1.0, border * 2.0 + 4.0)
+	_box(ground_size, Vector3(0.0, -0.5, 0.0), Color("b6a38a"))
+	_box_collider(ground_size, Vector3(0.0, -0.46, 0.0))
+	# El asfalto llega hasta debajo del borde inclinado de la banqueta
+	var road_width := CityGrid.ASPHALT_HALF * 2.0
+	for road in lines:
+		_box(Vector3(road_width, 0.04, border * 2.0), Vector3(road, 0.02, 0.0), ASPHALT)
+		_box(Vector3(border * 2.0, 0.04, road_width), Vector3(0.0, 0.025, road), ASPHALT)
+	var centers := CityGrid.block_centers()
+	_build_sidewalks(centers)
+	for center in centers:
+		if CityGrid.is_park(center):
+			_parks.append(center)
+			_park(center)
+		else:
+			_blocks.append(center)
+	CityGrid.register_ground(_parks)
+	var buildings := CityBuildings.new()
+	add_child(buildings)
+	buildings.build(_blocks)
+	var palms := preload("res://scripts/coastal_palms.gd").new()
+	add_child(palms)
+	var furniture := preload("res://scripts/street_furniture.gd").new()
+	add_child(furniture)
+	furniture.build(centers)
 	for side in [-1.0, 1.0]:
-		_solid_box(Vector3(1.0, 1.5, 184.0), Vector3(side * 92.0, 0.75, 0.0), Color("a6a090"))
-		_solid_box(Vector3(184.0, 1.5, 1.0), Vector3(0.0, 0.75, side * 92.0), Color("a6a090"))
-	for z in range(-80, 81, 20):
-		_palm(Vector3(84.0, 0.0, z))
-		_palm(Vector3(-78.0, 0.0, z))
-	_box(Vector3(280.0, 0.15, 500.0), Vector3(234.0, -0.5, 0.0), Color("478e9a"), self)
-	for index in range(9):
+		_solid_box(Vector3(1.0, 1.5, border * 2.0), Vector3(side * border, 0.75, 0.0), Color("a6a090"))
+		_solid_box(Vector3(border * 2.0, 1.5, 1.0), Vector3(0.0, 0.75, side * border), Color("a6a090"))
+	var palm_z := -border + 12.0
+	while palm_z < border - 10.0:
+		_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
+		_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
+		palm_z += 20.0
+	palms.build(centers, _palm_bases)
+	_box(Vector3(280.0, 0.15, border * 2.0 + 320.0), Vector3(border + 142.0, -0.5, 0.0), Color("478e9a"))
+	_mountains(border)
+	var welcome := Label3D.new()
+	welcome.text = "PUERTO COBRE\nEL MALECÓN"
+	welcome.font_size = 64
+	welcome.pixel_size = 0.018
+	welcome.modulate = Color("fff0d4")
+	welcome.outline_modulate = Color("203e49")
+	welcome.outline_size = 12
+	welcome.position = Vector3(0.0, 5.5, -border + 6.0)
+	add_child(welcome)
+	_flush_geometry()
+	_solid_boxes.clear()
+	_populate_sidewalks()
+	_spawn_traffic()
+	_spawn_parked()
+	_spawn_pickups()
+	add_child(CityNavigation.new())
+	call_deferred("_mark_parking")
+
+
+func _mountains(border: float) -> void:
+	var mountain_x := -border - 48.0
+	var index := 0
+	while mountain_x < border + 60.0:
 		var mountain := MeshInstance3D.new()
 		var shape := SphereMesh.new()
 		shape.radius = 32.0
@@ -39,75 +91,262 @@ func _ready() -> void:
 		shape.rings = 6
 		mountain.mesh = shape
 		mountain.material_override = _material(Color("889693"))
-		mountain.position = Vector3(-140.0 + index * 34.0, -6.0, -145.0)
+		mountain.position = Vector3(mountain_x, -6.0, -border - 53.0)
 		mountain.scale = Vector3(1.3, 0.45 + float(index % 3) * 0.08, 1.0)
 		add_child(mountain)
-	var welcome := Label3D.new()
-	welcome.text = "PUERTO COBRE\nEL MALECÓN"
-	welcome.font_size = 64
-	welcome.pixel_size = 0.018
-	welcome.modulate = Color("fff0d4")
-	welcome.outline_modulate = Color("203e49")
-	welcome.outline_size = 12
-	welcome.position = Vector3(0.0, 5.5, -86.0)
-	add_child(welcome)
-	_flush_geometry()
-	_populate_sidewalks()
+		mountain_x += 34.0
+		index += 1
+
+
+func _build_sidewalks(centers: Array[Vector2]) -> void:
+	# El dibujo y la colisión usan exactamente las mismas ocho esquinas
+	var half := CityGrid.BLOCK_SIZE * 0.5
+	var top := PackedVector3Array()
+	var base := PackedVector3Array()
+	for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+		top.append(Vector3(corner.x * half, CityGrid.SIDEWALK_Y, corner.y * half))
+		base.append(Vector3(corner.x * (half + 0.45), 0.015, corner.y * (half + 0.45)))
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	surface.set_normal(Vector3.UP)
+	for index: int in [0, 2, 1, 0, 3, 2]:
+		surface.add_vertex(top[index])
+	for i in 4:
+		var j := (i + 1) % 4
+		surface.set_normal((base[i] - top[i]).cross(top[j] - top[i]).normalized())
+		for vertex: Vector3 in [top[i], top[j], base[j], top[i], base[j], base[i]]:
+			surface.add_vertex(vertex)
+	var ramp := ConvexPolygonShape3D.new()
+	ramp.points = top + base
+	ramp.margin = 0.005
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = surface.commit()
+	batch.instance_count = centers.size()
+	for i in centers.size():
+		var location := Vector3(centers[i].x, 0.0, centers[i].y)
+		batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, location))
+		_static_shape(ramp, location)
+	var sidewalks := MultiMeshInstance3D.new()
+	sidewalks.multimesh = batch
+	sidewalks.material_override = _material(SIDEWALK)
+	add_child(sidewalks)
+
+
+func _park(center: Vector2) -> void:
+	var lawn := CityGrid.LAWN_HALF * 2.0
+	var path := CityGrid.PATH_HALF * 2.0
+	_box(Vector3(lawn, 0.06, lawn), Vector3(center.x, 0.101, center.y), Color("6d8a55"))
+	_box(Vector3(path, 0.07, lawn), Vector3(center.x, 0.103, center.y), Color("c9b48f"))
+	_box(Vector3(lawn, 0.07, path), Vector3(center.x, 0.105, center.y), Color("c9b48f"))
+	_box(Vector3(5.0, 0.5, 5.0), Vector3(center.x, 0.3, center.y), Color("b9a585"))
+	_box_collider(Vector3(5.0, 0.57, 5.0), Vector3(center.x, 0.335, center.y))
+	_box(Vector3(4.0, 0.12, 4.0), Vector3(center.x, 0.56, center.y), Color("5ea3ad"))
+	for index in range(8):
+		var spot := Vector3(center.x + _rng.randf_range(-13.0, 13.0), 0.15, center.y + _rng.randf_range(-13.0, 13.0))
+		if absf(spot.x - center.x) < 3.0 or absf(spot.z - center.y) < 3.0:
+			continue
+		_palm_bases.append(spot)
+	for side in [-1.0, 1.0]:
+		_solid_box(Vector3(2.2, 0.5, 0.6), Vector3(center.x + side * 6.0, 0.375, center.y + 2.4), Color("7a5c44"))
+		_solid_box(Vector3(0.6, 0.5, 2.2), Vector3(center.x + 2.4, 0.375, center.y + side * 6.0), Color("7a5c44"))
 
 
 func _populate_sidewalks() -> void:
 	var outfit := 0
-	for center_x in [-26.0, 26.0]:
-		for center_z in [-26.0, 26.0]:
-			var route := PackedVector3Array([
-				Vector3(center_x - 17.2, 0.05, center_z - 17.2),
-				Vector3(center_x + 17.2, 0.05, center_z - 17.2),
-				Vector3(center_x + 17.2, 0.05, center_z + 17.2),
-				Vector3(center_x - 17.2, 0.05, center_z + 17.2),
-			])
+	var outer: Array[Vector2] = []
+	for center in _blocks:
+		if center.length() < 40.0:
 			for index in range(6):
-				var pedestrian := Pedestrian.new()
-				pedestrian.route = route
-				pedestrian.start_segment = index % 4
-				pedestrian.start_fraction = 0.25 if index < 4 else 0.72
-				pedestrian.outfit = outfit
+				_add_pedestrian(center, index, outfit)
 				outfit += 1
-				add_child(pedestrian)
+		else:
+			outer.append(center)
+	_shuffle(outer)
+	var remaining := Ajustes.entero("mapa", "peatones_extra")
+	for center in outer:
+		if remaining <= 0:
+			break
+		for index in range(2):
+			_add_pedestrian(center, index * 2 + (outfit % 2), outfit)
+			outfit += 1
+			remaining -= 1
 
 
-func _palm(base: Vector3) -> void:
-	var trunk := MeshInstance3D.new()
-	var trunk_shape := CylinderMesh.new()
-	trunk_shape.top_radius = 0.18
-	trunk_shape.bottom_radius = 0.35
-	trunk_shape.height = 6.5
-	trunk_shape.radial_segments = 6
-	trunk.mesh = trunk_shape
-	trunk.material_override = _material(Color("8f745c"))
-	trunk.position = base + Vector3.UP * 3.25
-	add_child(trunk)
-	for index in range(6):
-		var angle := float(index) * TAU / 6.0
-		_box(Vector3(0.8, 0.15, 3.8), base + Vector3(sin(angle) * 1.3, 6.5, cos(angle) * 1.3), Color("537f68"), self, Vector3(0.2, angle, 0.0))
+func release_driver(spot: Vector3, car_position: Vector3) -> void:
+	var closest := Vector2.ZERO
+	var best := INF
+	for center in CityGrid.block_centers():
+		var distance := center.distance_squared_to(Vector2(spot.x, spot.z))
+		if distance < best:
+			best = distance
+			closest = center
+	var driver := Pedestrian.new()
+	driver.route = _sidewalk_loop(closest)
+	driver.outfit = _rng.randi_range(0, 5)
+	add_child(driver)
+	driver.global_position = spot
+	driver.reset_physics_interpolation()
+	driver.flee_from(car_position)
+
+
+func _sidewalk_loop(center: Vector2) -> PackedVector3Array:
+	var path := CityGrid.PITCH * 0.5 - CityGrid.CROSSWALK_OFFSET
+	return PackedVector3Array([
+		Vector3(center.x - path, 0.15, center.y - path),
+		Vector3(center.x + path, 0.15, center.y - path),
+		Vector3(center.x + path, 0.15, center.y + path),
+		Vector3(center.x - path, 0.15, center.y + path),
+	])
+
+
+func _add_pedestrian(center: Vector2, index: int, outfit: int) -> void:
+	var route := _sidewalk_loop(center)
+	var pedestrian := Pedestrian.new()
+	pedestrian.route = route
+	pedestrian.start_segment = index % 4
+	# Algunos recorridos abarcan dos manzanas y cruzan por las franjas pintadas
+	if index >= 4 or (center.length() >= 40.0 and outfit % 3 == 0):
+		var first := pedestrian.start_segment
+		var a := route[first]
+		var b := route[(first + 1) % 4]
+		var c := route[(first + 2) % 4]
+		var d := route[(first + 3) % 4]
+		var shift := (b - a).normalized() * CityGrid.PITCH
+		var neighbor := center + Vector2(shift.x, shift.z)
+		var limit := CityGrid.half_extent()
+		if absf(neighbor.x) < limit and absf(neighbor.y) < limit:
+			pedestrian.route = PackedVector3Array([a, b, a + shift, b + shift, c + shift, d + shift, c, d])
+			pedestrian.crosswalk_segments = PackedInt32Array([1, 5])
+			pedestrian.start_segment = 0
+	pedestrian.start_fraction = 0.25 if index < 4 else 0.72
+	pedestrian.outfit = outfit
+	add_child(pedestrian)
+
+
+func _spawn_traffic() -> void:
+	var candidates: Array[Vector2] = []
+	for center in CityGrid.block_centers():
+		if not center.is_equal_approx(Vector2(26.0, 26.0)):
+			candidates.append(center)
+	_shuffle(candidates)
+	var count := mini(Ajustes.entero("mapa", "trafico_extra"), candidates.size())
+	for index in range(count):
+		var route := CityGrid.loop_route(candidates[index])
+		var start := _rng.randi_range(0, route.size() - 1)
+		var previous := route[(start - 1 + route.size()) % route.size()]
+		var direction := (route[start] - previous).normalized()
+		var car := CAR_SCENE.instantiate() as DriveableCar
+		car.definition = CIVILIAN_CARS[_rng.randi() % CIVILIAN_CARS.size()]
+		car.traffic_route = route
+		car.route_start_index = start
+		car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), previous.lerp(route[start], 0.5))
+		add_child(car)
+
+
+func _spawn_parked() -> void:
+	var count := Ajustes.entero("mapa", "estacionados_extra")
+	var lines := CityGrid.roads()
+	var half := CityGrid.half_extent()
+	var used: Array[Vector3] = []
+	var attempts := 0
+	while used.size() < count and attempts < count * 25:
+		attempts += 1
+		var road := lines[_rng.randi() % lines.size()]
+		var along := _rng.randf_range(-half + 4.0, half - 4.0)
+		var near_crossing := false
+		for crossing in lines:
+			if absf(along - crossing) < CityGrid.CROSSWALK_OFFSET + 4.5:
+				near_crossing = true
+				break
+		if near_crossing:
+			continue
+		var side := -1.0 if _rng.randf() < 0.5 else 1.0
+		var vertical := _rng.randf() < 0.5
+		var spot := Vector3(road + side * 5.9, 0.05, along) if vertical else Vector3(along, 0.05, road + side * 5.9)
+		if spot.length() < 75.0:
+			continue
+		var crowded := false
+		for other in used:
+			if other.distance_to(spot) < 9.0:
+				crowded = true
+				break
+		if crowded:
+			continue
+		var yaw := 0.0
+		if vertical:
+			yaw = PI if side < 0.0 else 0.0
+		else:
+			yaw = -PI * 0.5 if side > 0.0 else PI * 0.5
+		var car := CAR_SCENE.instantiate() as DriveableCar
+		car.definition = CIVILIAN_CARS[_rng.randi() % CIVILIAN_CARS.size()]
+		car.transform = Transform3D(Basis(Vector3.UP, yaw), spot)
+		add_child(car)
+		used.append(spot)
+
+
+func _spawn_pickups() -> void:
+	var health_count := Ajustes.entero("mapa", "botiquines")
+	var armor_count := Ajustes.entero("mapa", "chalecos")
+	var weapon_count := maxi(0, Ajustes.entero("mapa", "armas_en_mapa"))
+	if weapon_count > 0:
+		var starter := Pickup.new()
+		starter.kind = "subfusil"
+		starter.position = Vector3(10.6, 0.15, 14.3)
+		add_child(starter)
+	var spots: Array[Vector3] = []
+	for park in _parks:
+		spots.append(Vector3(park.x + 6.0, 0.15, park.y - 6.0))
+	for center in _blocks:
+		spots.append(Vector3(center.x - 16.8, 0.15, center.y - 16.8))
+		spots.append(Vector3(center.x + 16.8, 0.15, center.y + 16.8))
+	_shuffle(spots)
+	for index in range(mini(spots.size(), health_count + armor_count + maxi(0, weapon_count - 1))):
+		var pickup := Pickup.new()
+		if index < health_count:
+			pickup.kind = "vida"
+		elif index < health_count + armor_count:
+			pickup.kind = "blindaje"
+		else:
+			pickup.kind = ["subfusil", "escopeta", "rifle", "municion"][(index - health_count - armor_count) % 4]
+		pickup.position = spots[index]
+		add_child(pickup)
+
+
+func _shuffle(items: Array) -> void:
+	for index in range(items.size() - 1, 0, -1):
+		var other := _rng.randi_range(0, index)
+		var swap: Variant = items[index]
+		items[index] = items[other]
+		items[other] = swap
 
 
 func _solid_box(size: Vector3, center: Vector3, color: Color) -> void:
+	_box(size, center, color)
+	_box_collider(size, center)
+
+
+func _box_collider(size: Vector3, center: Vector3) -> void:
+	if not _solid_boxes.has(size):
+		var shape := BoxShape3D.new()
+		shape.size = size
+		_solid_boxes[size] = shape
+	_static_shape(_solid_boxes[size], center)
+
+
+func _static_shape(shape: Shape3D, center: Vector3) -> void:
 	var body := StaticBody3D.new()
 	body.position = center
 	add_child(body)
-	_box(size, Vector3.ZERO, color, body)
 	var collider := CollisionShape3D.new()
-	var shape := BoxShape3D.new()
-	shape.size = size
 	collider.shape = shape
 	body.add_child(collider)
 
 
-func _box(size: Vector3, center: Vector3, color: Color, parent: Node3D, angles: Vector3 = Vector3.ZERO) -> void:
+func _box(size: Vector3, center: Vector3, color: Color, angles: Vector3 = Vector3.ZERO) -> void:
 	if not _instances.has(color):
 		_instances[color] = []
-	var local := Transform3D(Basis.from_euler(angles).scaled(size), center)
-	var placement := global_transform.affine_inverse() * parent.global_transform * local
+	var placement := Transform3D(Basis.from_euler(angles) * Basis.from_scale(size), center)
 	_instances[color].append(placement)
 
 
@@ -133,6 +372,44 @@ func _material(color: Color) -> ShaderMaterial:
 		var material := ShaderMaterial.new()
 		material.shader = SURFACE_SHADER
 		material.set_shader_parameter("base_color", color)
-		material.set_shader_parameter("asphalt", color == Color("3c494d"))
+		material.set_shader_parameter("asphalt", color == ASPHALT)
+		if color == ASPHALT:
+			_paving(material, 7.5, preload("res://assets/city/coast/worn_asphalt_diff_4k.jpg"), preload("res://assets/city/coast/worn_asphalt_nor_gl_4k.jpg"), preload("res://assets/city/coast/worn_asphalt_rough_2k.jpg"))
+			material.set_shader_parameter("road_pitch", CityGrid.PITCH)
+			material.set_shader_parameter("city_limit", CityGrid.half_extent())
+			material.set_shader_parameter("road_half", CityGrid.ROAD_HALF)
+			material.set_shader_parameter("crosswalk_offset", CityGrid.CROSSWALK_OFFSET)
+		elif color == SIDEWALK:
+			_paving(material, 4.5, preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"), preload("res://assets/city/coast/concrete_pavement_02_nor_gl_4k.jpg"), preload("res://assets/city/coast/concrete_pavement_02_rough_2k.jpg"))
+			material.set_shader_parameter("sidewalk", true)
+		elif color == Color("6d8a55"):
+			_paving(material, 5.0, preload("res://assets/city/coast/grass_ground_diff_1k.jpg"), preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
+		elif color == Color("c9b48f") or color == Color("b6a38a"):
+			_paving(material, 6.0, preload("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
 		_materials[color] = material
 	return _materials[color]
+
+
+func _paving(material: ShaderMaterial, meters: float, albedo: Texture2D, relief: Texture2D = null, roughness: Texture2D = null) -> void:
+	material.set_shader_parameter("tile_meters", meters)
+	material.set_shader_parameter("paving", albedo)
+	material.set_shader_parameter("relief", relief)
+	material.set_shader_parameter("matte", roughness)
+
+
+func _mark_parking() -> void:
+	for node in get_tree().get_nodes_in_group("driveable_cars"):
+		var car := node as DriveableCar
+		if not car.traffic_route.is_empty() or car.police_kind != "":
+			continue
+		var spot := car.global_position
+		var basis := car.global_basis
+		var size := car.definition.collision_size
+		for end: float in [-1.0, 1.0]:
+			var center := spot + basis.z * end * (size.z * 0.5 + 0.6)
+			center.y = 0.053
+			_box(Vector3(2.25, 0.015, 0.08), center, Color("eee9da"), Vector3(0.0, car.rotation.y, 0.0))
+		var edge := spot + basis.x * -1.15
+		edge.y = 0.053
+		_box(Vector3(0.08, 0.015, size.z + 1.2), edge, Color("eee9da"), Vector3(0.0, car.rotation.y, 0.0))
+	_flush_geometry()

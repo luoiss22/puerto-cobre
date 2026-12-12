@@ -14,16 +14,33 @@
 
 [ext_resource type="PackedScene" path="res://scenes/vehicles.tscn" id="vehicles_scene"]
 
+[ext_resource type="Texture2D" path="res://assets/city/coast/qwantani_late_afternoon_puresky_4k.hdr" id="sky_tex"]
+
+[ext_resource type="Shader" path="res://shaders/coastal_sky.gdshader" id="sky_shader"]
+
+[ext_resource type="Resource" path="res://assets/vehicles/grand-tourer.tres" id="tourer"]
+
+[sub_resource type="ShaderMaterial" id="Afternoon"]
+shader = ExtResource("sky_shader")
+shader_parameter/panorama = ExtResource("sky_tex")
+
+[sub_resource type="Sky" id="Coast"]
+sky_material = SubResource("Afternoon")
+
 [sub_resource type="Environment" id="Environment_1"]
-background_mode = 1
-background_color = Color(0.80, 0.62, 0.49, 1)
+background_mode = 2
+sky = SubResource("Coast")
+sky_rotation = Vector3(0, 3.55, 0)
+reflected_light_source = 2
+ambient_light_sky_contribution = 0.2
 ambient_light_source = 2
-ambient_light_color = Color(0.69, 0.78, 0.83, 1)
-ambient_light_energy = 0.48
+ambient_light_color = Color(0.59, 0.73, 0.91, 1)
+ambient_light_energy = 0.36
 tonemap_mode = 2
 fog_enabled = true
-fog_light_color = Color(0.72, 0.62, 0.54, 1)
-fog_density = 0.0025
+fog_sky_affect = 0.08
+fog_light_color = Color(0.68, 0.78, 0.86, 1)
+fog_density = 0.0017
 
 
 [node name="PuertoCobre" type="Node3D"]
@@ -36,11 +53,14 @@ environment = SubResource("Environment_1")
 
 
 [node name="Sun" type="DirectionalLight3D" parent="."]
-rotation_degrees = Vector3(-35, -30, 0)
-light_color = Color(1, 0.8, 0.6, 1)
-light_energy = 0.55
+rotation_degrees = Vector3(-29, -48, 0)
+light_color = Color(1, 0.86, 0.7, 1)
+light_energy = 0.69
 shadow_enabled = true
-directional_shadow/mode = 0
+shadow_bias = 0.04
+shadow_normal_bias = 0.65
+directional_shadow/mode = 2
+directional_shadow/blend_splits = true
 directional_shadow/max_distance = 70.0
 
 
@@ -50,11 +70,12 @@ script = ExtResource("world_script")
 
 
 [node name="Player" parent="." instance=ExtResource("player_scene")]
-position = Vector3(8.1, 0.05, 18)
+position = Vector3(8.7, 0.15, 18.9)
 
 
 [node name="Car" parent="." instance=ExtResource("car_scene")]
-position = Vector3(5.2, 0.05, 18)
+position = Vector3(5.4, 0.05, 18)
+definition = ExtResource("tourer")
 
 
 [node name="Vehicles" parent="." instance=ExtResource("vehicles_scene")]

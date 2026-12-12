@@ -17,6 +17,14 @@ Cobre GT, modelado para Puerto Cobre en Blender mediante `tools/build_models.py`
 Incluye carrocería continua, pasos de rueda, cristales, molduras, faros y ruedas separadas
 El archivo editable está en `art/cobre_gt.blend`
 
+## Helicóptero policial
+
+Modelado para Puerto Cobre, con cabina redondeada, patines, franja policial y rotores separados
+El modelo procedural está en `scripts/police_heli_model.gd`
+El generador de Blender `tools/build_helicopter.py` prepara el editable `art/police_heli.blend` y la exportación `assets/models/police_heli.glb`
+Esta entrega utiliza el modelo procedural porque el sandbox denegó la ejecución de Blender
+Los letreros POLICÍA usan las tipografías del proyecto
+
 ## Tipografías
 
 Barlow y Barlow Condensed de Jeremy Tribby
@@ -36,6 +44,23 @@ Se seleccionaron y combinaron paredes, ventanas, puertas y cornisas para constru
 - [Modular Factory Facade](https://polyhaven.com/a/modular_factory_facade)
 
 Las piezas preparadas se conservan en `art/urban_modules.blend` y se exportan a `assets/city/urban_modules.glb`
+
+## Vehículos de Vinish
+
+[Grand Tourer, Muscle Coupe y Boxy Off-Roader](https://vinish.dev/free-3d-models/realistic-cars) de [vinish.dev](https://vinish.dev/free-3d-models/), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+En Puerto Cobre se llaman Bahía GT, Brasa V8 y Sierra 4x4.
+`tools/import_touring.py` reorienta las carrocerías, crea pivotes para las ruedas y separa los cristales de las luces traseras. El juego añade las colisiones y el comportamiento de conducción.
+
+## Malecón
+
+Materiales y modelos de [Poly Haven](https://polyhaven.com/license) con licencia [CC0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- [Worn Asphalt](https://polyhaven.com/a/worn_asphalt) y [Concrete Pavement 02](https://polyhaven.com/a/concrete_pavement_02) para calzadas y banquetas, color y normales en 4K y rugosidad en 2K.
+- [Grass Ground](https://polyhaven.com/a/grass_ground) y [Sandy Gravel](https://polyhaven.com/a/sandy_gravel) para parques y caminos.
+- [Qwantani Late Afternoon Pure Sky](https://polyhaven.com/a/qwantani_late_afternoon_puresky) para cielo y reflejos HDR en 4K.
+- [Street Lamp 01](https://polyhaven.com/a/street_lamp_01) de Josh Dean para el alumbrado de las calles.
+
+[Palm Tree](https://mint.gg/free-3d-models/palm-tree) de Mint bajo CC0, con variaciones de escala y giro por manzana.
 
 ## Vehículos de Mint
 

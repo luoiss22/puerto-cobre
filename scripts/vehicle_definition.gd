@@ -7,3 +7,4 @@ extends Resource
 @export var wheel_radius: float = 0.33
 @export var top_speed: float = 29.0
 @export var acceleration: float = 17.0
+@export_range(600.0, 4000.0, 10.0) var mass_kg: float = 1350.0

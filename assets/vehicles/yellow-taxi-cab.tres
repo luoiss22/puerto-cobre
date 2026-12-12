@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 title = "TAXI COBRE"
+mass_kg = 1580.0
 model = ExtResource("2")
 collision_size = Vector3(2.1, 1.834, 4.9)
 wheel_radius = 0.34

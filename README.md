@@ -12,15 +12,134 @@ En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
 ## Controles
 
-| Tecla | A pie | En el coche |
-| --- | --- | --- |
-| WASD o flechas | Mover respecto a la cámara | Acelerar, frenar, retroceder y dirigir |
-| Ratón | Girar la cámara | Mirar alrededor del coche |
-| Shift | Correr | Acelerar más |
-| Espacio | Saltar | Freno de mano |
-| E | Subir al coche cercano | Bajar cuando el coche esté detenido |
-| R | Volver al inicio | Recuperar el coche |
-| Esc o P | Pausar | Pausar |
+Empiezas con los **puños** seleccionados. Mantén **Z + una flecha** para correr y pulsa **X** sin soltar las otras dos teclas para golpear en carrera. Mantén X para encadenar golpes. Con **F** puedes golpear aunque lleves un arma y volver a usarla al terminar el movimiento.
+
+Distribución copiada del teclado de PPSSPP de esta computadora, con las acciones de **Liberty City Stories, Control Setup 1**
+La fuente es `C:/Users/luise/OneDrive/Documentos/juego/memstick/PSP/SYSTEM/controls.ini`, consultada el 12 de diciembre de 2026
+La traducción está en `scripts/controles.gd`; cambiar PPSSPP después requiere actualizar esa tabla
+
+| Tecla | Botón PSP | A pie | En el coche |
+| --- | --- | --- | --- |
+| Flechas | Stick analógico | Mover respecto a la cámara | Dirigir con izquierda / derecha |
+| Shift derecho + flechas | Limitador del stick | Caminar despacio | Girar menos |
+| Z | Cruz | Mantener para correr o pulsar varias veces para ahorrar energía | Acelerar |
+| A | Cuadrado | Saltar | Frenar y entrar en reversa |
+| S | Triángulo | Subir o detener un coche del tráfico desde un costado | Bajar en parado o mantener para saltar en marcha |
+| X | Círculo | Disparar o golpear | Disparar desde el coche |
+| F o pulsar stick derecho | Atajo adicional | Golpe rápido | — |
+| W mantenida | R | Fijar un objetivo visible | Freno de mano |
+| A / Z al apuntar con arma | Cuadrado / cruz | Acercar o alejar la vista | — |
+| Q + flechas | L + stick | Mover la cámara sin caminar | Mover la cámara sin dirigir |
+| Toque de Q | L | Centrar detrás del personaje | Centrar detrás del coche |
+| Num 4 / Num 6 | Cruceta izquierda / derecha | Cambiar arma o, con W, cambiar objetivo | Estación anterior / siguiente |
+| Num 8 | Cruceta arriba | — | Iniciar o cancelar una entrega |
+| W + Num 2 | R + cruceta abajo | Alternar apuntado libre mientras mantienes W | — |
+| Num 2 | Cruceta abajo | — | Claxon o alternar la sirena de una patrulla |
+| C | Select | Alternar tres distancias de cámara | Alternar tres distancias de cámara |
+| Espacio | Start | Pausa | Pausa |
+
+El stick izquierdo y los botones de un mando reconocido por Godot usan los equivalentes de PSP: botón inferior para cruz, derecho para círculo, izquierdo para cuadrado, superior para triángulo, LB para L y RB para R
+No se han copiado los atajos del emulador para acelerar la emulación, rebobinar o disparo rápido
+
+**Radio**. Usa Num 4 o Num 6 para recorrer Brisa 91.3, Neón 104.7 y el silencio. La radio empieza apagada. Cada estación tiene un instrumental original en bucle. Se recuerda la selección al cambiar de coche durante la partida.
+
+**Entregas**. Pulsa Num 8 en cualquier coche. Tienes 60 segundos para frenar en tres círculos amarillos, en orden. Entra a 7 km/h o menos para entregar cada paquete. El radar señala el siguiente cruce. Al terminar se repara tu coche. Bajarte o volver a pulsar Num 8 cancela la ruta.
+
+Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS y F4 para gráficos
+Esc y P también abren la pausa; Z o Enter confirman los botones del menú
+
+R queda bloqueada mientras tengas estrellas o una entrega activa
+
+**R** recupera al personaje o al coche dentro de la partida actual
+**Reiniciar partida** en el menú de pausa vuelve a cargar la ciudad con la misma semilla
+Esta opción restaura los vehículos retirados, los peatones y los objetos recogidos, y cancela cualquier reaparición pendiente
+
+## Armas y combate
+
+Pulsa **1** para seleccionar los puños y **2** para sacar la pistola con 72 balas iniciales
+Mantén X o el clic izquierdo para disparar cada arma a su cadencia; los puños también repiten golpes
+La escopeta dispara ocho perdigones con dispersión y tiene un alcance de 24 metros
+Con los puños, W permite fijar a una persona hasta a 5 metros. El golpe solo conecta dentro del alcance de `punos_alcance` (1.6 m por defecto) cuando se extiende el brazo. Sin W, el golpe sigue la dirección del personaje. Puedes seguir corriendo o saltar con A.
+Los agentes tienen vida según su tipo, los peatones mueren con una bala y los coches reciben daño de los disparos
+Los helicópteros tienen 600 de vida, caen girando con humo y explotan al tocar el suelo o un edificio
+
+Al mantener W se fija un objetivo visible frente a la cámara; el objetivo se conserva hasta soltar W, perder la línea de tiro o salir de alcance
+La cámara y el personaje siguen al objetivo, y Num 4 / 6 cambian entre los objetivos visibles
+El indicador cambia a un círculo verde al fijarlo
+Con un arma y sin W se conserva la asistencia de disparo dentro de 35 metros y un cono de 50 grados
+La búsqueda prioriza agentes, helicópteros, patrullas y peatones; las balas comprueban los obstáculos mediante rayos
+Con W + Num 2 alternas el apuntado libre hasta soltar W; Q permite ajustar la mira con las flechas
+El clic derecho también activa el apuntado libre sobre el hombro con mira central
+Al apuntar con un arma, el personaje se desplaza más despacio. A acerca la vista y Z la aleja. Al soltar la mira se restablece el zoom
+Desde un coche se busca un objetivo visible en todas direcciones hasta 40 metros
+Si tienes puños, escopeta o rifle seleccionados, desde el coche se usa la pistola y su munición
+
+Recoge subfusiles, escopetas, rifles y cajas de munición en las banquetas y parques
+Hay un subfusil en la banqueta a cinco metros del inicio, en dirección al cruce
+Las armas aparecen en morado en el radar y la munición en amarillo
+Si llevas los puños seleccionados, las armas nuevas se guardan en el inventario. Si ya llevas un arma en la mano, se equipa la nueva. Recoger una repetida suma balas hasta su límite
+Las cajas dan munición a la pistola y al arma seleccionada, y los objetos reaparecen después del tiempo configurado
+Al morir, ser arrestado o reiniciar desde el menú conservas puños y recuperas la pistola con su munición inicial
+
+## Policía
+
+Atropellar peatones o policías, chocar patrullas, robarlas, destruirlas, herir o matar agentes, golpear o matar peatones y derribar helicópteros suma puntos de búsqueda, y los puntos dan estrellas
+Disparar sin estrellas con un policía a menos de 40 metros también suma puntos, con un límite de una vez cada cuatro segundos
+Con + y - puedes poner las estrellas que quieras para practicar escapes
+
+- Las patrullas llegan por las calles fuera de la vista de la cámara y te persiguen siguiendo la cuadrícula
+- Si estás a pie o casi detenido en el coche, las patrullas cercanas pueden desplegar agentes
+- Con una estrella solo intentan arrestarte y desde dos disparan
+- Desde cuatro estrellas llega el SWAT en camionetas oscuras y con seis el ejército en camionetas verdes
+- No hay tanques
+- Los helicópteros vuelan en círculos sobre ti, te iluminan y disparan desde cuatro estrellas
+- Si ningún policía te ve durante unos segundos pierdes las estrellas. En el HUD las estrellas parpadean mientras no te ven
+- Si un agente te alcanza y permaneces casi quieto, aparece el porcentaje de arresto. Dentro del coche el arresto tarda el doble. Alejarte reduce el porcentaje. Tras un arresto o al perder toda la vida reapareces sin estrellas
+
+Las balas que te dan mientras vas en coche dañan el coche. Con poca vida el coche echa humo y al llegar a cero explota y te saca
+Hay botiquines y chalecos en banquetas y parques. Aparecen en el radar y reaparecen después de un rato
+
+Los helicópteros orbitan a 45–70 metros, con una altura base de 20–26 metros y al menos cinco metros libres entre los patines y los techos
+Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cuando conduces rápido
+Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
+Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
+La cámara a pie permite mirar hasta 0.6 radianes hacia arriba y comprueba el espacio disponible con un barrido esférico
+
+## Ajustes
+
+Todos los números de juego están en `ajustes.cfg`, en la raíz del proyecto. Cambia un valor, guarda y vuelve a abrir el juego
+
+| Sección | Qué controla |
+| --- | --- |
+| `[jugador]` | Vida, blindaje, daño recibido, recuperación y resistencia al correr |
+| `[sonido]` | Volumen general, radio, sirenas, motor, disparos, explosiones, helicópteros y golpes. De 0 a 1, con 0 para silenciar |
+| `[coches]` | Vida de los coches, daño por choque y por balas, explosiones |
+| `[busqueda]` | Puntos por delito, puntos por estrella, segundos para perder estrellas y para el arresto |
+| `[policia]` | Patrullas por estrella, velocidad, agentes por patrulla y desde qué estrella llegan SWAT y ejército |
+| `[disparos]` | Vida, daño, cadencia y precisión de policía, SWAT y ejército |
+| `[armas]` | Daño, cadencia, alcance, dispersión, munición y apuntado automático del jugador |
+| `[helicopteros]` | Vida, helicópteros por estrella, máximo, disparos, altura y radio de órbita |
+| `[mapa]` | Tamaño de la ciudad, parques, tráfico, peatones, coches estacionados y objetos |
+
+En `[armas]`, cada id (`punos`, `pistola`, `subfusil`, `escopeta`, `rifle`) tiene claves con prefijo, por ejemplo `pistola_danio`
+Los sufijos son `danio` (por bala, perdigón o golpe), `cadencia` (segundos), `alcance` (metros), `dispersion` (radio en grados), `municion_inicial` y `municion_maxima`
+`escopeta_perdigones` controla cuántos rayos salen por cartucho
+`municion_infinita=false` controla el consumo y `apuntado_automatico=true` activa la asistencia a pie
+
+Claves nuevas de `[busqueda]`: `puntos_herir_policia`, `puntos_matar_policia`, `puntos_matar_peaton`, `puntos_golpear_peaton`, `puntos_derribar_helicoptero` y `puntos_disparar_cerca_policia`
+En `[disparos]`, `policia_vida`, `swat_vida` y `ejercito_vida` controlan la resistencia de los agentes
+En `[helicopteros]`, `vida` controla su resistencia, `altura=20` la altura base (limitada a 20–26 m) y `radio_orbita=68` el radio base (limitado a 45–70 m)
+Los helicópteros adicionales se separan hasta esos límites y los rayos sobre la capa 1 elevan el vuelo cuando hay edificios debajo
+En `[mapa]`, `armas_en_mapa` es el total de armas y munición, incluido el subfusil inicial (12 por defecto)
+Los valores ausentes usan `DEFAULTS` de `scripts/ajustes.gd`
+
+Algunos ejemplos
+
+- Recibir menos daño: baja `multiplicador_danio` en `[jugador]`
+- Que los soldados peguen menos: baja `ejercito_danio` o `ejercito_precision` en `[disparos]`
+- Que nunca llegue el ejército: `ejercito_desde=7`
+- Más helicópteros: sube los valores de `por_estrellas` y `maximo` en `[helicopteros]`
+- Ciudad más grande: sube `manzanas_por_lado`. Con 8 mide unos 420 metros por lado; arriba de 12 puede ir lento
 
 ## Editar el juego
 
@@ -31,16 +150,32 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scenes/main.tscn` | Escena principal |
 | `scenes/player.tscn` | Personaje con modelo animado |
 | `scenes/car.tscn` | Coche con carrocería y ruedas separadas |
-| `scenes/camera_rig.tscn` | Cámara con SpringArm3D |
+| `scenes/camera_rig.tscn` | Cámara en tercera persona y pivote lateral |
 | `scripts/game.gd` | Interacción, pausa y recuperación |
+| `scripts/controles.gd` | Teclas de PPSSPP y equivalentes de mando |
 | `scripts/player.gd` | Movimiento y selección de animaciones |
+| `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
+| `scripts/delivery.gd` | Ruta, cronómetro, marcas de entrega y reparación al terminar |
+| `scripts/weapons.gd` | Inventario, selección, munición, apuntado, rayos y combate desde coches |
+| `scripts/weapon_arm_pose.gd` | Modificador de brazo y modelos de armas con cajas |
 | `scripts/car.gd` | Conducción y animación de ruedas |
-| `scripts/world.gd` | Calles y edificios |
+| `scripts/world.gd` | Calles, parques, tráfico, peatones y objetos |
+| `scripts/city_grid.gd` | Cuadrícula de calles compartida por el mapa y la policía |
+| `scripts/wanted_system.gd` | Estrellas, aparición de policía, vista, disparos y arresto |
+| `scripts/police_officer.gd` | Agentes a pie |
+| `scripts/police_heli.gd` | Helicópteros |
+| `scripts/police_heli_model.gd` | Modelo procedural del helicóptero mientras no exista su GLB |
+| `shaders/heli_ground_light.gdshader` | Círculo aditivo del reflector sobre el suelo |
+| `scripts/ajustes.gd` | Lectura de `ajustes.cfg` |
+| `scripts/sonidos.gd` | Síntesis y caché de sonidos, loops 3D y reproductores reutilizables |
+| `ajustes.cfg` | Números de juego editables |
 | `assets/models/` | Modelos GLB usados por Godot |
 | `art/puerto_cobre.blend` | Escena editable en Blender |
 | `art/cobre_gt.blend` | Carrocería propia del Cobre GT |
 | `art/luis.blend` | Personaje con ropa y accesorios modelados |
 | `tools/build_models.py` | Generador de modelos, exportaciones y vistas de Blender |
+| `tools/build_helicopter.py` | Generador independiente del helicóptero policial |
+| `tools/build_radio.py` | Generador de las dos pistas WAV de radio con Python y NumPy |
 
 ## Modelar en Blender
 
@@ -56,26 +191,42 @@ Exporta los modelos terminados como GLB a `assets/models/` para utilizarlos en G
 Conserva los nombres y la jerarquía de las piezas al reemplazar los archivos
 
 Ejecuta `Modelar.cmd /generar` para reconstruir los modelos, las escenas editables y sus vistas con Blender
-El generador reemplaza los archivos de `art/` y las exportaciones `assets/models/cobre_gt.glb` y `assets/models/luis.glb`
+El generador reemplaza los archivos de `art/` y las exportaciones `assets/models/cobre_gt.glb`, `assets/models/luis.glb` y `assets/models/police_heli.glb`
 Las modificaciones manuales de esos archivos deben incorporarse al generador antes de reconstruirlos
 La referencia animada del personaje se conserva en `art/reference/man_base.glb`
 
 La carrocería y las ruedas del Cobre GT se construyen con mallas, modificadores y materiales de Blender
 El personaje usa la base animada de Quaternius y vestuario modelado para este proyecto
 
+Para generar únicamente el helicóptero, ejecuta `Modelar.cmd /helicoptero` o:
+
+```powershell
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/build_helicopter.py
+```
+
+Este script guarda `art/police_heli.blend` y exporta `assets/models/police_heli.glb`, con cuerpo de unos 10 m de largo y rotor de 10 m
+Los objetos `MainRotor` y `TailRotor` tienen el pivote en su eje; Godot los gira alrededor de Y y X respectivamente
+El juego carga el GLB cuando existe y usa `scripts/police_heli_model.gd` en caso contrario
+En esta entrega el sandbox denegó ejecutar Blender, así que se incluye el modelo procedural y el generador, sin archivos binarios nuevos
+
 La carpeta `art/` contiene un archivo `.gdignore` para que Godot importe las exportaciones GLB
 La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git
 
 ## Barrio y variedad
 
-El barrio contiene cuatro manzanas con 16 edificios exteriores y ocho estilos
+La ciudad se genera como una cuadrícula de manzanas. El tamaño, la cantidad de parques y la semilla están en `[mapa]` de `ajustes.cfg`
+Las cuatro manzanas del centro conservan el barrio original y el resto mezcla estilos de edificio y parques con palmeras, árboles y fuente
+Los edificios se dibujan por manzana y dejan de dibujarse a la distancia de `distancia_dibujo`
+
+El barrio original contiene cuatro manzanas con 16 edificios exteriores y ocho estilos
 Los estilos combinan fachadas de apartamentos y de fábrica, de una a seis plantas
 Las ventanas, puertas, ladrillo y cornisas proceden de dos kits de Poly Haven con texturas de 1K
 Los edificios tienen colisión y permanecen cerrados
 
-Hay cinco modelos de vehículo: Cobre GT, sedán Costa S, compacto Bahía, furgón Costa y Taxi Cobre
+El Bahía GT aparece junto al jugador. Al cruzar la calle hacia la siguiente manzana están el Brasa V8 y el Sierra 4x4. El Cobre GT se encuentra a unos 14 metros a espaldas del jugador. También circulan el sedán Costa S, el compacto Bahía, el furgón Costa y el Taxi Cobre.
+Los tres coches de mayor detalle conservan sus interiores, ruedas independientes y materiales. Sus licencias y las del paisaje están en [CREDITS.md](CREDITS.md).
 La escena contiene 13 vehículos estacionados y cuatro en circulación
-Acércate a un vehículo detenido y pulsa E para conducirlo
+Pulsa **S** junto a un coche detenido o al costado de un coche del tráfico que circule hasta a 38 km/h aproximadamente. Mantente cerca mientras frena. Pulsa S de nuevo para cancelar. Si tenía conductor, huye y se suman los puntos de búsqueda de `puntos_robar_coche`.
 Los coches de tráfico siguen un recorrido y frenan al detectar obstáculos delante
 Al tomar uno, queda bajo tu control hasta que bajes
 
@@ -107,19 +258,95 @@ Los estilos de edificio y la distribución de la ciudad se editan en sus recurso
 
 ## Movimiento y rendimiento
 
+En el coche, mantén **A** para frenar y entrar en reversa después de una pequeña pausa
+La caja automática tiene cuatro velocidades y el tablero muestra la marcha de **D1** a **D4**
+El sonido del motor sigue las revoluciones y baja al cambiar de marcha
+Mantén **Z** para acelerar; cada vehículo conserva su velocidad máxima y su caja automática
+Las luces traseras se encienden al frenar y cuando el tráfico espera para ceder el paso
+Mantén **V** para mirar hacia atrás y suéltala para recuperar la vista anterior
+Al retroceder o mirar atrás en parado, el tablero indica la distancia a obstáculos a menos de cuatro metros de la defensa trasera
+La lectura corresponde a la franja detrás del coche y cambia de color al acercarte
+Con **W** bloqueas las ruedas traseras para derrapar
+Al tomar una curva, la rueda delantera interior gira más que la exterior
+Al subir a la banqueta, la carrocería se inclina según la altura del suelo bajo cada llanta
+El agarre regresa poco a poco al soltar el freno de mano. Las marcas de las llantas se desvanecen en 15 segundos
+En el pasto y la tierra disminuye el agarre según cuántas llantas salieron del pavimento
+El coche tarda más en frenar y las llantas solo dejan marcas de hule en superficies pavimentadas
+En `ajustes.cfg` puedes ajustar por separado los volúmenes de `choque`, `derrape` y `pasos`
+
+En un choque importan la masa de cada vehículo, la velocidad con la que se acercan y el ángulo del golpe
+Un roce lateral deja que el coche siga deslizándose junto a la pared
+Si dos coches siguen en contacto, se empujan según sus masas y recuperan el agarre gradualmente
+Al bajar con **S**, el personaje busca espacio libre y da preferencia a la banqueta
+En marcha, mantén **S** durante 0.38 segundos para saltar por un costado libre. Conservas parte de la velocidad y puedes perder vida o blindaje por encima de 29 km/h. El coche sigue rodando.
+Los peatones cercanos reaccionan al claxon y a los impactos fuertes. Un choque frontal a más de 25 km/h puede tumbar una farola.
+
+A pie puedes pulsar **A** justo antes de aterrizar o cuando acabas de dejar un borde
+Al correr y saltar con impulso ganas un poco de altura. Al aterrizar, el personaje amortigua la caída.
+La barra bajo el blindaje aparece al gastar energía. Mantener **Z** en movimiento permite correr 12 segundos. Dale toques rápidos para mantener el ritmo y ahorrar energía. Al agotarte, recupera el 30 % para volver a correr. Puedes cambiar `segundos_carrera` y `segundos_recuperacion` en `[jugador]`. Usa `segundos_carrera=0` para resistencia ilimitada.
+Mantén **X** con los puños seleccionados o usa **F** para combinar tres golpes. El segundo cambia de brazo y el tercero empuja más. El contador aparece junto a PUÑOS.
+La animación se ajusta a la distancia recorrida, también cuando te deslizas junto a una pared
+Los pasos cambian de sonido entre pavimento, tierra y pasto, y el golpe al aterrizar depende de la velocidad de caída
+
 Los cuerpos se actualizan con la física y se interpolan al dibujar
 La cámara sigue la posición interpolada en cada cuadro y responde al ratón sin el retardo adicional del seguimiento anterior
 Las recuperaciones y cambios de posición reinician la interpolación
 
-El perfil gráfico usa MSAA 2x y escala 3D de 0.8, conservando la interfaz a su resolución de ventana
+Con **F3** puedes ver los FPS y el perfil activo debajo del nombre de la ciudad
+Con **F4** o desde la pausa puedes cambiar de perfil durante la partida
+El juego recuerda el último perfil en `user://puerto_cobre_video.cfg`
+
+- **Normal** usa MSAA 4x, resolución 3D nativa y sombras del sol en cascada
+- **Rendimiento** usa escala 3D de 0.68, desactiva MSAA y las sombras del sol y limita el detalle de las fachadas a 145 metros
+
+Ambos perfiles conservan la resolución de la interfaz, las colisiones, el tráfico y los peatones
 Las sombras de edificios se generan con sus volúmenes sólidos y techos
+Cada manzana agrupa los cuatro techos y los cuatro interiores en dos lotes de dibujo
+Los edificios conservan sus colisiones individuales y comparten las formas que tienen las mismas dimensiones
 El detalle de las fachadas se dibuja en la vista principal
 Se mantiene un solo mapa de sombras direccionales
 
 ## Trabajo pendiente
 
 - Incorporar más modelos de personas y sus animaciones
-- Añadir misión de entrega y persecución policial
-- Ampliar el mapa y el detalle de las calles
+- Taller de pintura para perder estrellas
+- Más detalle en las calles
 
 Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos
+
+
+## Reacciones del barrio
+
+Los estacionados quedan junto a la banqueta y tienen cajones blancos
+Los pasos de cebra se alinean con las rutas peatonales y dejan despejado el centro del cruce
+Algunos peatones recorren dos manzanas y miran si se acerca un coche antes de cruzar
+Si el paso queda bloqueado, regresan por la banqueta
+El tráfico civil les cede el paso y vuelve a avanzar cuando queda libre el carril
+Las líneas de carril y los pasos de cebra se dibujan en el material del asfalto
+El borde inclinado de la banqueta usa las mismas esquinas para el dibujo y la colisión
+El tráfico espera ante obstáculos inmóviles, toca el claxon a personas y comprueba el carril contrario antes de rodearlos y regresar a su recorrido
+Si sigue atorado, intenta retroceder
+Los coches destruidos se retiran después de 45 segundos fuera de cámara
+Las patrullas apagan la sirena al perder las estrellas y salen por las calles hasta quedar fuera de cámara
+Una patrulla desplegada vuelve a circular cuando sus agentes ya no están activos
+
+Los peatones corren por la banqueta ante disparos, explosiones, atropellos cercanos y coches que se aproximan rápido
+Intentan esquivar, se separan de otros peatones y algunos se detienen a mirar las persecuciones
+Después de la huida retoman su ruta desde el tramo más cercano
+
+La ciudad hornea al arrancar una malla de navegación desde las colisiones estáticas de capa 1, con celdas de 0.5 m y radio de 0.4 m
+El horneado se ejecuta en segundo plano
+Mientras termina, los agentes conservan el desvío anterior
+Los agentes rodean edificios, evitan amontonarse, flanquean y mantienen distancias según su unidad
+Con poca vida buscan cobertura detrás de su patrulla cercana
+Si el jugador se aleja en coche, regresan a la patrulla y suben
+Quienes se quedan se retiran fuera de cámara
+
+Claves nuevas en `ajustes.cfg`, con los mismos valores de respaldo en `scripts/ajustes.gd`:
+
+| Sección | Claves y valores iniciales |
+| --- | --- |
+| `trafico` | `segundos_antes_rodear=2.5`, `segundos_antes_reversa=8`, `segundos_retirar_destruido=45` |
+| `peatones` | `distancia_reaccion=28`, `segundos_huida=6`, `velocidad_huida=4.5` |
+| `policia` | `distancia_volver_patrulla=35`, `distancia_tiro_policia=10`, `distancia_tiro_swat=17`, `distancia_tiro_ejercito=22` |
+| `sonido` | `claxon=0.55` |

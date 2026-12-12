@@ -3,6 +3,7 @@ extends CanvasLayer
 
 signal pause_requested
 signal reset_requested
+signal profile_requested
 
 const CREAM := Color("fff0d4")
 const MINT := Color("9ce8c9")
@@ -10,12 +11,29 @@ const BODY_FONT: Font = preload("res://assets/fonts/barlow.ttf")
 const TITLE_FONT: Font = preload("res://assets/fonts/barlow-condensed.ttf")
 
 var _speed: Label
+var _unit: Label
+var _parking: Label
 var _mode: Label
-var _controls: Label
+var _speed_panel: VBoxContainer
 var _prompt: Label
 var _notice: Label
+var _big: Label
+var _hurt: ColorRect
+var _stars: StarRow
+var _vitals: VitalBars
+var _radar: Radar
 var _pause_overlay: ColorRect
+var _profile_button: Button
+var _fps_button: Button
+var _fps_label: Label
+var _fps_elapsed := 0.0
+var _restart_error: Label
 var _resume_button: Button
+var _weapon: Label
+var _crosshair: Label
+var _target_marker: Label
+var _route: Label
+var _arrest: Label
 
 
 func _ready() -> void:
@@ -23,52 +41,106 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	var brand := _label("PUERTO COBRE", 38, CREAM, TITLE_FONT)
+	_hurt = ColorRect.new()
+	_hurt.color = Color(0.75, 0.05, 0.03, 0.0)
+	_hurt.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_hurt)
+	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var brand := _label("PUERTO COBRE", 27, CREAM, TITLE_FONT)
 	_place(brand, root, Vector2(24.0, 18.0), Vector2(340.0, 65.0))
 	var district := _label("EL MALECÓN   /   18:42", 16, MINT)
-	_place(district, root, Vector2(26.0, 65.0), Vector2(340.0, 91.0))
-	var edition := _label("EDICIÓN PERSONAL PARA LUIS", 14, Color("eadfc1"))
-	edition.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	root.add_child(edition)
-	edition.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	edition.offset_left = -340.0
-	edition.offset_right = -24.0
-	edition.offset_top = 26.0
-	edition.offset_bottom = 55.0
-	var hints := PanelContainer.new()
-	root.add_child(hints)
-	hints.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	hints.offset_left = 24.0
-	hints.offset_top = -109.0
-	hints.offset_right = 600.0
-	hints.offset_bottom = -24.0
-	hints.add_theme_stylebox_override("panel", _panel_style())
-	_controls = _label("", 17, CREAM)
-	hints.add_child(_controls)
-	var speed_panel := VBoxContainer.new()
-	root.add_child(speed_panel)
-	speed_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
-	speed_panel.offset_left = -190.0
-	speed_panel.offset_top = -170.0
-	speed_panel.offset_right = -26.0
-	speed_panel.offset_bottom = -24.0
+	_place(district, root, Vector2(26.0, 52.0), Vector2(340.0, 76.0))
+	_fps_label = _label("", 16, CREAM, TITLE_FONT)
+	_place(_fps_label, root, Vector2(26.0, 93.0), Vector2(340.0, 119.0))
+	_fps_label.hide()
+	_route = _label("", 22, Color("ffd36c"), TITLE_FONT)
+	_route.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_route, root, Vector2(345.0, 23.0), Vector2(935.0, 58.0))
+	_arrest = _label("", 22, Color("ff997e"), TITLE_FONT)
+	_arrest.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_place(_arrest, root, Vector2(345.0, 62.0), Vector2(935.0, 97.0))
+	set_process(false)
+	_stars = StarRow.new()
+	_stars.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_stars)
+	_stars.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_stars.offset_left = -240.0
+	_stars.offset_right = -24.0
+	_stars.hide()
+	_stars.offset_top = 100.0
+	_stars.offset_bottom = 136.0
+	_vitals = VitalBars.new()
+	_vitals.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_vitals)
+	_vitals.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_vitals.offset_left = -202.0
+	_vitals.offset_right = -26.0
+	_vitals.offset_top = 28.0
+	_vitals.offset_bottom = 68.0
+	_weapon = _label("", 19, CREAM, TITLE_FONT)
+	_weapon.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(_weapon)
+	_weapon.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_weapon.offset_left = -300.0
+	_weapon.offset_right = -26.0
+	_weapon.offset_top = 71.0
+	_weapon.offset_bottom = 99.0
+	_crosshair = _label("+", 32, CREAM)
+	_crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	root.add_child(_crosshair)
+	_crosshair.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_crosshair.offset_left = -20.0
+	_crosshair.offset_right = 20.0
+	_crosshair.offset_top = -24.0
+	_crosshair.offset_bottom = 24.0
+	_crosshair.hide()
+	_target_marker = _label("▼", 26, Color("f2ce69"))
+	_target_marker.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	root.add_child(_target_marker)
+	_target_marker.size = Vector2(32.0, 36.0)
+	_target_marker.hide()
+	_radar = Radar.new()
+	_radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radar.roads = CityGrid.roads()
+	root.add_child(_radar)
+	_radar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	_radar.offset_left = 28.0
+	_radar.offset_right = 180.0
+	_radar.offset_top = -180.0
+	_radar.offset_bottom = -28.0
+	_speed_panel = VBoxContainer.new()
+	root.add_child(_speed_panel)
+	_speed_panel.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_speed_panel.offset_left = -190.0
+	_speed_panel.offset_top = -170.0
+	_speed_panel.offset_right = -26.0
+	_speed_panel.offset_bottom = -24.0
 	_mode = _label("A PIE", 18, MINT, TITLE_FONT)
 	_mode.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	speed_panel.add_child(_mode)
+	_speed_panel.add_child(_mode)
 	_speed = _label("0", 76, CREAM, TITLE_FONT)
 	_speed.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	speed_panel.add_child(_speed)
-	var unit := _label("KM/H", 14, CREAM)
-	unit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	speed_panel.add_child(unit)
+	_speed_panel.add_child(_speed)
+	_unit = _label("KM/H", 14, CREAM)
+	_unit.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_speed_panel.add_child(_unit)
+	_parking = _label("", 22, MINT, TITLE_FONT)
+	_parking.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(_parking)
+	_parking.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_parking.offset_left = -300.0
+	_parking.offset_right = -26.0
+	_parking.offset_top = -210.0
+	_parking.offset_bottom = -176.0
 	_prompt = _label("", 21, CREAM, TITLE_FONT)
 	_prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_prompt)
 	_prompt.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
 	_prompt.offset_left = -260.0
 	_prompt.offset_right = 260.0
-	_prompt.offset_top = -182.0
-	_prompt.offset_bottom = -145.0
+	_prompt.offset_top = -76.0
+	_prompt.offset_bottom = -38.0
 	_notice = _label("", 24, MINT, TITLE_FONT)
 	_notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	root.add_child(_notice)
@@ -78,6 +150,13 @@ func _ready() -> void:
 	_notice.offset_right = 400.0
 	_notice.offset_top = 110.0
 	_notice.offset_bottom = 150.0
+	_big = _label("", 110, Color("e8c15a"), TITLE_FONT)
+	_big.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_big.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_big.add_theme_constant_override("outline_size", 14)
+	_big.add_theme_color_override("font_outline_color", Color(0.08, 0.06, 0.05, 0.9))
+	root.add_child(_big)
+	_big.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_build_pause(root)
 
 
@@ -90,34 +169,162 @@ func _build_pause(root: Control) -> void:
 	_pause_overlay.add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var menu := VBoxContainer.new()
-	menu.add_theme_constant_override("separation", 20)
+	menu.add_theme_constant_override("separation", 14)
 	menu.custom_minimum_size = Vector2(460.0, 0.0)
 	center.add_child(menu)
 	var title := _label("CIUDAD EN PAUSA", 52, CREAM, TITLE_FONT)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(title)
-	var help := _label("WASD  Mover / conducir    ·    Ratón  Mirar\nE  Subir / bajar    ·    Shift  Correr / acelerar\nEspacio  Saltar / frenar    ·    R  Recuperar\nEsc o P  Pausar", 18, CREAM)
+	var help := _label("\n".join([
+		"A PIE     Flechas  Mover   ·   Shift derecho  Paso lento   ·   A  Saltar",
+		"Mantén Z para correr o pulsa Z varias veces para ahorrar energía",
+		"1  Puños   ·   Mantén X para combinar golpes   ·   Z + flechas + X  Golpear corriendo",
+		"F  Golpe rápido   ·   W  Fijar   ·   Num 4 / 6  Cambiar arma u objetivo",
+		"2–5  Equipar   ·   X  Disparar   ·   W + Num 2  Mira libre   ·   A / Z  Zoom al apuntar",
+		"",
+		"COCHE     S  Subir o bajar   ·   Mantén S para saltar en marcha",
+		"Flechas  Girar   ·   Z  Acelerar   ·   A  Frenar o retroceder   ·   W  Freno de mano",
+		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Iniciar o cancelar entrega",
+		"",
+		"Q + flechas  Mirar   ·   Q  Centrar   ·   C  Distancia   ·   V  Ver atrás   ·   R  Recuperar",
+		"Espacio / Esc  Pausa   ·   Z / Enter  Confirmar",
+	]), 18, CREAM)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(help)
 	_resume_button = _button("CONTINUAR", menu)
 	_resume_button.pressed.connect(func() -> void: pause_requested.emit())
-	var reset := _button("VOLVER AL INICIO", menu)
+	var video_row := HBoxContainer.new()
+	video_row.add_theme_constant_override("separation", 10)
+	menu.add_child(video_row)
+	_profile_button = _button("F4    GRÁFICOS", video_row)
+	_profile_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_profile_button.pressed.connect(func() -> void: profile_requested.emit())
+	_fps_button = _button("F3    MOSTRAR FPS", video_row)
+	_fps_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_fps_button.pressed.connect(toggle_fps)
+	var reset := _button("REINICIAR PARTIDA", menu)
 	reset.pressed.connect(func() -> void: reset_requested.emit())
+	_restart_error = _label("No se pudo reiniciar. Puedes continuar la partida actual", 17, CREAM)
+	_restart_error.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_restart_error.hide()
+	menu.add_child(_restart_error)
 	_pause_overlay.hide()
 
 
+func show_profile(performance: bool) -> void:
+	_profile_button.text = "F4    RENDIMIENTO" if performance else "F4    NORMAL"
+
+
+func toggle_fps() -> void:
+	_fps_label.visible = not _fps_label.visible
+	_fps_button.text = "F3    OCULTAR FPS" if _fps_label.visible else "F3    MOSTRAR FPS"
+	_fps_elapsed = 0.5
+	set_process(_fps_label.visible)
+
+
+func _process(delta: float) -> void:
+	_fps_elapsed += delta
+	if _fps_elapsed >= 0.5:
+		_fps_elapsed = 0.0
+		var profile := "RENDIMIENTO" if Ajustes.performance_mode else "NORMAL"
+		_fps_label.text = "%d FPS    /    %s" % [Engine.get_frames_per_second(), profile]
+
+
 func update_status(driving: bool, speed_kmh: float, prompt: String, vehicle_title: String) -> void:
-	_speed.text = str(roundi(speed_kmh))
-	_mode.text = vehicle_title
-	_prompt.text = prompt
-	_controls.text = "WASD  Conducir     SHIFT  Acelerar     ESPACIO  Freno de mano\nRATÓN  Mirar     E  Bajar     R  Recuperar     ESC  Pausa" if driving else "WASD  Mover     SHIFT  Correr     ESPACIO  Saltar\nRATÓN  Mirar     E  Subir     R  Recuperar     ESC  Pausa"
+	var speed_text := str(roundi(speed_kmh))
+	if _speed.text != speed_text:
+		_speed.text = speed_text
+	if _mode.text != vehicle_title:
+		_mode.text = vehicle_title
+	if _prompt.text != prompt:
+		_prompt.text = prompt
+	_speed_panel.visible = driving
+
+
+func update_parking(reversing: bool, gap: float, gear: int) -> void:
+	var unit_text := "KM/H"
+	if reversing:
+		unit_text = "REVERSA    KM/H"
+	elif gear > 0:
+		unit_text = "D%d    KM/H" % gear
+	if _unit.text != unit_text:
+		_unit.text = unit_text
+	if not is_finite(gap):
+		_parking.hide()
+		return
+	var distance := "ALTO" if gap < 0.3 else "%.1f m" % gap
+	var warning := "ATRÁS    " + distance
+	if _parking.text != warning:
+		_parking.text = warning
+		_parking.add_theme_color_override("font_color", Color("ff7968") if gap < 0.7 else Color("ffce78") if gap < 1.6 else MINT)
+	_parking.show()
+
+
+func update_vitals(health: float, max_health: float, armor: float, max_armor: float, hurt: float) -> void:
+	var health_ratio := health / maxf(1.0, max_health)
+	var armor_ratio := armor / maxf(1.0, max_armor)
+	if _vitals.health != health_ratio or _vitals.armor != armor_ratio:
+		_vitals.health = health_ratio
+		_vitals.armor = armor_ratio
+		_vitals.queue_redraw()
+	var hurt_alpha := clampf(hurt, 0.0, 0.35) * 0.9
+	if _hurt.color.a != hurt_alpha:
+		_hurt.color.a = hurt_alpha
+
+
+func update_stamina(value: float, tired: bool, on_foot: bool) -> void:
+	var ratio := value if on_foot else 1.0
+	if _vitals.stamina != ratio or _vitals.tired != tired:
+		_vitals.stamina = ratio
+		_vitals.tired = tired
+		_vitals.queue_redraw()
+
+
+func show_route(status: String) -> void:
+	if _route.text != status:
+		_route.text = status
+
+
+func update_arrest(ratio: float) -> void:
+	var warning := "ARRESTO   %d%%" % roundi(ratio * 100.0) if ratio > 0.0 else ""
+	if _arrest.text != warning:
+		_arrest.text = warning
+
+
+func update_wanted(stars: int, flashing: bool) -> void:
+	_stars.visible = stars > 0
+	if _stars.stars != stars or _stars.flashing != flashing:
+		_stars.stars = stars
+		_stars.flashing = flashing
+		_stars.queue_redraw()
+
+
+func update_radar(center: Vector3, right_axis: Vector2, forward_axis: Vector2, heading: Vector2, blips: Array) -> void:
+	if _radar.center_position.x != center.x or _radar.center_position.z != center.z or _radar.right_axis != right_axis or _radar.forward_axis != forward_axis or _radar.heading != heading or _radar.blips != blips:
+		_radar.center_position = center
+		_radar.right_axis = right_axis
+		_radar.forward_axis = forward_axis
+		_radar.heading = heading
+		_radar.blips = blips
+		_radar.queue_redraw()
+
+
+func show_big_message(text: String) -> void:
+	if _big.text != text:
+		_big.text = text
 
 
 func show_notice(text: String) -> void:
-	_notice.text = text
+	if _notice.text != text:
+		_notice.text = text
+
+
+func show_restart_error() -> void:
+	_restart_error.show()
 
 
 func show_pause(paused: bool) -> void:
+	_restart_error.hide()
 	_pause_overlay.visible = paused
 	if paused:
 		_resume_button.grab_focus()
@@ -153,6 +360,25 @@ func _panel_style() -> StyleBoxFlat:
 	return style
 
 
+func update_weapon(inventory: WeaponInventory, camera: Camera3D) -> void:
+	var equipped := inventory.active_weapon()
+	if equipped == "punos":
+		_weapon.text = "PUÑOS    ·    %d / 3" % inventory.combo_step if inventory.punch_progress >= 0.0 else "PUÑOS    ·    X  GOLPEAR"
+	else:
+		_weapon.text = String(WeaponInventory.TITLES[equipped]) + "  " + inventory.ammo_text()
+	var enabled := not inventory.player.is_dead and not inventory.player.controls_locked
+	_crosshair.visible = enabled and inventory.zoom_enabled() and not is_instance_valid(inventory.auto_target)
+	_target_marker.hide()
+	if enabled and is_instance_valid(inventory.auto_target):
+		var point := inventory.target_point(inventory.auto_target) + Vector3.UP * 1.0
+		if not camera.is_position_behind(point):
+			var screen := camera.unproject_position(point)
+			_target_marker.visible = camera.get_viewport().get_visible_rect().has_point(screen)
+			_target_marker.position = screen - Vector2(16.0, 36.0)
+			_target_marker.text = "◎" if inventory.targeting else "▼"
+			_target_marker.add_theme_color_override("font_color", MINT if inventory.targeting else Color("f2ce69"))
+
+
 func _button(text: String, parent: Control) -> Button:
 	var button := Button.new()
 	button.text = text
@@ -167,3 +393,138 @@ func _button(text: String, parent: Control) -> Button:
 	button.add_theme_stylebox_override("focus", hover)
 	parent.add_child(button)
 	return button
+
+
+class StarRow extends Control:
+	var stars: int = 0
+	var flashing: bool = false
+	var _time: float = 0.0
+
+	func _process(delta: float) -> void:
+		var was_lit := fmod(_time, 0.6) < 0.38
+		_time += delta
+		if flashing and stars > 0 and was_lit != (fmod(_time, 0.6) < 0.38):
+			queue_redraw()
+
+	func _draw() -> void:
+		var radius := minf(size.y * 0.5, size.x / 13.8)
+		var spacing := radius * 2.3
+		for index in range(6):
+			var center := Vector2(size.x - radius - float(5 - index) * spacing, size.y * 0.5)
+			var points := PackedVector2Array()
+			for corner in range(10):
+				var reach := radius if corner % 2 == 0 else radius * 0.45
+				var angle := -PI * 0.5 + float(corner) * PI / 5.0
+				points.append(center + Vector2(cos(angle), sin(angle)) * reach)
+			var lit := index < stars and (not flashing or fmod(_time, 0.6) < 0.38)
+			draw_colored_polygon(points, Color("f1d36b") if lit else Color(0.05, 0.1, 0.12, 0.5))
+			var outline := points.duplicate()
+			outline.append(points[0])
+			draw_polyline(outline, Color(0.1, 0.12, 0.12, 0.9) if lit else Color(0.95, 0.9, 0.8, 0.35), 2.0, true)
+
+
+class VitalBars extends Control:
+	var health: float = 1.0
+	var armor: float = 0.0
+	var stamina := 1.0
+	var tired := false
+
+	func _draw() -> void:
+		_bar(Rect2(0.0, 0.0, size.x, 12.0), health, Color("e25b4d"))
+		_bar(Rect2(0.0, 19.0, size.x, 9.0), armor, Color("6fa8dc"))
+		if stamina < 1.0:
+			_bar(Rect2(0.0, 34.0, size.x, 6.0), stamina, Color("ff997e") if tired else MINT)
+
+	func _bar(rect: Rect2, ratio: float, color: Color) -> void:
+		draw_rect(rect.grow(2.0), Color(0.05, 0.1, 0.12, 0.8))
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(ratio, 0.0, 1.0), rect.size.y)), color)
+
+
+class Radar extends Control:
+	const RANGE := 92.0
+	var center_position: Vector3 = Vector3.ZERO
+	var right_axis: Vector2 = Vector2.RIGHT
+	var forward_axis: Vector2 = Vector2(0.0, -1.0)
+	var heading: Vector2 = Vector2(0.0, -1.0)
+	var blips: Array = []
+	var roads: Array[float] = []
+	var _time: float = 0.0
+
+	func _process(delta: float) -> void:
+		var previous_time := _time
+		_time += delta
+		for blip: Dictionary in blips:
+			if blip["kind"] == "car":
+				var phase := float(blip.get("phase", 0.0))
+				if (fmod(previous_time + phase, 0.5) < 0.25) != (fmod(_time + phase, 0.5) < 0.25):
+					queue_redraw()
+					break
+
+	func _to_screen(world: Vector3, scale_factor: float) -> Vector2:
+		var relative := Vector2(world.x - center_position.x, world.z - center_position.z)
+		return Vector2(relative.dot(right_axis), -relative.dot(forward_axis)) * scale_factor
+
+	func _clip(a: Vector2, b: Vector2, radius: float) -> PackedVector2Array:
+		var d := b - a
+		var qa := d.dot(d)
+		var qb := 2.0 * a.dot(d)
+		var qc := a.dot(a) - radius * radius
+		var disc := qb * qb - 4.0 * qa * qc
+		if qa < 0.0001 or disc <= 0.0:
+			return PackedVector2Array()
+		var root := sqrt(disc)
+		var t0 := maxf(0.0, (-qb - root) / (2.0 * qa))
+		var t1 := minf(1.0, (-qb + root) / (2.0 * qa))
+		if t0 >= t1:
+			return PackedVector2Array()
+		return PackedVector2Array([a + d * t0, a + d * t1])
+
+	func _draw() -> void:
+		var radius := size.x * 0.5
+		var middle := size * 0.5
+		var scale_factor := radius / RANGE
+		draw_circle(middle, radius, Color(0.05, 0.12, 0.15, 0.82))
+		var span := RANGE * 1.6
+		for road in roads:
+			for vertical in [true, false]:
+				var coordinate := center_position.x if vertical else center_position.z
+				if absf(road - coordinate) > RANGE:
+					continue
+				var a := Vector3(road, 0.0, center_position.z - span) if vertical else Vector3(center_position.x - span, 0.0, road)
+				var b := Vector3(road, 0.0, center_position.z + span) if vertical else Vector3(center_position.x + span, 0.0, road)
+				var clipped := _clip(_to_screen(a, scale_factor), _to_screen(b, scale_factor), radius - 3.0)
+				if clipped.size() == 2:
+					draw_line(middle + clipped[0], middle + clipped[1], Color(0.42, 0.5, 0.52, 0.9), 14.0 * scale_factor, true)
+		for blip: Dictionary in blips:
+			var spot := _to_screen(blip["position"], scale_factor)
+			if spot.length() > radius - 7.0:
+				if blip["kind"] not in ["car", "officer", "heli", "delivery"]:
+					continue
+				spot = spot.normalized() * (radius - 7.0)
+			spot += middle
+			match String(blip["kind"]):
+				"delivery":
+					draw_circle(spot, 7.0, Color("243136"))
+					draw_circle(spot, 5.0, Color("ffd36c"))
+				"car":
+					var red := fmod(_time + float(blip.get("phase", 0.0)), 0.5) < 0.25
+					draw_circle(spot, 5.0, Color(0.95, 0.2, 0.15) if red else Color(0.25, 0.5, 1.0))
+				"officer":
+					draw_circle(spot, 3.0, Color(0.4, 0.62, 1.0))
+				"heli":
+					draw_rect(Rect2(spot - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color(0.95, 0.35, 0.2))
+					draw_rect(Rect2(spot - Vector2(6.0, 6.0), Vector2(12.0, 12.0)), Color(1.0, 1.0, 1.0, 0.8), false, 1.5)
+				"vida":
+					draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color(0.45, 0.9, 0.5))
+				"blindaje":
+					draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color(0.45, 0.7, 1.0))
+				"subfusil", "escopeta", "rifle":
+					draw_rect(Rect2(spot - Vector2(4.0, 4.0), Vector2(8.0, 8.0)), Color("c48ce3"))
+				"municion":
+					draw_circle(spot, 4.0, Color("efc865"))
+		var direction := Vector2(heading.dot(right_axis), -heading.dot(forward_axis)).normalized()
+		if direction.length_squared() < 0.5:
+			direction = Vector2(0.0, -1.0)
+		var side := Vector2(-direction.y, direction.x)
+		draw_colored_polygon(PackedVector2Array([middle + direction * 9.0, middle - direction * 6.0 + side * 6.0, middle - direction * 3.0, middle - direction * 6.0 - side * 6.0]), CREAM)
+		draw_arc(middle, radius - 1.0, 0.0, TAU, 64, MINT, 2.0, true)

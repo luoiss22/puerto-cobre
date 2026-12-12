@@ -7,17 +7,52 @@ const JACKET_COLORS: Array[Color] = [Color("364e4a"), Color("735347"), Color("41
 const SHIRT_COLORS: Array[Color] = [Color("c7bc9b"), Color("b2b6b1"), Color("a58e79"), Color("77908e")]
 
 var route: PackedVector3Array
+var crosswalk_segments := PackedInt32Array()
+var crossing_direction := Vector3.ZERO
+var _curb_retry := 0.0
+var _curb_wait := 0.0
 var start_segment: int = 0
 var start_fraction: float = 0.0
 var outfit: int = 0
+var health: float = 40.0
+var is_dead: bool = false
+var _hit_push: Vector3 = Vector3.ZERO
+var is_down: bool = false
 var _target_index: int = 0
 var _speed: float = 1.4
+var _down_time: float = 0.0
+var _model: Node3D
+var _animator: AnimationPlayer
+var _walk_clip: StringName
+var _death_clip: StringName
+var _run_clip: StringName
+var fleeing: bool = false
+var _flee_time: float = 0.0
+var _route_direction: int = 1
+var _reaction_timer: float = 0.0
+var _watch_time: float = 0.0
+var _watch_cooldown: float = 0.0
+var _dodge_cooldown: float = 0.0
+var _separation: Vector3
+var _rejoining: bool = false
+var _rejoin_point: Vector3
+var _route_segment: int = 0
+var _avoid_direction := Vector3.ZERO
+var _avoid_side: float = 1.0
+var _avoiding: bool = false
+var _safety := PhysicsShapeQueryParameters3D.new()
+var _neighbors := PhysicsShapeQueryParameters3D.new()
+var _nearby_cars := PhysicsShapeQueryParameters3D.new()
+var _stand_query := PhysicsShapeQueryParameters3D.new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	collision_layer = 4
-	collision_mask = 3
+	collision_mask = 7
+	floor_snap_length = 0.2
+	floor_constant_speed = true
+	platform_floor_layers = 0
 	var shape := CapsuleShape3D.new()
 	shape.height = 1.95
 	shape.radius = 0.3
@@ -25,39 +60,377 @@ func _ready() -> void:
 	collider.shape = shape
 	collider.position.y = 0.975
 	add_child(collider)
-	var model := MODEL.instantiate() as Node3D
-	add_child(model)
-	_apply_outfit(model)
-	var animator := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
-	for clip in animator.get_animation_list():
+	_stand_query.shape = shape
+	_stand_query.collision_mask = 6
+	var nearby := SphereShape3D.new()
+	nearby.radius = 1.5
+	_neighbors.shape = nearby
+	_neighbors.collision_mask = 4
+	_neighbors.exclude = [get_rid()]
+	var car_range := SphereShape3D.new()
+	car_range.radius = 22.0
+	_nearby_cars.shape = car_range
+	_nearby_cars.collision_mask = 2
+	_reaction_timer = 0.015 * (outfit % 12)
+	_model = MODEL.instantiate() as Node3D
+	add_child(_model)
+	_apply_outfit(_model)
+	_animator = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	for clip in _animator.get_animation_list():
 		if String(clip).ends_with("Man_Walk"):
-			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-			animator.play(clip)
+			_animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			_walk_clip = clip
+		elif String(clip).ends_with("Man_Run"):
+			_animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			_run_clip = clip
+		elif String(clip).ends_with("Man_Death"):
+			_animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
+			_death_clip = clip
+	_animator.play(_walk_clip)
 	_speed = 1.1 + float(outfit % 4) * 0.16
-	animator.speed_scale = _speed / 1.4
+	_animator.speed_scale = _speed / 1.4
 	var visibility := VisibleOnScreenNotifier3D.new()
 	visibility.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.2, 1.2))
-	visibility.screen_entered.connect(func(): animator.active = true)
-	visibility.screen_exited.connect(func(): animator.active = false)
+	visibility.screen_entered.connect(func(): _animator.active = true)
+	visibility.screen_exited.connect(func(): _animator.active = false)
 	add_child(visibility)
+	add_to_group("pedestrians")
+	_place_on_route()
+	var clearance := SphereShape3D.new()
+	clearance.radius = shape.radius - 0.025
+	_safety.shape = clearance
+	_safety.collision_mask = 7
+	_safety.exclude = [get_rid()]
+	Eventos.disparo.connect(_on_shot)
+	Eventos.explosion.connect(_on_explosion)
+	Eventos.peaton_caido.connect(_on_person_down)
+	Eventos.alboroto.connect(_on_disturbance)
+
+
+func _place_on_route() -> void:
+	_route_segment = start_segment
 	_target_index = (start_segment + 1) % route.size()
 	global_position = route[start_segment].lerp(route[_target_index], start_fraction)
 	reset_physics_interpolation()
 
 
 func _physics_process(delta: float) -> void:
-	var offset := route[_target_index] - global_position
-	offset.y = 0.0
-	if offset.length() < 0.6:
-		_target_index = (_target_index + 1) % route.size()
+	if is_down:
+		_down_time += delta
+		velocity.x = move_toward(velocity.x, 0.0, 9.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 9.0 * delta)
+		velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
+		move_and_slide()
+		if is_dead and _down_time > 25.0:
+			queue_free()
+		elif _down_time > 25.0:
+			_get_up()
 		return
+	_flee_time = maxf(0.0, _flee_time - delta)
+	_watch_time = maxf(0.0, _watch_time - delta)
+	_watch_cooldown = maxf(0.0, _watch_cooldown - delta)
+	_dodge_cooldown = maxf(0.0, _dodge_cooldown - delta)
+	_curb_retry = maxf(0.0, _curb_retry - delta)
+	if fleeing and _flee_time <= 0.0:
+		fleeing = false
+		_route_direction = 1
+		_rejoin_route()
+	_reaction_timer -= delta
+	var react := false
+	if _reaction_timer <= 0.0:
+		_reaction_timer = 0.18
+		react = true
+		_check_surroundings()
+		_route_segment = int(_nearest_route_point(global_position)["segment"])
+	var destination := _rejoin_point if _rejoining else route[_target_index]
+	var offset := destination - global_position
+	offset.y = 0.0
+	if offset.length() < 0.55 or _curb_wait > 0.0:
+		if _rejoining:
+			_rejoining = false
+		else:
+			_advance_route(delta)
+		offset = route[_target_index] - global_position
+		offset.y = 0.0
 	var direction := offset.normalized()
-	velocity.x = direction.x * _speed
-	velocity.z = direction.z * _speed
+	var speed := Ajustes.num("peatones", "velocidad_huida") if fleeing else _speed
+	if not crossing_direction.is_zero_approx():
+		speed = maxf(speed, 1.85)
+	if _watch_time > 0.0 and not fleeing:
+		speed = 0.0
+	var desired := direction * speed + _separation + _hit_push
+	if _curb_wait > 0.0:
+		desired = Vector3.ZERO
+		_avoiding = false
+	# Mientras esquiva un obstáculo puede alejarse un poco más del centro de la ruta
+	var next := global_position + desired * delta
+	var nearest := Geometry3D.get_closest_point_to_segment(next, route[_route_segment], route[(_route_segment + 1) % route.size()])
+	var drift := next - nearest
+	drift.y = 0.0
+	var route_margin := 2.2 if _avoiding else 0.8
+	if drift.length() > route_margin:
+		# Tras una caída se regresa andando, sin corregir toda la distancia en un cuadro
+		var correction := nearest + drift.normalized() * route_margin - global_position
+		correction.y = 0.0
+		desired = (correction / delta).limit_length(speed + _hit_push.length())
+	if react:
+		_update_avoidance(desired)
+	if _avoiding and not desired.is_zero_approx():
+		desired = _avoid_direction * desired.length()
+	velocity.x = desired.x
+	velocity.z = desired.z
+	_hit_push = _hit_push.move_toward(Vector3.ZERO, delta * 12.0)
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
-	rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 1.0 - exp(-8.0 * delta))
+	if not desired.is_zero_approx():
+		rotation.y = lerp_angle(rotation.y, atan2(-desired.x, -desired.z), 1.0 - exp(-8.0 * delta))
+	var clip := _run_clip if fleeing and _run_clip != &"" else _walk_clip
+	if _animator.current_animation != clip:
+		_animator.play(clip, 0.15)
 	move_and_slide()
+	var actual := get_real_velocity()
+	_animator.speed_scale = clampf(Vector2(actual.x, actual.z).length() / (4.5 if fleeing else 1.4), 0.0, 1.5)
+
+
+func _advance_route(delta: float) -> void:
+	var next := posmod(_target_index + _route_direction, route.size())
+	var segment := _target_index if _route_direction > 0 else next
+	if crosswalk_segments.has(segment):
+		if _curb_retry > 0.0 or not _crosswalk_clear(route[_target_index], route[next]):
+			if _curb_retry <= 0.0:
+				_curb_retry = 0.25
+			_curb_wait += delta
+			if _curb_wait < (0.6 if fleeing else 4.0):
+				return
+			# Con el paso bloqueado se vuelve por la misma banqueta
+			_route_direction *= -1
+			next = posmod(_target_index + _route_direction, route.size())
+	_target_index = next
+	_refresh_crossing()
+
+
+func _crosswalk_clear(start: Vector3, end: Vector3) -> bool:
+	var along := (end - start).normalized()
+	var side := along.cross(Vector3.UP)
+	var middle := (start + end) * 0.5
+	var reach := start.distance_to(end) * 0.5 + 1.5
+	_nearby_cars.transform = Transform3D(Basis.IDENTITY, middle + Vector3.UP)
+	for hit in get_world_3d().direct_space_state.intersect_shape(_nearby_cars, 20):
+		var car := hit.collider as DriveableCar
+		if car == null or car.is_queued_for_deletion():
+			continue
+		var offset := car.global_position - middle
+		var gap := offset.dot(side)
+		var approach := -signf(gap) * car.velocity.dot(side)
+		var clearance := absf(gap) - car.definition.collision_size.z * 0.5 - 0.65
+		if clearance > 0.0 and (approach < 0.1 or clearance > approach * 1.5):
+			continue
+		var arrival := maxf(clearance, 0.0) / maxf(approach, 0.1)
+		if absf((offset + car.velocity * arrival).dot(along)) <= reach:
+			return false
+	return true
+
+
+func _refresh_crossing() -> void:
+	_curb_retry = 0.0
+	_curb_wait = 0.0
+	_avoiding = false
+	var previous := posmod(_target_index - _route_direction, route.size())
+	_route_segment = previous if _route_direction > 0 else _target_index
+	if not is_down and crosswalk_segments.has(_route_segment):
+		crossing_direction = (route[_target_index] - route[previous]).normalized()
+		_watch_time = 0.0
+		if not is_in_group("crossing_pedestrians"):
+			add_to_group("crossing_pedestrians")
+	else:
+		crossing_direction = Vector3.ZERO
+		if is_in_group("crossing_pedestrians"):
+			remove_from_group("crossing_pedestrians")
+
+
+func _update_avoidance(desired: Vector3) -> void:
+	var forward := desired.normalized()
+	if forward.is_zero_approx():
+		_avoiding = false
+		return
+	_safety.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.8)
+	_safety.motion = forward * 1.2
+	var space := get_world_3d().direct_space_state
+	if space.cast_motion(_safety)[0] >= 1.0:
+		_avoiding = false
+		return
+	var right := forward.cross(Vector3.UP)
+	for advance: float in [0.55, 0.0]:
+		for side: float in [_avoid_side, -_avoid_side]:
+			var detour := (forward * advance + right * side * 0.85).normalized()
+			_safety.motion = detour * 1.2
+			if space.cast_motion(_safety)[0] >= 1.0:
+				_avoid_side = side
+				_avoid_direction = detour
+				_avoiding = true
+				return
+	# Retroceder permite encontrar otro ángulo cuando ambos lados están ocupados.
+	_avoid_direction = -forward
+	_safety.motion = _avoid_direction * 0.7
+	if space.cast_motion(_safety)[0] < 1.0:
+		_avoid_direction = Vector3.ZERO
+	_avoiding = true
+
+
+func _nearest_route_point(point: Vector3) -> Dictionary:
+	var nearest := route[0]
+	var segment := 0
+	var distance := INF
+	for index in range(route.size()):
+		var candidate := Geometry3D.get_closest_point_to_segment(point, route[index], route[(index + 1) % route.size()])
+		var gap := candidate.distance_squared_to(point)
+		if gap < distance:
+			distance = gap
+			nearest = candidate
+			segment = index
+	return {"point": nearest, "segment": segment}
+
+
+func _rejoin_route() -> void:
+	var nearest := _nearest_route_point(global_position)
+	_rejoin_point = nearest["point"]
+	_route_segment = int(nearest["segment"])
+	_target_index = (_route_segment + 1) % route.size() if _route_direction > 0 else _route_segment
+	_rejoining = true
+	_refresh_crossing()
+
+
+func flee_from(threat: Vector3, duration: float = -1.0) -> void:
+	if is_down or is_dead:
+		return
+	fleeing = true
+	_watch_time = 0.0
+	_flee_time = Ajustes.num("peatones", "segundos_huida") if duration < 0.0 else duration
+	var nearest := _nearest_route_point(global_position)
+	var segment := int(nearest["segment"])
+	var tangent := (route[(segment + 1) % route.size()] - route[segment]).normalized()
+	_route_direction = 1 if (global_position + tangent * 4.0).distance_squared_to(threat) > (global_position - tangent * 4.0).distance_squared_to(threat) else -1
+	_target_index = (segment + 1) % route.size() if _route_direction > 0 else segment
+	_rejoining = false
+	_refresh_crossing()
+
+
+func _on_shot(at: Vector3, _by_player: bool) -> void:
+	if global_position.distance_to(at) < Ajustes.num("peatones", "distancia_reaccion"):
+		flee_from(at)
+
+
+func _on_explosion(at: Vector3) -> void:
+	if global_position.distance_to(at) < Ajustes.num("peatones", "distancia_reaccion") * 1.5:
+		flee_from(at)
+
+
+func _on_disturbance(at: Vector3, radius: float) -> void:
+	if not is_down and global_position.distance_squared_to(at) < radius * radius:
+		flee_from(at, maxf(_flee_time, 2.5))
+
+
+func _on_person_down(at: Vector3) -> void:
+	if global_position.distance_to(at) < Ajustes.num("peatones", "distancia_reaccion") * 0.7:
+		flee_from(at)
+
+
+func _check_surroundings() -> void:
+	_separation = Vector3.ZERO
+	var forward := (_rejoin_point if _rejoining else route[_target_index]) - global_position
+	forward.y = 0.0
+	forward = forward.normalized()
+	var right := forward.cross(Vector3.UP)
+	_neighbors.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP)
+	for hit in get_world_3d().direct_space_state.intersect_shape(_neighbors, 8):
+		var other := hit.collider as CharacterBody3D
+		if other == null:
+			continue
+		var gap := global_position - other.global_position
+		gap.y = 0.0
+		var distance := gap.length()
+		# Ceder el paso por el lado más cercano, a la derecha si vienen de frente
+		var lateral := gap.dot(right)
+		if gap.dot(forward) < 0.0 and absf(lateral) < 0.72:
+			var side := -1.0 if lateral < -0.08 else 1.0
+			_separation += right * side * (2.5 if fleeing else 1.1)
+		if distance < 1.1:
+			if distance < 0.01:
+				gap = Vector3.RIGHT if get_instance_id() > other.get_instance_id() else Vector3.LEFT
+			_separation += gap.normalized() * (1.1 - distance) * 2.0
+	_separation = _separation.limit_length(2.8 if fleeing else 1.4)
+	_nearby_cars.transform = _neighbors.transform
+	for hit in get_world_3d().direct_space_state.intersect_shape(_nearby_cars, 20):
+		var car := hit.collider as DriveableCar
+		if car == null or car.is_queued_for_deletion():
+			continue
+		var gap := global_position - car.global_position
+		gap.y = 0.0
+		var distance := gap.length()
+		if distance < 8.0 and car.velocity.length() > 6.0 and car.velocity.normalized().dot(gap.normalized()) > 0.85:
+			flee_from(car.global_position)
+			if _dodge_cooldown <= 0.0:
+				_dodge_cooldown = 2.5
+				if randf() < 0.75:
+					var side := Vector3.UP.cross(car.velocity).normalized()
+					if side.dot(gap) < 0.0:
+						side = -side
+					_hit_push = side * 5.0
+					if is_on_floor():
+						velocity.y = 3.0
+		if crossing_direction.is_zero_approx() and not fleeing and _watch_cooldown <= 0.0 and distance < 22.0 and car.police_kind != "" and is_instance_valid(car.pursuit_target):
+			_watch_cooldown = 10.0
+			if randf() < 0.45:
+				flee_from(car.global_position)
+			else:
+				_watch_time = randf_range(1.0, 2.8)
+
+
+func apply_damage(amount: float, by_player: bool = false, push: Vector3 = Vector3.ZERO, melee: bool = false) -> void:
+	if is_down or is_dead or amount <= 0.0:
+		return
+	health = maxf(0.0, health - amount) if melee else 0.0
+	_hit_push = push
+	if health <= 0.0:
+		is_dead = true
+		knock_down(push)
+	if by_player:
+		Eventos.crimen.emit("matar_peaton" if is_dead else "golpear_peaton", global_position)
+
+
+func knock_down(push: Vector3) -> void:
+	if is_down:
+		return
+	is_down = true
+	_refresh_crossing()
+	Eventos.peaton_caido.emit(global_position)
+	fleeing = false
+	_down_time = 0.0
+	collision_layer = 0
+	collision_mask = 1
+	velocity = Vector3(push.x, 0.0, push.z) * 0.5 + Vector3.UP * 3.5
+	_animator.active = true
+	if _death_clip != &"":
+		_animator.speed_scale = 1.0
+		_animator.play(_death_clip, 0.1)
+	else:
+		_model.rotation.x = -PI * 0.5
+
+
+func _get_up() -> void:
+	_stand_query.transform = Transform3D(Basis.IDENTITY, global_position + Vector3.UP * 0.975)
+	if not get_world_3d().direct_space_state.intersect_shape(_stand_query, 1).is_empty():
+		_down_time = 24.6
+		return
+	is_down = false
+	_avoiding = false
+	_reaction_timer = 0.0
+	collision_layer = 4
+	collision_mask = 7
+	_model.rotation = Vector3.ZERO
+	_animator.speed_scale = _speed / 1.4
+	_animator.play(_walk_clip)
+	_rejoin_route()
 
 
 func _apply_outfit(model: Node3D) -> void:

@@ -98,7 +98,7 @@ def save_glb(path,document,binary):
     path.write_bytes(struct.pack('<III',0x46546c67,2,28+len(encoded)+len(binary))+struct.pack('<II',len(encoded),0x4e4f534a)+encoded+struct.pack('<II',len(binary),0x004e4942)+binary)
 
 
-def convert_vehicle(slug,title,length,radius,top_speed,acceleration):
+def convert_vehicle(slug,title,length,radius,top_speed,acceleration,mass_kg):
     from copy import deepcopy
     document,original_binary=read_glb(CACHE/(slug+'.glb'))
     assert len(document['meshes'])==1 and len(document['meshes'][0]['primitives'])==1,slug
@@ -175,17 +175,18 @@ collision_size = Vector3(%s)
 wheel_radius = %s
 top_speed = %s
 acceleration = %s
-'''%(slug,title,', '.join(str(v) for v in dimensions),radius,top_speed,acceleration)
+mass_kg = %s
+'''%(slug,title,', '.join(str(v) for v in dimensions),radius,top_speed,acceleration,mass_kg)
     (target/(slug+'.tres')).write_text(spec,encoding='utf-8')
     print('VEHICLE_READY',slug,dimensions)
 
 
 import_modules()
 for vehicle in [
-    ('blue-sedan-car','COSTA S',4.6,.34,31.0,16.0),
-    ('brown-hatchback-car','BAHÍA',4.1,.31,27.0,19.0),
-    ('compact-cargo-van','FURGÓN COSTA',4.8,.35,23.0,12.0),
-    ('yellow-taxi-cab','TAXI COBRE',4.9,.34,28.0,16.0),
+    ('blue-sedan-car','COSTA S',4.6,.34,31.0,16.0,1460.0),
+    ('brown-hatchback-car','BAHÍA',4.1,.31,27.0,19.0,1110.0),
+    ('compact-cargo-van','FURGÓN COSTA',4.8,.35,23.0,12.0,2050.0),
+    ('yellow-taxi-cab','TAXI COBRE',4.9,.34,28.0,16.0,1580.0),
 ]:convert_vehicle(*vehicle)
 manifest=json.loads((CACHE/'manifest.json').read_text())
 for records in [manifest['kits'],manifest['vehicles']]:

@@ -9,8 +9,11 @@ size = Vector3(1.95, 1.43, 4.5)
 [node name="Car" type="CharacterBody3D"]
 process_mode = 1
 collision_layer = 2
-collision_mask = 3
-floor_snap_length = 0.6
+collision_mask = 7
+floor_snap_length = 0.18
+floor_constant_speed = true
+platform_floor_layers = 0
+max_slides = 6
 script = ExtResource("1")
 definition = ExtResource("2")
 

@@ -6,6 +6,7 @@
 [resource]
 script = ExtResource("1")
 title = "FURGÓN COSTA"
+mass_kg = 2050.0
 model = ExtResource("2")
 collision_size = Vector3(2.1, 2.403, 4.8)
 wheel_radius = 0.35

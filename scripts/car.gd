@@ -1,37 +1,139 @@
 class_name DriveableCar
 extends CharacterBody3D
 
+static var _brake_overlays := {}
+
+const GEAR_LIMITS: Array[float] = [0.34, 0.59, 0.82, 1.16]
+const SHIFT_TIME := 0.13
+const Controles := preload("res://scripts/controles.gd")
+
+const SIREN_RED := Color(1.0, 0.15, 0.12)
+const SIREN_BLUE := Color(0.2, 0.45, 1.0)
+const POLICE_TINTS := {
+	"policia": Color(1.0, 1.0, 1.0),
+	"swat": Color(0.32, 0.34, 0.38),
+	"ejercito": Color(0.5, 0.58, 0.36),
+}
+
 @export var definition: VehicleDefinition
 @export var traffic_route: PackedVector3Array
 @export var route_start_index: int = 0
 
+var leaving: bool = false
+var _wreck_time: float = 0.0
+var _traffic_wait: float = 0.0
+var _traffic_stuck: float = 0.0
+var _horn_time: float = 0.0
+var _pass_points: PackedVector3Array
+var _pass_index: int = 0
+var _traffic_reverse: float = 0.0
+var _traffic_reverse_cooldown: float = 0.0
+var _traffic_pass_retry: float = 0.0
+var _crossing_scan_time: float = 0.0
+var _near_crossings: Array[Pedestrian] = []
 var _driver_active: bool = false
+var stopping_for_entry := false
+var _player_siren := false
 var signed_speed: float = 0.0
+var health: float = 1000.0
+var max_health: float = 1000.0
+var is_destroyed: bool = false
+var police_kind: String = ""
+var pursuit_target: Node3D
+var deployed: bool = false
+var crew_deployed_once: bool = false
 var _spawn: Transform3D
-var _initial_route: PackedVector3Array
 var _route_index: int = 0
 var _obstacle_query := PhysicsRayQueryParameters3D.new()
-var front_left: Node3D
-var front_right: Node3D
+var _sight_query := PhysicsRayQueryParameters3D.new()
+var _clearance := PhysicsShapeQueryParameters3D.new()
+var _rear_query: PhysicsShapeQueryParameters3D
+var _steering := 0.0
+var _curvature := 0.0
+var _spin := 0.0
+var _body_pitch := 0.0
+var _impact_pitch := 0.0
+var _impact_roll := 0.0
+var _brake_hold := 0.0
+var _brake_linger := 0.0
+var _brake_meshes: Array[MeshInstance3D] = []
+var _brake_overlay: ShaderMaterial
+var _brakes_lit := false
+var _grip_recovery := 0.0
+
+var ground_speed: float:
+	get:
+		return Vector2(velocity.x, velocity.z).length()
+var _waypoint: Vector3
+var _path_refresh: float = 0.0
+var _stuck_time: float = 0.0
+var _reverse_time: float = 0.0
+var _reverse_steer: float = 0.0
+var _hit_cooldowns: Dictionary = {}
+var _siren: Array[MeshInstance3D] = []
+var _siren_time: float = 0.0
+var _siren_audio: AudioStreamPlayer3D
+var _engine_audio: AudioStreamPlayer3D
+var _engine_volume_db := 0.0
+var _shift_time := 0.0
+var gear := 1
+var _skid_audio: AudioStreamPlayer3D
+var _skid_volume_db := 0.0
+var skid_intensity := 0.0
+var _smoke: CPUParticles3D
+var _damaged_by_player: bool = false
+var _body: Node3D
+var _hubs: Array[Node3D] = []
+var _rest_centers := PackedVector3Array()
+var _wheelbase := 2.7
+var _track_width := 1.65
+var _surface_pitch := 0.0
+var _surface_roll := 0.0
+var _on_raised_surface := false
+var _loose_ground := 0.0
+var _wheel_ray := PhysicsRayQueryParameters3D.new()
 var wheel_meshes: Array[MeshInstance3D] = []
 
 @onready var visual: Node3D = $Visual
 
+var is_player_driven: bool:
+	get:
+		return _driver_active
+
 
 func _ready() -> void:
-	var model := definition.model.instantiate() as Node3D
-	model.name = "Model"
-	visual.add_child(model)
-	front_left = model.find_child("FrontLeft", true, false)
-	front_right = model.find_child("FrontRight", true, false)
+	_body = definition.model.instantiate() as Node3D
+	_body.name = "Model"
+	visual.add_child(_body)
+	_prepare_brake_lights()
+	_wheel_ray.collision_mask = 1
 	for wheel_name in ["WheelFrontLeft", "WheelFrontRight", "WheelBackLeft", "WheelBackRight"]:
-		wheel_meshes.append(model.find_child(wheel_name, true, false))
-	var shape := BoxShape3D.new()
-	shape.size = definition.collision_size
+		var wheel := _body.find_child(wheel_name, true, false) as MeshInstance3D
+		if wheel == null:
+			continue
+		var hub := wheel.get_parent() as Node3D
+		if hub == null or hub == _body:
+			continue
+		# Las ruedas conservan el contacto cuando se inclina la carrocería
+		hub.reparent(visual)
+		_hubs.append(hub)
+		_rest_centers.append(hub.position)
+		wheel_meshes.append(wheel)
+	if _hubs.size() == 4:
+		_wheelbase = maxf(0.5, (_rest_centers[2].z + _rest_centers[3].z - _rest_centers[0].z - _rest_centers[1].z) * 0.5)
+		_track_width = maxf(0.5, _rest_centers[1].x - _rest_centers[0].x)
+	var size := definition.collision_size
+	add_child(preload("res://scripts/contact_shadow.gd").new(Vector2(size.x * 1.32, size.z * 1.14)))
+	var shape := _chassis(size)
 	$CollisionShape3D.shape = shape
-	$CollisionShape3D.position.y = shape.size.y * 0.5
+	$CollisionShape3D.position.y = size.y * 0.5
+	max_health = Ajustes.num("coches", "vida")
+	health = max_health
+	_clearance.shape = shape
+	_clearance.collision_mask = 7
+	_clearance.exclude = [get_rid()]
+	_sight_query.collision_mask = 1
 	_spawn = global_transform
-	_initial_route = traffic_route.duplicate()
 	_route_index = route_start_index
 	reset_physics_interpolation()
 	_obstacle_query.exclude = [get_rid()]
@@ -39,92 +141,976 @@ func _ready() -> void:
 	add_to_group("driveable_cars")
 
 
+func _prepare_brake_lights() -> void:
+	for lamp: MeshInstance3D in _body.find_children("Piloto trasero*", "MeshInstance3D", true, false):
+		_brake_meshes.append(lamp)
+	var separate := not _brake_meshes.is_empty()
+	var paint: Texture2D
+	if not separate:
+		var panel := _body.find_child("Body", true, false) as MeshInstance3D
+		if panel == null or panel.mesh == null or panel.mesh.get_surface_count() == 0:
+			return
+		var material := panel.get_active_material(0) as BaseMaterial3D
+		if material == null or material.albedo_texture == null:
+			return
+		paint = material.albedo_texture
+		_brake_meshes.append(panel)
+	if not _brake_overlays.has(definition.model):
+		var overlay := ShaderMaterial.new()
+		overlay.shader = preload("res://shaders/brake_lights.gdshader")
+		overlay.set_shader_parameter("separate_lens", separate)
+		if not separate:
+			overlay.set_shader_parameter("paint", paint)
+			overlay.set_shader_parameter("rear_start", definition.collision_size.z * 0.5 - 0.62)
+		_brake_overlays[definition.model] = overlay
+	_brake_overlay = _brake_overlays[definition.model]
+
+
+func _set_brake_lights(lit: bool) -> void:
+	if _brakes_lit == lit or is_destroyed:
+		return
+	_brakes_lit = lit
+	for panel in _brake_meshes:
+		panel.material_overlay = _brake_overlay if lit else null
+
+
+func _chassis(size: Vector3) -> ConvexPolygonShape3D:
+	# El bisel deja libres las esquinas de los parachoques al rozar una pared
+	var half := size * 0.5
+	var vertices := PackedVector3Array()
+	for x: float in [-1.0, 1.0]:
+		for z: float in [-1.0, 1.0]:
+			for y: float in [-half.y, half.y]:
+				vertices.append(Vector3(x * half.x, y, z * (half.z - 0.32)))
+				vertices.append(Vector3(x * (half.x - 0.22), y, z * half.z))
+	var shape := ConvexPolygonShape3D.new()
+	shape.points = vertices
+	shape.margin = 0.01
+	return shape
+
+
 func _physics_process(delta: float) -> void:
+	_tick_cooldowns(delta)
+	_update_siren(delta)
+	if is_destroyed:
+		_wreck_time += delta
+		var camera := get_viewport().get_camera_3d()
+		if _wreck_time > Ajustes.num("trafico", "segundos_retirar_destruido") and not _driver_active and (camera == null or not camera.is_position_in_frustum(global_position + Vector3.UP)):
+			queue_free()
+		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
+		velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
+		velocity.y = -0.5 if is_on_floor() else velocity.y - 22.0 * delta
+		move_and_slide()
+		signed_speed = 0.0
+		return
 	var throttle := 0.0
 	var steer := 0.0
+	var ai_brake := false
+	_brake_linger = maxf(0.0, _brake_linger - delta)
 	if _driver_active:
-		throttle = Input.get_axis("move_back", "move_forward")
-		steer = Input.get_axis("move_right", "move_left")
-	elif not traffic_route.is_empty():
-		var controls := _traffic_controls()
+		throttle = -1.0 if Input.is_action_pressed("reverse") else Input.get_action_strength("accelerate")
+		steer = 0.0 if Input.is_action_pressed("camera_look") else -Controles.stick().x
+		_horn_time = maxf(0.0, _horn_time - delta)
+		if Input.is_action_just_pressed("horn"):
+			if not _siren.is_empty():
+				_set_player_siren(not _player_siren)
+			elif _horn_time <= 0.0:
+				_horn_time = 0.35
+				Sonidos.play_horn(self)
+				Eventos.alboroto.emit(global_position - global_basis.z * 3.0, 4.5)
+	elif stopping_for_entry:
+		ai_brake = true
+	elif police_kind != "" and is_instance_valid(pursuit_target) and not deployed:
+		var pursuit := _pursuit_controls(delta)
+		steer = pursuit.x
+		throttle = pursuit.y
+	elif police_kind != "" and is_instance_valid(pursuit_target) and deployed:
+		ai_brake = true
+	elif police_kind != "" or not traffic_route.is_empty():
+		if police_kind != "" and not leaving:
+			leave_patrol()
+		var controls := _traffic_controls(delta)
 		steer = controls.x
 		throttle = controls.y
-	var handbrake := _driver_active and Input.is_action_pressed("jump_brake")
-	var forward := -global_basis.z
-	var horizontal := Vector3(velocity.x, 0.0, velocity.z)
-	signed_speed = horizontal.dot(forward)
-	if not is_zero_approx(throttle):
-		var changing_direction := throttle * signed_speed < -0.5
-		var force := 34.0 if changing_direction else definition.acceleration
-		signed_speed += throttle * force * delta
-	else:
-		signed_speed = move_toward(signed_speed, 0.0, 3.5 * delta)
-	var maximum := definition.top_speed * (1.16 if Input.is_action_pressed("sprint") and _driver_active else 1.0)
-	signed_speed = clampf(signed_speed, -9.0, maximum)
-	if handbrake:
-		signed_speed = move_toward(signed_speed, 0.0, 24.0 * delta)
-	var turning := clampf(absf(signed_speed) / 5.0, 0.0, 1.0)
-	var steering_rate := lerpf(1.8, 1.05, clampf(absf(signed_speed) / definition.top_speed, 0.0, 1.0))
-	rotate_y(steer * turning * steering_rate * signf(signed_speed) * delta)
-	forward = -global_basis.z
-	var lateral := horizontal - forward * horizontal.dot(forward)
-	lateral *= exp(-(2.0 if handbrake else 10.0) * delta)
-	horizontal = forward * signed_speed + lateral
-	velocity.x = horizontal.x
-	velocity.z = horizontal.z
-	velocity.y = -0.5 if is_on_floor() else velocity.y - 22.0 * delta
+	elif _is_resting():
+		return
+	var handbrake := _driver_active and Input.is_action_pressed("handbrake")
+	if handbrake or ai_brake or throttle * signed_speed < -0.01:
+		_brake_linger = 0.16
+	if throttle * signed_speed > 0.1 and not handbrake:
+		_brake_linger = 0.0
+	_set_brake_lights(_brake_linger > 0.0)
+	var previous_basis := global_basis
+	_drive(delta, steer, throttle, handbrake, ai_brake)
+	var before := Vector3(velocity.x, 0.0, velocity.z)
 	move_and_slide()
+	_handle_collisions(before)
 	signed_speed = Vector3(velocity.x, 0.0, velocity.z).dot(-global_basis.z)
-	front_left.rotation.y = steer * 0.4
-	front_right.rotation.y = steer * 0.4
-	for tire in wheel_meshes:
-		tire.rotate_object_local(Vector3.RIGHT, signed_speed * delta / definition.wheel_radius)
-	visual.rotation.z = lerpf(visual.rotation.z, -steer * signed_speed * 0.0018, 1.0 - exp(-6.0 * delta))
+	if _driver_active:
+		_update_tire_slip(delta, handbrake, throttle)
+		_update_engine_sound(delta, throttle, handbrake)
+	_update_wheels(previous_basis, handbrake)
+	var lean := clampf(-_steering * absf(signed_speed) * 0.0018 + _impact_roll, -0.105, 0.105)
+	_body.rotation.z = lerpf(_body.rotation.z, _surface_roll + lean, 1.0 - exp(-10.0 * delta))
+	_body.rotation.x = lerpf(_body.rotation.x, _surface_pitch + _body_pitch + _impact_pitch, 1.0 - exp(-12.0 * delta))
+	_impact_pitch *= exp(-9.0 * delta)
+	_impact_roll *= exp(-9.0 * delta)
 	if global_position.y < -10.0:
 		recover()
 
 
-func _traffic_controls() -> Vector2:
+func _update_wheels(previous_basis: Basis, handbrake: bool) -> void:
+	var local_basis := global_basis.transposed()
+	var old_axes := local_basis * previous_basis
+	var travel := local_basis * get_position_delta()
+	_loose_ground = 0.0
+	var check_ground := is_on_floor() and CityGrid.near_loose_ground(global_position)
+	for i in _hubs.size():
+		var hub := _hubs[i]
+		var center := _rest_centers[i]
+		# Cada rueda aporta su parte del agarre al cruzar el límite del pasto
+		if check_ground:
+			match CityGrid.ground_at(to_global(center)):
+				CityGrid.Ground.GRASS:
+					_loose_ground += 0.25
+				CityGrid.Ground.DIRT:
+					_loose_ground += 0.16
+		if hub.name == &"FrontLeft" or hub.name == &"FrontRight":
+			# La rueda interior describe un radio más corto que la exterior
+			var steer_angle := atan2(_wheelbase * _curvature, 1.0 + center.x * _curvature)
+			if not is_equal_approx(hub.rotation.y, steer_angle):
+				hub.rotation.y = steer_angle
+		elif handbrake:
+			continue
+		var wheel_travel := travel + center - old_axes * center
+		var spin := wheel_travel.dot(hub.basis.z) / definition.wheel_radius
+		if not is_zero_approx(spin):
+			wheel_meshes[i].rotation.x = wrapf(wheel_meshes[i].rotation.x + spin, -PI, PI)
+	_align_to_surface()
+
+
+func _align_to_surface() -> void:
+	if _hubs.size() != 4:
+		return
+	# El asfalto plano no necesita consultas de suspensión
+	var raised := global_position.y > 0.055 and is_on_floor()
+	if not raised and not _on_raised_surface:
+		return
+	_on_raised_surface = raised
+	var front := 0.0
+	var rear := 0.0
+	var lateral := 0.0
+	for i in 4:
+		var center := _rest_centers[i]
+		var height := 0.0
+		if raised:
+			var base := to_global(Vector3(center.x, 0.0, center.z))
+			_wheel_ray.from = base + Vector3.UP * 0.12
+			_wheel_ray.to = base - Vector3.UP * 0.16
+			var hit := get_world_3d().direct_space_state.intersect_ray(_wheel_ray)
+			if not hit.is_empty() and hit.normal.y > 0.8:
+				height = clampf(hit.position.y - base.y, -0.12, 0.04)
+		_hubs[i].position.y = center.y + height
+		if i < 2:
+			front += height
+		else:
+			rear += height
+		lateral += height if i % 2 == 1 else -height
+	_body.position.y = (front + rear) * 0.25
+	_surface_pitch = atan2((front - rear) * 0.5, _wheelbase)
+	_surface_roll = atan2(lateral * 0.5, _track_width)
+
+
+func _update_tire_slip(delta: float, handbrake: bool, throttle: float) -> void:
+	var motion := get_real_velocity()
+	var speed := Vector2(motion.x, motion.z).length()
+	var slip := smoothstep(2.2, 8.5, absf(motion.dot(global_basis.x)))
+	if handbrake:
+		slip = maxf(slip, smoothstep(2.0, 13.0, speed))
+	elif throttle * signed_speed < -0.1:
+		slip = maxf(slip, 0.55 * smoothstep(12.0, 26.0, speed))
+	if not is_on_floor() or speed < 1.5:
+		slip = 0.0
+	skid_intensity = move_toward(skid_intensity, slip, delta * (10.0 if slip > skid_intensity else 6.0))
+	if _skid_audio == null:
+		return
+	if skid_intensity < 0.01:
+		if _skid_audio.playing:
+			_skid_audio.stop()
+		return
+	_skid_audio.volume_db = _skid_volume_db + linear_to_db(skid_intensity) - _loose_ground * 16.0
+	_skid_audio.pitch_scale = 0.88 + skid_intensity * 0.22 + minf(speed * 0.006, 0.18)
+	if not _skid_audio.playing:
+		_skid_audio.play()
+
+
+func _update_gear(delta: float, speed: float) -> void:
+	_shift_time = maxf(0.0, _shift_time - delta)
+	if speed < 0.5:
+		gear = 1
+		_shift_time = 0.0
+		return
+	if _shift_time > 0.0 or not is_on_floor():
+		return
+	# Umbrales separados para evitar cambios repetidos al mantener una velocidad
+	var ratio := speed / definition.top_speed
+	if gear < GEAR_LIMITS.size() and ratio >= GEAR_LIMITS[gear - 1]:
+		gear += 1
+		_shift_time = SHIFT_TIME
+	elif gear > 1 and ratio < GEAR_LIMITS[gear - 2] * 0.78:
+		gear -= 1
+		_shift_time = SHIFT_TIME
+
+
+func _update_engine_sound(delta: float, throttle: float, handbrake: bool) -> void:
+	if _engine_audio == null:
+		return
+	var redline := definition.top_speed * GEAR_LIMITS[gear - 1] if signed_speed >= 0.0 else 9.0
+	var rpm := clampf(absf(signed_speed) / redline, 0.0, 1.0)
+	var load := absf(throttle) if not handbrake and throttle * signed_speed >= 0.0 and _brake_hold <= 0.0 else 0.0
+	load *= 1.0 - _shift_time / SHIFT_TIME
+	var tone := clampf(1.0 + (1350.0 - definition.mass_kg) * 0.00018, 0.85, 1.08)
+	var target := (0.72 + rpm * 1.23 + load * 0.19) * tone
+	_engine_audio.pitch_scale = lerpf(_engine_audio.pitch_scale, target, 1.0 - exp(-14.0 * delta))
+	var volume := _engine_volume_db - 7.0 + 4.0 * load + 3.0 * rpm
+	_engine_audio.volume_db = lerpf(_engine_audio.volume_db, volume, 1.0 - exp(-10.0 * delta))
+
+
+func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake: bool) -> void:
+	var forward := -global_basis.z
+	var planar := Vector3(velocity.x, 0.0, velocity.z)
+	var speed := planar.dot(forward)
+	var previous := speed
+	if _driver_active:
+		_update_gear(delta, speed)
+	_grip_recovery = maxf(0.0, _grip_recovery - delta)
+	_brake_hold = maxf(0.0, _brake_hold - delta)
+	var parked := not _driver_active and traffic_route.is_empty() and police_kind == ""
+	var traction := 1.0 - _loose_ground * 0.42
+	if is_on_floor():
+		if handbrake or brake or parked:
+			var deceleration := 12.0 if parked else 24.0
+			if handbrake:
+				deceleration = lerpf(18.0, 10.0, absf(steer))
+				if absf(speed) > 3.0:
+					_grip_recovery = maxf(_grip_recovery, 0.22)
+			speed = move_toward(speed, 0.0, deceleration * traction * delta)
+		elif throttle * speed < -0.01:
+			speed = move_toward(speed, 0.0, 30.0 * traction * delta)
+			if _driver_active and is_zero_approx(speed):
+				_brake_hold = 0.14
+		elif is_zero_approx(throttle):
+			speed = move_toward(speed, 0.0, (2.2 + 0.003 * speed * speed + 2.8 * _loose_ground) * delta)
+			_brake_hold = 0.0
+		elif _brake_hold <= 0.0:
+			var limit := definition.top_speed if throttle > 0.0 else 9.0
+			limit *= 1.0 - _loose_ground * 0.36
+			var force := definition.acceleration * traction * (1.0 - 0.42 * clampf(absf(speed) / limit, 0.0, 1.0))
+			if _driver_active and throttle > 0.0:
+				force *= 1.0 - 0.65 * _shift_time / SHIFT_TIME
+			var rate := force * absf(throttle) if absf(speed) < limit else 4.0 + 2.8 * _loose_ground
+			speed = move_toward(speed, signf(throttle) * limit, rate * delta)
+	var steer_response := 8.5 if is_zero_approx(steer) else 5.8
+	if _driver_active:
+		if _steering * steer < 0.0 or is_zero_approx(steer):
+			steer_response = 11.0
+		else:
+			steer_response = lerpf(8.0, 4.2, smoothstep(6.0, 27.0, absf(speed)))
+	_steering = move_toward(_steering, steer, delta * steer_response)
+	var turn := clampf(speed / 5.5, -1.0, 1.0)
+	var steering_rate := lerpf(1.8, 0.92, clampf(absf(speed) / definition.top_speed, 0.0, 1.0))
+	_curvature = _steering * steering_rate / maxf(absf(speed), 5.5)
+	var yaw := _steering * turn * steering_rate * (1.25 if handbrake else 1.0) if is_on_floor() else 0.0
+	var clearance_push := _turn_if_clear((yaw + _spin) * delta, speed)
+	_spin = move_toward(_spin, 0.0, 3.6 * delta)
+	# Proyectar después de girar conserva la energía al soltar el acelerador
+	planar += forward * (speed - previous)
+	var sliding := 1.0 if handbrake else smoothstep(0.0, 0.16, _grip_recovery)
+	var grip := lerpf(12.0, 2.6, sliding) * traction
+	if is_on_floor():
+		planar -= global_basis.x * planar.dot(global_basis.x) * (1.0 - exp(-grip * delta))
+	velocity.x = planar.x + clearance_push.x
+	velocity.z = planar.z + clearance_push.z
+	velocity.y = -0.5 if is_on_floor() else maxf(-45.0, velocity.y - 22.0 * delta)
+	_body_pitch = clampf((speed - previous) / delta * 0.0014, -0.055, 0.03)
+
+
+func _turn_if_clear(angle: float, speed: float) -> Vector3:
+	if absf(angle) < 0.00001:
+		return Vector3.ZERO
+	var proposed := global_basis.rotated(Vector3.UP, angle)
+	_clearance.transform = Transform3D(proposed, global_position + Vector3.UP * (definition.collision_size.y * 0.5 + 0.11))
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(_clearance, 1).is_empty():
+		_spin = 0.0
+		# Al salir de una pared, despejar primero la esquina trasera con el movimiento normal
+		if _driver_active and absf(speed) > 0.08:
+			var hit := space.get_rest_info(_clearance)
+			if not hit.is_empty():
+				var normal: Vector3 = hit.normal
+				normal.y = 0.0
+				normal = normal.normalized()
+				if (global_basis.z - proposed.z).dot(normal) * signf(speed) > 0.0:
+					var away := minf(0.36, absf(speed) * 0.18)
+					return normal * clampf(away - velocity.dot(normal), 0.0, away)
+		return Vector3.ZERO
+	global_basis = proposed.orthonormalized()
+	return Vector3.ZERO
+
+
+func rear_clearance() -> float:
+	const REACH := 4.0
+	var size := definition.collision_size
+	if _rear_query == null:
+		var bumper := BoxShape3D.new()
+		bumper.size = Vector3(size.x - 0.08, size.y - 0.22, 0.12)
+		_rear_query = PhysicsShapeQueryParameters3D.new()
+		_rear_query.shape = bumper
+		_rear_query.collision_mask = 7
+		_rear_query.exclude = [get_rid()]
+	# El borde inferior queda por encima de la rampa de la banqueta
+	var origin := to_global(Vector3(0.0, size.y * 0.5 + 0.07, size.z * 0.5 - 0.06))
+	_rear_query.transform = Transform3D(global_basis, origin)
+	_rear_query.motion = Vector3.ZERO
+	var space := get_world_3d().direct_space_state
+	if not space.intersect_shape(_rear_query, 1).is_empty():
+		return 0.0
+	_rear_query.motion = global_basis.z * REACH
+	var fraction := space.cast_motion(_rear_query)[0]
+	return REACH * fraction if fraction < 1.0 else INF
+
+
+func _is_resting() -> bool:
+	return is_on_floor() and ground_speed < 0.05 and is_zero_approx(_spin) \
+		and absf(_body.rotation.x - _surface_pitch) < 0.002 and absf(_body.rotation.z - _surface_roll) < 0.002
+
+
+func _traffic_controls(delta: float) -> Vector2:
+	_horn_time = maxf(0.0, _horn_time - delta)
+	_traffic_reverse_cooldown = maxf(0.0, _traffic_reverse_cooldown - delta)
+	_traffic_pass_retry = maxf(0.0, _traffic_pass_retry - delta)
+	var forward := -global_basis.z
+	var crossing_gap := _crossing_gap(forward, delta)
+	var yielding := crossing_gap < INF
+	if _traffic_reverse > 0.0:
+		if yielding:
+			_traffic_reverse = 0.0
+			return Vector2(0.0, 1.0 if signed_speed < -0.2 else 0.0)
+		_traffic_reverse -= delta
+		var rear := global_position - forward * (definition.collision_size.z * 0.5 - 0.1)
+		if not _lane_obstacle(rear, -forward, 4.0).is_empty():
+			_traffic_reverse = 0.0
+		var reverse_offset := traffic_route[_route_index] - global_position
+		reverse_offset.y = 0.0
+		var reverse_heading := forward.signed_angle_to(reverse_offset.normalized(), Vector3.UP)
+		return Vector2(clampf(-reverse_heading * 1.5, -0.6, 0.6), -0.7 if _traffic_reverse > 0.0 else (1.0 if signed_speed < -0.2 else 0.0))
 	var offset := traffic_route[_route_index] - global_position
 	offset.y = 0.0
-	if offset.length() < 5.0:
+	if offset.length() < 5.0 and _pass_points.is_empty():
 		_route_index = (_route_index + 1) % traffic_route.size()
 		offset = traffic_route[_route_index] - global_position
 		offset.y = 0.0
-	var forward := -global_basis.z
+	if not _pass_points.is_empty():
+		offset = _pass_points[_pass_index] - global_position
+		offset.y = 0.0
+		if offset.length() < 1.7:
+			_pass_index += 1
+			if _pass_index >= _pass_points.size():
+				_pass_points.clear()
+				offset = traffic_route[_route_index] - global_position
+			else:
+				offset = _pass_points[_pass_index] - global_position
+			offset.y = 0.0
 	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
-	var target_speed := 6.0 if absf(heading) > 0.55 else 10.0
-	_obstacle_query.from = global_position + Vector3.UP * 0.7 + forward * (definition.collision_size.z * 0.5 + 0.2)
-	_obstacle_query.to = _obstacle_query.from + forward * maxf(4.0, absf(signed_speed) * 0.8)
-	if not get_world_3d().direct_space_state.intersect_ray(_obstacle_query).is_empty():
-		target_speed = 0.0
-	var throttle := 1.0 if signed_speed < target_speed - 0.5 else 0.0
-	if signed_speed > target_speed + 1.5:
+	var passing := not _pass_points.is_empty()
+	var target_speed := 4.0 if passing else (6.0 if absf(heading) > 0.55 else 10.0)
+	if not passing and traffic_route.size() > 1:
+		var next_segment := traffic_route[(_route_index + 1) % traffic_route.size()] - traffic_route[_route_index]
+		next_segment.y = 0.0
+		if offset.length_squared() > 0.01 and next_segment.length_squared() > 0.01:
+			var turn_angle := absf(offset.normalized().signed_angle_to(next_segment.normalized(), Vector3.UP))
+			if turn_angle > 0.35:
+				var corner_speed := lerpf(7.0, 4.0, clampf(turn_angle / 1.57, 0.0, 1.0))
+				target_speed = minf(target_speed, sqrt(corner_speed * corner_speed + 8.0 * maxf(0.0, offset.length() - 5.0)))
+	if yielding:
+		target_speed = minf(target_speed, sqrt(5.0 * maxf(0.0, crossing_gap - 2.5)))
+	var front := global_position + forward * (definition.collision_size.z * 0.5 - 0.1)
+	var look_ahead := 3.0 + maxf(signed_speed, 0.0) * 0.45 + signed_speed * signed_speed / 32.0
+	var hit := _lane_obstacle(front, forward, look_ahead)
+	var blocked_by_traffic := false
+	if not hit.is_empty():
+		var obstacle := hit["collider"] as Node3D
+		var lead_car := obstacle as DriveableCar
+		var gap := maxf(0.0, forward.dot(hit.position - front))
+		var lead_speed := maxf(0.0, lead_car.velocity.dot(forward)) if lead_car != null else 0.0
+		var clearance := maxf(0.0, gap - (0.85 if passing else 2.6))
+		target_speed = minf(target_speed, sqrt(lead_speed * lead_speed + 12.0 * clearance))
+		if gap < 1.2:
+			target_speed = 0.0
+		var stationary := not obstacle is CharacterBody3D or (obstacle as CharacterBody3D).velocity.length() < 1.8
+		if stationary:
+			_traffic_wait += delta
+		else:
+			_traffic_wait = 0.0
+		var person: bool = obstacle is CharacterBody3D and (obstacle as CharacterBody3D).collision_layer & 4 != 0
+		if person and not yielding and not obstacle.is_in_group("crossing_pedestrians") and _horn_time <= 0.0:
+			Sonidos.play_horn(self)
+			_horn_time = 3.0
+		var wait := Ajustes.num("trafico", "segundos_antes_rodear") + (1.0 if person else 0.0)
+		var queued_car := lead_car != null and not lead_car.traffic_route.is_empty()
+		# Ante un encuentro de frente, solo uno de los dos maniobra para ceder el paso
+		if queued_car and forward.dot(-lead_car.global_basis.z) < -0.65:
+			queued_car = get_instance_id() < lead_car.get_instance_id()
+		blocked_by_traffic = person or queued_car or not stationary
+		if not yielding and not passing and not queued_car and _traffic_wait >= wait and _traffic_pass_retry <= 0.0:
+			_traffic_pass_retry = 0.75
+			_try_pass(obstacle)
+	else:
+		_traffic_wait = 0.0
+	if absf(signed_speed) < 0.8 and not blocked_by_traffic and not yielding:
+		_traffic_stuck += delta
+	else:
+		_traffic_stuck = 0.0
+	if _traffic_stuck >= Ajustes.num("trafico", "segundos_antes_reversa") and _traffic_reverse_cooldown <= 0.0:
+		_traffic_stuck = 0.0
+		var rear := global_position - forward * (definition.collision_size.z * 0.5 - 0.1)
+		if _lane_obstacle(rear, -forward, 4.0).is_empty():
+			_traffic_wait = 0.0
+			_pass_points.clear()
+			_traffic_reverse = 0.75
+		_traffic_reverse_cooldown = 4.0
+	if target_speed < 0.15 and absf(signed_speed) < 0.8:
+		_brake_linger = 0.16
+	var throttle := clampf((target_speed - signed_speed) * 0.65, 0.0, 1.0)
+	if signed_speed > target_speed + 0.5:
 		throttle = -1.0
-	return Vector2(clampf(heading * 1.8, -1.0, 1.0), throttle)
+	return Vector2(clampf(heading * 2.0, -1.0, 1.0), throttle)
+
+
+func _crossing_gap(forward: Vector3, delta: float) -> float:
+	_crossing_scan_time -= delta
+	if _crossing_scan_time <= 0.0:
+		_crossing_scan_time = 0.35 + float(get_instance_id() % 7) * 0.015
+		_near_crossings.clear()
+		for node in get_tree().get_nodes_in_group("crossing_pedestrians"):
+			var pedestrian := node as Pedestrian
+			if pedestrian != null and global_position.distance_squared_to(pedestrian.global_position) < 900.0:
+				_near_crossings.append(pedestrian)
+	var nearest := INF
+	var side := global_basis.x
+	var half_width := definition.collision_size.x * 0.5 + 0.8
+	for pedestrian in _near_crossings:
+		if not is_instance_valid(pedestrian) or not pedestrian.is_in_group("crossing_pedestrians"):
+			continue
+		var relative := pedestrian.global_position - global_position
+		if absf(relative.y) > 2.0:
+			continue
+		var crossing := pedestrian.crossing_direction
+		if absf(crossing.dot(forward)) > 0.7:
+			continue
+		var lateral := relative.dot(side)
+		var lateral_motion := crossing.dot(side)
+		var advance := 0.0
+		if absf(lateral) > half_width:
+			if lateral * lateral_motion >= 0.0 or absf(lateral_motion) < 0.3:
+				continue
+			advance = (absf(lateral) - half_width) / absf(lateral_motion)
+			if advance > 9.0:
+				continue
+		var along := (relative + crossing * advance).dot(forward)
+		if along < -definition.collision_size.z * 0.5 - 0.5:
+			continue
+		var gap := along - definition.collision_size.z * 0.5
+		if advance > 0.0 and signed_speed > 1.0:
+			# Despejar el paso si la parte trasera ya habrá salido antes de que llegue
+			var walk_speed := maxf(1.85, pedestrian.velocity.dot(crossing))
+			var clear_time := (gap + definition.collision_size.z + 0.75) / signed_speed
+			if clear_time + 0.6 < advance / walk_speed:
+				continue
+		if gap <= 20.0:
+			nearest = minf(nearest, maxf(0.0, gap))
+	return nearest
+
+
+func _lane_obstacle(origin: Vector3, direction: Vector3, distance: float) -> Dictionary:
+	var nearest := {}
+	var reach := distance
+	for side: float in [0.0, -1.0, 1.0]:
+		var start := origin + global_basis.x * side * definition.collision_size.x * 0.43
+		var hit := _traffic_ray(start, start + direction * reach)
+		if not hit.is_empty():
+			nearest = hit
+			reach = maxf(0.01, direction.dot((hit["position"] as Vector3) - start))
+	return nearest
+
+
+func _traffic_ray(from: Vector3, to: Vector3) -> Dictionary:
+	_obstacle_query.from = from + Vector3.UP * 0.7
+	_obstacle_query.to = to + Vector3.UP * 0.7
+	return get_world_3d().direct_space_state.intersect_ray(_obstacle_query)
+
+
+func _try_pass(obstacle: Node3D) -> void:
+	if not is_instance_valid(obstacle):
+		return
+	var previous := traffic_route[(_route_index - 1 + traffic_route.size()) % traffic_route.size()]
+	var direction := (traffic_route[_route_index] - previous).normalized()
+	if absf(direction.x) > 0.1 and absf(direction.z) > 0.1:
+		return
+	if (-global_basis.z).dot(direction) < 0.85:
+		return
+	var left := Vector3.UP.cross(direction)
+	var origin := global_position
+	var extent := 3.0
+	if obstacle is DriveableCar:
+		extent = (obstacle as DriveableCar).definition.collision_size.length() * 0.5
+	var along := (obstacle.global_position - origin).dot(direction) + extent + definition.collision_size.z * 0.5 + 2.0
+	var entry := origin + left * 5.4 + direction * 2.0
+	var exit := origin + left * 5.4 + direction * along
+	var return_point := origin + direction * (along + 5.0)
+	# Tres rayos cubren la anchura y miran también hacia el tráfico que viene de frente
+	for width: float in [-1.1, 0.0, 1.1]:
+		var lane := origin + left * (5.4 + width)
+		if not _traffic_ray(lane - direction * 5.0, lane + direction * (along + 22.0)).is_empty():
+			return
+		if not _traffic_ray(origin + direction * width, entry + direction * width).is_empty():
+			return
+		if not _traffic_ray(exit + direction * width, return_point + direction * width).is_empty():
+			return
+	_pass_points = PackedVector3Array([entry, exit, return_point])
+	_pass_index = 0
+	_traffic_wait = 0.0
+
+
+func leave_patrol() -> void:
+	leaving = true
+	deployed = false
+	pursuit_target = null
+	if _siren_audio != null:
+		_siren_audio.stop()
+	for light in _siren:
+		light.visible = false
+	var center := Vector2.ZERO
+	var nearest := INF
+	for candidate in CityGrid.block_centers():
+		var distance := candidate.distance_squared_to(Vector2(global_position.x, global_position.z))
+		if distance < nearest:
+			nearest = distance
+			center = candidate
+	traffic_route = CityGrid.loop_route(center)
+	var best := INF
+	for index in range(traffic_route.size()):
+		var previous := traffic_route[(index - 1 + traffic_route.size()) % traffic_route.size()]
+		var closest := Geometry3D.get_closest_point_to_segment(global_position, previous, traffic_route[index])
+		var distance := closest.distance_squared_to(global_position)
+		if distance < best:
+			best = distance
+			_route_index = index
+	_pass_points.clear()
+	_traffic_wait = 0.0
+	_traffic_stuck = 0.0
+
+
+func _pursuit_controls(delta: float) -> Vector2:
+	var target_position := pursuit_target.global_position
+	var target_velocity := Vector3.ZERO
+	if pursuit_target is CharacterBody3D:
+		target_velocity = (pursuit_target as CharacterBody3D).velocity
+	target_velocity.y = 0.0
+	var forward := -global_basis.z
+	var flat := target_position - global_position
+	flat.y = 0.0
+	var distance := flat.length()
+	_path_refresh -= delta
+	if _path_refresh <= 0.0:
+		_path_refresh = 0.25
+		_sight_query.from = global_position + Vector3.UP
+		_sight_query.to = target_position + Vector3.UP
+		var blocked := not get_world_3d().direct_space_state.intersect_ray(_sight_query).is_empty()
+		if not blocked and distance < 90.0:
+			_waypoint = target_position + target_velocity * clampf(distance / 30.0, 0.0, 1.0)
+		else:
+			_waypoint = CityGrid.pursuit_waypoint(global_position, target_position)
+	if _reverse_time > 0.0:
+		_reverse_time -= delta
+		return Vector2(_reverse_steer, -1.0)
+	var offset := _waypoint - global_position
+	offset.y = 0.0
+	if offset.length() < 0.5:
+		offset = forward
+	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
+	var target_speed := definition.top_speed * Ajustes.num("policia", "velocidad_patrulla")
+	if absf(heading) > 0.45:
+		target_speed = minf(target_speed, 13.0)
+	if absf(heading) > 1.1:
+		target_speed = minf(target_speed, 7.0)
+	if pursuit_target is PlayerController and distance < 14.0:
+		target_speed = minf(target_speed, distance * 0.7)
+	if target_speed > 3.0 and absf(signed_speed) < 1.0:
+		_stuck_time += delta
+	else:
+		_stuck_time = maxf(0.0, _stuck_time - delta)
+	if _stuck_time > 1.3:
+		_stuck_time = 0.0
+		_reverse_time = 1.2
+		_reverse_steer = -signf(heading) if absf(heading) > 0.05 else 1.0
+	var throttle := 0.0
+	if signed_speed < target_speed - 0.5:
+		throttle = 1.0
+	elif signed_speed > target_speed + 2.0:
+		throttle = -1.0
+	return Vector2(clampf(heading * 2.0, -1.0, 1.0), throttle)
+
+
+func _handle_collisions(before: Vector3) -> void:
+	var incoming := before
+	for index in get_slide_collision_count():
+		var collision := get_slide_collision(index)
+		var normal := collision.get_normal()
+		if absf(normal.y) > 0.55:
+			continue
+		normal.y = 0.0
+		normal = normal.normalized()
+		var other := collision.get_collider()
+		if other == null:
+			continue
+		var key := other.get_instance_id()
+		var car := other as DriveableCar
+		var approach := incoming.dot(normal)
+		var closing := -approach
+		if _driver_active and closing > 7.0 and other is Node and other.is_in_group("breakable_lamps"):
+			other.call("fall", incoming.normalized())
+			velocity += normal * (approach * 0.78 - velocity.dot(normal))
+			_impact_feedback(collision.get_position(), normal, closing * 0.22)
+			Sonidos.play_crash(self, closing)
+			continue
+		if car != null:
+			closing += car.velocity.dot(normal)
+		if closing <= 0.0:
+			# El coche de delante ya se aleja. El contacto no debe frenar al que lo sigue
+			if car != null and approach < 0.0:
+				velocity += normal * (approach - velocity.dot(normal))
+			continue
+		if other is PlayerController or other is Pedestrian or other is PoliceOfficer:
+			if not _hit_cooldowns.has(key):
+				var person := other as CharacterBody3D
+				var impact_speed := minf(closing, closing + person.velocity.dot(normal))
+				_contact_person(person, incoming, impact_speed, normal)
+			continue
+		# En contacto continuo se comparte velocidad sin repetir el rebote ni el daño
+		var new_impact := closing >= 1.0 and not _hit_cooldowns.has(key)
+		if car == null and not new_impact:
+			incoming = incoming.slide(normal)
+			if velocity.dot(normal) < 0.0:
+				velocity = velocity.slide(normal)
+			continue
+		var at := collision.get_position()
+		var change := closing * (1.12 if new_impact else 1.0)
+		var own_share := 1.0
+		if car != null:
+			own_share = car.definition.mass_kg / (definition.mass_kg + car.definition.mass_kg)
+			var transferred := change * (1.0 - own_share)
+			change *= own_share
+			car.velocity -= normal * transferred
+			car.signed_speed = car.velocity.dot(-car.global_basis.z)
+			if new_impact:
+				car._impact_feedback(at, -normal, transferred)
+		# move_and_slide ya quitó la componente normal, conservamos el deslizamiento
+		var outgoing := approach + change
+		velocity += normal * (outgoing - velocity.dot(normal))
+		incoming += normal * change
+		if not new_impact:
+			continue
+		var cooldown := 0.24 if closing >= 6.0 else 0.06
+		_hit_cooldowns[key] = cooldown
+		if car != null:
+			car._hit_cooldowns[get_instance_id()] = cooldown
+		_impact_feedback(at, normal, change)
+		if closing < 6.0:
+			continue
+		Sonidos.play_crash(self, closing)
+		var damage := (closing - 6.0) * Ajustes.num("coches", "danio_por_choque")
+		if car != null:
+			if (_driver_active and car.police_kind != "") or (car.is_player_driven and police_kind != ""):
+				Eventos.crimen.emit("chocar_patrulla", at)
+			# La parte más ligera del choque sufre un cambio de velocidad mayor
+			car.apply_damage(damage * 1.8 * (1.0 - own_share), _driver_active)
+			damage *= 1.8 * own_share
+		apply_damage(damage, car != null and car.is_player_driven)
+		if is_destroyed:
+			break
+
+
+func _impact_feedback(at: Vector3, normal: Vector3, change: float) -> void:
+	if _driver_active and change > 2.0:
+		Eventos.impacto.emit(clampf(change / 24.0, 0.0, 1.0))
+		if change > 6.0:
+			Eventos.alboroto.emit(at, 10.0)
+	var lever := at - global_position
+	var twist := lever.cross(normal).y / definition.collision_size.z
+	_spin = clampf(_spin + twist * change * 0.21, -1.65, 1.65)
+	_impact_roll = clampf(normal.dot(global_basis.x) * change * 0.009, -0.11, 0.11)
+	_impact_pitch = clampf(normal.dot(-global_basis.z) * change * 0.006, -0.09, 0.09)
+	_grip_recovery = maxf(_grip_recovery, minf(change * 0.018, 0.38))
+
+
+func _contact_person(body: CharacterBody3D, incoming: Vector3, closing: float, normal: Vector3) -> void:
+	if closing < 3.5:
+		return
+	_hit_cooldowns[body.get_instance_id()] = 0.8
+	# Un roce lateral transmite sobre todo el impulso perpendicular a la carrocería
+	var push := -normal * closing + incoming.slide(normal).limit_length(closing * 0.35)
+	if body is PlayerController:
+		body.hit_by_vehicle(push, closing)
+	elif body.collision_layer != 0:
+		body.call("knock_down", push)
+		if _driver_active:
+			var crime := "atropellar_policia" if body is PoliceOfficer else "atropellar_peaton"
+			Eventos.crimen.emit(crime, body.global_position)
+		# El peatón caído ya no bloquea la carrocería
+		velocity += normal * (incoming.dot(normal) + closing * 0.14 - velocity.dot(normal))
+
+
+func _tick_cooldowns(delta: float) -> void:
+	if _hit_cooldowns.is_empty():
+		return
+	for key in _hit_cooldowns.keys():
+		_hit_cooldowns[key] -= delta
+		if _hit_cooldowns[key] <= 0.0:
+			_hit_cooldowns.erase(key)
+
+
+func repair() -> void:
+	if is_destroyed:
+		return
+	health = max_health
+	if _smoke != null:
+		_smoke.queue_free()
+		_smoke = null
+	_damaged_by_player = false
+
+
+func apply_damage(amount: float, by_player: bool = false) -> void:
+	if is_destroyed or amount <= 0.0:
+		return
+	health -= amount
+	if by_player:
+		_damaged_by_player = true
+	if health < max_health * 0.35:
+		_start_smoke()
+	if health <= 0.0:
+		_explode()
+
+
+func _explode() -> void:
+	health = 0.0
+	is_destroyed = true
+	if _skid_audio != null:
+		_skid_audio.stop()
+	if _siren_audio != null:
+		_siren_audio.stop()
+	if _engine_audio != null:
+		_engine_audio.stop()
+	traffic_route.clear()
+	for light in _siren:
+		light.visible = false
+	var burnt := StandardMaterial3D.new()
+	burnt.albedo_color = Color(0.05, 0.045, 0.04, 0.82)
+	burnt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	burnt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		mesh.material_overlay = burnt
+	Effects.explosion(get_parent(), global_position + Vector3.UP)
+	if police_kind != "" and _damaged_by_player:
+		Eventos.crimen.emit("destruir_patrulla", global_position)
+	Eventos.coche_destruido.emit(self)
+	Eventos.explosion.emit(global_position)
+
+
+func _start_smoke() -> void:
+	if _smoke != null:
+		return
+	_smoke = CPUParticles3D.new()
+	_smoke.amount = 20
+	_smoke.lifetime = 1.6
+	_smoke.direction = Vector3.UP
+	_smoke.spread = 20.0
+	_smoke.initial_velocity_min = 1.5
+	_smoke.initial_velocity_max = 2.5
+	_smoke.gravity = Vector3(0.0, 0.4, 0.0)
+	_smoke.scale_amount_min = 0.6
+	_smoke.scale_amount_max = 1.4
+	var puff := SphereMesh.new()
+	puff.radius = 0.35
+	puff.height = 0.7
+	puff.radial_segments = 6
+	puff.rings = 3
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.vertex_color_use_as_albedo = true
+	puff.material = material
+	_smoke.mesh = puff
+	var fade := Gradient.new()
+	fade.set_color(0, Color(0.28, 0.28, 0.28, 0.65))
+	fade.set_color(1, Color(0.35, 0.35, 0.35, 0.0))
+	_smoke.color_ramp = fade
+	_smoke.position = Vector3(0.0, definition.collision_size.y * 0.8, -definition.collision_size.z * 0.3)
+	add_child(_smoke)
+
+
+func make_police(kind: String) -> void:
+	police_kind = kind
+	if police_kind != "" and not is_destroyed and _siren_audio == null:
+		_siren_audio = Sonidos.start_loop(self, "sirena", 28.0)
+	traffic_route.clear()
+	add_to_group("police_cars")
+	var tint: Color = POLICE_TINTS.get(kind, Color.WHITE)
+	if tint != Color.WHITE:
+		for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+			for surface in mesh.get_surface_override_material_count():
+				var material := mesh.get_active_material(surface)
+				if material is BaseMaterial3D:
+					var copy := material.duplicate() as BaseMaterial3D
+					copy.albedo_color = copy.albedo_color * tint
+					mesh.set_surface_override_material(surface, copy)
+	for index in range(2):
+		var light := MeshInstance3D.new()
+		var box := BoxMesh.new()
+		box.size = Vector3(0.45, 0.14, 0.28)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = SIREN_RED if index == 0 else SIREN_BLUE
+		box.material = material
+		light.mesh = box
+		light.position = Vector3(-0.28 + float(index) * 0.56, definition.collision_size.y + 0.04, 0.15)
+		_body.add_child(light)
+		_siren.append(light)
+
+
+func _set_player_siren(enabled: bool) -> void:
+	_player_siren = enabled
+	if _siren_audio != null:
+		if enabled:
+			_siren_audio.play()
+		else:
+			_siren_audio.stop()
+	for light in _siren:
+		light.visible = enabled
+
+
+func _update_siren(delta: float) -> void:
+	if _siren.is_empty() or is_destroyed or leaving or (police_kind == "" and not _player_siren):
+		return
+	_siren_time += delta
+	var phase := int(_siren_time * 6.0) % 2
+	_siren[0].visible = phase == 0
+	_siren[1].visible = phase == 1
+
+
+func deploy() -> void:
+	deployed = true
+	crew_deployed_once = true
+
+
+func resume_pursuit() -> void:
+	deployed = false
+	leaving = false
+	traffic_route.clear()
+	if _siren_audio != null and not _siren_audio.playing:
+		_siren_audio.play()
 
 
 func take_control() -> void:
+	stopping_for_entry = false
+	leaving = false
+	_horn_time = 0.0
+	if police_kind != "":
+		Eventos.crimen.emit("robar_patrulla", global_position)
+		police_kind = ""
+		_set_player_siren(false)
+		deployed = false
+		pursuit_target = null
+		remove_from_group("police_cars")
 	_driver_active = true
+	if not is_destroyed:
+		if _skid_audio == null:
+			_skid_audio = Sonidos.create_tires(self)
+			if _skid_audio != null:
+				_skid_volume_db = _skid_audio.volume_db
+		if _engine_audio == null:
+			_engine_audio = Sonidos.start_loop(self, "motor", 8.0)
+			if _engine_audio != null:
+				_engine_volume_db = _engine_audio.volume_db
+		elif not _engine_audio.playing:
+			_engine_audio.play()
+		if _engine_audio != null:
+			_engine_audio.pitch_scale = 0.72
+			_engine_audio.volume_db = _engine_volume_db - 7.0
 	traffic_route.clear()
 
 
-func park() -> void:
+func park(coast := false) -> void:
 	_driver_active = false
-	velocity = Vector3.ZERO
-	signed_speed = 0.0
+	_set_player_siren(false)
+	if _engine_audio != null:
+		_engine_audio.stop()
+	if not coast:
+		velocity = Vector3.ZERO
+		signed_speed = 0.0
+	_reset_handling()
 
 
-func recover() -> void:
-	global_transform = _spawn
+func _reset_handling() -> void:
+	gear = 1
+	_shift_time = 0.0
+	_brake_linger = 0.0
+	_set_brake_lights(false)
+	_loose_ground = 0.0
+	skid_intensity = 0.0
+	if _skid_audio != null:
+		_skid_audio.stop()
+	_spin = 0.0
+	_steering = 0.0
+	_curvature = 0.0
+	_impact_roll = 0.0
+	_impact_pitch = 0.0
+	_body_pitch = 0.0
+	_brake_hold = 0.0
+	_grip_recovery = 0.0
+	for hub in _hubs:
+		hub.rotation.y = 0.0
+	_align_to_surface()
+	_body.rotation = Vector3(_surface_pitch, 0.0, _surface_roll)
+
+
+func recover() -> bool:
+	var destination := _spawn
+	var found := false
+	var space := get_world_3d().direct_space_state
+	for shift: float in [0.0, 6.0, -6.0, 12.0, -12.0]:
+		destination.origin = _spawn.origin + _spawn.basis.z * shift
+		_clearance.transform = Transform3D(_spawn.basis, destination.origin + Vector3.UP * (definition.collision_size.y * 0.5 + 0.11))
+		if space.intersect_shape(_clearance, 1).is_empty():
+			found = true
+			break
+	if not found:
+		return false
+	global_transform = destination
 	velocity = Vector3.ZERO
 	signed_speed = 0.0
-	visual.rotation = Vector3.ZERO
+	_reset_handling()
+	_hit_cooldowns.clear()
+	_traffic_reverse = 0.0
+	_traffic_reverse_cooldown = 0.0
+	_traffic_pass_retry = 0.0
+	_traffic_wait = 0.0
+	_traffic_stuck = 0.0
+	_crossing_scan_time = 0.0
+	_near_crossings.clear()
+	_pass_points.clear()
+	_reverse_time = 0.0
+	_stuck_time = 0.0
 	_route_index = route_start_index
 	reset_physics_interpolation()
-
-
-func restart() -> void:
-	park()
-	traffic_route = _initial_route.duplicate()
-	recover()
+	return true

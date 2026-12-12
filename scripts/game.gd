@@ -1,11 +1,26 @@
 extends Node3D
 
-const PLAYER_SPAWN := Vector3(8.1, 0.05, 18.0)
+const PLAYER_SPAWN := Vector3(8.7, 0.15, 18.9)
+const Controles := preload("res://scripts/controles.gd")
 
 var _current_vehicle: DriveableCar
-var _vehicles: Array[DriveableCar] = []
+var _boarding: DriveableCar
+var _boarding_time := 0.0
+var _exit_hold := 0.0
 var _exit_query := PhysicsShapeQueryParameters3D.new()
+var _nearby_query := PhysicsShapeQueryParameters3D.new()
+var _blips: Array = []
+var _blips_remaining := 0.0
 var _notice_time: float = 0.0
+var _respawning: bool = false
+var _wanted: WantedSystem
+var _tracks := preload("res://scripts/tire_tracks.gd").new()
+var _delivery := preload("res://scripts/delivery.gd").new()
+var _radio := AudioStreamPlayer.new()
+var _tracks_by_station: Dictionary[int, AudioStreamWAV] = {}
+var _station := 0
+const STATIONS := ["RADIO APAGADA", "BRISA 91.3", "NEÓN 104.7"]
+const SONGS := ["", "res://assets/radio/brisa.wav", "res://assets/radio/neon.wav"]
 
 @onready var player: PlayerController = $Player
 @onready var camera_rig: FollowCameraRig = $CameraRig
@@ -13,44 +28,69 @@ var _notice_time: float = 0.0
 
 
 func _ready() -> void:
-	_register_inputs()
-	for vehicle: DriveableCar in get_tree().get_nodes_in_group("driveable_cars"):
-		_vehicles.append(vehicle)
+	Controles.register()
+	add_child(_tracks)
+	add_child(_delivery)
+	_radio.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(_radio)
 	player.view_camera = camera_rig.camera
 	_exit_query.shape = player.body_shape.shape
-	_exit_query.collision_mask = 3
+	_exit_query.collision_mask = 7
 	_exit_query.exclude = [player.get_rid()]
+	var reach := SphereShape3D.new()
+	reach.radius = 3.8
+	_nearby_query.shape = reach
+	_nearby_query.collision_mask = 2
 	hud.pause_requested.connect(_toggle_pause)
-	hud.reset_requested.connect(_restart)
+	hud.reset_requested.connect(_restart, CONNECT_DEFERRED)
+	hud.profile_requested.connect(_toggle_profile)
+	_apply_profile()
+	_wanted = WantedSystem.new()
+	_wanted.name = "Policia"
+	_wanted.player = player
+	_wanted.camera = camera_rig.camera
+	_wanted.vehicle_getter = func() -> DriveableCar: return _current_vehicle
+	add_child(_wanted)
+	player.weapons.camera = camera_rig.camera
+	player.weapons.wanted = _wanted
+	_wanted.stars_changed.connect(_on_stars_changed)
+	_wanted.arrested.connect(func() -> void: _respawn_sequence("ARRESTADO", "Saliste de la comisaría de Puerto Cobre"))
+	_wanted.escaped.connect(func() -> void: _notice("Perdiste a la policía"))
+	player.died.connect(func() -> void: _respawn_sequence("TE MATARON", "Saliste del hospital de Puerto Cobre"))
+	Eventos.coche_destruido.connect(_on_car_destroyed)
+	Eventos.explosion.connect(_on_explosion)
+	Sonidos.prewarm()
 	camera_rig.follow(player, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
-func _register_inputs() -> void:
-	var bindings := {
-		"move_forward": [KEY_W, KEY_UP], "move_back": [KEY_S, KEY_DOWN],
-		"move_left": [KEY_A, KEY_LEFT], "move_right": [KEY_D, KEY_RIGHT],
-		"sprint": [KEY_SHIFT], "jump_brake": [KEY_SPACE],
-		"interact": [KEY_E], "recover": [KEY_R], "pause": [KEY_ESCAPE, KEY_P],
-	}
-	for action: String in bindings:
-		if not InputMap.has_action(action):
-			InputMap.add_action(action)
-		for key: int in bindings[action]:
-			var physical := InputEventKey.new()
-			physical.physical_keycode = key
-			if not InputMap.action_has_event(action, physical):
-				InputMap.action_add_event(action, physical)
-			var logical := InputEventKey.new()
-			logical.keycode = key
-			if not InputMap.action_has_event(action, logical):
-				InputMap.action_add_event(action, logical)
-
-
 func _unhandled_input(event: InputEvent) -> void:
+	if event.is_echo():
+		return
 	if event.is_action_pressed("pause"):
 		_toggle_pause()
-		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed("toggle_profile"):
+		_toggle_profile()
+	elif event.is_action_pressed("toggle_fps"):
+		hud.toggle_fps()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _apply_profile() -> void:
+	var viewport := get_viewport()
+	viewport.msaa_3d = Viewport.MSAA_DISABLED if Ajustes.performance_mode else Viewport.MSAA_4X
+	viewport.scaling_3d_scale = 0.68 if Ajustes.performance_mode else 1.0
+	$Sun.shadow_enabled = not Ajustes.performance_mode
+	hud.show_profile(Ajustes.performance_mode)
+
+
+func _toggle_profile() -> void:
+	Ajustes.toggle_performance()
+	_apply_profile()
+	get_tree().call_group("city_buildings", "refresh_draw_distance")
+	_notice("Gráficos en modo rendimiento" if Ajustes.performance_mode else "Gráficos en modo normal")
 
 
 func _notification(what: int) -> void:
@@ -62,80 +102,380 @@ func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
 	_notice_time = maxf(0.0, _notice_time - delta)
-	if Input.is_action_just_pressed("recover"):
-		_recover()
-	if Input.is_action_just_pressed("interact"):
+	if not _respawning:
+		if Input.is_action_just_pressed("wanted_up"):
+			_wanted.raise_star()
+		if Input.is_action_just_pressed("wanted_down"):
+			_wanted.lower_star()
+		if Input.is_action_just_pressed("recover"):
+			if _wanted.stars > 0:
+				_notice("No puedes volver al inicio con la policía encima")
+			else:
+				_recover()
+		_update_vehicle_interaction(delta)
 		if _current_vehicle != null:
-			_try_exit()
-		else:
-			var nearby := _nearest_vehicle()
-			if nearby != null:
-				_enter_car(nearby)
-	_update_hud()
+			player.recover_stamina(delta)
+			_update_drive_actions(delta)
+	player.weapons.update_combat(delta, _current_vehicle, not _respawning)
+	camera_rig.aiming = player.weapons.aiming
+	camera_rig.zoom_enabled = player.weapons.zoom_enabled()
+	camera_rig.lock_target = player.weapons.auto_target if player.weapons.targeting else null
+	_update_hud(delta)
 	if player.visible and player.global_position.y < -10.0:
-		_recover()
+		_return_on_foot()
+		camera_rig.snap_to_target()
+
+
+func _update_drive_actions(delta: float) -> void:
+	var change := int(Input.is_action_just_pressed("radio_next")) - int(Input.is_action_just_pressed("radio_previous"))
+	if change != 0:
+		_station = posmod(_station + change, STATIONS.size())
+		_tune_radio()
+		_notice(STATIONS[_station])
+	if Input.is_action_just_pressed("activity"):
+		if _delivery.active:
+			_delivery.cancel()
+			_notice("Entrega cancelada")
+		else:
+			_delivery.start(_current_vehicle.global_position)
+			_notice("Frena en los tres círculos amarillos antes de que se acabe el tiempo")
+	if _delivery.active:
+		var message := _delivery.update_route(_current_vehicle, delta)
+		if not message.is_empty():
+			_notice(message)
+
+
+func _tune_radio() -> void:
+	_radio.stop()
+	var volume := clampf(Ajustes.num("sonido", "radio") * Ajustes.num("sonido", "volumen_general"), 0.0, 1.0)
+	if _station == 0 or volume <= 0.0:
+		return
+	var path: String = SONGS[_station]
+	var song: AudioStreamWAV = _tracks_by_station.get(_station)
+	if song == null:
+		if ResourceLoader.exists(path):
+			song = load(path) as AudioStreamWAV
+		if song == null and FileAccess.file_exists(path):
+			song = AudioStreamWAV.load_from_file(path)
+		if song == null or song.get_length() <= 0.0:
+			_station = 0
+			return
+		song.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		song.loop_end = roundi(song.get_length() * song.mix_rate)
+		_tracks_by_station[_station] = song
+	_radio.volume_db = linear_to_db(volume)
+	_radio.stream = song
+	_radio.play(fmod(Time.get_ticks_msec() * 0.001, song.get_length()))
+
+
+func _vehicles() -> Array[DriveableCar]:
+	var result: Array[DriveableCar] = []
+	for node in get_tree().get_nodes_in_group("driveable_cars"):
+		if not node.is_queued_for_deletion():
+			result.append(node as DriveableCar)
+	return result
+
+
+func _update_vehicle_interaction(delta: float) -> void:
+	var pressed := Input.is_action_just_pressed("interact")
+	if _current_vehicle != null:
+		if pressed and _current_vehicle.ground_speed <= 1.5:
+			_try_exit()
+		elif pressed:
+			_exit_hold = 0.38
+		elif not Input.is_action_pressed("interact"):
+			_exit_hold = 0.0
+		elif _exit_hold > 0.0:
+			_exit_hold = maxf(0.0, _exit_hold - delta)
+			if _exit_hold <= 0.0:
+				_try_exit(true)
+		return
+	if is_instance_valid(_boarding):
+		_boarding_time += delta
+		var car := _boarding
+		if pressed or car.is_destroyed or car.is_queued_for_deletion() or not player.is_on_floor() or _boarding_time > 1.2 or not _can_reach(car, 4.6):
+			_cancel_boarding()
+		elif car.ground_speed < 1.5 and _boarding_time >= 0.28:
+			_cancel_boarding()
+			_enter_car(car)
+		return
+	if not pressed or not player.is_on_floor():
+		return
+	var nearby := _nearest_vehicle()
+	if nearby == null:
+		return
+	if nearby.police_kind == "" and not nearby.traffic_route.is_empty():
+		_boarding = nearby
+		_boarding_time = 0.0
+		nearby.stopping_for_entry = true
+	else:
+		_enter_car(nearby)
+
+
+func _cancel_boarding() -> void:
+	if is_instance_valid(_boarding):
+		_boarding.stopping_for_entry = false
+	_boarding = null
+
+
+func _can_reach(car: DriveableCar, reach: float) -> bool:
+	if absf(car.velocity.y) > 1.0 or absf(player.global_position.y - car.global_position.y) >= 0.75:
+		return false
+	if player.global_position.distance_squared_to(car.global_position) > reach * reach:
+		return false
+	var eye := Vector3.UP * 0.8
+	var access := PhysicsRayQueryParameters3D.create(player.global_position + eye, car.global_position + eye, 3, [car.get_rid()])
+	return get_world_3d().direct_space_state.intersect_ray(access).is_empty()
 
 
 func _nearest_vehicle() -> DriveableCar:
+	if not player.is_on_floor():
+		return null
 	var nearest: DriveableCar
 	var distance := 3.8
-	for vehicle in _vehicles:
-		if absf(vehicle.signed_speed) >= 1.5:
+	_nearby_query.transform = Transform3D(Basis.IDENTITY, player.global_position + Vector3.UP * 0.8)
+	var space := get_world_3d().direct_space_state
+	for hit in space.intersect_shape(_nearby_query, 12):
+		var vehicle := hit.collider as DriveableCar
+		if vehicle == null or vehicle.is_queued_for_deletion():
 			continue
-		var candidate_distance := player.global_position.distance_to(vehicle.global_position)
-		if candidate_distance < distance:
-			distance = candidate_distance
-			nearest = vehicle
+		if vehicle.is_destroyed or not _can_reach(vehicle, distance):
+			continue
+		if vehicle.ground_speed >= 1.5:
+			if vehicle.ground_speed > 10.5 or vehicle.police_kind != "" or vehicle.traffic_route.is_empty():
+				continue
+			var local := vehicle.to_local(player.global_position)
+			if absf(local.z) > 1.65 or absf(local.x) < vehicle.definition.collision_size.x * 0.5:
+				continue
+		distance = player.global_position.distance_to(vehicle.global_position)
+		nearest = vehicle
 	return nearest
 
 
 func _enter_car(car: DriveableCar) -> void:
+	var occupied := car.police_kind == "" and not car.traffic_route.is_empty()
+	var driver_spot := player.global_position
 	_current_vehicle = car
+	player.weapons.vehicle = car
 	player.sit_in_vehicle()
 	car.take_control()
+	if occupied:
+		$World.release_driver(driver_spot, car.global_position)
+		Eventos.alboroto.emit(car.global_position, 11.0)
+		Eventos.crimen.emit("robar_coche", car.global_position)
+	_tracks.follow(car)
+	_tune_radio()
 	camera_rig.follow(car, true)
-	_notice(car.definition.title + "  /  Listo para salir")
+	_notice(car.definition.title + "   ·   NUM 8  ENTREGA   ·   NUM 4 / 6  RADIO")
 
 
-func _try_exit() -> void:
+func _exit_spot(car: DriveableCar, lateral_only := false) -> Variant:
+	var half := car.definition.collision_size * 0.5
+	var best: Variant = null
+	var best_score := -INF
+	var space := get_world_3d().direct_space_state
+	var approaching: Array[DriveableCar] = []
+	for other in _vehicles():
+		if other != car and other.ground_speed > 1.5 and other.global_position.distance_squared_to(car.global_position) < 36.0 * 36.0:
+			approaching.append(other)
+	for offset: Vector3 in [
+		Vector3.LEFT * (half.x + 1.55), Vector3.RIGHT * (half.x + 1.55),
+		Vector3.LEFT * (half.x + 0.65), Vector3.RIGHT * (half.x + 0.65),
+		Vector3.BACK * (half.z + 0.85), Vector3.FORWARD * (half.z + 0.85),
+	]:
+		if lateral_only and is_zero_approx(offset.x):
+			continue
+		var candidate: Variant = _standing_spot(car.to_global(offset))
+		if candidate == null:
+			continue
+		var point: Vector3 = candidate
+		if _in_traffic_path(point, approaching):
+			continue
+		var start := car.global_position + Vector3.UP * 0.2
+		_exit_query.exclude = [player.get_rid(), car.get_rid()]
+		_exit_query.transform = Transform3D(Basis.IDENTITY, start + player.body_shape.position)
+		_exit_query.motion = Vector3(point.x - start.x, 0.0, point.z - start.z)
+		var sweep := space.cast_motion(_exit_query)
+		_exit_query.motion = Vector3.ZERO
+		_exit_query.exclude = [player.get_rid()]
+		if sweep[0] < 1.0:
+			continue
+		var score := 4.0 if CityGrid.on_sidewalk(point) else 0.0
+		if offset.x != 0.0:
+			score += 1.0
+		if score > best_score:
+			best_score = score
+			best = point
+	return best
+
+
+func _in_traffic_path(spot: Vector3, cars: Array[DriveableCar]) -> bool:
+	# Proyecta el movimiento de cada coche en su propio espacio durante la salida
+	for vehicle in cars:
+		var local := vehicle.to_local(spot)
+		var motion := vehicle.global_basis.inverse() * vehicle.velocity * 0.7
+		var size := vehicle.definition.collision_size
+		var bounds := AABB(Vector3(-size.x * 0.5, 0.0, -size.z * 0.5), size).grow(0.4)
+		if bounds.intersects_segment(local, local - motion) != null:
+			return true
+	return false
+
+
+func _standing_spot(point: Vector3) -> Variant:
+	var space := get_world_3d().direct_space_state
+	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.65, point + Vector3.DOWN * 0.8, 1)
+	var floor_hit := space.intersect_ray(ray)
+	if floor_hit.is_empty() or floor_hit["normal"].y < 0.8:
+		return null
+	var floor_point: Vector3 = floor_hit["position"]
+	if absf(floor_point.y - point.y) > 0.32:
+		return null
+	var spot := floor_point + Vector3.UP * 0.035
+	_exit_query.transform = Transform3D(Basis.IDENTITY, spot + player.body_shape.position)
+	if not space.intersect_shape(_exit_query, 1).is_empty():
+		return null
+	return spot
+
+
+func _return_on_foot() -> void:
+	for step in range(17):
+		var along := ceilf(step * 0.5) * (1.0 if step % 2 else -1.0)
+		for across: float in [0.0, 1.0]:
+			var spot: Variant = _standing_spot(PLAYER_SPAWN + Vector3(across, 0.0, along))
+			if spot != null:
+				player.stand_at(spot)
+				return
+	player.stand_at(PLAYER_SPAWN + Vector3.UP * 2.8)
+
+
+func _try_exit(allow_jump := false) -> void:
 	var car := _current_vehicle
-	if absf(car.signed_speed) > 1.5:
-		_notice("Frena antes de bajar del coche")
+	var jumping := allow_jump and car.ground_speed > 1.5
+	if absf(car.velocity.y) > 1.0 or not car.is_on_floor():
+		_notice("Espera a tocar el suelo")
 		return
-	for local_exit in [Vector3(-2.4, 0.0, 0.0), Vector3(2.4, 0.0, 0.0), Vector3(0.0, 0.0, 3.3)]:
-		var candidate: Vector3 = car.to_global(local_exit)
-		var floor_ray := PhysicsRayQueryParameters3D.create(candidate + Vector3.UP * 2.5, candidate + Vector3.DOWN * 3.0, 1)
-		var floor_hit := get_world_3d().direct_space_state.intersect_ray(floor_ray)
-		if floor_hit.is_empty():
-			continue
-		var floor_position: Vector3 = floor_hit["position"]
-		candidate.y = floor_position.y + 0.08
-		_exit_query.transform = Transform3D(Basis.IDENTITY, candidate + player.body_shape.position)
-		if not get_world_3d().direct_space_state.intersect_shape(_exit_query, 1).is_empty():
-			continue
-		car.park()
-		player.stand_at(candidate)
-		player.visual.rotation.y = car.rotation.y
-		_current_vehicle = null
-		camera_rig.follow(player, false)
+	var spot: Variant = _exit_spot(car, jumping)
+	if spot == null:
+		_notice("Espera a que pasen los coches o busca espacio para bajar")
+		return
+	var motion := car.velocity
+	var cancelled := _delivery.active
+	_leave_vehicle(spot, jumping)
+	if jumping:
+		player.jump_from_car(motion)
+	elif not cancelled:
 		_notice("De vuelta a pie")
+
+
+func _leave_vehicle(spot: Vector3, jumping := false) -> void:
+	var car := _current_vehicle
+	_radio.stop()
+	if _delivery.active:
+		_delivery.cancel()
+		_notice("Entrega cancelada al dejar el coche")
+	_exit_hold = 0.0
+	_tracks.follow(null)
+	car.park(jumping)
+	player.stand_at(spot)
+	player.visual.rotation.y = car.rotation.y
+	_current_vehicle = null
+	player.weapons.vehicle = null
+	camera_rig.follow(player, false)
+
+
+func _on_car_destroyed(car: Node3D) -> void:
+	if car != _current_vehicle:
 		return
-	_notice("Acerca el coche a una zona con espacio para bajar")
+	var spot: Variant = _exit_spot(_current_vehicle)
+	if spot == null:
+		spot = car.global_position + Vector3.UP * (_current_vehicle.definition.collision_size.y + 0.12)
+	_leave_vehicle(spot)
+	_notice("El coche explotó")
 
 
-func _update_hud() -> void:
+func _on_explosion(where: Vector3) -> void:
+	var radius := Ajustes.num("coches", "radio_explosion")
+	if _current_vehicle == null and player.visible:
+		var distance := player.global_position.distance_to(where)
+		if distance < radius:
+			player.apply_damage(Ajustes.num("coches", "danio_explosion") * (1.0 - distance / radius * 0.6))
+	for vehicle in _vehicles():
+		var distance := vehicle.global_position.distance_to(where)
+		if distance > 0.5 and distance < radius * 1.2:
+			vehicle.apply_damage(350.0 * (1.0 - distance / (radius * 1.2)))
+	for group in ["pedestrians", "police_officers"]:
+		for node in get_tree().get_nodes_in_group(group):
+			var body := node as Node3D
+			var offset := body.global_position - where
+			if offset.length() < radius:
+				body.call("knock_down", offset.normalized() * 8.0)
+
+
+func _on_stars_changed(stars: int) -> void:
+	if stars == 0:
+		return
+	_notice("NIVEL DE BÚSQUEDA  " + str(stars))
+
+
+func _update_hud(delta: float) -> void:
 	var driving := _current_vehicle != null
-	var nearby := _nearest_vehicle() if not driving else null
+	var nearby := _nearest_vehicle() if not driving and not _respawning else null
 	var prompt := ""
-	if driving and absf(_current_vehicle.signed_speed) <= 1.5:
-		prompt = "E   BAJAR DEL COCHE"
+	if is_instance_valid(_boarding):
+		prompt = "DETENIENDO EL COCHE   ·   S  CANCELAR"
+	elif _exit_hold > 0.0:
+		prompt = "MANTÉN S PARA SALTAR DEL COCHE"
+	elif driving and _current_vehicle.ground_speed <= 1.5 and absf(_current_vehicle.velocity.y) <= 1.0:
+		prompt = "S / TRIÁNGULO   BAJAR DEL COCHE"
 	elif nearby != null:
-		prompt = "E   SUBIR A " + nearby.definition.title
-	var speed := absf(_current_vehicle.signed_speed) * 3.6 if driving else Vector2(player.velocity.x, player.velocity.z).length() * 3.6
+		prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
+	var motion := player.get_real_velocity()
+	var speed := _current_vehicle.ground_speed * 3.6 if driving else Vector2(motion.x, motion.z).length() * 3.6
 	var title := _current_vehicle.definition.title if driving else "A PIE"
+	if driving:
+		title += "   " + str(roundi(_current_vehicle.health / _current_vehicle.max_health * 100.0)) + "%"
 	hud.update_status(driving, speed, prompt, title)
+	hud.show_route(_delivery.status(_current_vehicle.global_position) if driving and _delivery.active else "")
+	var reversing := driving and _current_vehicle.signed_speed < -0.15
+	var checking_rear := driving and _current_vehicle.ground_speed < 1.5 and (Input.is_action_pressed("look_back") or Input.is_action_pressed("reverse"))
+	var rear_gap := _current_vehicle.rear_clearance() if reversing or checking_rear else INF
+	hud.update_parking(reversing, rear_gap, _current_vehicle.gear if driving else 0)
+	hud.update_vitals(player.health, player.max_health, player.armor, player.max_armor, player.hurt_flash)
+	hud.update_stamina(player.stamina, player.exhausted, not driving and not _respawning)
+	hud.update_arrest(_wanted.arrest_progress / _wanted.arrest_duration(driving) if not _respawning else 0.0)
+	hud.update_weapon(player.weapons, camera_rig.camera)
+	hud.update_wanted(_wanted.stars, _wanted.stars > 0 and not _wanted.is_seen)
 	if _notice_time <= 0.0:
 		hud.show_notice("")
+	var focus: Node3D = _current_vehicle if driving else player
+	var view := camera_rig.camera.global_basis
+	var right_axis := Vector2(view.x.x, view.x.z).normalized()
+	var forward_axis := Vector2(-view.z.x, -view.z.z).normalized()
+	var facing := -focus.global_basis.z if driving else -player.visual.global_basis.z
+	_blips_remaining -= delta
+	if _blips_remaining <= 0.0:
+		_blips = _radar_blips()
+		_blips_remaining = 0.08
+	hud.update_radar(focus.global_position, right_axis, forward_axis, Vector2(facing.x, facing.z), _blips)
+
+
+func _radar_blips() -> Array:
+	var blips: Array = []
+	if _delivery.active:
+		blips.append({"position": _delivery.global_position, "kind": "delivery"})
+	for car in _wanted.police_cars():
+		if not car.is_destroyed:
+			blips.append({"position": car.global_position, "kind": "car", "phase": float(car.get_instance_id() % 7) * 0.07})
+	for officer in _wanted.officers():
+		if not officer.is_down:
+			blips.append({"position": officer.global_position, "kind": "officer"})
+	for heli in _wanted.helis():
+		blips.append({"position": heli.global_position, "kind": "heli"})
+	for node in get_tree().get_nodes_in_group("pickups"):
+		var pickup := node as Pickup
+		if pickup.is_available:
+			blips.append({"position": pickup.global_position, "kind": pickup.kind})
+	return blips
 
 
 func _notice(text: String) -> void:
@@ -144,12 +484,47 @@ func _notice(text: String) -> void:
 
 
 func _recover() -> void:
+	if _delivery.active:
+		_notice("Cancela la entrega con Num 8 antes de regresar")
+		return
+	_cancel_boarding()
+	_exit_hold = 0.0
 	if _current_vehicle != null:
-		_current_vehicle.recover()
+		if not _current_vehicle.recover():
+			_notice("El punto de regreso está ocupado")
+			return
 	else:
-		player.stand_at(PLAYER_SPAWN)
+		_return_on_foot()
 	camera_rig.snap_to_target()
 	_notice("De vuelta al inicio")
+
+
+func _respawn_sequence(title: String, place: String) -> void:
+	if _respawning:
+		return
+	_respawning = true
+	_radio.stop()
+	_delivery.cancel()
+	_cancel_boarding()
+	_exit_hold = 0.0
+	player.controls_locked = true
+	_wanted.suspended = true
+	if _current_vehicle != null:
+		_current_vehicle.park()
+		_tracks.follow(null)
+	hud.show_big_message(title)
+	await get_tree().create_timer(3.2, false).timeout
+	_current_vehicle = null
+	player.weapons.vehicle = null
+	_wanted.reset_all()
+	_wanted.suspended = false
+	player.reset_vitals()
+	player.weapons.reset_loadout()
+	_return_on_foot()
+	camera_rig.follow(player, false)
+	hud.show_big_message("")
+	_respawning = false
+	_notice(place)
 
 
 func _toggle_pause() -> void:
@@ -160,11 +535,11 @@ func _toggle_pause() -> void:
 
 
 func _restart() -> void:
-	for vehicle in _vehicles:
-		vehicle.restart()
-	_current_vehicle = null
-	player.stand_at(PLAYER_SPAWN)
-	camera_rig.follow(player, false)
-	if get_tree().paused:
-		_toggle_pause()
-	_notice("Explora Puerto Cobre")
+	# Recrear también los coches y peatones que ya salieron de la escena
+	var tree := get_tree()
+	var result := tree.reload_current_scene()
+	if result != OK:
+		push_error("No se pudo reiniciar Puerto Cobre. " + error_string(result))
+		hud.show_restart_error()
+		return
+	tree.paused = false

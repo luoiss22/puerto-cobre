@@ -5,7 +5,20 @@ import bpy
 REPO = Path(__file__).resolve().parents[1]
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(REPO / 'assets/models/luis.glb'))
-meshes = [obj for obj in bpy.context.scene.objects if obj.type == 'MESH']
+meshes = []
+for obj in list(bpy.context.scene.objects):
+    if obj.type != 'MESH':
+        continue
+    if obj.name.startswith(('Lente','Montura','Patilla','Puente','Pespunte','Bordado','Reloj','Cristal','Correa')):
+        bpy.data.objects.remove(obj, do_unlink=True)
+        continue
+    meshes.append(obj)
+    if len(obj.data.polygons) > 800:
+        bpy.context.view_layer.objects.active = obj
+        reduce = obj.modifiers.new('Detalle de peatón', 'DECIMATE')
+        reduce.ratio = .24
+        bpy.ops.object.modifier_move_to_index(modifier=reduce.name, index=0)
+        bpy.ops.object.modifier_apply(modifier=reduce.name)
 crowd_material = bpy.data.materials.new('CrowdColors')
 crowd_material.diffuse_color = (1, 1, 1, 1)
 crowd_material.use_nodes = True

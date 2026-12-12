@@ -1,0 +1,198 @@
+extends Node
+
+## Lee ajustes.cfg. Si falta un valor usa el de DEFAULTS
+
+const PATH := "res://ajustes.cfg"
+const VIDEO_PATH := "user://puerto_cobre_video.cfg"
+const DEFAULTS := {
+	"sonido": {
+		"volumen_general": 0.8,
+		"sirena": 0.55,
+		"motor": 0.6,
+		"radio": 0.38,
+		"disparos": 0.7,
+		"explosiones": 0.85,
+		"helicoptero": 0.65,
+		"golpes": 0.7,
+		"claxon": 0.55,
+		"choque": 0.68,
+		"derrape": 0.42,
+		"pasos": 0.22,
+	},
+	"trafico": {
+		"segundos_antes_rodear": 2.5,
+		"segundos_antes_reversa": 8.0,
+		"segundos_retirar_destruido": 45.0,
+	},
+	"peatones": {
+		"distancia_reaccion": 28.0,
+		"segundos_huida": 6.0,
+		"velocidad_huida": 4.5,
+	},
+	"jugador": {
+		"segundos_carrera": 12.0,
+		"segundos_recuperacion": 6.0,
+		"vida_maxima": 200.0,
+		"blindaje_maximo": 150.0,
+		"blindaje_inicial": 50.0,
+		"multiplicador_danio": 0.5,
+		"danio_por_atropello": 3.0,
+		"vida_botiquin": 60.0,
+		"blindaje_chaleco": 60.0,
+	},
+	"coches": {
+		"vida": 1000.0,
+		"danio_por_choque": 22.0,
+		"multiplicador_danio_balas": 4.0,
+		"danio_explosion": 60.0,
+		"radio_explosion": 7.0,
+	},
+	"busqueda": {
+		"puntos_robar_coche": 1.0,
+		"puntos_herir_policia": 2.0,
+		"puntos_matar_policia": 7.0,
+		"puntos_matar_peaton": 3.0,
+		"puntos_golpear_peaton": 1.0,
+		"puntos_derribar_helicoptero": 10.0,
+		"puntos_disparar_cerca_policia": 1.0,
+		"puntos_por_estrella": [0, 1, 5, 12, 22, 35, 52],
+		"puntos_atropellar_peaton": 2.0,
+		"puntos_atropellar_policia": 6.0,
+		"puntos_chocar_patrulla": 1.0,
+		"puntos_destruir_patrulla": 8.0,
+		"puntos_robar_patrulla": 5.0,
+		"segundos_para_perder": 10.0,
+		"segundos_extra_por_estrella": 3.0,
+		"distancia_vista": 60.0,
+		"distancia_vista_helicoptero": 90.0,
+		"segundos_para_arresto": 1.6,
+	},
+	"policia": {
+		"patrullas": [0, 2, 3, 4, 5, 6, 7],
+		"velocidad_patrulla": 1.0,
+		"agentes_por_patrulla": 2,
+		"agentes_maximos": 16,
+		"distancia_volver_patrulla": 35.0,
+		"distancia_tiro_policia": 10.0,
+		"distancia_tiro_swat": 17.0,
+		"distancia_tiro_ejercito": 22.0,
+		"swat_desde": 4,
+		"ejercito_desde": 6,
+		"disparan_desde": 2,
+	},
+	"disparos": {
+		"policia_vida": 100.0,
+		"swat_vida": 160.0,
+		"ejercito_vida": 200.0,
+		"alcance": 28.0,
+		"policia_danio": 5.0,
+		"policia_cadencia": 1.0,
+		"policia_precision": 0.35,
+		"swat_danio": 6.0,
+		"swat_cadencia": 0.7,
+		"swat_precision": 0.4,
+		"ejercito_danio": 6.0,
+		"ejercito_cadencia": 0.6,
+		"ejercito_precision": 0.35,
+	},
+	"helicopteros": {
+		"vida": 600.0,
+		"por_estrellas": [0, 0, 0, 1, 2, 3, 4],
+		"maximo": 6,
+		"disparan_desde": 4,
+		"danio": 4.0,
+		"cadencia": 0.8,
+		"precision": 0.3,
+		# Metros sobre el suelo; el vuelo conserva margen sobre los edificios
+		"altura": 20.0,
+		# Radio base de la órbita en metros
+		"radio_orbita": 68.0,
+	},
+	"armas": {
+		"municion_infinita": false,
+		"apuntado_automatico": true,
+		"punos_danio": 15,
+		"punos_cadencia": 0.55,
+		"punos_alcance": 1.6,
+		"punos_dispersion": 0,
+		"punos_municion_inicial": 0,
+		"punos_municion_maxima": 0,
+		"pistola_danio": 28,
+		"pistola_cadencia": 0.3,
+		"pistola_alcance": 65,
+		"pistola_dispersion": 0.3,
+		"pistola_municion_inicial": 72,
+		"pistola_municion_maxima": 240,
+		"subfusil_danio": 18,
+		"subfusil_cadencia": 0.085,
+		"subfusil_alcance": 60,
+		"subfusil_dispersion": 1.5,
+		"subfusil_municion_inicial": 120,
+		"subfusil_municion_maxima": 600,
+		"escopeta_danio": 16,
+		"escopeta_cadencia": 0.95,
+		"escopeta_alcance": 24,
+		"escopeta_dispersion": 6,
+		"escopeta_municion_inicial": 24,
+		"escopeta_municion_maxima": 96,
+		"rifle_danio": 40,
+		"rifle_cadencia": 0.12,
+		"rifle_alcance": 120,
+		"rifle_dispersion": 0.5,
+		"rifle_municion_inicial": 90,
+		"rifle_municion_maxima": 450,
+		"escopeta_perdigones": 8,
+	},
+	"mapa": {
+		"armas_en_mapa": 12,
+		"manzanas_por_lado": 8,
+		"porcentaje_parques": 0.18,
+		"semilla": 7,
+		"distancia_dibujo": 230.0,
+		"trafico_extra": 18,
+		"estacionados_extra": 30,
+		"peatones_extra": 40,
+		"botiquines": 10,
+		"chalecos": 8,
+		"segundos_reaparicion_objetos": 45.0,
+	},
+}
+
+var _config := ConfigFile.new()
+var performance_mode := false
+
+
+func _init() -> void:
+	if _config.load(PATH) != OK:
+		push_warning("No se pudo leer ajustes.cfg, se usan los valores por defecto")
+	var video := ConfigFile.new()
+	if video.load(VIDEO_PATH) == OK:
+		performance_mode = video.get_value("video", "rendimiento", false) == true
+
+
+func toggle_performance() -> void:
+	performance_mode = not performance_mode
+	var video := ConfigFile.new()
+	video.set_value("video", "rendimiento", performance_mode)
+	if video.save(VIDEO_PATH) != OK:
+		push_warning("El perfil gráfico se aplicará solo durante esta sesión")
+
+
+func valor(section: String, key: String) -> Variant:
+	var fallback: Variant = DEFAULTS.get(section, {}).get(key, 0)
+	return _config.get_value(section, key, fallback)
+
+
+func num(section: String, key: String) -> float:
+	return float(valor(section, key))
+
+
+func entero(section: String, key: String) -> int:
+	return int(valor(section, key))
+
+
+func por_estrella(section: String, key: String, stars: int) -> float:
+	var values: Variant = valor(section, key)
+	if values is Array and not values.is_empty():
+		return float(values[clampi(stars, 0, values.size() - 1)])
+	return float(values)

@@ -8,6 +8,11 @@ run/main_scene="res://scenes/main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.svg"
 
+[autoload]
+
+Ajustes="*res://scripts/ajustes.gd"
+Eventos="*res://scripts/eventos.gd"
+
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
@@ -19,10 +24,11 @@ window/stretch/mode="canvas_items"
 3d_physics/layer_1="Ciudad"
 3d_physics/layer_2="Vehículos"
 3d_physics/layer_3="Personaje"
+3d_physics/layer_5="Helicóptero"
 
 [rendering]
-anti_aliasing/quality/msaa_3d=1
-scaling_3d/scale=0.8
+anti_aliasing/quality/msaa_3d=2
+scaling_3d/scale=1.0
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.78, 0.58, 0.47, 1)

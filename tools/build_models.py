@@ -82,7 +82,7 @@ def box(name, size, position, mat, parent=None, rounding=0.0, rotation=(0, 0, 0)
     return obj
 
 
-def cylinder(name, radius, depth, position, mat, parent=None, rotation=(0, 0, 0), vertices=24):
+def cylinder(name, radius, depth, position, mat, parent=None, rotation=(0, 0, 0), vertices=48):
     bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=radius, depth=depth)
     obj = bpy.context.object
     obj.name = name
@@ -90,7 +90,7 @@ def cylinder(name, radius, depth, position, mat, parent=None, rotation=(0, 0, 0)
     obj.rotation_euler = rotation
     obj.parent = parent
     obj.data.materials.append(mat)
-    bevel(obj, 0.005, 2)
+    bevel(obj, 0.005, 3)
     return obj
 
 
@@ -185,12 +185,32 @@ def studio(camera_position, target, orthographic_size):
                 area.spaces.active.overlay.show_overlays = False
 
 
+def soften(obj, levels=1):
+    # Reunir las costuras de sombreado que separa glTF antes de subdividir.
+    activate(obj)
+    bm = bmesh.new()
+    bm.from_mesh(obj.data)
+    bmesh.ops.remove_doubles(bm, verts=list(bm.verts), dist=0.00001)
+    for face in bm.faces:
+        face.smooth = True
+    for edge in bm.edges:
+        edge.smooth = True
+    bm.to_mesh(obj.data)
+    bm.free()
+    if obj.data.has_custom_normals:
+        bpy.ops.mesh.customdata_custom_splitnormals_clear()
+    mod = obj.modifiers.new('Curvatura continua', 'SUBSURF')
+    mod.levels = mod.render_levels = levels
+    bpy.ops.object.modifier_move_to_index(modifier=mod.name, index=0)
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+
+
 def build_car():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     root = empty('CobreGT')
     root['authoring'] = 'Carrocería creada para Puerto Cobre con tools/build_models.py'
-    paint = material('Cobre quemado', (0.38, 0.095, 0.035), 0.55, 0.3)
-    glass = material('Cristal azul ahumado', (0.018, 0.055, 0.07), 0.3, 0.16)
+    paint = material('Cobre quemado', (0.31, 0.037, 0.012), 0.62, 0.235)
+    glass = material('Cristal azul ahumado', (0.008, 0.024, 0.031), 0.54, 0.12)
     rubber = material('Goma y juntas', (0.012, 0.017, 0.019), 0.0, 0.85)
     chrome = material('Aluminio cepillado', (0.43, 0.49, 0.48), 0.8, 0.26)
     dark = material('Plástico oscuro', (0.025, 0.035, 0.04), 0.1, 0.55)
@@ -208,8 +228,9 @@ def build_car():
             faces.append((row*8+i,row*8+(i+1)%8,(row+1)*8+(i+1)%8,(row+1)*8+i))
     faces.extend([tuple(reversed(range(8))),tuple((len(stations)-1)*8+i for i in range(8))])
     body = mesh('Carrocería continua', vertices, faces, paint, root)
+    soften(body, 2)
     for y in [-1.34, 1.34]:
-        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=.385, depth=3, location=(0,y,.34), rotation=(0,math.pi/2,0))
+        bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=.365, depth=3, location=(0,y,.34), rotation=(0,math.pi/2,0))
         cutter = bpy.context.object
         mod = body.modifiers.new('Paso de rueda', 'BOOLEAN')
         mod.operation = 'DIFFERENCE'
@@ -218,21 +239,52 @@ def build_car():
         activate(body)
         bpy.ops.object.modifier_apply(modifier=mod.name)
         bpy.data.objects.remove(cutter, do_unlink=True)
-    bevel(body,.022,3)
-    cabin_vertices=[]
-    for y,w,z in [(-1.32,.79,.96),(-.72,.71,1.4),(.28,.70,1.42),(.88,.79,.96)]:
-        cabin_vertices.extend([(-w,y,.92),(-w,y,z),(w,y,z),(w,y,.92)])
-    cabin_faces=[]
-    for row in range(3):
-        for i in range(4): cabin_faces.append((row*4+i,row*4+(i+1)%4,(row+1)*4+(i+1)%4,(row+1)*4+i))
-    cabin_faces.extend([(0,3,2,1),(12,13,14,15)])
-    cabin=mesh('Habitáculo y techo',cabin_vertices,cabin_faces,paint,root)
-    bevel(cabin,.014,2)
-    mesh('Parabrisas',[(-.68,.805,1.015),(.68,.805,1.015),(.625,.33,1.385),(-.625,.33,1.385)],[(0,1,2,3)],glass,root)
-    mesh('Luneta trasera',[(-.70,-1.24,1.015),(-.635,-.76,1.365),(.635,-.76,1.365),(.70,-1.24,1.015)],[(0,1,2,3)],glass,root)
+    bevel(body, .012, 3)
+    # Anillos de la cabina, con los cristales integrados en la misma superficie.
+    # Cada tramo recorre la luneta, el pilar C, el lateral, el pilar A y el parabrisas.
+    profile = [
+        (.857, .848, -1.55, 1.16), (.933, .842, -1.45, 1.08),
+        (.964, .833, -1.41, 1.04), (.976, .827, -1.39, 1.02),
+        (1.003, .818, -1.353, .977), (1.165, .772, -1.112, .722),
+        (1.316, .696, -.878, .472), (1.351, .674, -.823, .409),
+        (1.368, .659, -.791, .377), (1.405, .602, -.69, .274),
+        (1.432, .471, -.52, .14), (1.447, .252, -.34, -.055)]
+    rings = []
+    for z, w, rear, front in profile:
+        span = front - rear
+        side = [(0,rear),(.57,rear+.008),(.79,rear+.024),(.83,rear+.035),
+                (.905,rear+.062),(.963,rear+.10*span),(.989,rear+.155*span),
+                (.995,rear+.18*span),(1,rear+.39*span),(1,rear+.434*span),
+                (1,rear+.477*span),(1,rear+.51*span),(.998,rear+.85*span),
+                (.988,rear+.91*span),(.97,rear+.94*span),(.887,front-.032),
+                (.851,front-.018),(.55,front-.003),(0,front)]
+        rings.append([(x*w,y,z) for x,y in side]+[(-x*w,y,z) for x,y in side[-2:0:-1]])
+    stride = len(rings[0])
+    faces = []
+    surfaces = []
+    for row in range(len(rings)-1):
+        for j in range(stride):
+            a = row*stride + j
+            b = row*stride + (j+1)%stride
+            faces.append((a,b,b+stride,a+stride))
+            segment = min(j,stride-1-j)
+            pane = segment in (0,1,2,6,7,8,10,11,12,15,16,17)
+            index = 0
+            if 3 <= row <= 7 and pane:
+                index = 1 if 4 <= row <= 6 else 2
+            elif 3 <= row <= 7 and segment in (5,9,13,14):
+                index = 2
+            elif row == 2:
+                index = 3
+            surfaces.append(index)
+    faces += [tuple(reversed(range(stride))),tuple(range((len(rings)-1)*stride,len(rings)*stride))]
+    cabin = mesh('Techo panorámico y luneta', [v for ring in rings for v in ring], faces, paint, root)
+    for mat in (glass, rubber, chrome):
+        cabin.data.materials.append(mat)
+    for face, index in zip(cabin.data.polygons, surfaces):
+        face.material_index = index
+    soften(cabin, 2)
     for side in [-1,1]:
-        for name,points in [('Cristal delantero',[(.787,.74,1.015),(.711,.27,1.365),(.718,-.23,1.36),(.801,-.23,1.015)]),('Cristal trasero',[(.803,-.32,1.015),(.718,-.32,1.36),(.725,-.69,1.36),(.79,-1.19,1.015)])]:
-            mesh(name+str(side),[(x*side,y,z) for x,y,z in points],[(0,1,2,3)],glass,root)
         line('Junta puerta'+str(side),[(.943*side,-.82,.84),(.943*side,-.82,.49),(.943*side,.79,.49),(.943*side,.79,.86)],.005,rubber,root)
         line('Moldura lateral'+str(side),[(.934*side,-1.76,.77),(.956*side,-.8,.78),(.952*side,.7,.78),(.916*side,1.75,.72)],.017,dark,root)
         box('Manija'+str(side),(.027,.17,.035),(.958*side,-.54,.88),chrome,root,.012)
@@ -244,6 +296,11 @@ def build_car():
             box('Relieve faro',(.008,.027,.15),(.58*side+offset,2.208,.716),white,root,.002)
         box('Piloto trasero'+str(side),(.42,.045,.16),(.52*side,-2.161,.66),red,root,.02)
         box('Intermitente trasero'+str(side),(.10,.047,.12),(.68*side,-2.173,.66),amber,root,.008)
+    box('Panel óptico trasero',(1.56,.07,.208),(0,-2.132,.665),rubber,root,.034)
+    box('Alerón sutil',(1.52,.135,.038),(0,-2.086,.826),paint,root,.018)
+    for side in [-1,1]:
+        for height in [.62,.66,.70]:
+            box('Líneas del piloto',(.285,.009,.008),(.48*side,-2.186,height),amber,root,.003)
     box('Paragolpes delantero',(1.76,.16,.15),(0,2.13,.425),dark,root,.04)
     box('Paragolpes trasero',(1.76,.16,.16),(0,-2.14,.425),dark,root,.04)
     box('Rejilla',(0.48,.065,.22),(0,2.159,.716),rubber,root,.015)
@@ -260,7 +317,7 @@ def build_car():
     for name,x,y in [('FrontLeft',-.885,1.34),('FrontRight',.885,1.34),('BackLeft',-.885,-1.34),('BackRight',.885,-1.34)]:
         pivot=empty(name,(x,y,.34),root)
         parts=[]
-        bpy.ops.mesh.primitive_torus_add(major_segments=28,minor_segments=10,major_radius=.256,minor_radius=.074,rotation=(0,math.pi/2,0))
+        bpy.ops.mesh.primitive_torus_add(major_segments=56,minor_segments=16,major_radius=.256,minor_radius=.074,rotation=(0,math.pi/2,0))
         tire=bpy.context.object
         tire.data.materials.append(rubber)
         for polygon in tire.data.polygons: polygon.use_smooth=True
@@ -270,9 +327,9 @@ def build_car():
         parts.append(cylinder('Aro de aluminio',.214,.018,(direction*.085,0,0),chrome,rotation=(0,math.pi/2,0)))
         parts.append(cylinder('Centro del rin',.065,.022,(direction*.105,0,0),chrome,rotation=(0,math.pi/2,0)))
         parts.append(cylinder('Fondo del rin',.187,.02,(direction*.1,0,0),dark,rotation=(0,math.pi/2,0)))
-        for index in range(5):
-            angle=index*math.tau/5
-            parts.append(box('Radio del rin',(.035,.045,.172),(direction*.119,-math.sin(angle)*.11,math.cos(angle)*.11),chrome,rounding=.01,rotation=(angle,0,0)))
+        for index in range(10):
+            angle=index*math.tau/10
+            parts.append(box('Radio del rin',(.029,.021,.172),(direction*.119,-math.sin(angle)*.11,math.cos(angle)*.11),chrome,rounding=.01,rotation=(angle,0,0)))
         for part in parts:
             activate(part)
             for modifier in list(part.modifiers): bpy.ops.object.modifier_apply(modifier=modifier.name)
@@ -288,7 +345,8 @@ def build_car():
     studio((-5.8,7,3.9),(0,0,.7),6.6)
     bpy.ops.wm.save_as_mainfile(filepath=str(REPO/'art/cobre_gt.blend'))
     bpy.context.scene.render.filepath=str(PREVIEWS/'cobre-gt-blender.png')
-    bpy.ops.render.render(write_still=True)
+    if '--export-only' not in sys.argv:
+        bpy.ops.render.render(write_still=True)
     print('CAR_AUTHORED_AND_EXPORTED')
 
 
@@ -322,6 +380,7 @@ def build_trousers(armature, mat, parent):
                 b=start+row*12+(index+1)%12
                 faces.append((a,b,b+12,a+12))
     obj=mesh('Pantalón largo modelado',vertices,faces,mat,parent)
+    soften(obj, 2)
     bind_rigid(obj,armature,'Hips')
     groups={name:obj.vertex_groups.get(name) or obj.vertex_groups.new(name=name) for name in ['Hips','UpperLeg.L','LowerLeg.L','UpperLeg.R','LowerLeg.R']}
     for vertex in obj.data.vertices:
@@ -365,13 +424,20 @@ def build_character():
     vest_faces=[]
     for side in [-1,1]:
         offset=len(vest_vertices)
-        for z,width,front in [(1.025,.19,.145),(1.15,.215,.16),(1.35,.245,.165),(1.56,.25,.13)]:
-            vest_vertices.extend([(side*x,y,z) for x,y in [(.063,front),(.55*width,front),(.9*width,front*.65),(width,0),(.85*width,-.115),(.5*width,-.16),(0,-.165)]])
-        for row in range(3):
+        rings = [(1.007,.179,.139,.145),(1.048,.184,.142,.146),
+                 (1.17,.193,.144,.148),(1.33,.209,.14,.149),
+                 (1.41,.211,.132,.157),(1.47,.192,.113,.159),
+                 (1.541,.185,.079,.159),(1.577,.145,.035,.137)]
+        for z,width,front,back in rings:
+            for x,y in [(.059,front),(.55*width,front),(.91*width,front*.68),
+                        (width,0),(.86*width,-back*.77),(.48*width,-back),(0,-back)]:
+                vest_vertices.append((side*x, y, z - max(0, z - 1.46)*.28*(x/width)**2))
+        for row in range(len(rings)-1):
             for column in range(6):
                 i=offset+row*7+column
                 vest_faces.append((i,i+1,i+8,i+7))
     vest=mesh('Chaleco modelado',vest_vertices,vest_faces,jacket,root)
+    soften(vest, 2)
     bind_rigid(vest,armature,'Torso')
     solid=vest.modifiers.new('Grosor del chaleco','SOLIDIFY')
     solid.thickness=.008
@@ -393,16 +459,53 @@ def build_character():
     bind_rigid(watch,armature,'LowerArm.L')
     face=box('Cristal del reloj',(.034,.026,.003),(wrist.x+.025,wrist.y,wrist.z+.049),dial,root,.002)
     bind_rigid(face,armature,'LowerArm.L')
-    logo=text_mesh('Bordado espalda','COBRE',.072,(0,-.171,1.36),(math.pi/2,0,0),cream,root)
+    for sign in (-1, 1):
+        for x in [.088, .098]:
+            stitching = line('Pespunte de espalda', [(sign*x,-.15,1.035), (sign*x,-.153,1.24),
+                             (sign*x,-.158,1.36), (sign*x,-.162,1.46), (sign*x,-.157,1.505)],.0014,collar,root)
+            bind_rigid(stitching,armature,'Torso')
+    logo=text_mesh('Bordado espalda','COBRE',.064,(0,-.154,1.36),(math.pi/2,0,0),cream,root)
     bind_rigid(logo,armature,'Torso')
     hair_indices={index for polygon in base.data.polygons if polygon.material_index==slots['Hair'] for index in polygon.vertices}
     for index in hair_indices:
         vertex=base.data.vertices[index]
         point=base.matrix_world @ vertex.co
-        if point.z>1.78:
-            point.z+=.015
-            point.x+=.01
+        if point.z>1.75:
+            crown = min(1.0, max(0.0, (point.z-1.805)/.075))
+            point.z += .012*crown - .008*(1-crown)
+            point.x += .01*crown
+            if point.y > .033:
+                point.y += .006
             vertex.co=base.matrix_world.inverted() @ point
+    # Las gafas siguen el hueso de la cabeza al girar.
+    lenses = material('Cristal polarizado', (.012,.023,.029), .48, .14)
+    frame = material('Acetato carey', (.037,.022,.014), .13, .27)
+    for sign in [-1,1]:
+        rim = []
+        for step in range(32):
+            angle = step * math.tau / 32
+            u = math.copysign(abs(math.cos(angle))**.73, math.cos(angle))
+            v = math.copysign(abs(math.sin(angle))**.72, math.sin(angle))
+            rim.append((sign*(.045+.033*u),.094-.011*u,1.74+.023*v+.003*u))
+        lens = mesh('Lente',rim,[tuple(range(32))],lenses,root)
+        solid = lens.modifiers.new('Espesor','SOLIDIFY')
+        solid.thickness=.002
+        bind_rigid(lens,armature,'Head')
+        border = line('Montura',rim+[rim[0]],.003,frame,root)
+        bind_rigid(border,armature,'Head')
+        temple = line('Patilla',[(sign*.076,.083,1.748),(sign*.088,.064,1.748),
+                                 (sign*.095,-.013,1.751),(sign*.094,-.045,1.736)],.0034,frame,root)
+        bind_rigid(temple,armature,'Head')
+    bridge = line('Puente',[(-.014,.104,1.746),(0,.107,1.749),(.014,.104,1.746)],.003,frame,root)
+    bind_rigid(bridge,armature,'Head')
+    bm = bmesh.new()
+    bm.from_mesh(base.data)
+    under_pants = [face for face in bm.faces if face.material_index == slots['Skin']
+                   and all((base.matrix_world @ v.co).z < .7 for v in face.verts)]
+    bmesh.ops.delete(bm, geom=under_pants, context='FACES')
+    bm.to_mesh(base.data)
+    bm.free()
+    soften(base, 2)
     for track in armature.animation_data.nla_tracks: track.mute=True
     idle=bpy.data.actions.get('HumanArmature|Man_Idle')
     armature.animation_data.action=idle
@@ -414,7 +517,8 @@ def build_character():
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(REPO/'art/luis.blend'))
     bpy.context.scene.render.filepath=str(PREVIEWS/'luis-blender.png')
-    bpy.ops.render.render(write_still=True)
+    if '--export-only' not in sys.argv:
+        bpy.ops.render.render(write_still=True)
     print('CHARACTER_CUSTOMIZED_AND_EXPORTED')
 
 
@@ -442,7 +546,8 @@ def build_workshop():
     bpy.ops.file.pack_all()
     bpy.ops.wm.save_as_mainfile(filepath=str(REPO/'art/puerto_cobre.blend'))
     bpy.context.scene.render.filepath=str(PREVIEWS/'puerto-cobre-modelos-blender.png')
-    bpy.ops.render.render(write_still=True)
+    if '--export-only' not in sys.argv:
+        bpy.ops.render.render(write_still=True)
     print('WORKSHOP_READY')
 
 
@@ -450,4 +555,5 @@ if not ONLY_CHARACTER and not ONLY_WORKSHOP:
     build_car()
 if not ONLY_CAR and not ONLY_WORKSHOP:
     build_character()
-build_workshop()
+if '--export-only' not in sys.argv:
+    build_workshop()

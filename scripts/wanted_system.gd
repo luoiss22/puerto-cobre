@@ -1,0 +1,393 @@
+class_name WantedSystem
+extends Node3D
+
+## Estrellas de búsqueda, aparición de patrullas, agentes y helicópteros, vista y arresto
+
+signal stars_changed(stars: int)
+signal arrested
+signal escaped
+
+const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
+const POLICE_SEDAN: VehicleDefinition = preload("res://assets/vehicles/blue-sedan-car.tres")
+const POLICE_VAN: VehicleDefinition = preload("res://assets/vehicles/compact-cargo-van.tres")
+
+var player: PlayerController
+var camera: Camera3D
+var vehicle_getter: Callable
+var stars: int = 0
+var points: float = 0.0
+var unseen_time: float = 0.0
+var is_seen: bool = false
+var arrest_progress: float = 0.0
+var suspended: bool = false
+var _car_timer: float = 0.0
+var _heli_timer: float = 0.0
+var _vision_timer: float = 0.0
+var _rng := RandomNumberGenerator.new()
+var _ray := PhysicsRayQueryParameters3D.new()
+var _space_query := PhysicsShapeQueryParameters3D.new()
+var _shot_players: Array[AudioStreamPlayer3D] = []
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_PAUSABLE
+	_rng.randomize()
+	_ray.collision_mask = 1
+	var box := BoxShape3D.new()
+	box.size = Vector3(3.0, 2.0, 6.0)
+	_space_query.shape = box
+	_space_query.collision_mask = 7
+	Eventos.crimen.connect(_on_crime)
+
+
+func target_node() -> Node3D:
+	var vehicle: Node3D = vehicle_getter.call() if vehicle_getter.is_valid() else null
+	return vehicle if vehicle != null else player
+
+
+func police_cars() -> Array[DriveableCar]:
+	var result: Array[DriveableCar] = []
+	for node in get_tree().get_nodes_in_group("police_cars"):
+		if not node.is_queued_for_deletion():
+			result.append(node as DriveableCar)
+	return result
+
+
+func officers() -> Array[PoliceOfficer]:
+	var result: Array[PoliceOfficer] = []
+	for node in get_tree().get_nodes_in_group("police_officers"):
+		if not node.is_queued_for_deletion():
+			result.append(node as PoliceOfficer)
+	return result
+
+
+func helis() -> Array[PoliceHelicopter]:
+	var result: Array[PoliceHelicopter] = []
+	for node in get_tree().get_nodes_in_group("police_helis"):
+		if not node.is_queued_for_deletion():
+			result.append(node as PoliceHelicopter)
+	return result
+
+
+func _physics_process(delta: float) -> void:
+	if suspended:
+		return
+	var target := target_node()
+	var active := stars > 0
+	for car in police_cars():
+		car.pursuit_target = target if active else null
+		if active and car.leaving:
+			car.resume_pursuit()
+		elif not active and not car.leaving and not car.is_destroyed:
+			car.leave_patrol()
+	for officer in officers():
+		officer.target = target if active else null
+	for heli in helis():
+		heli.target = target if active else null
+		if not active:
+			heli.leaving = true
+	if active:
+		_update_vision(target)
+		if stars == 0:
+			return
+		_update_cars(delta, target)
+		_update_helis(delta, target)
+		_update_arrest(delta, target)
+	_cleanup(target)
+
+
+func escape_time() -> float:
+	return Ajustes.num("busqueda", "segundos_para_perder") + Ajustes.num("busqueda", "segundos_extra_por_estrella") * float(stars)
+
+
+func _update_vision(target: Node3D) -> void:
+	_vision_timer -= get_physics_process_delta_time()
+	if _vision_timer > 0.0:
+		return
+	_vision_timer = 0.25
+	var target_point := target.global_position + Vector3.UP
+	var sight := Ajustes.num("busqueda", "distancia_vista")
+	var heli_sight := Ajustes.num("busqueda", "distancia_vista_helicoptero")
+	is_seen = false
+	for car in police_cars():
+		if not car.is_destroyed and _sees(car.global_position + Vector3.UP * 1.5, target_point, sight):
+			is_seen = true
+			break
+	if not is_seen:
+		for officer in officers():
+			if not officer.is_down and _sees(officer.global_position + Vector3.UP * 1.5, target_point, sight):
+				is_seen = true
+				break
+	if not is_seen:
+		for heli in helis():
+			if not heli.leaving and _sees(heli.global_position + Vector3.DOWN * 1.5, target_point, heli_sight):
+				is_seen = true
+				break
+	if is_seen:
+		unseen_time = 0.0
+		return
+	unseen_time += 0.25
+	if unseen_time >= escape_time():
+		clear_wanted()
+		escaped.emit()
+
+
+func _sees(from: Vector3, to: Vector3, reach: float) -> bool:
+	if from.distance_to(to) > reach:
+		return false
+	return has_clear_shot(from, to)
+
+
+func has_clear_shot(from: Vector3, to: Vector3) -> bool:
+	_ray.from = from
+	_ray.to = to
+	return get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
+
+
+func _update_cars(delta: float, target: Node3D) -> void:
+	var desired := int(Ajustes.por_estrella("policia", "patrullas", stars))
+	var working := 0
+	for car in police_cars():
+		if not car.is_destroyed:
+			working += 1
+	_car_timer -= delta
+	if working < desired and _car_timer <= 0.0:
+		_car_timer = 1.0
+		_spawn_police_car(target)
+	var stopped := target is DriveableCar and (target as DriveableCar).ground_speed < 1.2
+	for car in police_cars():
+		if car.is_destroyed:
+			continue
+		var distance := car.global_position.distance_to(target.global_position)
+		if (target == player or stopped) and not car.deployed and not car.crew_deployed_once and distance < 16.0:
+			car.deploy()
+			_spawn_officers(car)
+		elif car.deployed:
+			var crew_present := false
+			for officer in officers():
+				if officer.home_patrol == car and not officer.is_down:
+					crew_present = true
+					break
+			if not crew_present:
+				car.resume_pursuit()
+
+
+func _unit_kind() -> String:
+	var swat := Ajustes.entero("policia", "swat_desde")
+	var army := Ajustes.entero("policia", "ejercito_desde")
+	if army >= 1 and army <= 6 and stars >= army:
+		return "ejercito" if _rng.randf() < 0.75 else "swat"
+	if swat >= 1 and swat <= 6 and stars >= swat:
+		return "swat" if _rng.randf() < 0.6 else "policia"
+	return "policia"
+
+
+func _spawn_police_car(target: Node3D) -> void:
+	var kind := _unit_kind()
+	var definition := POLICE_SEDAN if kind == "policia" else POLICE_VAN
+	var origin := target.global_position
+	for attempt in range(30):
+		var angle := _rng.randf() * TAU
+		var reach := _rng.randf_range(70.0, 120.0)
+		var snapped := CityGrid.snap_to_road(origin + Vector3(cos(angle), 0.0, sin(angle)) * reach)
+		var spot: Vector3 = snapped["position"]
+		var gap := spot.distance_to(Vector3(origin.x, spot.y, origin.z))
+		if gap < 55.0 or gap > 140.0:
+			continue
+		if attempt < 22 and camera.is_position_in_frustum(spot + Vector3.UP):
+			continue
+		var toward := origin - spot
+		var yaw := 0.0
+		if snapped["vertical"]:
+			yaw = 0.0 if toward.z < 0.0 else PI
+		else:
+			yaw = -PI * 0.5 if toward.x > 0.0 else PI * 0.5
+		_space_query.transform = Transform3D(Basis(Vector3.UP, yaw), spot + Vector3.UP * 1.1)
+		if not get_world_3d().direct_space_state.intersect_shape(_space_query, 1).is_empty():
+			continue
+		var car := CAR_SCENE.instantiate() as DriveableCar
+		car.definition = definition
+		car.transform = Transform3D(Basis(Vector3.UP, yaw), spot)
+		add_child(car)
+		car.make_police(kind)
+		return
+
+
+func _spawn_officers(car: DriveableCar) -> void:
+	var limit := Ajustes.entero("policia", "agentes_maximos")
+	var count := Ajustes.entero("policia", "agentes_por_patrulla")
+	for index in range(count):
+		if officers().size() >= limit:
+			return
+		var side := -1.0 if index % 2 == 0 else 1.0
+		var offset := car.global_basis.x * side * 1.9 + (-car.global_basis.z) * (0.8 - float(index / 2) * 1.2)
+		var officer := PoliceOfficer.new()
+		officer.home_patrol = car
+		officer.kind = car.police_kind
+		officer.wanted = self
+		officer.position = car.global_position + offset + Vector3.UP * 0.1
+		add_child(officer)
+
+
+func _update_helis(delta: float, target: Node3D) -> void:
+	var desired := mini(int(Ajustes.por_estrella("helicopteros", "por_estrellas", stars)), Ajustes.entero("helicopteros", "maximo"))
+	var flying: Array[PoliceHelicopter] = []
+	for heli in helis():
+		if not heli.leaving:
+			flying.append(heli)
+	_heli_timer -= delta
+	if flying.size() < desired and _heli_timer <= 0.0:
+		_heli_timer = 2.0
+		var heli := PoliceHelicopter.new()
+		heli.wanted = self
+		var forward := -camera.global_basis.z
+		var bearing := atan2(forward.z, forward.x)
+		heli.orbit_angle = bearing - 0.5 + float(flying.size()) * 0.3
+		heli.orbit_radius = clampf(Ajustes.num("helicopteros", "radio_orbita") + float(flying.size()) * 2.0, 45.0, 70.0)
+		heli.altitude = clampf(Ajustes.num("helicopteros", "altura") + float(flying.size()) * 1.5, 20.0, 26.0)
+		heli.position = target.global_position + Vector3(cos(heli.orbit_angle) * 120.0, 32.0, sin(heli.orbit_angle) * 120.0)
+		add_child(heli)
+	elif flying.size() > desired and not flying.is_empty():
+		flying[0].leaving = true
+
+
+func arrest_duration(driving: bool) -> float:
+	return maxf(0.1, Ajustes.num("busqueda", "segundos_para_arresto")) * (2.0 if driving else 1.0)
+
+
+func _update_arrest(delta: float, target: Node3D) -> void:
+	var on_foot := target == player
+	var radius := 1.6 if on_foot else 2.8
+	var slow := (target as CharacterBody3D).velocity.length() < (3.5 if on_foot else 1.2)
+	var near := false
+	if slow and not player.is_dead:
+		for officer in officers():
+			if officer.is_down or officer.returning or officer.global_position.distance_to(target.global_position) >= radius:
+				continue
+			if has_clear_shot(officer.global_position + Vector3.UP, target.global_position + Vector3.UP):
+				near = true
+				break
+	if near:
+		arrest_progress += delta
+	else:
+		arrest_progress = maxf(0.0, arrest_progress - delta * 2.0)
+	var needed := arrest_duration(not on_foot)
+	if arrest_progress >= needed:
+		arrest_progress = 0.0
+		arrested.emit()
+
+
+func _cleanup(target: Node3D) -> void:
+	var center := target.global_position
+	for car in police_cars():
+		var distance := car.global_position.distance_to(center)
+		var on_screen := camera.is_position_in_frustum(car.global_position + Vector3.UP)
+		if on_screen:
+			continue
+		if stars == 0 or distance > 170.0 or (car.is_destroyed and distance > 40.0):
+			car.queue_free()
+	for officer in officers():
+		var distance := officer.global_position.distance_to(center)
+		var on_screen := camera.is_position_in_frustum(officer.global_position + Vector3.UP)
+		if officer.is_down and officer.down_time > 20.0:
+			officer.queue_free()
+		elif not on_screen and (stars == 0 or distance > 90.0 or officer.returning):
+			officer.queue_free()
+	for heli in helis():
+		if heli.global_position.distance_to(center) > 260.0:
+			heli.queue_free()
+
+
+## Disparo con tirada de precisión. Si acierta hiere al jugador o daña su coche
+func fire(origin: Vector3, aim: Vector3, damage: float, precision: float) -> void:
+	Eventos.disparo.emit(origin, false)
+	Sonidos.play_shot(self, origin, _shot_players)
+	var target := target_node()
+	var chance := precision
+	if (target as CharacterBody3D).velocity.length() > 6.0:
+		chance *= 0.6
+	var hit := _rng.randf() < chance
+	var end := aim
+	if not hit:
+		var scatter := Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-0.6, 1.2), _rng.randf_range(-1.0, 1.0))
+		end = aim + scatter.normalized() * _rng.randf_range(1.2, 2.6)
+	Effects.tracer(self, origin, end)
+	if not hit:
+		return
+	if target is DriveableCar:
+		(target as DriveableCar).apply_damage(damage * Ajustes.num("coches", "multiplicador_danio_balas"))
+	else:
+		player.apply_damage(damage)
+
+
+func _on_crime(kind: String, _where: Vector3) -> void:
+	if suspended:
+		return
+	add_points(Ajustes.num("busqueda", "puntos_" + kind))
+
+
+func add_points(amount: float) -> void:
+	if amount <= 0.0:
+		return
+	points += amount
+	unseen_time = 0.0
+	_set_stars(maxi(stars, _stars_for(points)))
+
+
+func _threshold(level: int) -> float:
+	var thresholds: Variant = Ajustes.valor("busqueda", "puntos_por_estrella")
+	if thresholds is Array and level < thresholds.size():
+		return float(thresholds[level])
+	return float(level * 10)
+
+
+func _stars_for(value: float) -> int:
+	var result := 0
+	for level in range(1, 7):
+		if value >= _threshold(level):
+			result = level
+	return result
+
+
+func _set_stars(value: int) -> void:
+	value = clampi(value, 0, 6)
+	if value == stars:
+		return
+	if value > stars:
+		unseen_time = 0.0
+	stars = value
+	if stars == 0:
+		arrest_progress = 0.0
+	stars_changed.emit(stars)
+
+
+func raise_star() -> void:
+	var level := mini(6, stars + 1)
+	points = maxf(points, _threshold(level))
+	unseen_time = 0.0
+	_set_stars(level)
+
+
+func lower_star() -> void:
+	if stars == 0:
+		return
+	var level := stars - 1
+	points = _threshold(level)
+	_set_stars(level)
+
+
+func clear_wanted() -> void:
+	points = 0.0
+	unseen_time = 0.0
+	arrest_progress = 0.0
+	_set_stars(0)
+
+
+func reset_all() -> void:
+	clear_wanted()
+	for car in police_cars():
+		car.queue_free()
+	for officer in officers():
+		officer.queue_free()
+	for heli in helis():
+		heli.queue_free()
