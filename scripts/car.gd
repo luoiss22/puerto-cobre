@@ -6,6 +6,12 @@ static var _brake_overlays := {}
 const GEAR_LIMITS: Array[float] = [0.34, 0.59, 0.82, 1.16]
 const SHIFT_TIME := 0.13
 const Controles := preload("res://scripts/controles.gd")
+const MeshLod := preload("res://scripts/mesh_lod.gd")
+# Piezas pequeñas de la suspensión, los frenos y la cabina de los modelos de Vinish.
+const NEAR_MATERIALS := [
+	"Bolt", "Spring", "Damper", "Pad", "Caliper_Red", "Caliper_Black", "Caliper_Grey",
+	"Disc", "Disc_Hat", "Speaker", "Belt", "Belt_Red", "Pedal", "Screens", "Screen_Edge",
+]
 
 const SIREN_RED := Color(1.0, 0.15, 0.12)
 const SIREN_BLUE := Color(0.2, 0.45, 1.0)
@@ -106,6 +112,8 @@ func _ready() -> void:
 	_body.name = "Model"
 	visual.add_child(_body)
 	_prepare_brake_lights()
+	if definition.detail_range > 0.0:
+		_prepare_distant_meshes()
 	_wheel_ray.collision_mask = 1
 	for wheel_name in ["WheelFrontLeft", "WheelFrontRight", "WheelBackLeft", "WheelBackRight"]:
 		var wheel := _body.find_child(wheel_name, true, false) as MeshInstance3D
@@ -139,6 +147,23 @@ func _ready() -> void:
 	_obstacle_query.exclude = [get_rid()]
 	_obstacle_query.collision_mask = 7
 	add_to_group("driveable_cars")
+
+
+func _prepare_distant_meshes() -> void:
+	var simplified: Dictionary[Mesh, Mesh] = {}
+	for part: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		if not part.mesh or part in _brake_meshes:
+			continue
+		part.visibility_range_end = definition.detail_range
+		if part.name == &"Steering":
+			continue
+		if not simplified.has(part.mesh):
+			simplified[part.mesh] = MeshLod.simplified(part.mesh, 0.15, NEAR_MATERIALS)
+		# Al ser hija de la pieza original, la rueda lejana conserva su giro y dirección.
+		var distant := MeshInstance3D.new()
+		distant.mesh = simplified[part.mesh]
+		distant.visibility_range_begin = definition.detail_range
+		part.add_child(distant)
 
 
 func _prepare_brake_lights() -> void:

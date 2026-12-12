@@ -8,6 +8,7 @@ script = ExtResource("1")
 title = "SIERRA 4X4"
 mass_kg = 2150.0
 model = ExtResource("2")
+detail_range = 28.0
 collision_size = Vector3(2.0, 2.2, 4.93)
 wheel_radius = 0.405
 top_speed = 26.0

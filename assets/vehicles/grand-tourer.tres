@@ -8,6 +8,7 @@ script = ExtResource("1")
 title = "BAHÍA GT"
 mass_kg = 1580.0
 model = ExtResource("2")
+detail_range = 28.0
 collision_size = Vector3(1.97, 1.33, 4.85)
 wheel_radius = 0.358
 top_speed = 34.0

@@ -2,9 +2,12 @@ extends RefCounted
 
 
 # Sin límite explícito se conserva el primer LOD importado, como en las ventanas.
-static func simplified(mesh: Mesh, max_error: float = 0.0) -> Mesh:
+static func simplified(mesh: Mesh, max_error: float = 0.0, omit_materials: Array = []) -> Mesh:
 	var result := ArrayMesh.new()
 	for surface in mesh.get_surface_count():
+		var material := mesh.surface_get_material(surface)
+		if material and material.resource_name in omit_materials:
+			continue
 		var arrays := mesh.surface_get_arrays(surface)
 		var data := RenderingServer.mesh_get_surface(mesh.get_rid(), surface)
 		var lods: Array = data.get("lods", [])
@@ -23,7 +26,7 @@ static func simplified(mesh: Mesh, max_error: float = 0.0) -> Mesh:
 				indices[i] = raw.decode_u32(i * 4) if wide else raw.decode_u16(i * 2)
 			arrays[Mesh.ARRAY_INDEX] = indices
 		result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-		result.surface_set_material(surface, mesh.surface_get_material(surface))
+		result.surface_set_material(result.get_surface_count() - 1, material)
 	return result
 
 

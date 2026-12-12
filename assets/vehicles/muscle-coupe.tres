@@ -8,6 +8,7 @@ script = ExtResource("1")
 title = "BRASA V8"
 mass_kg = 1700.0
 model = ExtResource("2")
+detail_range = 28.0
 collision_size = Vector3(1.99, 1.37, 4.92)
 wheel_radius = 0.355
 top_speed = 33.0
