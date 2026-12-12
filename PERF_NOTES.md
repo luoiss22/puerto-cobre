@@ -33,6 +33,23 @@ Los faroles pasan de 30,610 a 1,050 triángulos por instancia y las palmeras de 
 
 En Windows, Godot confirmó la RTX 3050 Laptop. Se usó una copia temporal de `_perf/perf.tscn` fuera de pantalla, sin VSync ni captura del ratón. Las corridas cortas de 12 muestras variaron de 8.9 a 45.1 ms. Al ampliar el calentamiento y cada vista a 60 cuadros, d7e3d13 dio 9.6, 13.7 y 12.4 ms, y 984d0fb dio 10.6, 19.6 y 11.2 ms. La mediana pasó de 12.4 a 11.2 ms y las llamadas de dibujo de 1020 a 893. La dispersión impide asegurar esa mejora durante el juego.
 
+## Tercera ronda (12 de diciembre, tarde)
+
+Medido en llvmpipe en la nube, 4 vistas, `_perf/sh/run.sh base`. Los números de esta máquina no se comparan con la tabla de arriba, que se midió en WSL.
+
+| Commit | Cambio | ms por cuadro | Llamadas de dibujo |
+| --- | --- | ---: | ---: |
+| ed28cff | Base del relevo | 876 | 932 |
+| a90d463 | Sesgo normal 1.3, niebla 0.0026 con cielo 0.1, palmeras lejanas con sombra | 865 | 938 |
+| 356da09 | Coches lejanos y peatones a más de 25 m sin sombra del sol | 867 | 890 |
+
+- Con sesgo normal 1.3 las rayas de la banqueta no salen y la sombra de los coches queda más pegada que con 2.0. Con 1.0 o menos vuelven las rayas.
+- Las palmeras lejanas vuelven a hacer sombra. El pase de sombra solo toma lo que cae dentro de 70 m, así que costó casi nada.
+- Las sombras siguen costando ~230 ms de 867 en llvmpipe (sin sombras: 637 ms). Lo que queda en el pase de sombra es sobre todo edificios cercanos y los coches que se pueden manejar cerca del inicio.
+- Física con Jolt, headless: ~4.2 ms por cuadro y ~5 ms de física por tick. La CPU ya no es el cuello.
+- Lo que más se dibuja ahora son los coches: ~320 mil triángulos y 342 superficies en pantalla desde el inicio. Sierra 4x4 (91 superficies), Brasa V8 (72) y Bahía GT (70) son los más caros en llamadas de dibujo.
+- Las manzanas ya se esconden solas pasando la distancia de dibujo (150 m) porque cada lote de edificios es por manzana con su `visibility_range`. Cargar la ciudad por partes no ahorraría dibujo.
+
 ## Pendiente
 - IA lejana (peatones/tráfico) sin throttling; con Jolt ya pesa poco.
 - Medir en la PC real del usuario (antes/después) con el contador de FPS del HUD (tecla toggle_fps) y modo rendimiento F4.
