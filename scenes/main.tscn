@@ -59,9 +59,9 @@ light_energy = 0.69
 shadow_enabled = true
 shadow_bias = 0.04
 shadow_normal_bias = 0.65
-directional_shadow/mode = 1
-directional_shadow/blend_splits = true
-directional_shadow/max_distance = 70.0
+directional_shadow_mode = 1
+directional_shadow_blend_splits = true
+directional_shadow_max_distance = 70.0
 
 
 [node name="World" type="Node3D" parent="."]
