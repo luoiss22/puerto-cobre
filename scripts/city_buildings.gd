@@ -25,7 +25,7 @@ var _canopies := {}
 const SHOP_NAMES := ["CAFÉ BAHÍA", "PALMA  SUR", "HOTEL SIERRA", "MERCADO  24", "COSTA AZUL", "LA MARINA", "PENSIÓN SOL", "PAN DEL PUERTO"]
 const SHOP_COLORS := ["116267", "af4c2f", "1e566b", "a03732", "146767", "304964", "b75629", "9b3828"]
 
-var _draw_distance: float = 230.0
+var _draw_distance: float
 # Los marcos y vidrios de las ventanas son la parte más pesada de las fachadas (0.8k a 1.6k triángulos
 # por ventana) y casi no tienen LOD útil. Más allá de esta distancia se cambian por su versión simple.
 const WINDOW_DETAIL_RANGE := 75.0
