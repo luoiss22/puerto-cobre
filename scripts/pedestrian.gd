@@ -23,6 +23,11 @@ var _speed: float = 1.4
 var _down_time: float = 0.0
 var _model: Node3D
 var _animator: AnimationPlayer
+# Más lejos de esto la sombra del sol se cambia por la mancha de contacto, que cuesta mucho menos.
+const SHADOW_RANGE := 25.0
+var _shadow_parts: Array[GeometryInstance3D] = []
+var _casts_shadow: bool = true
+var _shadow_check: float = 0.0
 var _walk_clip: StringName
 var _death_clip: StringName
 var _run_clip: StringName
@@ -95,6 +100,12 @@ func _ready() -> void:
 	visibility.screen_entered.connect(func(): _animator.active = true)
 	visibility.screen_exited.connect(func(): _animator.active = false)
 	add_child(visibility)
+	for part: GeometryInstance3D in _model.find_children("*", "GeometryInstance3D", true, false):
+		_shadow_parts.append(part)
+	var contact := preload("res://scripts/contact_shadow.gd").new(Vector2(0.91, 0.66))
+	contact.visibility_range_begin = SHADOW_RANGE
+	add_child(contact)
+	_shadow_check = randf() * 0.5
 	add_to_group("pedestrians")
 	_place_on_route()
 	var clearance := SphereShape3D.new()
@@ -116,6 +127,10 @@ func _place_on_route() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_shadow_check -= delta
+	if _shadow_check <= 0.0:
+		_shadow_check = 0.5
+		_update_shadow()
 	if is_down:
 		_down_time += delta
 		velocity.x = move_toward(velocity.x, 0.0, 9.0 * delta)
@@ -439,3 +454,16 @@ func _apply_outfit(model: Node3D) -> void:
 		instance.set_instance_shader_parameter("jacket_color", JACKET_COLORS[outfit % JACKET_COLORS.size()])
 		instance.set_instance_shader_parameter("shirt_color", SHIRT_COLORS[outfit % SHIRT_COLORS.size()])
 		instance.set_instance_shader_parameter("pants_color", Color("343e4c") if outfit % 2 == 0 else Color("514c41"))
+
+
+func _update_shadow() -> void:
+	var camera := get_viewport().get_camera_3d()
+	if not camera:
+		return
+	var near := camera.global_position.distance_squared_to(global_position) < SHADOW_RANGE * SHADOW_RANGE
+	if near == _casts_shadow:
+		return
+	_casts_shadow = near
+	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if near else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for part in _shadow_parts:
+		part.cast_shadow = mode
