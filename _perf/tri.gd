@@ -68,6 +68,10 @@ func _walk(n: Node, cam: Camera3D, planes: Array, acc: Dictionary, mult: float, 
 			var ms := maxf(scale.x, maxf(scale.y, scale.z)) * gi.lod_bias
 			var b := _bucket(n)
 			if b == "city_buildings.gd": b += ":" + (mesh.resource_name if mesh.resource_name != "" else mesh.get_class())
+			if b == "car.gd" and variant.contains("cars"):
+				var p := n
+				while p and not ("definition" in p): p = p.get_parent()
+				if p: b += ":" + str(p.definition.title) + (" (%s)" % p.get_parent().name)
 			if in_range and in_frustum:
 				var t := 0
 				for s in mesh.get_surface_count():
