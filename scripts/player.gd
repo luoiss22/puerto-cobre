@@ -16,6 +16,7 @@ var _active_animation: StringName
 
 
 func _ready() -> void:
+	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	for clip in animator.get_animation_list():
 		for suffix in ["Idle", "Walk", "Run", "Jump", "RunningJump"]:
 			if String(clip).ends_with("Man_" + suffix):
@@ -80,3 +81,4 @@ func stand_at(exit_position: Vector3) -> void:
 	collision_layer = 4
 	collision_mask = 3
 	set_physics_process(true)
+	reset_physics_interpolation()

@@ -81,6 +81,9 @@ Al tomar uno, queda bajo tu control hasta que bajes
 
 Hay 24 peatones animados que recorren las banquetas
 Comparten la base del personaje y varían los colores de la ropa
+Su modelo de multitud reúne las piezas en una sola malla y material
+`tools/build_pedestrian.py` reconstruye esa exportación con Blender
+Las animaciones de peatones fuera de pantalla se suspenden mientras continúan sus recorridos
 
 | Ruta | Contenido |
 | --- | --- |
@@ -101,6 +104,17 @@ python tools/fetch_urban_assets.py C:/ruta/cache-urban-assets
 
 Este proceso escribe las exportaciones de `assets/city/`, los cuatro vehículos descargados de `assets/vehicles/` y `art/urban_modules.blend`
 Los estilos de edificio y la distribución de la ciudad se editan en sus recursos y escenas
+
+## Movimiento y rendimiento
+
+Los cuerpos se actualizan con la física y se interpolan al dibujar
+La cámara sigue la posición interpolada en cada cuadro y responde al ratón sin el retardo adicional del seguimiento anterior
+Las recuperaciones y cambios de posición reinician la interpolación
+
+El perfil gráfico usa MSAA 2x y escala 3D de 0.8, conservando la interfaz a su resolución de ventana
+Las sombras de edificios se generan con sus volúmenes sólidos y techos
+El detalle de las fachadas se dibuja en la vista principal
+Se mantiene un solo mapa de sombras direccionales
 
 ## Trabajo pendiente
 

@@ -1,7 +1,8 @@
 class_name Pedestrian
 extends CharacterBody3D
 
-const MODEL: PackedScene = preload("res://assets/models/luis.glb")
+const MODEL: PackedScene = preload("res://assets/models/pedestrian.glb")
+const MATERIAL: ShaderMaterial = preload("res://assets/models/pedestrian_material.tres")
 const JACKET_COLORS: Array[Color] = [Color("364e4a"), Color("735347"), Color("414c65"), Color("586448"), Color("554b60"), Color("2e343b")]
 const SHIRT_COLORS: Array[Color] = [Color("c7bc9b"), Color("b2b6b1"), Color("a58e79"), Color("77908e")]
 
@@ -28,14 +29,21 @@ func _ready() -> void:
 	add_child(model)
 	_apply_outfit(model)
 	var animator := model.find_child("AnimationPlayer", true, false) as AnimationPlayer
+	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	for clip in animator.get_animation_list():
 		if String(clip).ends_with("Man_Walk"):
 			animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			animator.play(clip)
 	_speed = 1.1 + float(outfit % 4) * 0.16
 	animator.speed_scale = _speed / 1.4
+	var visibility := VisibleOnScreenNotifier3D.new()
+	visibility.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.2, 1.2))
+	visibility.screen_entered.connect(func(): animator.active = true)
+	visibility.screen_exited.connect(func(): animator.active = false)
+	add_child(visibility)
 	_target_index = (start_segment + 1) % route.size()
 	global_position = route[start_segment].lerp(route[_target_index], start_fraction)
+	reset_physics_interpolation()
 
 
 func _physics_process(delta: float) -> void:
@@ -53,21 +61,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _apply_outfit(model: Node3D) -> void:
-	var materials: Dictionary = {}
 	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		for surface in instance.mesh.get_surface_count():
-			var original := instance.get_active_material(surface) as StandardMaterial3D
-			if original == null:
-				continue
-			var key := original.get_instance_id()
-			if not materials.has(key):
-				var copy := original.duplicate() as StandardMaterial3D
-				var material_name := original.resource_name.to_lower()
-				if "chaleco" in material_name:
-					copy.albedo_color = JACKET_COLORS[outfit % JACKET_COLORS.size()]
-				elif material_name == "shirt":
-					copy.albedo_color = SHIRT_COLORS[outfit % SHIRT_COLORS.size()]
-				elif material_name == "pants":
-					copy.albedo_color = Color("343e4c") if outfit % 2 == 0 else Color("514c41")
-				materials[key] = copy
-			instance.set_surface_override_material(surface, materials[key])
+		instance.material_override = MATERIAL
+		instance.set_instance_shader_parameter("jacket_color", JACKET_COLORS[outfit % JACKET_COLORS.size()])
+		instance.set_instance_shader_parameter("shirt_color", SHIRT_COLORS[outfit % SHIRT_COLORS.size()])
+		instance.set_instance_shader_parameter("pants_color", Color("343e4c") if outfit % 2 == 0 else Color("514c41"))

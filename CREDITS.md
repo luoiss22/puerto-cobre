@@ -6,6 +6,7 @@ El cuerpo, el esqueleto y las animaciones parten de Man de Quaternius, publicado
 El chaleco, las solapas, el pantalón largo, el cinturón y el reloj se modelaron en Blender para Puerto Cobre
 También se adaptaron los materiales y el peinado
 El archivo editable está en `art/luis.blend`
+La versión para peatones agrupa las piezas y guarda sus colores en la malla mediante `tools/build_pedestrian.py`
 
 - [Modelo original y licencia](https://poly.pizza/m/HMnuH5geEG)
 - [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)

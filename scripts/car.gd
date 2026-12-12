@@ -33,6 +33,7 @@ func _ready() -> void:
 	_spawn = global_transform
 	_initial_route = traffic_route.duplicate()
 	_route_index = route_start_index
+	reset_physics_interpolation()
 	_obstacle_query.exclude = [get_rid()]
 	_obstacle_query.collision_mask = 7
 	add_to_group("driveable_cars")
@@ -120,6 +121,7 @@ func recover() -> void:
 	signed_speed = 0.0
 	visual.rotation = Vector3.ZERO
 	_route_index = route_start_index
+	reset_physics_interpolation()
 
 
 func restart() -> void:

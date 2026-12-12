@@ -36,14 +36,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		_look_delay = 2.5
 
 
-func _physics_process(delta: float) -> void:
+func _process(delta: float) -> void:
 	if not is_instance_valid(_target):
 		return
 	_look_delay = maxf(0.0, _look_delay - delta)
 	if _driving and _look_delay <= 0.0:
 		_yaw = lerp_angle(_yaw, _target.global_rotation.y, 1.0 - exp(-2.5 * delta))
-	var aim := _target.global_position + Vector3.UP * (1.5 if _driving else 1.45)
-	global_position = global_position.lerp(aim, 1.0 - exp(-12.0 * delta))
+	var target_transform := _target.get_global_transform_interpolated()
+	global_position = target_transform.origin + Vector3.UP * (1.5 if _driving else 1.45)
 	rotation = Vector3(_pitch, _yaw, 0.0)
 	arm.spring_length = lerpf(arm.spring_length, 8.5 if _driving else 5.5, 1.0 - exp(-4.0 * delta))
 	var target_fov := 68.0

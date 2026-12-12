@@ -40,7 +40,8 @@ rotation_degrees = Vector3(-35, -30, 0)
 light_color = Color(1, 0.8, 0.6, 1)
 light_energy = 0.55
 shadow_enabled = true
-directional_shadow/max_distance = 100.0
+directional_shadow/mode = 0
+directional_shadow/max_distance = 70.0
 
 
 [node name="World" type="Node3D" parent="."]
