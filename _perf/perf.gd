@@ -19,6 +19,17 @@ func _ready() -> void:
 func _apply_variant() -> void:
 	var w := main.get_node("World")
 	for v in variant.split(","):
+		if "=" in v:
+			var kv := v.split("=")
+			var x := float(kv[1])
+			var sun: DirectionalLight3D = main.get_node("Sun")
+			var env: Environment = main.get_node("WorldEnvironment").environment if main.has_node("WorldEnvironment") else get_viewport().world_3d.environment
+			match kv[0]:
+				"nb": sun.shadow_normal_bias = x
+				"sb": sun.shadow_bias = x
+				"fog": env.fog_density = x
+				"fsky": env.fog_sky_affect = x
+			continue
 		match v:
 			"noshadow": main.get_node("Sun").shadow_enabled = false
 			"nobuild":
