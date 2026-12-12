@@ -163,6 +163,8 @@ func _prepare_distant_meshes() -> void:
 		var distant := MeshInstance3D.new()
 		distant.mesh = simplified[part.mesh]
 		distant.visibility_range_begin = definition.detail_range
+		# De lejos basta la mancha de contacto, como en el tráfico.
+		distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.add_child(distant)
 
 
