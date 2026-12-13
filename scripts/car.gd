@@ -12,6 +12,13 @@ const NEAR_MATERIALS := [
 	"Bolt", "Spring", "Damper", "Pad", "Caliper_Red", "Caliper_Black", "Caliper_Grey",
 	"Disc", "Disc_Hat", "Speaker", "Belt", "Belt_Red", "Pedal", "Screens", "Screen_Edge",
 ]
+# Interior, bajos y detalles que a más de detail_range no se distinguen. Cada material es una llamada de dibujo.
+const FAR_MATERIALS := NEAR_MATERIALS + [
+	"Seat", "Seat_Cream", "Seat_Tan", "Seat_Insert", "Seat_Insert_Cream", "Seat_Insert_Tan",
+	"Carpet", "Headliner", "Headliner_Dark", "Wood", "Under", "Chassis", "Steel", "Cast",
+	"Exhaust", "Wiper", "Plate_Back", "Reflector", "Handle_Cup", "Projector", "Lamp_Wall",
+	"Satin", "Alu", "Gap", "Mirror",
+]
 
 const SIREN_RED := Color(1.0, 0.15, 0.12)
 const SIREN_BLUE := Color(0.2, 0.45, 1.0)
@@ -151,14 +158,24 @@ func _ready() -> void:
 
 func _prepare_distant_meshes() -> void:
 	var simplified: Dictionary[Mesh, Mesh] = {}
+	var shadows: Dictionary[Mesh, Mesh] = {}
 	for part: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
 		if not part.mesh or part in _brake_meshes:
 			continue
 		part.visibility_range_end = definition.detail_range
+		# La pieza completa tiene decenas de materiales; su sombra la hace una copia de una sola superficie.
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if part.name == &"Steering":
 			continue
+		if not shadows.has(part.mesh):
+			shadows[part.mesh] = MeshLod.shadow_proxy(part.mesh, 0.05, NEAR_MATERIALS)
+		var shadow := MeshInstance3D.new()
+		shadow.mesh = shadows[part.mesh]
+		shadow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		shadow.visibility_range_end = definition.detail_range
+		part.add_child(shadow)
 		if not simplified.has(part.mesh):
-			simplified[part.mesh] = MeshLod.simplified(part.mesh, 0.15, NEAR_MATERIALS)
+			simplified[part.mesh] = MeshLod.simplified(part.mesh, 0.15, FAR_MATERIALS)
 		# Al ser hija de la pieza original, la rueda lejana conserva su giro y dirección.
 		var distant := MeshInstance3D.new()
 		distant.mesh = simplified[part.mesh]
