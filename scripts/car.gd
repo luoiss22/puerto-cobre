@@ -53,6 +53,8 @@ var max_health: float = 1000.0
 var is_destroyed: bool = false
 var police_kind: String = ""
 var pursuit_target: Node3D
+## Mientras sea verdadero el conductor no puede mover el coche, por ejemplo en el taller
+var input_locked: bool = false
 ## Velocidad extra en m/s con la que una patrulla se acerca al coche que persigue
 var ram_margin: float = 4.0
 var deployed: bool = false
@@ -253,7 +255,9 @@ func _physics_process(delta: float) -> void:
 	var steer := 0.0
 	var ai_brake := false
 	_brake_linger = maxf(0.0, _brake_linger - delta)
-	if _driver_active:
+	if _driver_active and input_locked:
+		ai_brake = true
+	elif _driver_active:
 		throttle = -1.0 if Input.is_action_pressed("reverse") else Input.get_action_strength("accelerate")
 		steer = 0.0 if Input.is_action_pressed("camera_look") else -Controles.stick().x
 		_horn_time = maxf(0.0, _horn_time - delta)
@@ -946,6 +950,37 @@ func repair() -> void:
 		_smoke.queue_free()
 		_smoke = null
 	_damaged_by_player = false
+
+
+## Pinta la carrocería de otro color. Solo cambia los materiales de pintura de los modelos detallados.
+## Devuelve falso si el modelo lleva la pintura dentro de una textura y no se puede cambiar.
+func repaint(color: Color) -> bool:
+	var swapped: Dictionary[Material, Material] = {}
+	for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
+		if mesh.mesh == null:
+			continue
+		for surface in mesh.mesh.get_surface_count():
+			var material := mesh.mesh.surface_get_material(surface) as BaseMaterial3D
+			if material == null or not _is_main_paint(material):
+				continue
+			if not swapped.has(material):
+				var copy := material.duplicate() as BaseMaterial3D
+				copy.albedo_color = color
+				swapped[material] = copy
+			mesh.set_surface_override_material(surface, swapped[material])
+	return not swapped.is_empty()
+
+
+func _is_main_paint(material: BaseMaterial3D) -> bool:
+	var name := material.resource_name
+	if name == "Cobre quemado":
+		return true
+	if not name.begins_with("Paint_"):
+		return false
+	# En los modelos de dos tonos se cambia el color vivo y se deja el negro o gris de acompañamiento
+	if material.albedo_color.s > 0.3 or name == "Paint_White":
+		return true
+	return false
 
 
 func apply_damage(amount: float, by_player: bool = false) -> void:

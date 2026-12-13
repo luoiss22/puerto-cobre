@@ -306,10 +306,18 @@ Los edificios conservan sus colisiones individuales y comparten las formas que t
 El detalle de las fachadas se dibuja en la vista principal
 Se mantiene un solo mapa de sombras direccionales
 
+## Taller de pintura
+
+Pintura Cobre está en la franja de arena del sur, frente a la avenida del borde, a media cuadra al oeste del centro
+Con estrellas aparece como un cuadro rosa en el borde del radar
+Entra con el coche y frena: la cortina baja, el coche sale reparado, con otro color y sin estrellas
+Si una patrulla o un agente te está viendo cuando entras no te atienden; piérdelos y vuelve
+Después de cada servicio el taller tarda 25 segundos en volver a abrir
+Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
+
 ## Trabajo pendiente
 
 - Incorporar más modelos de personas y sus animaciones
-- Taller de pintura para perder estrellas
 - Más detalle en las calles
 
 Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos

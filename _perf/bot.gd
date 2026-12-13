@@ -40,6 +40,20 @@ func _plans() -> Dictionary:
 			[30.0, "log", "150s 3 estrellas"], [30.0, "log", "180s"], [30.0, "log", "210s"], [31.0, "log", "240s"],
 			[1.0, "quit", ""],
 		],
+		"paint": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"],
+			[0.0, "tap", "wanted_up"], [0.2, "tap", "wanted_up"], [0.5, "log", "2 estrellas"],
+			[0.0, "warp", "dentro"], [0.0, "every", "0.5"], [4.0, "log", "tras el taller"],
+			[0.0, "every", "0"], [0.0, "hold", "reverse"], [1.5, "release", "reverse"], [1.0, "log", "saliendo"],
+			[0.0, "warp", "dentro"], [1.0, "log", "otra vez dentro (enfriamiento)"],
+			[1.0, "quit", ""],
+		],
+		"paintshot": [
+			[2.0, "tap", "interact"], [1.0, "warp", "lejos"], [0.0, "cam", "3.1416"], [1.5, "shot", "taller_frente"],
+			[0.0, "warp", "dentro"], [0.3, "warp", "dentro"], [1.2, "shot", "taller_cerrado"], [2.2, "shot", "taller_listo"],
+			[0.0, "hold", "reverse"], [1.6, "release", "reverse"], [1.2, "shot", "taller_pintado"],
+			[0.5, "quit", ""],
+		],
 		"drive": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "time0", ""], [0.0, "hold", "accelerate"], [12.0, "log", "recta"],
@@ -82,6 +96,18 @@ func _plans() -> Dictionary:
 			[0.0, "quit", ""],
 		],
 	}
+
+## Mueve el coche del jugador frente al taller de pintura ("entrada") o dentro ("dentro")
+func _warp(where: String) -> void:
+	var car = _car()
+	var shop: Node3D = main.get("_paint_shop")
+	if car == null or shop == null: return
+	var local := Vector3(0, 0.3, 5.0)
+	if where == "entrada": local = Vector3(0, 0.3, -6.0)
+	elif where == "lejos": local = Vector3(4.0, 0.3, -16.0)
+	car.global_transform = Transform3D(Basis(Vector3.UP, PI), shop.to_global(local))
+	car.velocity = Vector3.ZERO
+	car.reset_physics_interpolation()
 
 func _press(action: String, on: bool) -> void:
 	var e := InputEventAction.new()
@@ -242,6 +268,9 @@ func _process(delta: float) -> void:
 			"release": _press(st[2], false)
 			"tap": _press(st[2], true); to_release.append(st[2])
 			"every": every = float(st[2])
+			"warp": _warp(str(st[2]))
+			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
+			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
 			"auto": autodrive = float(st[2]); _press("accelerate", true)
 			"time0": timing = true; accel_t = 0.0; t100 = -1.0

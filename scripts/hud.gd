@@ -498,7 +498,7 @@ class Radar extends Control:
 		for blip: Dictionary in blips:
 			var spot := _to_screen(blip["position"], scale_factor)
 			if spot.length() > radius - 7.0:
-				if blip["kind"] not in ["car", "officer", "heli", "delivery"]:
+				if blip["kind"] not in ["car", "officer", "heli", "delivery"] and not blip.get("edge", false):
 					continue
 				spot = spot.normalized() * (radius - 7.0)
 			spot += middle
@@ -506,6 +506,10 @@ class Radar extends Control:
 				"delivery":
 					draw_circle(spot, 7.0, Color("243136"))
 					draw_circle(spot, 5.0, Color("ffd36c"))
+				"paint":
+					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
+					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
+					draw_rect(Rect2(spot - Vector2(2.0, 5.0), Vector2(4.0, 10.0)), Color("fff0d4"))
 				"car":
 					var red := fmod(_time + float(blip.get("phase", 0.0)), 0.5) < 0.25
 					draw_circle(spot, 5.0, Color(0.95, 0.2, 0.15) if red else Color(0.25, 0.5, 1.0))

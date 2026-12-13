@@ -28,3 +28,20 @@ Qué cambié:
 
 Qué revisar a mano: una persecución de 1 y de 3 estrellas. Con una estrella te
 deben estorbar y empujar, con tres o más ya deben pegarte fuerte.
+
+### 2. Taller de pintura (estaba en tu lista de pendientes)
+Commit: "Add the Pintura Cobre paint shop"
+
+Está en la franja de arena del sur, cruzando la avenida del borde, a media
+cuadra al oeste del centro (unos 200 m al sur de donde empiezas). Con estrellas
+sale un cuadro rosa en el borde del radar que te lleva ahí.
+
+Entras con el coche y frenas: baja la cortina, el coche sale reparado, con otro
+color y sin estrellas. Si la policía te está viendo al entrar no te atiende. Tarda
+25 segundos en volver a abrir. Los cuatro coches que traen la pintura dentro de
+la textura (Costa S, Bahía, Taxi y Furgón) solo se reparan; los detallados
+(Bahía GT, Brasa V8, Sierra 4x4, Cobre GT) sí cambian de color.
+
+Qué revisar a mano: cómo se ve el edificio de día (el frente queda a la sombra),
+si la boca es cómoda para entrar a velocidad normal y si el color nuevo se ve bien
+en los cuatro coches detallados.

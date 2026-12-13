@@ -16,6 +16,7 @@ var _respawning: bool = false
 var _wanted: WantedSystem
 var _tracks := preload("res://scripts/tire_tracks.gd").new()
 var _delivery := preload("res://scripts/delivery.gd").new()
+var _paint_shop := preload("res://scripts/paint_shop.gd").new()
 var _radio := AudioStreamPlayer.new()
 var _tracks_by_station: Dictionary[int, AudioStreamWAV] = {}
 var _station := 0
@@ -31,6 +32,9 @@ func _ready() -> void:
 	Controles.register()
 	add_child(_tracks)
 	add_child(_delivery)
+	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
+	add_child(_paint_shop)
+	_paint_shop.finished.connect(_notice)
 	_radio.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_radio)
 	player.view_camera = camera_rig.camera
@@ -143,6 +147,9 @@ func _update_drive_actions(delta: float) -> void:
 		var message := _delivery.update_route(_current_vehicle, delta)
 		if not message.is_empty():
 			_notice(message)
+	var shop_message: String = _paint_shop.update(_current_vehicle, _wanted, delta)
+	if not shop_message.is_empty():
+		_notice(shop_message)
 
 
 func _tune_radio() -> void:
@@ -463,6 +470,8 @@ func _radar_blips() -> Array:
 	var blips: Array = []
 	if _delivery.active:
 		blips.append({"position": _delivery.global_position, "kind": "delivery"})
+	# Con estrellas el taller de pintura se marca en el borde del radar aunque esté lejos
+	blips.append({"position": _paint_shop.entrance(), "kind": "paint", "edge": _wanted.stars > 0 and _current_vehicle != null})
 	for car in _wanted.police_cars():
 		if not car.is_destroyed:
 			blips.append({"position": car.global_position, "kind": "car", "phase": float(car.get_instance_id() % 7) * 0.07})
