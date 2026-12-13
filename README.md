@@ -88,7 +88,7 @@ Al morir, ser arrestado o reiniciar desde el menú conservas puños y recuperas 
 Atropellar peatones o policías, chocar patrullas, robarlas, destruirlas, herir o matar agentes, golpear o matar peatones y derribar helicópteros suma puntos de búsqueda, y los puntos dan estrellas
 Disparar sin estrellas con un policía a menos de 40 metros también suma puntos, con un límite de una vez cada cuatro segundos
 Sin estrellas dos patrullas hacen ronda por la ciudad y salen en el radar como puntos azules fijos
-Robar un coche con conductor, golpear o atropellar peatones sin estrellas solo cuenta si una patrulla o un agente lo ve; matar sigue contando siempre. Se apaga con `solo_con_testigos=false`
+Sin estrellas, ningún delito cuenta si no lo ve una patrulla, un agente o un helicóptero, ya sea el lugar o a ti en ese momento. Los civiles no te ponen estrellas. Los delitos contra la propia policía (herir o atropellar agentes, chocar, robar o destruir patrullas, derribar helicópteros, disparar cerca de un policía) cuentan siempre. Con estrellas, todo suma. Se apaga con `solo_con_testigos=false`
 Si una patrulla te embiste, el choque no cuenta como delito tuyo
 Con + y - puedes poner las estrellas que quieras para practicar escapes
 

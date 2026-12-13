@@ -372,3 +372,30 @@ puntos= y la distancia del helicóptero.
 Qué revisar a mano: si ahora quedó demasiado fácil escapar, sube segundos_para_buscar
 en [busqueda] (por ejemplo a 1.5) o distancia_vista_helicoptero. Si sigue pesada, baja
 patrullas o embestida en [policia].
+
+### 21. Solo te ponen estrellas si la policía te ve
+Commit: "Only count crimes the police see"
+
+Lo pediste el 13 de diciembre: si ningún policía te ve cometer una falta, no te
+pueden poner estrellas. Antes solo robar coches, golpear y atropellar peatones
+pedían testigo; matar a un peatón contaba aunque no hubiera nadie.
+
+Ahora, sin estrellas, ningún delito da puntos a menos que una patrulla, un agente a
+pie o un helicóptero vea con línea libre el lugar del delito o a ti en ese momento
+(60 m para patrullas y agentes, 75 m en horizontal para el helicóptero). Los civiles
+no te ponen estrellas.
+
+Excepción: los delitos contra la propia policía cuentan siempre, porque la víctima
+es el testigo: herir, matar o atropellar agentes, chocar, robar o destruir patrullas,
+derribar un helicóptero y disparar cerca de un policía.
+
+Con estrellas ya activas, todo sigue sumando, y la persecución usa la lógica del
+cambio 20 (te buscan donde te vieron por última vez).
+
+Prueba: `--plan=testigos`. En la corrida, robar, golpear, matar y atropellar sin
+policía cerca dejaron 0 puntos; robar junto a una patrulla dio 1 punto (sin
+estrella) y matar a un peatón junto a ella dio la primera estrella.
+
+Qué revisar a mano: no agregué que los civiles llamen a la policía. Si quieres que
+un testigo civil mande una patrulla a revisar la zona (sin ponerte estrella hasta
+que esa patrulla te vea), es un cambio aparte.

@@ -129,7 +129,10 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [3.0, "log", "subido"],
 			[0.0, "crime", "robar_coche"], [1.0, "log", "robo sin testigos"],
 			[0.0, "crime", "golpear_peaton"], [1.0, "log", "golpe sin testigos"],
+			[0.0, "crime", "matar_peaton"], [1.0, "log", "muerte sin testigos"],
+			[0.0, "crime", "atropellar_peaton"], [1.0, "log", "atropello sin testigos"],
 			[0.0, "warp", "policia"], [0.5, "crime", "robar_coche"], [1.0, "log", "robo junto a patrulla"],
+			[0.0, "crime", "matar_peaton"], [1.0, "log", "muerte junto a patrulla"],
 			[1.0, "quit", ""],
 		],
 		"entrega": [

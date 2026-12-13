@@ -15,7 +15,8 @@ var player: PlayerController
 var camera: Camera3D
 var vehicle_getter: Callable
 var stars: int = 0
-const MINOR_CRIMES := ["robar_coche", "golpear_peaton", "atropellar_peaton"]
+## Delitos contra la propia policía: la víctima es el testigo, así que cuentan siempre
+const POLICE_CRIMES := ["herir_policia", "matar_policia", "atropellar_policia", "chocar_patrulla", "destruir_patrulla", "robar_patrulla", "derribar_helicoptero", "disparar_cerca_policia"]
 var points: float = 0.0
 var unseen_time: float = 0.0
 var is_seen: bool = false
@@ -137,18 +138,28 @@ func _update_patrols(delta: float, target: Node3D) -> void:
 			car.leave_patrol()
 
 
-## Los delitos menores solo cuentan si los ve la policía mientras no te buscan
+## Sin estrellas, un delito solo cuenta si un policía (patrulla, agente o helicóptero)
+## ve el lugar o te ve a ti en ese momento. Los civiles no te ponen estrellas
 func _witnessed(kind: String, where: Vector3) -> bool:
-	if stars > 0 or kind not in MINOR_CRIMES or not Ajustes.valor("busqueda", "solo_con_testigos"):
+	if stars > 0 or kind in POLICE_CRIMES or not Ajustes.valor("busqueda", "solo_con_testigos"):
 		return true
+	var points_to_check: Array[Vector3] = [where + Vector3.UP]
+	var target := target_node()
+	if is_instance_valid(target):
+		points_to_check.append(target.global_position + Vector3.UP)
 	var sight := Ajustes.num("busqueda", "distancia_vista")
-	var point := where + Vector3.UP
-	for car in police_cars():
-		if not car.is_destroyed and _sees(car.global_position + Vector3.UP * 1.5, point, sight):
-			return true
-	for officer in officers():
-		if not officer.is_down and _sees(officer.global_position + Vector3.UP * 1.5, point, sight):
-			return true
+	var heli_sight := Ajustes.num("busqueda", "distancia_vista_helicoptero")
+	for point: Vector3 in points_to_check:
+		for car in police_cars():
+			if not car.is_destroyed and _sees(car.global_position + Vector3.UP * 1.5, point, sight):
+				return true
+		for officer in officers():
+			if not officer.is_down and _sees(officer.global_position + Vector3.UP * 1.5, point, sight):
+				return true
+		for heli in helis():
+			var eye := heli.global_position + Vector3.DOWN * 1.5
+			if not heli.leaving and Vector2(eye.x - point.x, eye.z - point.z).length() <= heli_sight and has_clear_shot(eye, point):
+				return true
 	return false
 
 
