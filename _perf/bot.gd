@@ -69,6 +69,13 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [2.0, "log", "subido"], [0.0, "tap", "activity"], [0.0, "every", "3"],
 			[0.0, "deliver", "420"], [420.0, "log", "fin"], [1.0, "quit", ""],
 		],
+		"fuego": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"], [0.0, "damage", "1200"], [0.0, "every", "1"],
+			[7.0, "log", "tras fuego"], [0.0, "every", "0"], [1.0, "quit", ""],
+		],
+		"fuegoshot": [
+			[2.0, "tap", "interact"], [1.5, "damage", "1200"], [1.5, "shot", "fuego"], [1.0, "quit", ""],
+		],
 		"drive": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "time0", ""], [0.0, "hold", "accelerate"], [12.0, "log", "recta"],
@@ -304,6 +311,7 @@ func _state() -> String:
 	s += "policia_cerca=%.0f " % near
 	for n in main.find_children("*", "WantedSystem", true, false):
 		s += "stars=%d arrest=%.2f " % [n.stars, n.arrest_progress]
+	if car and car.get("burning"): s += "ARDE "
 	var dl = main.get("_delivery")
 	if dl and dl.active: s += "entrega=%d/%d quedan=%.0fs " % [dl._step + 1, dl._stops.size(), dl.remaining]
 	s += "fps=%d" % Engine.get_frames_per_second()
@@ -331,6 +339,7 @@ func _process(delta: float) -> void:
 			"tap": _press(st[2], true); to_release.append(st[2])
 			"every": every = float(st[2])
 			"warp": _warp(str(st[2]))
+			"damage": _car().apply_damage(float(st[2]))
 			"crime":
 				var ref: Node3D = _car() if _car() else main.get("player")
 				Eventos.crimen.emit(str(st[2]), ref.global_position)

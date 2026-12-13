@@ -82,3 +82,19 @@ ti, con 60 segundos fijos, así que no había reto. Ahora:
 
 Qué revisar a mano: si el tiempo por tramo se siente justo manejando tú con
 tráfico. El margen está en `scripts/delivery.gd` (`LEG_SPEED` y los 8 s extra).
+
+### 5. El coche arde antes de explotar
+Commit: "Let wrecked cars burn for a few seconds before exploding"
+
+Antes, al llegar a cero de vida el coche explotaba en el acto, te sacaba sin
+avisar y casi sin daño. Ahora un coche sin vida se incendia: sale fuego del cofre,
+humo negro, y el HUD avisa "El coche se está quemando · S para bajarte". A los 5
+segundos explota. Si sigues dentro te llevas un golpe fuerte (160 de daño antes del
+multiplicador). Los coches del tráfico y las patrullas también arden y se detienen.
+Disparar o chocar un coche en llamas adelanta la explosión.
+
+Se ajusta en `ajustes.cfg`, `[coches] segundos_fuego` (0 vuelve a la explosión
+instantánea) y `danio_explosion_dentro`.
+
+Qué revisar a mano: que 5 segundos se sientan bien para bajarte, y cómo se ve el
+fuego en los coches grandes (furgón, 4x4).

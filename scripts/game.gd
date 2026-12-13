@@ -13,6 +13,7 @@ var _blips: Array = []
 var _blips_remaining := 0.0
 var _notice_time: float = 0.0
 var _respawning: bool = false
+var _fire_warned := false
 var _wanted: WantedSystem
 var _tracks := preload("res://scripts/tire_tracks.gd").new()
 var _delivery := preload("res://scripts/delivery.gd").new()
@@ -147,6 +148,11 @@ func _update_drive_actions(delta: float) -> void:
 		var message := _delivery.update_route(_current_vehicle, delta)
 		if not message.is_empty():
 			_notice(message)
+	if _current_vehicle.burning and not _fire_warned:
+		_fire_warned = true
+		_notice("El coche se está quemando   ·   S para bajarte")
+	elif not _current_vehicle.burning:
+		_fire_warned = false
 	var shop_message: String = _paint_shop.update(_current_vehicle, _wanted, delta)
 	if not shop_message.is_empty():
 		_notice(shop_message)
@@ -397,6 +403,8 @@ func _on_car_destroyed(car: Node3D) -> void:
 	if spot == null:
 		spot = car.global_position + Vector3.UP * (_current_vehicle.definition.collision_size.y + 0.12)
 	_leave_vehicle(spot)
+	# Quedarse dentro hasta la explosión duele mucho más que la onda a pie
+	player.apply_damage(Ajustes.num("coches", "danio_explosion_dentro"))
 	_notice("El coche explotó")
 
 

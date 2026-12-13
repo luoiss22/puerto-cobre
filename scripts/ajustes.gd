@@ -43,6 +43,8 @@ const DEFAULTS := {
 	"coches": {
 		"vida": 1000.0,
 		"danio_por_choque": 22.0,
+		"segundos_fuego": 5.0,
+		"danio_explosion_dentro": 160.0,
 		"multiplicador_danio_balas": 4.0,
 		"danio_explosion": 60.0,
 		"radio_explosion": 7.0,

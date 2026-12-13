@@ -309,6 +309,10 @@ Los edificios conservan sus colisiones individuales y comparten las formas que t
 El detalle de las fachadas se dibuja en la vista principal
 Se mantiene un solo mapa de sombras direccionales
 
+## Daño de los coches
+
+Con poca vida el coche echa humo. Al llegar a cero se incendia y explota a los 5 segundos (`segundos_fuego` en `[coches]`); bájate antes, porque quedarte dentro hace mucho daño (`danio_explosion_dentro`)
+
 ## Taller de pintura
 
 Pintura Cobre está en la franja de arena del sur, frente a la avenida del borde, a media cuadra al oeste del centro

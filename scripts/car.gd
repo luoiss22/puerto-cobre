@@ -55,6 +55,11 @@ var police_kind: String = ""
 var pursuit_target: Node3D
 ## Mientras sea verdadero el conductor no puede mover el coche, por ejemplo en el taller
 var input_locked: bool = false
+## Sin vida el coche arde unos segundos antes de explotar
+var burning: bool = false
+var _burn_time := 0.0
+var _fire: CPUParticles3D
+signal ignited
 ## Velocidad extra en m/s con la que una patrulla se acerca al coche que persigue
 var ram_margin: float = 4.0
 var deployed: bool = false
@@ -240,6 +245,10 @@ func _chassis(size: Vector3) -> ConvexPolygonShape3D:
 func _physics_process(delta: float) -> void:
 	_tick_cooldowns(delta)
 	_update_siren(delta)
+	if burning:
+		_burn_time += delta
+		if _burn_time >= Ajustes.num("coches", "segundos_fuego"):
+			_explode()
 	if is_destroyed:
 		_wreck_time += delta
 		var camera := get_viewport().get_camera_3d()
@@ -268,7 +277,7 @@ func _physics_process(delta: float) -> void:
 				_horn_time = 0.35
 				Sonidos.play_horn(self)
 				Eventos.alboroto.emit(global_position - global_basis.z * 3.0, 4.5)
-	elif stopping_for_entry:
+	elif stopping_for_entry or burning:
 		ai_brake = true
 	elif police_kind != "" and is_instance_valid(pursuit_target) and not deployed:
 		var pursuit := _pursuit_controls(delta)
@@ -946,6 +955,11 @@ func repair() -> void:
 	if is_destroyed:
 		return
 	health = max_health
+	burning = false
+	_burn_time = 0.0
+	if _fire != null:
+		_fire.queue_free()
+		_fire = null
 	if _smoke != null:
 		_smoke.queue_free()
 		_smoke = null
@@ -986,18 +1000,74 @@ func _is_main_paint(material: BaseMaterial3D) -> bool:
 func apply_damage(amount: float, by_player: bool = false) -> void:
 	if is_destroyed or amount <= 0.0:
 		return
-	health -= amount
 	if by_player:
 		_damaged_by_player = true
+	if burning:
+		# Más golpes o balas sobre un coche en llamas adelantan la explosión
+		_burn_time += amount * 0.01
+		return
+	health -= amount
 	if health < max_health * 0.35:
 		_start_smoke()
 	if health <= 0.0:
+		_ignite()
+
+
+## Un coche sin vida arde unos segundos antes de explotar, como aviso para bajarse
+func _ignite() -> void:
+	health = 0.0
+	burning = true
+	_burn_time = 0.0
+	if Ajustes.num("coches", "segundos_fuego") <= 0.0:
 		_explode()
+		return
+	_start_smoke()
+	_fire = CPUParticles3D.new()
+	_fire.amount = 26
+	_fire.lifetime = 0.55
+	_fire.direction = Vector3.UP
+	_fire.spread = 25.0
+	_fire.initial_velocity_min = 1.8
+	_fire.initial_velocity_max = 3.2
+	_fire.gravity = Vector3(0.0, 1.5, 0.0)
+	_fire.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+	_fire.emission_box_extents = Vector3(definition.collision_size.x * 0.3, 0.05, definition.collision_size.z * 0.12)
+	_fire.scale_amount_min = 0.5
+	_fire.scale_amount_max = 1.1
+	var flame := SphereMesh.new()
+	flame.radius = 0.28
+	flame.height = 0.56
+	flame.radial_segments = 6
+	flame.rings = 3
+	var material := StandardMaterial3D.new()
+	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	material.vertex_color_use_as_albedo = true
+	flame.material = material
+	_fire.mesh = flame
+	var heat := Gradient.new()
+	heat.set_color(0, Color(1.0, 0.85, 0.35, 0.95))
+	heat.add_point(0.45, Color(1.0, 0.42, 0.08, 0.85))
+	heat.set_color(heat.get_point_count() - 1, Color(0.35, 0.1, 0.05, 0.0))
+	_fire.color_ramp = heat
+	_fire.position = Vector3(0.0, definition.collision_size.y * 0.75, -definition.collision_size.z * 0.32)
+	add_child(_fire)
+	if _smoke != null:
+		_smoke.amount = 34
+		var dark := Gradient.new()
+		dark.set_color(0, Color(0.08, 0.08, 0.08, 0.8))
+		dark.set_color(1, Color(0.2, 0.2, 0.2, 0.0))
+		_smoke.color_ramp = dark
+	ignited.emit()
 
 
 func _explode() -> void:
 	health = 0.0
 	is_destroyed = true
+	burning = false
+	if _fire != null:
+		_fire.queue_free()
+		_fire = null
 	if _skid_audio != null:
 		_skid_audio.stop()
 	if _siren_audio != null:
