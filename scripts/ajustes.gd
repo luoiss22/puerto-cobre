@@ -164,6 +164,16 @@ const DEFAULTS := {
 		"multa_arresto": 150,
 		"cuenta_hospital": 100,
 	},
+	"vigilante": {
+		"segundos_base": 70.0,
+		"velocidad_huida": 0.78,
+		"vida_para_rendirse": 0.3,
+		"premio_base": 90,
+		"premio_por_nivel": 45,
+		"danio_a_la_patrulla": 0.35,
+		"distancia_para_detener": 45.0,
+		"reparacion_por_arresto": 0.25,
+	},
 	"mapa": {
 		"armas_en_mapa": 12,
 		"manzanas_por_lado": 8,

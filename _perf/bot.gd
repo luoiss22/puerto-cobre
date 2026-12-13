@@ -73,6 +73,16 @@ func _plans() -> Dictionary:
 		"armeriashot": [
 			[2.0, "pad", "0"], [0.0, "cam", "0"], [1.5, "shot", "armeria_a"], [0.0, "cam", "3.1416"], [1.5, "shot", "armeria_b"], [0.5, "quit", ""],
 		],
+		"vigilante": [
+			[2.0, "tap", "interact"], [2.0, "policar", ""], [0.5, "every", "1"], [0.0, "tap", "activity"], [0.5, "vigil", "240"], [240.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"vigilanteshot": [
+			[2.0, "tap", "interact"], [2.0, "policar", ""], [0.5, "tap", "activity"], [0.5, "vigil", "60"], [5.0, "shot", "vigilante_a"], [3.0, "shot", "vigilante_b"],
+			[0.0, "call", "_toggle_pause"], [0.2, "hudcall", "_toggle_map"], [0.5, "shot", "vigilante_mapa"], [1.0, "quit", ""],
+		],
+		"malecon": [
+			[2.0, "tap", "interact"], [2.0, "warp", "en:80,-105.7,1,0"], [0.0, "every", "0.5"], [0.5, "hold", "accelerate"], [6.0, "release", "accelerate"], [3.0, "log", "fin"], [1.0, "quit", ""],
+		],
 		"rampa": [
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
 			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
@@ -200,6 +210,13 @@ func _warp(where: String) -> void:
 		car.reset_physics_interpolation()
 		var rig = main.get("camera_rig")
 		if rig: rig.set("_yaw", atan2(-along.x, -along.z))
+		return
+	if where.begins_with("en:"):
+		var v := where.substr(3).split_floats(",")
+		var fwd := Vector3(v[2], 0.0, v[3]).normalized()
+		car.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), Vector3(v[0], 0.3, v[1]))
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
 		return
 	if where == "carrera2":
 		var race2: Node3D = main.get("_race")
@@ -349,9 +366,16 @@ func _deliver_drive(delta: float) -> void:
 			restart_in = 3.0
 			_press("activity", true); to_release.append("activity")
 		return
+	if job == "_vigilante" and unstick > 0.0:
+		unstick -= delta
+		if unstick <= 0.0: Input.action_release("reverse"); Input.action_release("move_left")
+		return
 	var p: Vector3 = car.global_position
 	var goal: Vector3 = d.global_position
 	if job == "_race": goal = d.next_gate()
+	if job == "_vigilante":
+		goal = d.suspect_position()
+		if goal == Vector3.INF: goal = p
 	var halt := false
 	if job == "_taxi":
 		var pas = d.get("_passenger")
@@ -376,6 +400,13 @@ func _deliver_drive(delta: float) -> void:
 	if dist < 30.0: want = clampf(dist * 1.2, 0.0, 30.0)
 	if dist < 5.0 or halt: want = 0.0
 	if job == "_race": want = maxf(want, 30.0) if absf(ang) < 0.6 else 25.0
+	if job == "_vigilante": want = 0.0 if dist < 1.0 else (95.0 if absf(ang) < 0.6 or dist < 20.0 else 28.0)
+	if job == "_vigilante" and want > 5.0:
+		stuck = stuck + delta if kmh < 3.0 else 0.0
+		if stuck > 1.5:
+			stuck = 0.0; stuck_events += 1
+			Input.action_release("accelerate"); Input.action_press("reverse"); Input.action_press("move_left"); unstick = 1.3
+			return
 	if kmh < want - 4.0: Input.action_release("reverse"); Input.action_press("accelerate")
 	elif kmh > want + 4.0: Input.action_release("accelerate"); Input.action_press("reverse")
 	else: Input.action_release("accelerate"); Input.action_release("reverse")
@@ -450,6 +481,13 @@ func _state() -> String:
 		if pas and car: s += "pasajero=%s cara=%s dist=%.1f " % [pas.global_position.snapped(Vector3.ONE * 0.1), pas.errand_face, pas.global_position.distance_to(car.global_position)]
 	var rc = main.get("_race")
 	if rc and rc.active: s += "carrera=%s " % str(rc.status(_car().global_position if _car() else Vector3.ZERO)).replace(" ", "")
+	var vg = main.get("_vigilante")
+	if vg and vg.active:
+		s += "vigil=%s " % str(vg.status(_car().global_position if _car() else Vector3.ZERO)).replace(" ", "")
+		var sus = vg.get("_suspect")
+		if sus and is_instance_valid(sus) and car:
+			var away: Vector3 = sus.global_position - car.global_position; away.y = 0
+			s += "sus_kmh=%.0f sus_huye=%.2f sus_vida=%.0f meta=%s wp=%s ff=%s floor=%s rest=%s pos=%s " % [sus.signed_speed * 3.6, (-sus.global_basis.z).dot(away.normalized()), sus.health, sus.get("_flee_target").snapped(Vector3.ONE), sus.get("_waypoint").snapped(Vector3.ONE), is_instance_valid(sus.flee_from), sus.is_on_floor(), sus.get("stopping_for_entry"), sus.global_position.snapped(Vector3.ONE)]
 	var hud = main.get("hud")
 	if hud: s += "barrio=%s " % str(hud.get("_district_name")).replace(" ", "_")
 	var orillados := 0
@@ -495,6 +533,9 @@ func _process(delta: float) -> void:
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"race": deliver = float(st[2]); job = "_race"
 			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
+			"vigil": deliver = float(st[2]); job = "_vigilante"
+			"policar":
+				var pc = _car(); pc.make_police("policia"); pc.police_kind = ""; pc.remove_from_group("police_cars"); pc.call("_set_player_siren", false)
 			"taxi_enter": _enter_taxi()
 			"call": main.call(str(st[2]))
 			"pad": var arm = main.get("_armory"); var pl = main.get("player"); pl.global_position = arm.get("_pads")[int(st[2])] + Vector3.UP * 0.2; pl.reset_physics_interpolation()

@@ -257,3 +257,29 @@ mira. Sirve sobre todo después de morir o caer arrestado, que te quitan las arm
 
 Qué revisar a mano: los precios ([cartera] en ajustes.cfg) y si quieres el puesto
 en otro lado.
+
+### 17. Vigilante en patrulla robada
+Commit: "Add vigilante missions in stolen patrol cars"
+
+Robar una patrulla ya tenía chiste para escapar, ahora también da trabajo. Sube a
+una patrulla, quítate las estrellas (el taller de pintura sirve) y pulsa Num 8:
+un coche del tráfico a unos 90 m se vuelve sospechoso y huye por las calles hacia
+cruces lejos de ti. Lo marca una flecha roja con "SOSPECHOSO" encima y un rombo
+rojo en el radar. Chócalo hasta que su resistencia (abajo, junto al tiempo) llegue
+a cero estando cerca de él y se rinde: $90 en el nivel 1 y $45 más por cada nivel.
+A los 3 s sale el siguiente, con más vida y más tiempo. Si se te aleja más de
+230 m por 7 s o se acaba el tiempo, termina. Tu patrulla recibe solo el 35% del
+daño de esos choques y cada arresto le repara un 25%. El sospechoso casi no se
+daña con sus propios choques, así que la resistencia la bajas tú. Nunca huye más
+rápido de lo que da tu patrulla. Si se estrella solo lejos de ti no cuenta y sale
+otro. El
+mejor nivel aparece en los récords de la pausa.
+
+Para que esto funcionara hubo que corregir algo de fondo: un coche sin ruta de
+tráfico se frenaba solo como si estuviera estacionado, así que el sospechoso no
+arrancaba. Ahora ese freno no aplica al coche que huye.
+
+Qué revisar a mano: el bot llegó al nivel 4 en unos 25 s de juego, pero choca
+contra todo y su coche terminó en llamas. Dime si el sospechoso huye muy lento o
+muy rápido (velocidad_huida en [vigilante] de ajustes.cfg) y si cuesta poco
+rendirlo.

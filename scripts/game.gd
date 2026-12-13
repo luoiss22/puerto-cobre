@@ -21,6 +21,7 @@ var _paint_shop := preload("res://scripts/paint_shop.gd").new()
 var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _wallet := preload("res://scripts/wallet.gd").new()
 var _race := preload("res://scripts/street_race.gd").new()
+var _vigilante := preload("res://scripts/vigilante.gd").new()
 var _race_counting := false
 var _armory := preload("res://scripts/armory.gd").new()
 var _last_jump_paid := -100000
@@ -49,6 +50,8 @@ func _ready() -> void:
 	add_child(_race)
 	add_child(_armory)
 	_race.paid.connect(_wallet.add)
+	add_child(_vigilante)
+	_vigilante.paid.connect(_wallet.add)
 	_paint_shop.wallet = _wallet
 	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
 	add_child(_paint_shop)
@@ -159,6 +162,13 @@ func _update_drive_actions(delta: float) -> void:
 	if Input.is_action_just_pressed("activity") and _race.active:
 		_race.cancel()
 		_notice("Carrera cancelada")
+	elif Input.is_action_just_pressed("activity") and _vigilante.can_use(_current_vehicle):
+		if _vigilante.active:
+			_notice(_vigilante.stop("Vigilante terminado"))
+		else:
+			if _delivery.active:
+				_delivery.fail()
+			_notice(_vigilante.start(_current_vehicle, _wanted.stars))
 	elif Input.is_action_just_pressed("activity") and _taxi.is_taxi(_current_vehicle):
 		if _taxi.active:
 			_notice(_taxi.stop(_current_vehicle, "Turno de taxi terminado"))
@@ -181,7 +191,11 @@ func _update_drive_actions(delta: float) -> void:
 		var taxi_message: String = _taxi.update(_current_vehicle, _wanted.stars, delta)
 		if not taxi_message.is_empty():
 			_notice(taxi_message)
-	var race_message: String = _race.update(_current_vehicle, _delivery.active or _taxi.active, delta)
+	if _vigilante.active:
+		var vigilante_message: String = _vigilante.update(_current_vehicle, _wanted.stars, delta)
+		if not vigilante_message.is_empty():
+			_notice(vigilante_message)
+	var race_message: String = _race.update(_current_vehicle, _delivery.active or _taxi.active or _vigilante.active, delta)
 	if not race_message.is_empty():
 		_notice(race_message)
 	var countdown: String = _race.countdown_text()
@@ -323,7 +337,7 @@ func _enter_car(car: DriveableCar) -> void:
 	_tracks.follow(car)
 	_tune_radio()
 	camera_rig.follow(car, true)
-	var job := "TAXI" if _taxi.is_taxi(car) else "ENTREGA"
+	var job := "TAXI" if _taxi.is_taxi(car) else "VIGILANTE" if _vigilante.can_use(car) else "ENTREGA"
 	_notice(car.definition.title + "   ·   NUM 8  " + job + "   ·   NUM 4 / 6  RADIO")
 
 
@@ -435,6 +449,8 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 		_notice(_taxi.stop(car, "Dejaste el taxi   ·   Turno terminado"))
 	if _race.cancel():
 		_notice("Carrera cancelada al dejar el coche")
+	if _vigilante.active:
+		_notice(_vigilante.stop("Dejaste la patrulla   ·   Vigilante terminado"))
 	_exit_hold = 0.0
 	_tracks.follow(null)
 	car.park(jumping)
@@ -506,6 +522,8 @@ func _update_hud(delta: float) -> void:
 		route_text = _delivery.status(_current_vehicle.global_position)
 	elif driving and _taxi.active:
 		route_text = _taxi.status(_current_vehicle.global_position)
+	elif driving and _vigilante.active:
+		route_text = _vigilante.status(_current_vehicle.global_position)
 	elif driving and _race.active:
 		route_text = _race.status(_current_vehicle.global_position)
 	hud.show_route(route_text)
@@ -540,6 +558,8 @@ func _radar_blips() -> Array:
 	if _taxi.active:
 		blips.append({"position": _taxi.marker_position(), "kind": "delivery"})
 	blips.append({"position": _armory.entrance(), "kind": "shop"})
+	if _vigilante.active and _vigilante.suspect_position() != Vector3.INF:
+		blips.append({"position": _vigilante.suspect_position(), "kind": "suspect", "edge": true})
 	if _race.active:
 		blips.append({"position": _race.next_gate(), "kind": "delivery"})
 	else:
@@ -576,6 +596,9 @@ func _recover() -> void:
 		return
 	if _race.active:
 		_notice("Cancela la carrera con Num 8 antes de regresar")
+		return
+	if _vigilante.active:
+		_notice("Termina el vigilante con Num 8 antes de regresar")
 		return
 	_cancel_boarding()
 	_exit_hold = 0.0
@@ -627,6 +650,7 @@ func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: Str
 	_radio.stop()
 	_delivery.fail()
 	_taxi.stop(_current_vehicle, "")
+	_vigilante.stop("")
 	_race.cancel()
 	_race_counting = false
 	_cancel_boarding()

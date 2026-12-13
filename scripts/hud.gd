@@ -223,7 +223,7 @@ func _build_pause(root: Control) -> void:
 		"",
 		"COCHE     S  Subir o bajar   ·   Mantén S para saltar en marcha",
 		"Flechas  Girar   ·   Z  Acelerar   ·   A  Frenar o retroceder   ·   W  Freno de mano",
-		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Entrega (en el taxi, turno de taxi; cancela la carrera)",
+		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Entrega (taxi en el taxi, vigilante en patrulla; cancela la carrera)",
 		"",
 		"Q + flechas  Mirar   ·   Q  Centrar   ·   C  Distancia   ·   V  Ver atrás   ·   R  Recuperar",
 		"Espacio / Esc  Pausa   ·   Z / Enter  Confirmar",
@@ -360,6 +360,12 @@ func update_radar(center: Vector3, right_axis: Vector2, forward_axis: Vector2, h
 
 
 # Muestra el barrio en la esquina y lo anuncia unos segundos al cambiar
+## Sospechoso del vigilante: rombo rojo con borde oscuro
+static func draw_suspect(canvas: CanvasItem, spot: Vector2) -> void:
+	canvas.draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -9), spot + Vector2(9, 0), spot + Vector2(0, 9), spot + Vector2(-9, 0)]), Color("243136"))
+	canvas.draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -6.5), spot + Vector2(6.5, 0), spot + Vector2(0, 6.5), spot + Vector2(-6.5, 0)]), Color("ff4d3d"))
+
+
 ## Armería en el radar y el mapa: cuadro verde con una mira
 static func draw_shop(canvas: CanvasItem, spot: Vector2) -> void:
 	canvas.draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
@@ -461,6 +467,9 @@ func _records_text() -> String:
 	var race := float(record.get_value("carrera", "mejor_tiempo", 0.0))
 	if race > 0.0:
 		parts.append("Carrera: %d:%04.1f" % [floori(race) / 60, fmod(race, 60.0)])
+	var vigilante := int(record.get_value("vigilante", "mejor_nivel", 0))
+	if vigilante > 0:
+		parts.append("Vigilante: nivel %d" % vigilante)
 	return "" if parts.is_empty() else "RÉCORDS   ·   " + "   ·   ".join(parts)
 
 
@@ -650,6 +659,8 @@ class Radar extends Control:
 					GameHud.draw_flag(self, spot)
 				"shop":
 					GameHud.draw_shop(self, spot)
+				"suspect":
+					GameHud.draw_suspect(self, spot)
 				"paint":
 					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
 					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
@@ -718,6 +729,8 @@ class CityMap extends Control:
 					GameHud.draw_flag(self, spot)
 				"shop":
 					GameHud.draw_shop(self, spot)
+				"suspect":
+					GameHud.draw_suspect(self, spot)
 				"paint":
 					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
 					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))

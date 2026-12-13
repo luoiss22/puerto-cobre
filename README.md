@@ -32,7 +32,7 @@ La traducción está en `scripts/controles.gd`; cambiar PPSSPP después requiere
 | Q + flechas | L + stick | Mover la cámara sin caminar | Mover la cámara sin dirigir |
 | Toque de Q | L | Centrar detrás del personaje | Centrar detrás del coche |
 | Num 4 / Num 6 | Cruceta izquierda / derecha | Cambiar arma o, con W, cambiar objetivo | Estación anterior / siguiente |
-| Num 8 | Cruceta arriba | — | Iniciar o cancelar una entrega, o un turno de taxi en el Taxi Cobre |
+| Num 8 | Cruceta arriba | — | Iniciar o cancelar una entrega, un turno de taxi en el Taxi Cobre o el vigilante en una patrulla |
 | W + Num 2 | R + cruceta abajo | Alternar apuntado libre mientras mantienes W | — |
 | Num 2 | Cruceta abajo | — | Claxon o alternar la sirena de una patrulla |
 | C | Select | Alternar tres distancias de cámara | Alternar tres distancias de cámara |
@@ -161,6 +161,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
 | `scripts/armory.gd` | Armería Cobre: puesto, tapetes de compra y precios |
+| `scripts/vigilante.gd` | Misión de vigilante: sospechoso que huye, niveles, pago y récord |
 | `scripts/street_race.gd` | Carrera contra reloj: salida, circuito, cronómetro y récord |
 | `scripts/stunt_ramps.gd` | Rampas de salto en la arena |
 | `scripts/wallet.gd` | Dinero del jugador: cobros, pagos y guardado |
@@ -357,6 +358,14 @@ En la franja de arena alrededor de la ciudad hay cuatro rampas de salto con un l
 Llega rápido y en línea recta: a unos 95 km/h el coche vuela unos 24 m
 Un salto de 10 m o más paga `pago_por_metro_salto` por metro (sección `[cartera]`) y el más largo queda como récord en `user://puerto_cobre_record.cfg`
 Se desactivan con `rampas=false` en `[mapa]`
+
+## Vigilante
+
+En una patrulla robada y sin estrellas, Num 8 marca a un sospechoso que huye (flecha roja
+encima y rombo rojo en el radar). Chócalo hasta que su resistencia llegue a cero estando
+cerca y se rinde; cada arresto sube el nivel y paga más. Termina si se aleja más de 230 m
+por 7 s, si se acaba el tiempo, si te bajas o si te vuelve a buscar la policía. Ajustes en
+`[vigilante]` de `ajustes.cfg`.
 
 ## Sirenas
 

@@ -56,6 +56,10 @@ var max_health: float = 1000.0
 var is_destroyed: bool = false
 var police_kind: String = ""
 var pursuit_target: Node3D
+## Coche que huye de este nodo por la cuadrícula (misión de vigilante)
+var flee_from: Node3D
+var _flee_target := Vector3.ZERO
+var _flee_repick := 0.0
 ## Mientras sea verdadero el conductor no puede mover el coche, por ejemplo en el taller
 var input_locked: bool = false
 ## Sin vida el coche arde unos segundos antes de explotar
@@ -292,6 +296,10 @@ func _physics_process(delta: float) -> void:
 				Eventos.alboroto.emit(global_position - global_basis.z * 3.0, 4.5)
 	elif stopping_for_entry or burning:
 		ai_brake = true
+	elif is_instance_valid(flee_from):
+		var flight := _flee_controls(delta)
+		steer = flight.x
+		throttle = flight.y
 	elif police_kind != "" and is_instance_valid(pursuit_target) and not deployed:
 		var pursuit := _pursuit_controls(delta)
 		steer = pursuit.x
@@ -479,7 +487,7 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 		_update_gear(delta, speed)
 	_grip_recovery = maxf(0.0, _grip_recovery - delta)
 	_brake_hold = maxf(0.0, _brake_hold - delta)
-	var parked := not _driver_active and traffic_route.is_empty() and police_kind == ""
+	var parked := not _driver_active and traffic_route.is_empty() and police_kind == "" and not is_instance_valid(flee_from)
 	var traction := 1.0 - _loose_ground * 0.42
 	if is_on_floor():
 		if handbrake or brake or parked:
@@ -777,6 +785,10 @@ func _pull_over_aim(offset: Vector3) -> Vector3:
 	return result if result.length() > 1.0 else offset
 
 
+func has_police_lights() -> bool:
+	return not _siren.is_empty()
+
+
 func has_siren_on() -> bool:
 	if is_destroyed or leaving or _siren.is_empty():
 		return false
@@ -907,6 +919,73 @@ func leave_patrol() -> void:
 	_pass_points.clear()
 	_traffic_wait = 0.0
 	_traffic_stuck = 0.0
+
+
+## Huye por las calles hacia un cruce lejano al perseguidor y cambia de meta si se le acerca
+func _flee_controls(delta: float) -> Vector2:
+	var chaser := flee_from.global_position
+	var forward := -global_basis.z
+	_flee_repick -= delta
+	var target_flat := _flee_target - global_position
+	target_flat.y = 0.0
+	var chaser_to_target := _flee_target - chaser
+	chaser_to_target.y = 0.0
+	if _flee_repick <= 0.0 or target_flat.length() < 18.0 or chaser_to_target.length() < target_flat.length() * 0.8:
+		_flee_repick = 6.0
+		_flee_target = _pick_flee_target(chaser)
+	_path_refresh -= delta
+	if _path_refresh <= 0.0:
+		_path_refresh = 0.25
+		_waypoint = CityGrid.pursuit_waypoint(global_position, _flee_target)
+	if _reverse_time > 0.0:
+		_reverse_time -= delta
+		return Vector2(_reverse_steer, -1.0)
+	var offset := _waypoint - global_position
+	offset.y = 0.0
+	if offset.length() < 0.5:
+		offset = forward
+	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
+	var top := definition.top_speed
+	if flee_from is DriveableCar:
+		# Nunca más rápido que lo que da la patrulla que lo persigue
+		top = minf(top, (flee_from as DriveableCar).definition.top_speed)
+	var target_speed := top * Ajustes.num("vigilante", "velocidad_huida")
+	if absf(heading) > 0.4:
+		target_speed = minf(target_speed, 12.0)
+	if absf(heading) > 1.1:
+		target_speed = minf(target_speed, 6.5)
+	if absf(signed_speed) < 1.0:
+		_stuck_time += delta
+	else:
+		_stuck_time = maxf(0.0, _stuck_time - delta)
+	if _stuck_time > 1.1:
+		_stuck_time = 0.0
+		_reverse_time = 1.0
+		_reverse_steer = -signf(heading) if absf(heading) > 0.05 else 1.0
+	var throttle := 0.0
+	if signed_speed < target_speed - 0.5:
+		throttle = 1.0
+	elif signed_speed > target_speed + 2.0:
+		throttle = -1.0
+	return Vector2(clampf(heading * 2.0, -1.0, 1.0), throttle)
+
+
+func _pick_flee_target(chaser: Vector3) -> Vector3:
+	var roads := CityGrid.roads()
+	var best := global_position
+	var best_score := -INF
+	for attempt in range(10):
+		var point := Vector3(roads[randi() % roads.size()], global_position.y, roads[randi() % roads.size()])
+		var own := Vector2(point.x - global_position.x, point.z - global_position.z).length()
+		var theirs := Vector2(point.x - chaser.x, point.z - chaser.z).length()
+		if own < 60.0:
+			continue
+		# Prefiere cruces lejos del perseguidor sin que le quede de paso
+		var score := theirs - own * 0.6
+		if score > best_score:
+			best_score = score
+			best = point
+	return best
 
 
 func _pursuit_controls(delta: float) -> Vector2:
@@ -1049,9 +1128,15 @@ func _handle_collisions(before: Vector3) -> void:
 			if player_fault and ((_driver_active and car.police_kind != "") or (car.is_player_driven and police_kind != "")):
 				Eventos.crimen.emit("chocar_patrulla", at)
 			# La parte más ligera del choque sufre un cambio de velocidad mayor
-			car.apply_damage(damage * 1.8 * (1.0 - own_share), _driver_active and player_fault)
+			# Embestir al sospechoso del vigilante daña poco a la patrulla que lo persigue
+			var other_share := damage * 1.8 * (1.0 - own_share)
+			if flee_from == car:
+				other_share *= Ajustes.num("vigilante", "danio_a_la_patrulla")
+			car.apply_damage(other_share, _driver_active and (player_fault or car.flee_from == self))
 			damage *= 1.8 * own_share
-			apply_damage(damage, car.is_player_driven and player_fault)
+			if car.flee_from == self:
+				damage *= Ajustes.num("vigilante", "danio_a_la_patrulla")
+			apply_damage(damage, car.is_player_driven and (player_fault or flee_from == car))
 		else:
 			apply_damage(damage)
 		if is_destroyed:
@@ -1152,6 +1237,9 @@ func apply_damage(amount: float, by_player: bool = false) -> void:
 		return
 	if by_player:
 		_damaged_by_player = true
+	elif is_instance_valid(flee_from):
+		# El sospechoso que huye apenas se daña con sus propios choques: lo detienes tú
+		amount *= 0.2
 	if burning:
 		# Más golpes o balas sobre un coche en llamas adelantan la explosión
 		_burn_time += amount * 0.01
