@@ -240,6 +240,6 @@ mano en una esquina y controlar con el volante), al terminar aparece "DERRAPE ·
 2.4 s · 18 m de lado · +$27". Paga $1.5 por metro de lado (pago_por_metro_derrape
 en [cartera]). Un choque fuerte a media maniobra la cancela.
 
-Qué revisar a mano: con el bot vi que el conteo funciona, pero la franja de arena es
-angosta y el bot no sabe controlar un derrape; el conteo sí arranca. Vale la pena
-probar unas esquinas con W y ver si el umbral se siente bien. Con el bot, una vuelta con freno de mano a 100 km/h dio medio segundo de derrape, así que bajé el mínimo a 0.8 s.
+Qué revisar a mano: el bot no sabe sostener un derrape. En su mejor intento, una
+vuelta con freno de mano a 100 km/h, el coche se deslizó medio segundo, por eso el
+mínimo quedó en 0.8 s. Prueba unas esquinas con W y dime si el umbral se siente bien.
