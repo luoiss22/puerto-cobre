@@ -199,7 +199,7 @@ func _build_pause(root: Control) -> void:
 		"",
 		"COCHE     S  Subir o bajar   ·   Mantén S para saltar en marcha",
 		"Flechas  Girar   ·   Z  Acelerar   ·   A  Frenar o retroceder   ·   W  Freno de mano",
-		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Iniciar o cancelar entrega",
+		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Entrega (en el taxi, turno de taxi)",
 		"",
 		"Q + flechas  Mirar   ·   Q  Centrar   ·   C  Distancia   ·   V  Ver atrás   ·   R  Recuperar",
 		"Espacio / Esc  Pausa   ·   Z / Enter  Confirmar",

@@ -126,6 +126,7 @@ func update_route(car: DriveableCar, delta: float) -> String:
 
 func _save_record() -> void:
 	var record := ConfigFile.new()
+	record.load(RECORD_PATH)
 	record.set_value("entregas", "mejor_nivel", best_level)
 	if record.save(RECORD_PATH) != OK:
 		push_warning("No se pudo guardar el récord de entregas")

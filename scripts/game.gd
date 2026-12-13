@@ -18,6 +18,7 @@ var _wanted: WantedSystem
 var _tracks := preload("res://scripts/tire_tracks.gd").new()
 var _delivery := preload("res://scripts/delivery.gd").new()
 var _paint_shop := preload("res://scripts/paint_shop.gd").new()
+var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _radio := AudioStreamPlayer.new()
 var _tracks_by_station: Dictionary[int, AudioStreamWAV] = {}
 var _station := 0
@@ -33,6 +34,7 @@ func _ready() -> void:
 	Controles.register()
 	add_child(_tracks)
 	add_child(_delivery)
+	add_child(_taxi)
 	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
 	add_child(_paint_shop)
 	_paint_shop.finished.connect(_notice)
@@ -137,7 +139,14 @@ func _update_drive_actions(delta: float) -> void:
 		_station = posmod(_station + change, STATIONS.size())
 		_tune_radio()
 		_notice(STATIONS[_station])
-	if Input.is_action_just_pressed("activity"):
+	if Input.is_action_just_pressed("activity") and _taxi.is_taxi(_current_vehicle):
+		if _taxi.active:
+			_notice(_taxi.stop(_current_vehicle, "Turno de taxi terminado"))
+		else:
+			if _delivery.active:
+				_delivery.fail()
+			_notice(_taxi.start(_current_vehicle))
+	elif Input.is_action_just_pressed("activity"):
 		if _delivery.active:
 			_delivery.fail()
 			_notice("Entrega cancelada")
@@ -148,6 +157,10 @@ func _update_drive_actions(delta: float) -> void:
 		var message := _delivery.update_route(_current_vehicle, delta)
 		if not message.is_empty():
 			_notice(message)
+	if _taxi.active:
+		var taxi_message: String = _taxi.update(_current_vehicle, _wanted.stars, delta)
+		if not taxi_message.is_empty():
+			_notice(taxi_message)
 	if _current_vehicle.burning and not _fire_warned:
 		_fire_warned = true
 		_notice("El coche se está quemando   ·   S para bajarte")
@@ -279,7 +292,8 @@ func _enter_car(car: DriveableCar) -> void:
 	_tracks.follow(car)
 	_tune_radio()
 	camera_rig.follow(car, true)
-	_notice(car.definition.title + "   ·   NUM 8  ENTREGA   ·   NUM 4 / 6  RADIO")
+	var job := "TAXI" if _taxi.is_taxi(car) else "ENTREGA"
+	_notice(car.definition.title + "   ·   NUM 8  " + job + "   ·   NUM 4 / 6  RADIO")
 
 
 func _exit_spot(car: DriveableCar, lateral_only := false) -> Variant:
@@ -386,6 +400,8 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 	if _delivery.active:
 		_delivery.fail()
 		_notice("Entrega cancelada al dejar el coche")
+	if _taxi.active:
+		_notice(_taxi.stop(car, "Dejaste el taxi   ·   Turno terminado"))
 	_exit_hold = 0.0
 	_tracks.follow(null)
 	car.park(jumping)
@@ -450,7 +466,12 @@ func _update_hud(delta: float) -> void:
 	if driving:
 		title += "   " + str(roundi(_current_vehicle.health / _current_vehicle.max_health * 100.0)) + "%"
 	hud.update_status(driving, speed, prompt, title)
-	hud.show_route(_delivery.status(_current_vehicle.global_position) if driving and _delivery.active else "")
+	var route_text := ""
+	if driving and _delivery.active:
+		route_text = _delivery.status(_current_vehicle.global_position)
+	elif driving and _taxi.active:
+		route_text = _taxi.status(_current_vehicle.global_position)
+	hud.show_route(route_text)
 	var reversing := driving and _current_vehicle.signed_speed < -0.15
 	var checking_rear := driving and _current_vehicle.ground_speed < 1.5 and (Input.is_action_pressed("look_back") or Input.is_action_pressed("reverse"))
 	var rear_gap := _current_vehicle.rear_clearance() if reversing or checking_rear else INF
@@ -479,6 +500,8 @@ func _radar_blips() -> Array:
 	var blips: Array = []
 	if _delivery.active:
 		blips.append({"position": _delivery.global_position, "kind": "delivery"})
+	if _taxi.active:
+		blips.append({"position": _taxi.marker_position(), "kind": "delivery"})
 	# Con estrellas el taller de pintura se marca en el borde del radar aunque esté lejos
 	blips.append({"position": _paint_shop.entrance(), "kind": "paint", "edge": _wanted.stars > 0 and _current_vehicle != null})
 	for car in _wanted.police_cars():
@@ -506,6 +529,9 @@ func _recover() -> void:
 	if _delivery.active:
 		_notice("Cancela la entrega con Num 8 antes de regresar")
 		return
+	if _taxi.active:
+		_notice("Termina el turno de taxi con Num 8 antes de regresar")
+		return
 	_cancel_boarding()
 	_exit_hold = 0.0
 	if _current_vehicle != null:
@@ -524,6 +550,7 @@ func _respawn_sequence(title: String, place: String) -> void:
 	_respawning = true
 	_radio.stop()
 	_delivery.fail()
+	_taxi.stop(_current_vehicle, "")
 	_cancel_boarding()
 	_exit_hold = 0.0
 	player.controls_locked = true

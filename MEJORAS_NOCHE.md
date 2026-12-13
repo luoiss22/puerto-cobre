@@ -128,3 +128,23 @@ barrio donde estás (Centro, El Malecón junto al mar, La Loma del lado de los
 cerros, La Aduana al norte y Barrio Cobre al sur) y al cambiar de barrio el
 nombre aparece unos segundos abajo a la derecha. Quité la hora fija porque no
 cambiaba nunca.
+
+### 8. Trabajo de taxi
+Commit: "Add a taxi job for the Taxi Cobre"
+
+Ahora el Taxi Cobre sirve para algo. Súbete a uno (hay varios en el tráfico) y
+con Num 8 empiezas un turno: en el radar y en la calle aparece un círculo amarillo
+en el carril frente a un peatón que pide taxi. Frena dentro del círculo, el
+pasajero camina hasta la puerta del lado de la banqueta y se sube. Te dice a qué
+barrio va y la tarifa, y el destino se marca en verde. Si llegas con tiempo de
+sobra te da 20 % de propina, y $15 más si no chocaste en el camino. Al dejarlo
+aparece el siguiente pasajero.
+
+El pasajero se baja si se acaba el tiempo (sin pagar), si te bajas del taxi o si
+tienes 2 estrellas. Si se asusta por disparos antes de subir, el turno termina.
+El mejor turno se guarda en el mismo archivo de récords que las entregas. En
+cualquier otro coche Num 8 sigue siendo la ruta de entregas.
+
+Qué revisar a mano: que el peatón llegue bien a la puerta (si algo lo tapa se
+sube solo a los 7 segundos), si los tiempos se sienten justos, y si quieres que
+el dinero sirva para algo más adelante.

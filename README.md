@@ -32,7 +32,7 @@ La traducción está en `scripts/controles.gd`; cambiar PPSSPP después requiere
 | Q + flechas | L + stick | Mover la cámara sin caminar | Mover la cámara sin dirigir |
 | Toque de Q | L | Centrar detrás del personaje | Centrar detrás del coche |
 | Num 4 / Num 6 | Cruceta izquierda / derecha | Cambiar arma o, con W, cambiar objetivo | Estación anterior / siguiente |
-| Num 8 | Cruceta arriba | — | Iniciar o cancelar una entrega |
+| Num 8 | Cruceta arriba | — | Iniciar o cancelar una entrega, o un turno de taxi en el Taxi Cobre |
 | W + Num 2 | R + cruceta abajo | Alternar apuntado libre mientras mantienes W | — |
 | Num 2 | Cruceta abajo | — | Claxon o alternar la sirena de una patrulla |
 | C | Select | Alternar tres distancias de cámara | Alternar tres distancias de cámara |
@@ -48,7 +48,7 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS y F4 para gráficos
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
 
-R queda bloqueada mientras tengas estrellas o una entrega activa
+R queda bloqueada mientras tengas estrellas, una entrega o un turno de taxi activo
 
 **R** recupera al personaje o al coche dentro de la partida actual
 **Reiniciar partida** en el menú de pausa vuelve a cargar la ciudad con la misma semilla
@@ -159,6 +159,8 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
 | `scripts/delivery.gd` | Rutas por niveles, cronómetro por tramo, marcas de entrega, récord y reparación al terminar |
+| `scripts/taxi_job.gd` | Turno de taxi: pasajeros en la banqueta, destino, tarifa y propina |
+| `scripts/street_props.gd` | Mobiliario de banqueta que se tumba |
 | `scripts/weapons.gd` | Inventario, selección, munición, apuntado, rayos y combate desde coches |
 | `scripts/weapon_arm_pose.gd` | Modificador de brazo y modelos de armas con cajas |
 | `scripts/car.gd` | Conducción y animación de ruedas |
@@ -321,6 +323,13 @@ Entra con el coche y frena: la cortina baja, el coche sale reparado, con otro co
 Si una patrulla o un agente te está viendo cuando entras no te atienden; piérdelos y vuelve
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
+
+## Taxi
+
+En el Taxi Cobre, Num 8 empieza un turno de taxi en vez de una ruta de entregas
+Frena en el círculo amarillo junto al pasajero, espera a que suba y llévalo al círculo verde
+La tarifa depende de la distancia; llegar rápido y sin choques da propina
+El mejor turno se guarda junto al récord de entregas
 
 ## Mobiliario de las banquetas
 

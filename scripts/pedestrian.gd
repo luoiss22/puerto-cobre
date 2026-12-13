@@ -49,6 +49,10 @@ var _safety := PhysicsShapeQueryParameters3D.new()
 var _neighbors := PhysicsShapeQueryParameters3D.new()
 var _nearby_cars := PhysicsShapeQueryParameters3D.new()
 var _stand_query := PhysicsShapeQueryParameters3D.new()
+## Lo controla el trabajo de taxi: el peatón espera o camina a un punto fijo
+var errand := false
+var errand_target := Vector3.ZERO
+var errand_face := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -142,6 +146,9 @@ func _physics_process(delta: float) -> void:
 		elif _down_time > 25.0:
 			_get_up()
 		return
+	if errand and not fleeing:
+		_run_errand(delta)
+		return
 	_flee_time = maxf(0.0, _flee_time - delta)
 	_watch_time = maxf(0.0, _watch_time - delta)
 	_watch_cooldown = maxf(0.0, _watch_cooldown - delta)
@@ -205,6 +212,38 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	var actual := get_real_velocity()
 	_animator.speed_scale = clampf(Vector2(actual.x, actual.z).length() / (4.5 if fleeing else 1.4), 0.0, 1.5)
+
+
+func _run_errand(delta: float) -> void:
+	var offset := errand_target - global_position
+	offset.y = 0.0
+	var walking := offset.length() > 0.45
+	var desired := offset.normalized() * 1.7 if walking else Vector3.ZERO
+	velocity.x = desired.x
+	velocity.z = desired.z
+	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
+	var look := desired if walking else errand_face
+	if not look.is_zero_approx():
+		rotation.y = lerp_angle(rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-8.0 * delta))
+	if _animator.current_animation != _walk_clip:
+		_animator.play(_walk_clip, 0.15)
+	if walking:
+		_animator.speed_scale = 1.2
+	elif _animator.speed_scale > 0.0:
+		# Pies juntos: el inicio del ciclo de caminata
+		_animator.seek(0.0, true)
+		_animator.speed_scale = 0.0
+	move_and_slide()
+
+
+## Vuelve a su banqueta tras bajarse de un coche
+func resume_route(loop: PackedVector3Array) -> void:
+	errand = false
+	route = loop
+	crosswalk_segments = PackedInt32Array()
+	crossing_direction = Vector3.ZERO
+	_route_direction = 1
+	_rejoin_route()
 
 
 func _advance_route(delta: float) -> void:

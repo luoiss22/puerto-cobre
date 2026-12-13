@@ -89,6 +89,10 @@ func _plans() -> Dictionary:
 			[0.0, "hold", "accelerate"], [1.3, "shot", "props_golpe"], [0.6, "release", "accelerate"], [0.0, "hold", "reverse"], [0.8, "shot", "props_despues"],
 			[0.5, "quit", ""],
 		],
+		"taxi": [
+			[2.0, "taxi_enter", ""], [1.0, "tap", "interact"], [3.0, "log", "en el taxi"], [0.0, "every", "3"],
+			[0.0, "taxi", "200"], [200.0, "log", "fin"], [1.0, "quit", ""],
+		],
 		"fuegoshot": [
 			[2.0, "tap", "interact"], [1.5, "damage", "1200"], [1.5, "shot", "fuego"], [1.0, "quit", ""],
 		],
@@ -246,11 +250,28 @@ func _pick_next(car: Node3D) -> void:
 	prev_node = node
 	node = opts.pick_random()
 
+var job := "_delivery"
+var taxi_shot := false
+var shots_on := false
+
+func _enter_taxi() -> void:
+	var p: Node3D = main.get("player")
+	var best: Node3D = null
+	for c in get_tree().get_nodes_in_group("driveable_cars"):
+		if c.definition.title == "TAXI COBRE" and c.police_kind == "" and (best == null or c.global_position.distance_to(p.global_position) < best.global_position.distance_to(p.global_position)):
+			best = c
+	if best == null:
+		print("BOT no hay taxi"); return
+	best.traffic_route = PackedVector3Array()
+	best.velocity = Vector3.ZERO
+	p.call("stand_at", best.global_position + best.global_basis.x * 2.3 + Vector3.UP * 0.2)
+	print("BOT taxi en ", best.global_position.snapped(Vector3.ONE * 0.1))
+
 func _deliver_drive(delta: float) -> void:
 	var car = _car()
 	if car == null or deliver <= 0.0: return
 	deliver -= delta
-	var d: Node3D = main.get("_delivery")
+	var d: Node3D = main.get(job)
 	if not d.active:
 		for a in ["accelerate", "reverse", "move_left", "move_right"]: Input.action_release(a)
 		restart_in -= delta
@@ -260,6 +281,13 @@ func _deliver_drive(delta: float) -> void:
 		return
 	var p: Vector3 = car.global_position
 	var goal: Vector3 = d.global_position
+	var halt := false
+	if job == "_taxi":
+		var pas = d.get("_passenger")
+		halt = d.phase == 2
+		if halt and d.get("_boarding_time") > 1.2 and not taxi_shot and shots_on:
+			taxi_shot = true
+			get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_taxi_sube.png")
 	var target := CityGrid.pursuit_waypoint(p, goal)
 	if p.distance_to(goal) < 40.0: target = goal
 	var to := target - p; to.y = 0
@@ -275,7 +303,7 @@ func _deliver_drive(delta: float) -> void:
 	if absf(ang) > 0.6: want = 25.0
 	if to.length() < 25.0 and target != goal: want = 35.0
 	if dist < 30.0: want = clampf(dist * 1.2, 0.0, 30.0)
-	if dist < 5.0: want = 0.0
+	if dist < 5.0 or halt: want = 0.0
 	if kmh < want - 4.0: Input.action_release("reverse"); Input.action_press("accelerate")
 	elif kmh > want + 4.0: Input.action_release("accelerate"); Input.action_press("reverse")
 	else: Input.action_release("accelerate"); Input.action_release("reverse")
@@ -343,6 +371,11 @@ func _state() -> String:
 	if car and car.get("burning"): s += "ARDE "
 	var dl = main.get("_delivery")
 	if dl and dl.active: s += "entrega=%d/%d quedan=%.0fs " % [dl._step + 1, dl._stops.size(), dl.remaining]
+	var tx = main.get("_taxi")
+	if tx and tx.active:
+		s += "taxi=fase%d viajes=%d $%d quedan=%.0fs " % [tx.phase, tx.fares, tx.earned, tx.remaining]
+		var pas = tx.get("_passenger")
+		if pas and car: s += "pasajero=%s cara=%s dist=%.1f " % [pas.global_position.snapped(Vector3.ONE * 0.1), pas.errand_face, pas.global_position.distance_to(car.global_position)]
 	var hud = main.get("hud")
 	if hud: s += "barrio=%s " % str(hud.get("_district_name")).replace(" ", "_")
 	s += "fps=%d" % Engine.get_frames_per_second()
@@ -378,7 +411,9 @@ func _process(delta: float) -> void:
 			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
-			"deliver": deliver = float(st[2])
+			"deliver": deliver = float(st[2]); job = "_delivery"
+			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
+			"taxi_enter": _enter_taxi()
 			"auto": autodrive = float(st[2]); _press("accelerate", true)
 			"time0": timing = true; accel_t = 0.0; t100 = -1.0
 			"log": print("BOT [", st[2], "] ", _state())
