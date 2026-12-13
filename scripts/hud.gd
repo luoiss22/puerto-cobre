@@ -34,6 +34,10 @@ var _crosshair: Label
 var _target_marker: Label
 var _route: Label
 var _arrest: Label
+var _district: Label
+var _district_banner: Label
+var _district_name := ""
+var _district_tween: Tween
 
 
 func _ready() -> void:
@@ -48,8 +52,19 @@ func _ready() -> void:
 	_hurt.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var brand := _label("PUERTO COBRE", 27, CREAM, TITLE_FONT)
 	_place(brand, root, Vector2(24.0, 18.0), Vector2(340.0, 65.0))
-	var district := _label("EL MALECÓN   /   18:42", 16, MINT)
-	_place(district, root, Vector2(26.0, 52.0), Vector2(340.0, 76.0))
+	_district = _label("CENTRO", 16, MINT)
+	_place(_district, root, Vector2(26.0, 52.0), Vector2(340.0, 76.0))
+	_district_banner = _label("", 34, CREAM, TITLE_FONT)
+	_district_banner.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_district_banner.add_theme_constant_override("outline_size", 8)
+	_district_banner.add_theme_color_override("font_outline_color", Color(0.05, 0.1, 0.12, 0.8))
+	root.add_child(_district_banner)
+	_district_banner.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
+	_district_banner.offset_left = -520.0
+	_district_banner.offset_right = -30.0
+	_district_banner.offset_top = -200.0
+	_district_banner.offset_bottom = -156.0
+	_district_banner.modulate.a = 0.0
 	_fps_label = _label("", 16, CREAM, TITLE_FONT)
 	_place(_fps_label, root, Vector2(26.0, 93.0), Vector2(340.0, 119.0))
 	_fps_label.hide()
@@ -307,6 +322,24 @@ func update_radar(center: Vector3, right_axis: Vector2, forward_axis: Vector2, h
 		_radar.heading = heading
 		_radar.blips = blips
 		_radar.queue_redraw()
+
+
+# Muestra el barrio en la esquina y lo anuncia unos segundos al cambiar
+func update_district(district: String) -> void:
+	if district == _district_name:
+		return
+	var first := _district_name == ""
+	_district_name = district
+	_district.text = district
+	if first:
+		return
+	_district_banner.text = district
+	if _district_tween:
+		_district_tween.kill()
+	_district_tween = create_tween()
+	_district_tween.tween_property(_district_banner, "modulate:a", 1.0, 0.35)
+	_district_tween.tween_interval(2.4)
+	_district_tween.tween_property(_district_banner, "modulate:a", 0.0, 0.8)
 
 
 func show_big_message(text: String) -> void:

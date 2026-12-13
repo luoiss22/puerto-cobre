@@ -148,3 +148,18 @@ static func loop_route(center: Vector2) -> PackedVector3Array:
 		Vector3(hi.x - 8.0, 0.05, hi.y - 2.7), Vector3(lo.x + 8.0, 0.05, hi.y - 2.7),
 		Vector3(lo.x + 2.7, 0.05, hi.y - 8.0), Vector3(lo.x + 2.7, 0.05, lo.y + 8.0),
 	])
+
+
+# Nombre del barrio para el HUD. El mar queda al este y los cerros al oeste
+static func district(point: Vector3) -> String:
+	var limit := half_extent()
+	var third := limit / 3.0
+	if point.x > third * 1.2:
+		return "EL MALECÓN"
+	if point.x < -third * 1.2:
+		return "LA LOMA"
+	if point.z < -third:
+		return "LA ADUANA"
+	if point.z > third:
+		return "BARRIO COBRE"
+	return "CENTRO"

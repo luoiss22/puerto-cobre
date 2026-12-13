@@ -472,6 +472,7 @@ func _update_hud(delta: float) -> void:
 		_blips = _radar_blips()
 		_blips_remaining = 0.08
 	hud.update_radar(focus.global_position, right_axis, forward_axis, Vector2(facing.x, facing.z), _blips)
+	hud.update_district(CityGrid.district(focus.global_position))
 
 
 func _radar_blips() -> Array:

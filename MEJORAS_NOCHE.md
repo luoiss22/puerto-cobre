@@ -98,3 +98,33 @@ instantánea) y `danio_explosion_dentro`.
 
 Qué revisar a mano: que 5 segundos se sientan bien para bajarte, y cómo se ve el
 fuego en los coches grandes (furgón, 4x4).
+
+### 6. Mobiliario en las banquetas
+Commit: "Add knockable street furniture to the sidewalks"
+
+"Más detalle en las calles" estaba en tus pendientes. Las banquetas ahora tienen
+botes de basura con franja cobre, bancas de madera, hidrantes, jardineras con
+arbustos, expendedores de periódico y unas cuantas paradas de camión con techo.
+Todo está hecho con geometría simple en el código (sin modelos externos) y se
+dibuja en un lote por tipo y manzana, con distancia de dibujo de 72 m. En la
+prueba de rendimiento no cambió el tiempo por cuadro.
+
+Si los chocas con el coche a más de 8 km/h salen volando y quedan tirados 30 s.
+Casi no te frenan. Un hidrante tumbado echa un chorro de agua unos 14 s. Las
+explosiones también avientan lo que esté a menos de 7 m. Las paradas no se
+rompen.
+
+Se quitan todos con `[mapa] mobiliario_calles=false` en `ajustes.cfg`. Junto al
+punto de inicio la banqueta queda libre para que no estorbe al subir al coche.
+
+Qué revisar a mano: si la cantidad se siente bien (unos 11 por manzana), y si los
+peatones se atoran con algo al caminar pegados a la orilla.
+
+### 7. Nombre del barrio en el HUD
+Commit: "Show the current district in the HUD"
+
+El letrero de la esquina decía siempre "EL MALECÓN / 18:42". Ahora muestra el
+barrio donde estás (Centro, El Malecón junto al mar, La Loma del lado de los
+cerros, La Aduana al norte y Barrio Cobre al sur) y al cambiar de barrio el
+nombre aparece unos segundos abajo a la derecha. Quité la hora fija porque no
+cambiaba nunca.
