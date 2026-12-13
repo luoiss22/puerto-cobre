@@ -49,6 +49,9 @@ func _ready() -> void:
 	var furniture := preload("res://scripts/street_furniture.gd").new()
 	add_child(furniture)
 	furniture.build(centers)
+	var props := preload("res://scripts/street_props.gd").new()
+	add_child(props)
+	props.build(centers)
 	for side in [-1.0, 1.0]:
 		_solid_box(Vector3(1.0, 1.5, border * 2.0), Vector3(side * border, 0.75, 0.0), Color("a6a090"))
 		_solid_box(Vector3(border * 2.0, 1.5, 1.0), Vector3(0.0, 0.75, side * border), Color("a6a090"))

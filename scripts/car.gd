@@ -842,6 +842,13 @@ func _handle_collisions(before: Vector3) -> void:
 		var car := other as DriveableCar
 		var approach := incoming.dot(normal)
 		var closing := -approach
+		if closing > 2.2 and other is Node and other.is_in_group("breakable_props"):
+			other.call("knock", incoming.normalized(), closing)
+			velocity += normal * (approach * 0.9 - velocity.dot(normal))
+			if _driver_active:
+				_impact_feedback(collision.get_position(), normal, closing * 0.08)
+				Sonidos.play_crash(self, closing * 0.45)
+			continue
 		if _driver_active and closing > 7.0 and other is Node and other.is_in_group("breakable_lamps"):
 			other.call("fall", incoming.normalized())
 			velocity += normal * (approach * 0.78 - velocity.dot(normal))

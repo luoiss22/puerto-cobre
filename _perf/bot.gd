@@ -73,6 +73,22 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [2.0, "log", "subido"], [0.0, "damage", "1200"], [0.0, "every", "1"],
 			[7.0, "log", "tras fuego"], [0.0, "every", "0"], [1.0, "quit", ""],
 		],
+		"calleshot": [
+			[3.0, "shot", "calle_a"], [0.0, "cam", "1.5708"], [1.2, "shot", "calle_b"],
+			[0.0, "cam", "3.1416"], [1.2, "shot", "calle_c"], [0.0, "tap", "interact"], [2.0, "auto", "20"], [12.0, "shot", "calle_d"],
+			[0.5, "quit", ""],
+		],
+		"props": [
+			[2.0, "tap", "interact"], [2.0, "count", ""], [0.0, "warp", "mobiliario"], [0.2, "count", ""],
+			[0.0, "hold", "accelerate"], [2.5, "release", "accelerate"], [0.5, "count", ""], [0.0, "log", "tras tumbar"],
+			[0.0, "warp", "mobiliario"], [0.0, "hold", "accelerate"], [0.5, "release", "accelerate"], [0.0, "hold", "reverse"], [0.4, "release", "reverse"], [0.0, "damage", "1200"], [7.0, "count", ""], [0.0, "log", "tras explosión"],
+			[1.0, "quit", ""],
+		],
+		"propsshot": [
+			[2.0, "tap", "interact"], [2.0, "warp", "mobiliario"], [1.5, "shot", "props_antes"],
+			[0.0, "hold", "accelerate"], [1.3, "shot", "props_golpe"], [0.6, "release", "accelerate"], [0.0, "hold", "reverse"], [0.8, "shot", "props_despues"],
+			[0.5, "quit", ""],
+		],
 		"fuegoshot": [
 			[2.0, "tap", "interact"], [1.5, "damage", "1200"], [1.5, "shot", "fuego"], [1.0, "quit", ""],
 		],
@@ -124,6 +140,19 @@ func _warp(where: String) -> void:
 	var car = _car()
 	var shop: Node3D = main.get("_paint_shop")
 	if car == null or shop == null: return
+	if where == "mobiliario":
+		var best: Node3D = null
+		for prop: Node3D in get_tree().get_nodes_in_group("breakable_props"):
+			if best == null or prop.global_position.distance_to(car.global_position) < best.global_position.distance_to(car.global_position):
+				best = prop
+		if best == null: return
+		var along: Vector3 = best.global_basis.x
+		car.global_transform = Transform3D(Basis.looking_at(along, Vector3.UP), best.global_position - along * 9.0 + Vector3.UP * 0.4)
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		var rig = main.get("camera_rig")
+		if rig: rig.set("_yaw", atan2(-along.x, -along.z))
+		return
 	if where == "policia":
 		var cops := get_tree().get_nodes_in_group("police_cars")
 		if cops.is_empty(): return
@@ -314,6 +343,8 @@ func _state() -> String:
 	if car and car.get("burning"): s += "ARDE "
 	var dl = main.get("_delivery")
 	if dl and dl.active: s += "entrega=%d/%d quedan=%.0fs " % [dl._step + 1, dl._stops.size(), dl.remaining]
+	var hud = main.get("hud")
+	if hud: s += "barrio=%s " % str(hud.get("_district_name")).replace(" ", "_")
 	s += "fps=%d" % Engine.get_frames_per_second()
 	return s0 + s
 
@@ -339,6 +370,7 @@ func _process(delta: float) -> void:
 			"tap": _press(st[2], true); to_release.append(st[2])
 			"every": every = float(st[2])
 			"warp": _warp(str(st[2]))
+			"count": print("BOT mobiliario en pie: ", get_tree().get_nodes_in_group("breakable_props").size())
 			"damage": _car().apply_damage(float(st[2]))
 			"crime":
 				var ref: Node3D = _car() if _car() else main.get("player")

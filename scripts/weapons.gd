@@ -368,6 +368,8 @@ func _damage(collider: Object, amount: float, push: Vector3, melee: bool) -> voi
 		victim.apply_damage(amount, true, push, melee)
 	elif victim is DriveableCar or victim is PoliceHelicopter:
 		victim.apply_damage(amount, true)
+	elif victim is StaticBody3D and victim.is_in_group("breakable_props") and not melee:
+		victim.call("knock", push, 5.0 + amount * 0.05)
 
 
 func _cancel_punch() -> void:

@@ -160,6 +160,7 @@ const DEFAULTS := {
 		"botiquines": 10,
 		"chalecos": 8,
 		"segundos_reaparicion_objetos": 45.0,
+		"mobiliario_calles": true,
 	},
 }
 
