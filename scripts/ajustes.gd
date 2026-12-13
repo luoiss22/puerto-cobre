@@ -31,6 +31,9 @@ const DEFAULTS := {
 		"velocidad_huida": 4.5,
 	},
 	"jugador": {
+		"segundos_subir": 0.7,
+		"segundos_bajar": 0.55,
+		"prisa_subir_con_estrellas": 1.7,
 		"segundos_carrera": 12.0,
 		"segundos_recuperacion": 6.0,
 		"vida_maxima": 200.0,

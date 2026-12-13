@@ -31,6 +31,9 @@ const CAR_DISTANCES := [6.5, 8.5, 11.0]
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
 
 
+var _ignored: PhysicsBody3D
+
+
 func _ready() -> void:
 	Eventos.impacto.connect(_on_impact)
 
@@ -49,10 +52,24 @@ func follow(target: Node3D, driving: bool) -> void:
 	_view_query.shape = clearance_shape
 	_view_query.collision_mask = 3
 	_view_query.margin = 0.02
-	_view_query.exclude = []
-	if target is PhysicsBody3D:
-		_view_query.exclude = [target.get_rid()]
+	_ignored = null
+	_refresh_exclude()
 	snap_to_target()
+
+
+## Deja que la cámara atraviese otro cuerpo mientras el personaje sube o baja de un coche.
+func ignore_body(body: PhysicsBody3D) -> void:
+	_ignored = body
+	_refresh_exclude()
+
+
+func _refresh_exclude() -> void:
+	var rids: Array[RID] = []
+	if _target is PhysicsBody3D:
+		rids.append(_target.get_rid())
+	if is_instance_valid(_ignored):
+		rids.append(_ignored.get_rid())
+	_view_query.exclude = rids
 
 
 func snap_to_target() -> void:

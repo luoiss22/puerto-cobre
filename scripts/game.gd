@@ -24,6 +24,7 @@ var _race := preload("res://scripts/street_race.gd").new()
 var _vigilante := preload("res://scripts/vigilante.gd").new()
 var _race_counting := false
 var _armory := preload("res://scripts/armory.gd").new()
+var _entry := preload("res://scripts/car_entry.gd").new()
 var _last_jump_paid := -100000
 const JUMP_RECORD_PATH := "user://puerto_cobre_record.cfg"
 var _radio := AudioStreamPlayer.new()
@@ -49,6 +50,16 @@ func _ready() -> void:
 	_delivery.paid.connect(_wallet.add)
 	add_child(_race)
 	add_child(_armory)
+	_entry.player = player
+	_entry.standing_spot = _standing_spot
+	_entry.driver_pulled.connect(_on_driver_pulled)
+	_entry.entered.connect(_finish_enter)
+	_entry.exited.connect(func(_car) -> void: camera_rig.ignore_body(null))
+	_entry.cancelled.connect(func(car: DriveableCar) -> void:
+		camera_rig.ignore_body(null)
+		if is_instance_valid(car):
+			car.stopping_for_entry = false)
+	add_child(_entry)
 	_race.paid.connect(_wallet.add)
 	add_child(_vigilante)
 	_vigilante.paid.connect(_wallet.add)
@@ -247,6 +258,8 @@ func _vehicles() -> Array[DriveableCar]:
 
 
 func _update_vehicle_interaction(delta: float) -> void:
+	if _entry.busy():
+		return
 	var pressed := Input.is_action_just_pressed("interact")
 	if _current_vehicle != null:
 		if pressed and _current_vehicle.ground_speed <= 1.5:
@@ -328,15 +341,24 @@ func _nearest_vehicle() -> DriveableCar:
 
 func _enter_car(car: DriveableCar) -> void:
 	var occupied := car.police_kind == "" and not car.traffic_route.is_empty()
-	var driver_spot := player.global_position
+	car.stopping_for_entry = true
+	camera_rig.ignore_body(car)
+	_entry.begin_enter(car, occupied, _wanted.stars)
+
+
+func _on_driver_pulled(car: DriveableCar, spot: Vector3) -> void:
+	var standing: Variant = _standing_spot(spot)
+	$World.release_driver(standing if standing != null else spot, car.global_position)
+	Eventos.alboroto.emit(car.global_position, 11.0)
+	Eventos.crimen.emit("robar_coche", car.global_position)
+
+
+func _finish_enter(car: DriveableCar) -> void:
+	car.stopping_for_entry = false
 	_current_vehicle = car
 	player.weapons.vehicle = car
 	player.sit_in_vehicle()
 	car.take_control()
-	if occupied:
-		$World.release_driver(driver_spot, car.global_position)
-		Eventos.alboroto.emit(car.global_position, 11.0)
-		Eventos.crimen.emit("robar_coche", car.global_position)
 	_tracks.follow(car)
 	_tune_radio()
 	camera_rig.follow(car, true)
@@ -438,8 +460,11 @@ func _try_exit(allow_jump := false) -> void:
 	_leave_vehicle(spot, jumping)
 	if jumping:
 		player.jump_from_car(motion)
-	elif not cancelled:
-		_notice("De vuelta a pie")
+	else:
+		camera_rig.ignore_body(car)
+		_entry.begin_exit(car, spot, _wanted.stars)
+		if not cancelled:
+			_notice("De vuelta a pie")
 
 
 func _leave_vehicle(spot: Vector3, jumping := false) -> void:
@@ -504,7 +529,9 @@ func _update_hud(delta: float) -> void:
 	var driving := _current_vehicle != null
 	var nearby := _nearest_vehicle() if not driving and not _respawning else null
 	var prompt := ""
-	if is_instance_valid(_boarding):
+	if _entry.busy():
+		prompt = ""
+	elif is_instance_valid(_boarding):
 		prompt = "DETENIENDO EL COCHE   ·   S  CANCELAR"
 	elif _exit_hold > 0.0:
 		prompt = "MANTÉN S PARA SALTAR DEL COCHE"
@@ -650,6 +677,7 @@ func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: Str
 	if _respawning:
 		return
 	_respawning = true
+	_entry.cancel()
 	_radio.stop()
 	_delivery.fail()
 	_taxi.stop(_current_vehicle, "")

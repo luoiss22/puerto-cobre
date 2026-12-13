@@ -1,4 +1,6 @@
 extends Node
+
+var _held_car = null
 # Recorrido automático headless: aprieta acciones en orden y registra estado.
 var main: Node
 var t := 0.0
@@ -47,6 +49,14 @@ func _plans() -> Dictionary:
 		"perder": [
 			[2.0, "tap", "interact"], [2.0, "warp", "en:2.7,-180,0,1"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"],
 			[0.0, "every", "1"], [10.0, "log", "antes"], [0.0, "warp", "en:158.7,150,0,1"], [40.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"subir": [
+			[2.0, "every", "0.25"], [0.0, "tap", "interact"], [2.5, "log", "dentro"], [0.0, "tap", "interact"], [1.5, "log", "fuera"],
+			[0.0, "every", "0.5"], [0.0, "stop_traffic", ""], [2.5, "every", "0.25"], [0.0, "near_traffic", ""], [0.5, "tap", "interact"], [3.5, "log", "robado"],
+			[0.0, "tap", "interact"], [1.5, "log", "fuera2"], [0.0, "tap", "wanted_up"], [0.5, "every", "0.15"], [0.0, "tap", "interact"], [1.5, "log", "con estrella"], [0.5, "quit", ""],
+		],
+		"subirshot": [
+			[2.5, "tap", "interact"], [0.25, "shot", "subir_camina"], [0.3, "shot", "subir_sienta"], [2.0, "tap", "interact"], [0.25, "shot", "bajar_parado"], [1.0, "quit", ""],
 		],
 		"sirena": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
@@ -524,6 +534,8 @@ func _state() -> String:
 	if car: s += "drift=%.1f/%.1f " % [float(car.get("_drift_time")), float(car.get("_drift_score"))]
 	var wallet = main.get("_wallet")
 	if wallet: s += "dinero=%d " % int(wallet.get("money"))
+	var entry = main.get("_entry")
+	if entry: s += "entrada=%s pvis=%s ppos=%s " % [entry.get("mode"), main.get("player").visible, main.get("player").global_position.snapped(Vector3.ONE * 0.1)]
 	s += "fps=%d" % Engine.get_frames_per_second()
 	return s0 + s
 
@@ -567,6 +579,25 @@ func _process(delta: float) -> void:
 			"policar":
 				var pc = _car(); pc.make_police("policia"); pc.police_kind = ""; pc.remove_from_group("police_cars"); pc.call("_set_player_siren", false)
 			"taxi_enter": _enter_taxi()
+			"stop_traffic":
+				var pl = main.get("player")
+				var bd := INF
+				_held_car = null
+				for c in get_tree().get_nodes_in_group("driveable_cars"):
+					if c.police_kind == "" and not c.traffic_route.is_empty():
+						var d: float = c.global_position.distance_to(pl.global_position)
+						if d < bd:
+							bd = d; _held_car = c
+				if _held_car:
+					_held_car.stopping_for_entry = true
+					print("BOT parando trafico a ", snapped(bd, 1.0), "m")
+			"near_traffic":
+				var pl = main.get("player")
+				var best = _held_car
+				if best and is_instance_valid(best):
+					pl.global_position = best.to_global(Vector3(-best.definition.collision_size.x * 0.5 - 1.4, 0.0, 0.0)) + Vector3.UP * 0.3
+					pl.reset_physics_interpolation()
+					print("BOT junto a trafico kmh=", snapped(best.ground_speed * 3.6, 1.0), " ocupado=", best.has_method("has_driver"))
 			"call": main.call(str(st[2]))
 			"pad": var arm = main.get("_armory"); var pl = main.get("player"); pl.global_position = arm.get("_pads")[int(st[2])] + Vector3.UP * 0.2; pl.reset_physics_interpolation()
 			"hudprint": print("BOT hud ", str(st[2]), ": ", main.get("hud").get(str(st[2])).text)

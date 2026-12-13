@@ -399,3 +399,28 @@ estrella) y matar a un peatón junto a ella dio la primera estrella.
 Qué revisar a mano: no agregué que los civiles llamen a la policía. Si quieres que
 un testigo civil mande una patrulla a revisar la zona (sin ponerte estrella hasta
 que esa patrulla te vea), es un cambio aparte.
+
+### 22. Animación para subir y bajar de los coches
+Antes, al apretar E el personaje desaparecía y aparecía sentado al instante. Ahora:
+
+- **Subir:** camina (o corre, si tienes estrellas) hasta la puerta del conductor, se gira hacia el coche y se sienta con el clip `Sitting` mientras se desliza al asiento. Al terminar toma el volante.
+- **Bajar:** sale del asiento hacia el lado de la puerta con el clip `Standing` y queda parado junto al coche.
+- **Robar un coche con alguien dentro:** el conductor sale del coche y se para detrás de la puerta justo cuando tú empiezas a sentarte. El delito `robar_coche` sale en ese momento, así que sigue la regla de la sección 21 (solo cuenta si la policía lo ve).
+- **Con prisa:** con estrellas todo va 1.7 veces más rápido.
+- **Cancelar:** mueve el stick o las flechas mientras camina a la puerta y se cancela. También se cancela si el coche arranca y se va.
+- Si la puerta está tapada (pared, otro coche), entra desde donde estás en lugar de quedarse atorado.
+- Mientras sube o baja, la cámara deja de chocar con ese coche (antes se metía dentro del personaje) y el aviso de "S SUBIR A" se esconde.
+
+Los clips `Sitting` y `Standing` vienen del mismo modelo Quaternius (CC0) que ya usaba el personaje, así que no hay assets nuevos. Los coches no traen la puerta como pieza separada (el GT solo tiene la junta pintada), por eso la puerta no se abre. Para eso habría que separar la puerta en Blender y no lo hice.
+
+Valores en `ajustes.cfg`, sección `[jugador]`:
+
+| Clave | Valor | Qué hace |
+|---|---|---|
+| segundos_subir | 0.7 | Cuánto tarda en sentarse (más 0.25 s si saca a alguien) |
+| segundos_bajar | 0.55 | Cuánto tarda en salir |
+| prisa_subir_con_estrellas | 1.7 | Cuánto más rápido va todo con estrellas |
+
+Archivos: `scripts/car_entry.gd` (nuevo), `scripts/player.gd`, `scripts/game.gd`, `scripts/camera_rig.gd`. Planes del bot: `subir` y `subirshot` (capturas).
+
+Qué revisar a mano: que el personaje no atraviese el coche al sentarse en los coches más chicos y más grandes (el asiento se calcula con el tamaño de cada uno), y si 0.7 s se siente bien o lento. Si se siente lento, baja `segundos_subir`.

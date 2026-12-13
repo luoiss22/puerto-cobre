@@ -60,12 +60,12 @@ func _ready() -> void:
 	visual.add_child(_contact)
 	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	for clip in animator.get_animation_list():
-		for suffix in ["Idle", "Walk", "Run", "Jump", "RunningJump", "Death", "Punch"]:
+		for suffix in ["Idle", "Walk", "Run", "Jump", "RunningJump", "Death", "Punch", "Sitting", "Standing"]:
 			if String(clip).ends_with("Man_" + suffix):
 				_clips[suffix] = clip
 				if suffix in ["Idle", "Walk", "Run"]:
 					animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
-				elif suffix in ["Death", "Punch"]:
+				elif suffix in ["Death", "Punch", "Sitting", "Standing"]:
 					animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
 	# Cada ciclo de la animación contiene dos apoyos
 	if _clips.has("Walk"):
@@ -338,6 +338,38 @@ func sit_in_vehicle() -> void:
 	set_physics_process(false)
 	collision_layer = 0
 	collision_mask = 0
+
+
+## Para animaciones guiadas desde fuera (subir y bajar del coche): sin física ni colisiones
+func begin_scripted() -> void:
+	if is_instance_valid(_punch_pose):
+		_punch_pose.progress = -1.0
+	_reset_motion()
+	velocity = Vector3.ZERO
+	_knock = Vector3.ZERO
+	_knock_up = 0.0
+	visible = true
+	set_physics_process(false)
+	collision_layer = 0
+	collision_mask = 0
+
+
+func end_scripted(spot: Vector3) -> void:
+	var yaw := visual.rotation.y
+	stand_at(spot)
+	visual.rotation.y = yaw
+
+
+func play_clip(suffix: String, speed: float = 1.0) -> void:
+	if not _clips.has(suffix):
+		return
+	animator.speed_scale = speed
+	animator.play(_clips[suffix], 0.15)
+	_active_animation = _clips[suffix]
+
+
+func clip_length(suffix: String) -> float:
+	return animator.get_animation(_clips[suffix]).length if _clips.has(suffix) else 1.0
 
 
 func stand_at(exit_position: Vector3) -> void:
