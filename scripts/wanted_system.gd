@@ -74,8 +74,10 @@ func _physics_process(delta: float) -> void:
 		return
 	var target := target_node()
 	var active := stars > 0
+	var ram := Ajustes.por_estrella("policia", "embestida", stars)
 	for car in police_cars():
 		car.pursuit_target = target if active else null
+		car.ram_margin = ram
 		if active and car.leaving:
 			car.resume_pursuit()
 		elif not active and not car.leaving and not car.is_destroyed:

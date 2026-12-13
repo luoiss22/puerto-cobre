@@ -70,6 +70,7 @@ const DEFAULTS := {
 	"policia": {
 		"patrullas": [0, 2, 3, 4, 5, 6, 7],
 		"velocidad_patrulla": 1.0,
+		"embestida": [0.0, 3.0, 4.0, 7.0, 9.0, 12.0, 14.0],
 		"agentes_por_patrulla": 2,
 		"agentes_maximos": 16,
 		"distancia_volver_patrulla": 35.0,

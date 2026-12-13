@@ -53,6 +53,8 @@ var max_health: float = 1000.0
 var is_destroyed: bool = false
 var police_kind: String = ""
 var pursuit_target: Node3D
+## Velocidad extra en m/s con la que una patrulla se acerca al coche que persigue
+var ram_margin: float = 4.0
 var deployed: bool = false
 var crew_deployed_once: bool = false
 var _spawn: Transform3D
@@ -790,6 +792,11 @@ func _pursuit_controls(delta: float) -> Vector2:
 		target_speed = minf(target_speed, 7.0)
 	if pursuit_target is PlayerController and distance < 14.0:
 		target_speed = minf(target_speed, distance * 0.7)
+	elif pursuit_target is DriveableCar and distance < 20.0:
+		# Cerca del coche del jugador la patrulla iguala su velocidad y solo lo empuja.
+		# Con más estrellas embiste más fuerte
+		var target_speed_now := maxf(0.0, (pursuit_target as DriveableCar).velocity.dot(forward))
+		target_speed = minf(target_speed, target_speed_now + ram_margin + distance * 0.35)
 	if target_speed > 3.0 and absf(signed_speed) < 1.0:
 		_stuck_time += delta
 	else:
@@ -828,8 +835,10 @@ func _handle_collisions(before: Vector3) -> void:
 			_impact_feedback(collision.get_position(), normal, closing * 0.22)
 			Sonidos.play_crash(self, closing)
 			continue
+		var other_push := 0.0
 		if car != null:
-			closing += car.velocity.dot(normal)
+			other_push = car.velocity.dot(normal)
+			closing += other_push
 		if closing <= 0.0:
 			# El coche de delante ya se aleja. El contacto no debe frenar al que lo sigue
 			if car != null and approach < 0.0:
@@ -875,12 +884,17 @@ func _handle_collisions(before: Vector3) -> void:
 		Sonidos.play_crash(self, closing)
 		var damage := (closing - 6.0) * Ajustes.num("coches", "danio_por_choque")
 		if car != null:
-			if (_driver_active and car.police_kind != "") or (car.is_player_driven and police_kind != ""):
+			# Solo cuenta como culpa del jugador si su coche iba más rápido hacia el otro.
+			# Que una patrulla te embista no debe subirte las estrellas
+			var player_fault := (_driver_active and -approach >= other_push) or (car.is_player_driven and other_push >= -approach)
+			if player_fault and ((_driver_active and car.police_kind != "") or (car.is_player_driven and police_kind != "")):
 				Eventos.crimen.emit("chocar_patrulla", at)
 			# La parte más ligera del choque sufre un cambio de velocidad mayor
-			car.apply_damage(damage * 1.8 * (1.0 - own_share), _driver_active)
+			car.apply_damage(damage * 1.8 * (1.0 - own_share), _driver_active and player_fault)
 			damage *= 1.8 * own_share
-		apply_damage(damage, car != null and car.is_player_driven)
+			apply_damage(damage, car.is_player_driven and player_fault)
+		else:
+			apply_damage(damage)
 		if is_destroyed:
 			break
 
