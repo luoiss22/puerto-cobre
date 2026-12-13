@@ -6,6 +6,9 @@ import sys
 from pathlib import Path
 from mathutils import Vector
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from ual_retarget import add_ual_actions
+
 REPO = Path(__file__).resolve().parents[1]
 PREVIEWS = Path(sys.argv[sys.argv.index('--') + 1]) if '--' in sys.argv else REPO / 'art' / 'previews'
 PREVIEWS.mkdir(parents=True, exist_ok=True)
@@ -507,6 +510,7 @@ def build_character():
     bm.free()
     soften(base, 2)
     for track in armature.animation_data.nla_tracks: track.mute=True
+    add_ual_actions(armature)
     idle=bpy.data.actions.get('HumanArmature|Man_Idle')
     armature.animation_data.action=idle
     if idle.slots: armature.animation_data.action_slot=idle.slots[0]

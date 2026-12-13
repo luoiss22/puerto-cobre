@@ -73,3 +73,9 @@ Se adaptaron la escala, orientación, colisión y separación de las ruedas para
 - [Yellow Taxi Cab](https://mint.gg/free-3d-models/yellow-taxi-cab) — Taxi Cobre
 
 Los enlaces de descarga originales están registrados en `assets/city/sources.json`
+
+## Animaciones del personaje
+
+[Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (versión Standard) de Quaternius, bajo CC0.
+`tools/ual_retarget.py` copia 34 de sus clips al esqueleto de Luis en Blender y quedan dentro de `assets/models/luis.glb` con el prefijo `UAL_`.
+El paquete original está en `art/reference/ual/` con su licencia.
