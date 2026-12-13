@@ -23,6 +23,7 @@ const DEFAULTS := {
 		"segundos_antes_rodear": 2.5,
 		"segundos_antes_reversa": 8.0,
 		"segundos_retirar_destruido": 45.0,
+		"ceder_a_sirenas": true,
 	},
 	"peatones": {
 		"distancia_reaccion": 28.0,

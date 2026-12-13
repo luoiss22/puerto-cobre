@@ -44,6 +44,9 @@ var _traffic_reverse_cooldown: float = 0.0
 var _traffic_pass_retry: float = 0.0
 var _crossing_scan_time: float = 0.0
 var _near_crossings: Array[Pedestrian] = []
+var _siren_scan_time: float = 0.0
+var _siren_behind := false
+var _pull_over: float = 0.0
 var _driver_active: bool = false
 var stopping_for_entry := false
 var _player_siren := false
@@ -580,8 +583,11 @@ func _traffic_controls(delta: float) -> Vector2:
 			else:
 				offset = _pass_points[_pass_index] - global_position
 			offset.y = 0.0
-	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
 	var passing := not _pass_points.is_empty()
+	_update_pull_over(forward, delta, passing)
+	if _pull_over > 0.01:
+		offset = _pull_over_aim(offset)
+	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
 	var target_speed := 4.0 if passing else (6.0 if absf(heading) > 0.55 else 10.0)
 	if not passing and traffic_route.size() > 1:
 		var next_segment := traffic_route[(_route_index + 1) % traffic_route.size()] - traffic_route[_route_index]
@@ -593,6 +599,8 @@ func _traffic_controls(delta: float) -> Vector2:
 				target_speed = minf(target_speed, sqrt(corner_speed * corner_speed + 8.0 * maxf(0.0, offset.length() - 5.0)))
 	if yielding:
 		target_speed = minf(target_speed, sqrt(5.0 * maxf(0.0, crossing_gap - 2.5)))
+	if _pull_over > 0.01:
+		target_speed = minf(target_speed, lerpf(target_speed, 1.2, _pull_over))
 	var front := global_position + forward * (definition.collision_size.z * 0.5 - 0.1)
 	var look_ahead := 3.0 + maxf(signed_speed, 0.0) * 0.45 + signed_speed * signed_speed / 32.0
 	var hit := _lane_obstacle(front, forward, look_ahead)
@@ -626,7 +634,7 @@ func _traffic_controls(delta: float) -> Vector2:
 			_try_pass(obstacle)
 	else:
 		_traffic_wait = 0.0
-	if absf(signed_speed) < 0.8 and not blocked_by_traffic and not yielding:
+	if absf(signed_speed) < 0.8 and not blocked_by_traffic and not yielding and not _siren_behind:
 		_traffic_stuck += delta
 	else:
 		_traffic_stuck = 0.0
@@ -644,6 +652,53 @@ func _traffic_controls(delta: float) -> Vector2:
 	if signed_speed > target_speed + 0.5:
 		throttle = -1.0
 	return Vector2(clampf(heading * 2.0, -1.0, 1.0), throttle)
+
+
+# Abrir paso: el tráfico se orilla y baja la velocidad cuando una sirena viene detrás
+func _update_pull_over(forward: Vector3, delta: float, passing: bool) -> void:
+	_siren_scan_time -= delta
+	if _siren_scan_time <= 0.0:
+		_siren_scan_time = 0.3 + float(get_instance_id() % 5) * 0.02
+		_siren_behind = false
+		if bool(Ajustes.valor("trafico", "ceder_a_sirenas")) and not passing and police_kind == "":
+			for node in get_tree().get_nodes_in_group("police_cars") + get_tree().get_nodes_in_group("player_sirens"):
+				var car := node as DriveableCar
+				if car == null or car == self or not car.has_siren_on():
+					continue
+				var relative := car.global_position - global_position
+				var behind := -relative.dot(forward)
+				if behind < 3.0 or behind > 38.0 or absf(relative.dot(global_basis.x)) > 6.5 or absf(relative.y) > 3.0:
+					continue
+				if car.velocity.dot(forward) < 4.0:
+					continue
+				_siren_behind = true
+				break
+	var goal := 1.0 if _siren_behind else 0.0
+	_pull_over = move_toward(_pull_over, goal, delta * (1.4 if _siren_behind else 0.5))
+
+
+func _pull_over_aim(offset: Vector3) -> Vector3:
+	var target := traffic_route[_route_index]
+	var previous := traffic_route[(_route_index - 1 + traffic_route.size()) % traffic_route.size()]
+	var direction := target - previous
+	direction.y = 0.0
+	var segment := direction.length()
+	if segment < 1.0 or offset.length() < 9.0:
+		return offset
+	direction /= segment
+	var along := (global_position - previous).dot(direction)
+	var aim := previous + direction * minf(along + 9.0, segment - 4.0) + direction.cross(Vector3.UP) * 2.2 * _pull_over
+	var result := aim - global_position
+	result.y = 0.0
+	return result if result.length() > 1.0 else offset
+
+
+func has_siren_on() -> bool:
+	if is_destroyed or leaving or _siren.is_empty():
+		return false
+	if _player_siren:
+		return true
+	return police_kind != "" and is_instance_valid(pursuit_target) and not deployed
 
 
 func _crossing_gap(forward: Vector3, delta: float) -> float:
@@ -1160,6 +1215,10 @@ func make_police(kind: String) -> void:
 
 func _set_player_siren(enabled: bool) -> void:
 	_player_siren = enabled
+	if enabled:
+		add_to_group("player_sirens")
+	else:
+		remove_from_group("player_sirens")
 	if _siren_audio != null:
 		if enabled:
 			_siren_audio.play()

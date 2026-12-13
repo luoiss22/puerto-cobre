@@ -326,6 +326,10 @@ Si una patrulla o un agente te está viendo cuando entras no te atienden; piérd
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
 
+## Sirenas
+
+Los coches civiles se orillan y frenan cuando una patrulla con sirena viene detrás, también si eres tú en una patrulla robada con la sirena encendida (Num 2). Se desactiva con `ceder_a_sirenas=false` en la sección `[trafico]` de `ajustes.cfg`.
+
 ## Taxi
 
 En el Taxi Cobre, Num 8 empieza un turno de taxi en vez de una ruta de entregas

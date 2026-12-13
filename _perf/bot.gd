@@ -40,6 +40,11 @@ func _plans() -> Dictionary:
 			[30.0, "log", "150s 3 estrellas"], [30.0, "log", "180s"], [30.0, "log", "210s"], [31.0, "log", "240s"],
 			[1.0, "quit", ""],
 		],
+		"sirena": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"],
+			[0.0, "route", "150"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "every", "2"],
+			[150.0, "log", "fin"], [1.0, "quit", ""],
+		],
 		"paint": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "tap", "wanted_up"], [0.2, "tap", "wanted_up"], [0.5, "log", "2 estrellas"],
@@ -381,6 +386,10 @@ func _state() -> String:
 		if pas and car: s += "pasajero=%s cara=%s dist=%.1f " % [pas.global_position.snapped(Vector3.ONE * 0.1), pas.errand_face, pas.global_position.distance_to(car.global_position)]
 	var hud = main.get("hud")
 	if hud: s += "barrio=%s " % str(hud.get("_district_name")).replace(" ", "_")
+	var orillados := 0
+	for c in get_tree().get_nodes_in_group("driveable_cars"):
+		if float(c.get("_pull_over")) > 0.5: orillados += 1
+	s += "orillados=%d " % orillados
 	s += "fps=%d" % Engine.get_frames_per_second()
 	return s0 + s
 

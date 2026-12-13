@@ -160,3 +160,15 @@ para ubicarse con los nombres de barrio que ahora usan el taxi y el HUD.
 
 Qué revisar a mano: que el mapa se lea bien en tu resolución y si prefieres que
 la pausa abra directo en el mapa.
+
+### 10. El tráfico le abre paso a las sirenas
+Commit: "Make traffic pull over for sirens"
+
+Cuando una patrulla en persecución (o tú en una patrulla robada con la sirena
+prendida, Num 2) viene detrás a menos de unos 38 m, los coches civiles se orillan
+hacia la banqueta y bajan casi a vuelta de rueda hasta que pasa, y luego regresan
+a su carril. Así las persecuciones se atoran menos en el tráfico y con la sirena
+puedes abrirte camino. Se apaga con ceder_a_sirenas=false en ajustes.cfg.
+
+Qué revisar a mano: que al orillarse no se suban a la banqueta en tu ciudad y que
+no se vea raro cuando están cerca de una esquina (ahí no se orillan).
