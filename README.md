@@ -160,6 +160,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/controles.gd` | Teclas de PPSSPP y equivalentes de mando |
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
+| `scripts/stunt_ramps.gd` | Rampas de salto en la arena |
 | `scripts/wallet.gd` | Dinero del jugador: cobros, pagos y guardado |
 | `scripts/delivery.gd` | Rutas por niveles, cronómetro por tramo, marcas de entrega, récord y reparación al terminar |
 | `scripts/taxi_job.gd` | Turno de taxi: pasajeros en la banqueta, destino, tarifa y propina |
@@ -334,6 +335,13 @@ Si una patrulla o un agente te está viendo cuando entras no te atienden; piérd
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 El servicio cuesta $100, o $250 si además te quita las estrellas; si no te alcanza, el taller te dice cuánto te falta
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
+
+## Rampas
+
+En la franja de arena alrededor de la ciudad hay cuatro rampas de salto con un letrero SALTO, una en cada lado
+Llega rápido y en línea recta: a unos 95 km/h el coche vuela unos 24 m
+Un salto de 10 m o más paga `pago_por_metro_salto` por metro (sección `[cartera]`) y el más largo queda como récord en `user://puerto_cobre_record.cfg`
+Se desactivan con `rampas=false` en `[mapa]`
 
 ## Sirenas
 

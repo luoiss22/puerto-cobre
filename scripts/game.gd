@@ -20,6 +20,8 @@ var _delivery := preload("res://scripts/delivery.gd").new()
 var _paint_shop := preload("res://scripts/paint_shop.gd").new()
 var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _wallet := preload("res://scripts/wallet.gd").new()
+var _last_jump_paid := -100000
+const JUMP_RECORD_PATH := "user://puerto_cobre_record.cfg"
 var _radio := AudioStreamPlayer.new()
 var _tracks_by_station: Dictionary[int, AudioStreamWAV] = {}
 var _station := 0
@@ -73,6 +75,7 @@ func _ready() -> void:
 	player.died.connect(func() -> void: _respawn_sequence("TE MATARON", "Saliste del hospital de Puerto Cobre", Ajustes.entero("cartera", "cuenta_hospital"), "cuenta del hospital"))
 	Eventos.coche_destruido.connect(_on_car_destroyed)
 	Eventos.explosion.connect(_on_explosion)
+	Eventos.salto.connect(_on_jump)
 	Sonidos.prewarm()
 	camera_rig.follow(player, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -549,6 +552,26 @@ func _recover() -> void:
 		_return_on_foot()
 	camera_rig.snap_to_target()
 	_notice("De vuelta al inicio")
+
+
+func _on_jump(distance: float, seconds: float) -> void:
+	if distance < 10.0 or _current_vehicle == null or _respawning:
+		return
+	var message := "SALTO   ·   %d m   ·   %.1f s" % [roundi(distance), seconds]
+	var now := Time.get_ticks_msec()
+	# Para que no se pueda exprimir la misma rampa una y otra vez
+	if now - _last_jump_paid > 8000:
+		_last_jump_paid = now
+		var pay := roundi(distance * Ajustes.num("cartera", "pago_por_metro_salto"))
+		_wallet.add(pay)
+		message += "   ·   +$%d" % pay
+	var record := ConfigFile.new()
+	record.load(JUMP_RECORD_PATH)
+	if distance > float(record.get_value("saltos", "mejor_distancia", 0.0)):
+		record.set_value("saltos", "mejor_distancia", snappedf(distance, 0.1))
+		record.save(JUMP_RECORD_PATH)
+		message += "   ·   Récord"
+	_notice(message)
 
 
 func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: String = "") -> void:

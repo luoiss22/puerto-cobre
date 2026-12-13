@@ -114,6 +114,13 @@ var _wheelbase := 2.7
 var _track_width := 1.65
 var _surface_pitch := 0.0
 var _surface_roll := 0.0
+var _ramp_normal := Vector3.ZERO
+var _last_ramp := false
+var _airborne_time := 0.0
+var _jump_from_ramp := false
+var _jump_start := Vector3.ZERO
+var _fall_speed := 0.0
+var _stunt_pitch := 0.0
 var _on_raised_surface := false
 var _loose_ground := 0.0
 var _wheel_ray := PhysicsRayQueryParameters3D.new()
@@ -305,16 +312,18 @@ func _physics_process(delta: float) -> void:
 	var previous_basis := global_basis
 	_drive(delta, steer, throttle, handbrake, ai_brake)
 	var before := Vector3(velocity.x, 0.0, velocity.z)
+	var falling := velocity.y
 	move_and_slide()
 	_handle_collisions(before)
 	signed_speed = Vector3(velocity.x, 0.0, velocity.z).dot(-global_basis.z)
+	_track_air(delta, falling)
 	if _driver_active:
 		_update_tire_slip(delta, handbrake, throttle)
 		_update_engine_sound(delta, throttle, handbrake)
 	_update_wheels(previous_basis, handbrake)
 	var lean := clampf(-_steering * absf(signed_speed) * 0.0018 + _impact_roll, -0.105, 0.105)
 	_body.rotation.z = lerpf(_body.rotation.z, _surface_roll + lean, 1.0 - exp(-10.0 * delta))
-	_body.rotation.x = lerpf(_body.rotation.x, _surface_pitch + _body_pitch + _impact_pitch, 1.0 - exp(-12.0 * delta))
+	_body.rotation.x = lerpf(_body.rotation.x, _surface_pitch + _body_pitch + _impact_pitch + _stunt_pitch, 1.0 - exp(-12.0 * delta))
 	_impact_pitch *= exp(-9.0 * delta)
 	_impact_roll *= exp(-9.0 * delta)
 	if global_position.y < -10.0:
@@ -493,8 +502,60 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 		planar -= global_basis.x * planar.dot(global_basis.x) * (1.0 - exp(-grip * delta))
 	velocity.x = planar.x + clearance_push.x
 	velocity.z = planar.z + clearance_push.z
-	velocity.y = -0.5 if is_on_floor() else maxf(-45.0, velocity.y - 22.0 * delta)
+	if is_on_floor() and _ramp_normal != Vector3.ZERO:
+		# Sobre una rampa la velocidad sigue la pendiente, así al salir conserva el impulso hacia arriba
+		velocity.y = -(_ramp_normal.x * velocity.x + _ramp_normal.z * velocity.z) / _ramp_normal.y - 0.3
+	else:
+		velocity.y = -0.5 if is_on_floor() else maxf(-45.0, velocity.y - 22.0 * delta)
 	_body_pitch = clampf((speed - previous) / delta * 0.0014, -0.055, 0.03)
+
+
+# Rampas, tiempo en el aire y aterrizajes
+func _track_air(delta: float, falling: float) -> void:
+	var ramp := Vector3.ZERO
+	if is_on_floor():
+		for index in get_slide_collision_count():
+			var collision := get_slide_collision(index)
+			var normal := collision.get_normal()
+			if normal.y > 0.55 and normal.y < 0.995:
+				var other := collision.get_collider()
+				if other is Node and (other as Node).is_in_group("stunt_ramps"):
+					ramp = normal
+					break
+	_ramp_normal = ramp
+	var forward := -global_basis.z
+	var target_pitch := 0.0
+	if is_on_floor():
+		if _airborne_time > 0.35:
+			_land(_fall_speed)
+		_airborne_time = 0.0
+		_jump_from_ramp = false
+		_last_ramp = ramp != Vector3.ZERO
+		if _last_ramp:
+			target_pitch = atan2(-ramp.dot(forward), ramp.y)
+	else:
+		if _airborne_time == 0.0:
+			_jump_from_ramp = _last_ramp
+			_jump_start = global_position
+		_airborne_time += delta
+		_fall_speed = falling
+		if _jump_from_ramp or _airborne_time > 0.25:
+			var planar := Vector2(velocity.x, velocity.z).length()
+			target_pitch = clampf(atan2(velocity.y, maxf(planar, 4.0)) * 0.75, -0.38, 0.32)
+	_stunt_pitch = lerpf(_stunt_pitch, target_pitch, 1.0 - exp(-7.0 * delta))
+
+
+func _land(fall_speed: float) -> void:
+	var impact := absf(minf(fall_speed, 0.0))
+	_impact_pitch = clampf(-impact * 0.012, -0.12, 0.0)
+	if _driver_active:
+		if impact > 4.0:
+			Eventos.impacto.emit(clampf(impact / 26.0, 0.0, 0.7))
+			Sonidos.play_crash(self, impact * 0.35)
+		if _jump_from_ramp:
+			var flat := _jump_start - global_position
+			flat.y = 0.0
+			Eventos.salto.emit(flat.length(), _airborne_time)
 
 
 func _turn_if_clear(angle: float, speed: float) -> Vector3:

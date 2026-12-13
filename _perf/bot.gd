@@ -45,6 +45,17 @@ func _plans() -> Dictionary:
 			[0.0, "route", "150"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "every", "2"],
 			[150.0, "log", "fin"], [1.0, "quit", ""],
 		],
+		"hudshot": [
+			[2.0, "tap", "interact"], [2.0, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.0, "warp", "dentro"], [6.0, "shot", "hud_dinero"], [1.0, "quit", ""],
+		],
+		"rampa": [
+			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
+			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"rampashot": [
+			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [1.5, "shot", "rampa_antes"], [0.0, "hold", "accelerate"],
+			[3.3, "shot", "rampa_aire1"], [0.35, "shot", "rampa_aire2"], [3.0, "release", "accelerate"], [1.0, "quit", ""],
+		],
 		"paint": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "tap", "wanted_up"], [0.2, "tap", "wanted_up"], [0.5, "log", "2 estrellas"],
@@ -164,6 +175,17 @@ func _warp(where: String) -> void:
 		car.reset_physics_interpolation()
 		var rig = main.get("camera_rig")
 		if rig: rig.set("_yaw", atan2(-along.x, -along.z))
+		return
+	if where == "rampa":
+		var ramps := get_tree().get_nodes_in_group("stunt_ramps")
+		if ramps.is_empty(): return
+		var ramp: Node3D = ramps[0]
+		var ahead: Vector3 = -ramp.global_basis.z
+		car.global_transform = Transform3D(ramp.global_basis, ramp.global_position - ahead * 45.0 + Vector3.UP * 0.3)
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		var rig = main.get("camera_rig")
+		if rig: rig.set("_yaw", atan2(-ahead.x, -ahead.z))
 		return
 	if where == "policia":
 		var cops := get_tree().get_nodes_in_group("police_cars")

@@ -154,6 +154,7 @@ const DEFAULTS := {
 		"costo_taller": 100,
 		"costo_taller_con_estrellas": 250,
 		"pago_entrega_por_parada": 45,
+		"pago_por_metro_salto": 2,
 		"multa_arresto": 150,
 		"cuenta_hospital": 100,
 	},
@@ -170,6 +171,7 @@ const DEFAULTS := {
 		"chalecos": 8,
 		"segundos_reaparicion_objetos": 45.0,
 		"mobiliario_calles": true,
+		"rampas": true,
 	},
 }
 

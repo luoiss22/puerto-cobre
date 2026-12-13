@@ -189,3 +189,21 @@ Qué revisar a mano: los precios (todo está en [cartera] en ajustes.cfg). Lo de
 caro a propósito para que el taxi y las entregas tengan sentido; si se siente
 castigado baja costo_taller_con_estrellas. Si quieres reiniciar el dinero borra la
 sección [cartera] de puerto_cobre_record.cfg.
+
+### 12. Rampas de salto
+Commit: "Add stunt ramps on the sand around the city"
+
+En la franja de arena que rodea la ciudad hay cuatro rampas con franjas amarillas
+y un letrero SALTO encima, una por lado (sur, norte, oeste y este), puestas a lo
+largo de la franja para que tengas recta para agarrar vuelo. Antes el coche
+siempre pegaba la velocidad vertical al piso, así que aunque subieras algo no
+podía volar. Ahora, solo sobre las rampas, la velocidad sigue la pendiente y al
+salir conserva el impulso: a unos 95 km/h vuela unos 24 m durante casi un
+segundo. En el aire la carrocería se inclina según la trayectoria y al caer hay
+sacudida y sonido de golpe. Un salto de 10 m o más paga $2 por metro (una vez cada
+8 segundos para que no se exprima la misma rampa) y el más largo se guarda como
+récord. Las banquetas y lo demás no cambian, el impulso solo aplica en las rampas.
+
+Qué revisar a mano: cómo se siente el vuelo y el aterrizaje, si quieres rampas
+más altas o más (están en scripts/stunt_ramps.gd), y que la cámara no se vaya
+rara en el aire. Se apagan con rampas=false en [mapa].
