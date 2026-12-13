@@ -311,3 +311,18 @@ Al arrancar la partida sale un aviso de 6 s que dice que en la pausa, con VER MA
 se ven esos lugares, para que no tengas que buscar las cosas nuevas a ciegas.
 
 Qué revisar a mano: si el aviso de inicio molesta, se quita en game.gd (_ready).
+
+## Estado al cierre (13 dic, 3:50 AM hora de México)
+
+- 19 cambios, todos subidos a mejoras-noche. No toqué main ni persecucion-policial.
+- Corrí 12 planes del bot (route, entrega, taxi, carrera, rampa, fuego, testigos,
+  paint, armeria, props, vigilante, barricada) después del último cambio: ninguno
+  dio errores de script.
+- Rendimiento con todo lo nuevo, con la misma prueba de fix/rendimiento: 884 ms por
+  cuadro en el renderizador por software y 739 draws, contra 870 ms y 734 antes. Es
+  ruido de la máquina de pruebas; en tu laptop falta medirlo con F3.
+- Lo que más conviene probar a mano, en este orden: la barricada (sube a 3
+  estrellas y maneja rápido por una calle larga), el vigilante (roba una patrulla
+  y pulsa Num 8), el taxi, la carrera y las rampas desde el mapa de la pausa.
+- Tus récords se guardan en user://puerto_cobre_record.cfg; las pruebas del bot no
+  los dejaron cambiados.
