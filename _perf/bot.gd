@@ -1,0 +1,250 @@
+extends Node
+# Recorrido automático headless: aprieta acciones en orden y registra estado.
+var main: Node
+var t := 0.0
+var step := 0
+var plan: Array = []
+var held := {}
+var log_every := 1.0
+var next_log := 0.0
+
+var to_release: Array = []
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	main = load("res://scenes/main.tscn").instantiate()
+	main.process_mode = Node.PROCESS_MODE_INHERIT
+	add_child(main)
+	var script := "basic"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--plan="): script = a.substr(7)
+	plan = _plans()[script]
+	Eventos.crimen.connect(func(tipo: String, at: Vector3) -> void: print("BOT crimen ", tipo, " en ", at.snapped(Vector3.ONE)))
+	Eventos.coche_destruido.connect(func(c: Node3D) -> void: print("BOT coche destruido ", c.name))
+
+var last_notice := ""
+func _watch_notice() -> void:
+	var hud = main.get("hud")
+	if hud == null: return
+	var l = hud.get("_notice")
+	if l and l.text != last_notice:
+		last_notice = l.text
+		if last_notice != "": print("BOT aviso: ", last_notice)
+
+func _plans() -> Dictionary:
+	return {
+		"route": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"],
+			[0.0, "route", "240"], [20.0, "log", "20s"],
+			[0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "every", "2"],
+			[30.0, "log", "150s 3 estrellas"], [30.0, "log", "180s"], [30.0, "log", "210s"], [31.0, "log", "240s"],
+			[1.0, "quit", ""],
+		],
+		"drive": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"],
+			[0.0, "time0", ""], [0.0, "hold", "accelerate"], [12.0, "log", "recta"],
+			[0.0, "release", "accelerate"], [0.0, "hold", "reverse"], [3.0, "log", "frenando"], [0.0, "release", "reverse"],
+			[0.0, "auto", "90"], [30.0, "log", "manejo 30s"], [30.0, "log", "manejo 60s"], [31.0, "log", "manejo 90s"],
+			[0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"],
+			[0.0, "auto", "60"], [20.0, "log", "persecución 20s"], [20.0, "log", "persecución 40s"], [21.0, "log", "persecución 60s"],
+			[0.0, "tap", "recover"], [2.0, "log", "recover"],
+			[0.0, "tap", "camera_mode"], [0.5, "tap", "camera_mode"], [0.5, "tap", "camera_mode"],
+			[0.0, "tap", "toggle_profile"], [1.0, "tap", "toggle_profile"],
+			[1.0, "quit", ""],
+		],
+		"basic": [
+			[2.0, "log", "inicio"],
+			[0.0, "hold", "move_forward"], [2.0, "release", "move_forward"],
+			[0.0, "hold", "move_back"], [2.0, "release", "move_back"],
+			[0.0, "tap", "interact"], [3.0, "log", "tras subir"],
+			[0.0, "hold", "accelerate"], [5.0, "log", "acelerando"],
+			[0.0, "hold", "move_left"], [1.5, "release", "move_left"],
+			[0.0, "hold", "handbrake"], [1.0, "release", "handbrake"],
+			[0.0, "hold", "move_right"], [1.5, "release", "move_right"],
+			[3.0, "release", "accelerate"],
+			[0.0, "hold", "reverse"], [4.0, "release", "reverse"],
+			[2.0, "log", "frenado"],
+			[0.0, "tap", "activity"], [2.0, "log", "entrega"],
+			[0.0, "hold", "accelerate"], [8.0, "release", "accelerate"],
+			[0.0, "tap", "activity"],
+			[0.0, "tap", "horn"], [0.5, "tap", "radio_next"], [1.0, "tap", "radio_next"],
+			[3.0, "tap", "interact"], [3.0, "log", "a pie"],
+			[0.0, "tap", "weapon_2"], [0.5, "hold", "fire"], [2.0, "release", "fire"],
+			[0.0, "tap", "wanted_up"], [0.2, "tap", "wanted_up"], [0.2, "tap", "wanted_up"],
+			[0.0, "hold", "sprint"], [0.0, "hold", "move_forward"], [10.0, "log", "huyendo"],
+			[0.0, "hold", "jump"], [0.3, "release", "jump"],
+			[10.0, "log", "persecución"],
+			[0.0, "release", "move_forward"], [0.0, "release", "sprint"],
+			[0.0, "tap", "weapon_1"], [0.0, "hold", "fire"], [3.0, "release", "fire"],
+			[15.0, "log", "esperando policía"],
+			[0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [20.0, "log", "5 estrellas"],
+			[0.0, "tap", "pause"], [1.0, "tap", "pause"], [1.0, "log", "fin"],
+			[0.0, "quit", ""],
+		],
+	}
+
+func _press(action: String, on: bool) -> void:
+	var e := InputEventAction.new()
+	e.action = action
+	e.pressed = on
+	e.strength = 1.0
+	Input.parse_input_event(e)
+	if on: Input.action_press(action)
+	else: Input.action_release(action)
+
+var autodrive := 0.0
+var stuck := 0.0
+var unstick := 0.0
+var turn_timer := 0.0
+var turn_dir := 0.0
+var stuck_events := 0
+var max_kmh := 0.0
+var accel_t := -1.0
+var t100 := -1.0
+var timing := false
+
+func _car() -> Node:
+	return main.get("_current_vehicle")
+
+func _auto(delta: float) -> void:
+	var car = _car()
+	if car == null: return
+	var kmh: float = absf(car.signed_speed) * 3.6
+	max_kmh = maxf(max_kmh, kmh)
+	if timing:
+		accel_t += delta
+		if t100 < 0.0 and kmh >= 100.0: t100 = accel_t; print("BOT 0-100 km/h en %.2f s" % t100)
+	if autodrive <= 0.0:
+		if unstick > 0.0 and route > 0.0:
+			unstick -= delta
+			if unstick <= 0.0: Input.action_release("reverse")
+		return
+	autodrive -= delta
+	if unstick > 0.0:
+		unstick -= delta
+		if unstick <= 0.0:
+			_press("reverse", false); _press("move_left", false)
+			if autodrive > 0.0: _press("accelerate", true)
+		if autodrive > 0.0: return
+	turn_timer -= delta
+	if turn_timer <= 0.0:
+		turn_timer = randf_range(1.0, 4.0)
+		_press("move_left", false); _press("move_right", false)
+		turn_dir = [0, 0, -1, 1].pick_random()
+		if turn_dir < 0: _press("move_left", true)
+		elif turn_dir > 0: _press("move_right", true)
+	if kmh < 3.0: stuck += delta
+	else: stuck = 0.0
+	if stuck > 2.0:
+		stuck = 0.0; stuck_events += 1
+		print("BOT atascado en ", car.global_position.snapped(Vector3.ONE * 0.1))
+		_press("accelerate", false); _press("reverse", true); _press("move_left", true); unstick = 1.5
+	if autodrive <= 0.0:
+		for a in ["accelerate", "reverse", "move_left", "move_right"]: _press(a, false)
+		print("BOT fin manejo: atascos=%d max=%.0f km/h" % [stuck_events, max_kmh])
+
+var every := 0.0
+var route := 0.0
+var node := Vector2.ZERO
+var prev_node := Vector2.ZERO
+var route_nodes := 0
+
+func _pick_next(car: Node3D) -> void:
+	var lim := CityGrid.half_extent()
+	var opts: Array[Vector2] = []
+	for d in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+		var n: Vector2 = node + d * CityGrid.PITCH
+		if absf(n.x) <= lim + 0.1 and absf(n.y) <= lim + 0.1 and not n.is_equal_approx(prev_node):
+			opts.append(n)
+	prev_node = node
+	node = opts.pick_random()
+
+func _route(delta: float) -> void:
+	var car = _car()
+	if car == null or route <= 0.0: return
+	route -= delta
+	var p: Vector3 = car.global_position
+	if route_nodes == 0:
+		var ahead: Vector3 = p - car.global_basis.z * 30.0
+		node = Vector2(CityGrid.nearest_road(ahead.x), CityGrid.nearest_road(ahead.z)); prev_node = node + Vector2(999, 999)
+		route_nodes = 1
+	var target := Vector3(node.x, 0, node.y)
+	var to := target - p; to.y = 0
+	if to.length() < 6.0:
+		_pick_next(car); route_nodes += 1
+		return
+	var fwd: Vector3 = -car.global_basis.z; fwd.y = 0
+	var ang := fwd.normalized().signed_angle_to(to.normalized(), Vector3.UP)
+	var steer := clampf(ang * 2.5, -1.0, 1.0)
+	Input.action_release("move_left"); Input.action_release("move_right")
+	if steer > 0.05: Input.action_press("move_left", steer)
+	elif steer < -0.05: Input.action_press("move_right", -steer)
+	var kmh: float = car.signed_speed * 3.6
+	var want := 85.0 if to.length() > 30.0 else 35.0
+	if absf(ang) > 0.6: want = 25.0
+	if unstick > 0.0: return
+	if kmh < want - 5.0: Input.action_release("reverse"); Input.action_press("accelerate")
+	elif kmh > want + 10.0: Input.action_release("accelerate"); Input.action_press("reverse")
+	else: Input.action_release("accelerate"); Input.action_release("reverse")
+	if kmh < 3.0: stuck += delta
+	else: stuck = 0.0
+	if stuck > 2.5:
+		stuck = 0.0; stuck_events += 1
+		print("BOT atascado (ruta) en ", p.snapped(Vector3.ONE * 0.1), " hp=", car.health)
+		Input.action_release("accelerate"); Input.action_press("reverse"); unstick = 1.2
+	if route <= 0.0:
+		for a in ["accelerate", "reverse", "move_left", "move_right"]: Input.action_release(a)
+		print("BOT fin ruta: cruces=%d atascos=%d max=%.0f km/h hp=%.0f" % [route_nodes, stuck_events, max_kmh, car.health])
+
+func _state() -> String:
+	var g := main
+	var car = _car()
+	var s0 := ""
+	if car: s0 = "car=%s kmh=%.0f gear=%d hp=%.0f pos=%s " % [car.definition.title, car.signed_speed * 3.6, car.gear, car.health, car.global_position.snapped(Vector3.ONE * 0.1)]
+	var p: Node3D = main.find_child("Player", true, false)
+	var s := ""
+	if p:
+		s += "player=%s " % [p.global_position.snapped(Vector3.ONE * 0.1)]
+		for prop in ["health", "driving", "current_car", "vehicle", "_car"]:
+			if prop in p: s += "%s=%s " % [prop, str(p.get(prop))]
+	var ws := get_tree().get_first_node_in_group("wanted")
+	for n in ["Wanted", "WantedSystem"]:
+		var w := main.find_child(n, true, false)
+		if w and "stars" in w: s += "stars=%d " % w.stars
+	s += "peds=%d cars=%d police=%d " % [get_tree().get_nodes_in_group("pedestrians").size(), get_tree().get_nodes_in_group("driveable_cars").size(), get_tree().get_nodes_in_group("police_cars").size()]
+	var near := INF
+	for pc in get_tree().get_nodes_in_group("police_cars"):
+		var ref: Node3D = car if car else p
+		if ref: near = minf(near, (pc as Node3D).global_position.distance_to(ref.global_position))
+	s += "policia_cerca=%.0f " % near
+	for n in main.find_children("*", "WantedSystem", true, false):
+		s += "stars=%d arrest=%.2f " % [n.stars, n.arrest_progress]
+	s += "fps=%d" % Engine.get_frames_per_second()
+	return s0 + s
+
+func _process(delta: float) -> void:
+	for a in to_release: _press(a, false)
+	to_release.clear()
+	t += delta
+	_auto(delta)
+	_route(delta)
+	_watch_notice()
+	if every > 0.0:
+		next_log -= delta
+		if next_log <= 0.0:
+			next_log = every
+			print("BOT t=%.0f %s" % [Time.get_ticks_msec() / 1000.0, _state()])
+	while step < plan.size() and t >= plan[step][0]:
+		var st: Array = plan[step]
+		t -= st[0]
+		match st[1]:
+			"hold": _press(st[2], true)
+			"release": _press(st[2], false)
+			"tap": _press(st[2], true); to_release.append(st[2])
+			"every": every = float(st[2])
+			"route": route = float(st[2]); route_nodes = 0
+			"auto": autodrive = float(st[2]); _press("accelerate", true)
+			"time0": timing = true; accel_t = 0.0; t100 = -1.0
+			"log": print("BOT [", st[2], "] ", _state())
+			"quit": get_tree().quit(); return
+		step += 1
