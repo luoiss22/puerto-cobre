@@ -80,6 +80,7 @@ func _ready() -> void:
 	Eventos.coche_destruido.connect(_on_car_destroyed)
 	Eventos.explosion.connect(_on_explosion)
 	Eventos.salto.connect(_on_jump)
+	Eventos.derrape.connect(_on_drift)
 	Sonidos.prewarm()
 	camera_rig.follow(player, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -577,6 +578,17 @@ func _recover() -> void:
 		_return_on_foot()
 	camera_rig.snap_to_target()
 	_notice("De vuelta al inicio")
+
+
+func _on_drift(seconds: float, meters: float) -> void:
+	if _current_vehicle == null or _respawning:
+		return
+	var pay := roundi(meters * Ajustes.num("cartera", "pago_por_metro_derrape"))
+	var message := "DERRAPE   ·   %.1f s   ·   %d m de lado" % [seconds, roundi(meters)]
+	if pay > 0:
+		_wallet.add(pay)
+		message += "   ·   +$%d" % pay
+	_notice(message)
 
 
 func _on_jump(distance: float, seconds: float) -> void:

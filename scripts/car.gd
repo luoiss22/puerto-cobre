@@ -121,6 +121,9 @@ var _jump_from_ramp := false
 var _jump_start := Vector3.ZERO
 var _fall_speed := 0.0
 var _stunt_pitch := 0.0
+var _drift_time := 0.0
+var _drift_score := 0.0
+var _drift_grace := 0.0
 var _on_raised_surface := false
 var _loose_ground := 0.0
 var _wheel_ray := PhysicsRayQueryParameters3D.new()
@@ -402,6 +405,7 @@ func _update_tire_slip(delta: float, handbrake: bool, throttle: float) -> void:
 		slip = maxf(slip, 0.55 * smoothstep(12.0, 26.0, speed))
 	if not is_on_floor() or speed < 1.5:
 		slip = 0.0
+	_track_drift(delta, speed, absf(motion.dot(global_basis.x)))
 	skid_intensity = move_toward(skid_intensity, slip, delta * (10.0 if slip > skid_intensity else 6.0))
 	if _skid_audio == null:
 		return
@@ -413,6 +417,25 @@ func _update_tire_slip(delta: float, handbrake: bool, throttle: float) -> void:
 	_skid_audio.pitch_scale = 0.88 + skid_intensity * 0.22 + minf(speed * 0.006, 0.18)
 	if not _skid_audio.playing:
 		_skid_audio.play()
+
+
+# Derrapes del jugador: cuenta los metros que el coche avanza de lado a buena velocidad
+func _track_drift(delta: float, speed: float, sideways: float) -> void:
+	var drifting := is_on_floor() and speed > 11.0 and sideways > 3.2 and not is_destroyed
+	if drifting:
+		_drift_time += delta
+		_drift_score += sideways * delta
+		_drift_grace = 0.45
+		return
+	if _drift_time <= 0.0:
+		return
+	_drift_grace -= delta
+	if _drift_grace > 0.0 and is_on_floor():
+		return
+	if _drift_time >= 1.2:
+		Eventos.derrape.emit(minf(_drift_time, 10.0), minf(_drift_score, 60.0))
+	_drift_time = 0.0
+	_drift_score = 0.0
 
 
 func _update_gear(delta: float, speed: float) -> void:
@@ -1036,6 +1059,10 @@ func _handle_collisions(before: Vector3) -> void:
 
 
 func _impact_feedback(at: Vector3, normal: Vector3, change: float) -> void:
+	# Un choque fuerte arruina el derrape en curso
+	if change > 3.0:
+		_drift_time = 0.0
+		_drift_score = 0.0
 	if _driver_active and change > 2.0:
 		Eventos.impacto.emit(clampf(change / 24.0, 0.0, 1.0))
 		if change > 6.0:

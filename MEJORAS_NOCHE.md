@@ -231,3 +231,15 @@ Commit: "Show records on the pause screen"
 La pausa muestra en una línea tus mejores marcas: ruta de entregas más alta,
 mejor turno de taxi, salto más largo y mejor tiempo de la carrera. Solo aparecen
 las que ya tengas.
+
+### 15. Derrapes que pagan
+Commit: "Reward drifts"
+
+Si el coche avanza de lado a más de 40 km/h durante más de 1.2 segundos (freno de
+mano en una esquina y controlar con el volante), al terminar aparece "DERRAPE ·
+2.4 s · 18 m de lado · +$27". Paga $1.5 por metro de lado (pago_por_metro_derrape
+en [cartera]). Un choque fuerte a media maniobra la cancela.
+
+Qué revisar a mano: no lo pude probar bien con el bot porque la franja de arena es
+angosta y el bot no sabe controlar un derrape; el conteo sí arranca. Vale la pena
+probar unas esquinas con W y ver si el umbral se siente bien.

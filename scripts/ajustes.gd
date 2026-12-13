@@ -156,6 +156,7 @@ const DEFAULTS := {
 		"pago_entrega_por_parada": 45,
 		"pago_por_metro_salto": 2,
 		"premio_carrera": 120,
+		"pago_por_metro_derrape": 1.5,
 		"multa_arresto": 150,
 		"cuenta_hospital": 100,
 	},

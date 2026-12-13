@@ -58,6 +58,10 @@ func _plans() -> Dictionary:
 		"records": [
 			[2.0, "call", "_toggle_pause"], [0.2, "hudprint", "_records"], [0.5, "quit", ""],
 		],
+		"derrape": [
+			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.0, "every", "0.1"], [0.5, "hold", "accelerate"], [2.0, "hold", "handbrake"], [0.0, "hold", "move_right"],
+			[0.35, "release", "handbrake"], [0.9, "release", "move_right"], [0.0, "hold", "move_left"], [0.4, "release", "move_left"], [0.0, "release", "accelerate"], [2.5, "log", "fin"], [1.0, "quit", ""],
+		],
 		"rampa": [
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
 			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
@@ -435,6 +439,7 @@ func _state() -> String:
 	for c in get_tree().get_nodes_in_group("driveable_cars"):
 		if float(c.get("_pull_over")) > 0.5: orillados += 1
 	s += "orillados=%d " % orillados
+	if car: s += "drift=%.1f/%.1f " % [float(car.get("_drift_time")), float(car.get("_drift_score"))]
 	var wallet = main.get("_wallet")
 	if wallet: s += "dinero=%d " % int(wallet.get("money"))
 	s += "fps=%d" % Engine.get_frames_per_second()
