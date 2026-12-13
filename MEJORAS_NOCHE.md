@@ -291,13 +291,13 @@ Desde 3 estrellas, si vas en coche a buen paso por una calle, la policía cierra
 misma calle entre 95 y 150 m adelante, a media cuadra: dos patrullas atravesadas y
 un poco abiertas en V, con sus agentes ya abajo. Quedan huecos a los lados y en
 medio, así que puedes pasar con cuidado, embestirlas o dar vuelta antes. Hay una a
-la vez y la siguiente tarda al menos 35 s. Las patrullas de la barricada no cuentan
+la vez y la siguiente tarda al menos 50 s (eran 35 hasta el cambio 20). Las patrullas de la barricada no cuentan
 para el número de patrullas que te persiguen, y si tumbas a sus agentes se suman a
 la persecución. Los agentes esperan junto a su patrulla hasta que estás a menos de
 35 m; cuando te alejas más de 170 m la barricada se levanta y vuelven a perseguirte.
 En la prueba, embestirla de frente a toda velocidad quitó cerca de la mitad de la vida.
 
-Qué revisar a mano: que no te salgan encima a la vuelta de la esquina y si 35 s
+Qué revisar a mano: que no te salgan encima a la vuelta de la esquina y si 50 s
 entre barricadas es mucho o poco (segundos_entre_barricadas en [policia]).
 barricada_desde=7 las quita.
 
