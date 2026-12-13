@@ -33,9 +33,32 @@ Los faroles pasan de 30,610 a 1,050 triángulos por instancia y las palmeras de 
 
 En Windows, Godot confirmó la RTX 3050 Laptop. Se usó una copia temporal de `_perf/perf.tscn` fuera de pantalla, sin VSync ni captura del ratón. Las corridas cortas de 12 muestras variaron de 8.9 a 45.1 ms. Al ampliar el calentamiento y cada vista a 60 cuadros, d7e3d13 dio 9.6, 13.7 y 12.4 ms, y 984d0fb dio 10.6, 19.6 y 11.2 ms. La mediana pasó de 12.4 a 11.2 ms y las llamadas de dibujo de 1020 a 893. La dispersión impide asegurar esa mejora durante el juego.
 
-## Pendiente
-- IA lejana (peatones/tráfico) sin throttling; con Jolt ya pesa poco.
-- Medir en la PC real del usuario (antes/después) con el contador de FPS del HUD (tecla toggle_fps) y modo rendimiento F4.
+## Cambios posteriores a las mediciones
+
+Las cifras anteriores corresponden a la versión previa. Queda pendiente medir los tiempos por cuadro en movimiento con los tres perfiles.
+
+- F4 alterna entre Normal, Equilibrado y Rendimiento. F3 muestra el perfil y los FPS. Las variantes de medición `balanced` y `perf` seleccionan los dos últimos perfiles.
+- Las fachadas completas cambian a su versión plana alrededor de los 75, 58 o 44 m, respectivamente. Solo los volúmenes sólidos y techos proyectan las sombras de los edificios.
+- Entre 48 y 72 m del centro de cada grupo, las palmeras usan el tercer nivel de detalle importado o el último disponible. Desde 72 m cada palmera ocupa dos triángulos y el shader elige una de las 16 vistas generadas por `tools/bake_palms.gd`. El límite sigue en 128 m con 8 m de margen.
+- Los cuatro coches civiles comparten una malla simplificada por modelo a partir de 45 m, con 2 m de margen. El cambio incluye las cuatro ruedas y conserva la capa de luces de freno.
+- A más de 100 m de la cámara, el tráfico civil en rectas despejadas puede reutilizar sus controles hasta dos pasos de física. A más de 90 m, los peatones tranquilos revisan su entorno cada 0.4 s. Durante cruces, huidas y maniobras de evasión, el intervalo vuelve a 0.18 s.
+- En rectas despejadas, los peatones lejanos fuera de cámara conservan la dirección entre observaciones y resuelven las colisiones en cada paso. Los peatones caídos y los coches destruidos pueden omitir el movimiento cuando están inmóviles sobre el suelo.
+- Los objetos detectan la entrada y salida del jugador por señales y solo se animan en pantalla. El radar filtra los objetos por distancia antes de crear sus marcadores. El aviso para abordar se actualiza cada 0.08 s y al pulsar S se comprueba el acceso de inmediato.
+- Las superficies con textura omiten el ruido de color del suelo. El asfalto calcula el desgaste de la pintura solo donde hay líneas o pasos peatonales. El suelo y las banquetas reciben sombras sin proyectarlas.
+
+### Carga por manzana
+
+La semilla elige los edificios en el orden original. Se reutiliza un diseño por estilo y esquina, con un máximo de 32 combinaciones. Los cuerpos estáticos, los volúmenes de oclusión, los interiores y las azoteas se crean al inicio para toda la ciudad.
+
+Cada interior es un bloque sólido. Los cuatro bloques y los cuatro techos comparten un `MultiMesh` por manzana con color por instancia. En las fachadas cercanas, las molduras y los barandales comparten otro lote y los toldos se agrupan en uno propio. Cada toldo pasó de 500 a 20 triángulos al dibujar sus 25 franjas en el shader sobre la misma curva de diez segmentos.
+
+En el perfil Normal, con 150 m de alcance, la malla plana se prepara a 174 m del borde de la manzana y se libera a 196 m. El detalle se prepara a 99 m del centro y se libera a 121 m. Al acercarse, la cámara activa los modelos 3D a 72 m del centro. Al alejarse vuelve a las fachadas planas a 78 m. El margen de 3 m a ambos lados del umbral evita cambios repetidos al maniobrar.
+
+Cada edificio lejano aporta cuatro rectángulos a la misma malla de la manzana. Son 32 triángulos para las 16 paredes, además de los techos y los volúmenes interiores. Las fachadas comparten un material con una textura de 1024 × 2048 píxeles. Cada fila contiene un estilo y las cuatro columnas corresponden al frente, el costado y las dos caras de patio. Cada celda tiene 12 píxeles de margen para reducir el sangrado entre imágenes al filtrar la textura. La escena `tools/bake_facades.tscn` genera la textura fuera de la partida.
+
+La primera vista y los saltos de posición dan prioridad al entorno inmediato. Durante los recorridos se incorpora una capa por cuadro como máximo. Al cambiar de perfil se actualizan las capas existentes y las siguientes toman los nuevos límites.
+
+Los dos mapas de relieve de 4K y los dos de rugosidad de 2K del asfalto y las banquetas se solicitan en segundo plano, uno por uno. Una vez cargados se comparten en toda la ciudad. Los materiales mantienen su textura base mientras llega el detalle.
 
 ## Cómo medir (Linux, sin GPU)
 Herramientas en `_perf/` (no las usa el juego):

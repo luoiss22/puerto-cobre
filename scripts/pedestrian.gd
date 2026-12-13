@@ -30,6 +30,7 @@ var fleeing: bool = false
 var _flee_time: float = 0.0
 var _route_direction: int = 1
 var _reaction_timer: float = 0.0
+var _straight_walk := false
 var _watch_time: float = 0.0
 var _watch_cooldown: float = 0.0
 var _dodge_cooldown: float = 0.0
@@ -90,6 +91,7 @@ func _ready() -> void:
 	_animator.play(_walk_clip)
 	_speed = 1.1 + float(outfit % 4) * 0.16
 	_animator.speed_scale = _speed / 1.4
+	_animator.active = false
 	var visibility := VisibleOnScreenNotifier3D.new()
 	visibility.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.2, 1.2))
 	visibility.screen_entered.connect(func(): _animator.active = true)
@@ -118,10 +120,11 @@ func _place_on_route() -> void:
 func _physics_process(delta: float) -> void:
 	if is_down:
 		_down_time += delta
-		velocity.x = move_toward(velocity.x, 0.0, 9.0 * delta)
-		velocity.z = move_toward(velocity.z, 0.0, 9.0 * delta)
-		velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
-		move_and_slide()
+		if not is_on_floor() or not velocity.is_zero_approx():
+			velocity.x = move_toward(velocity.x, 0.0, 9.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 9.0 * delta)
+			velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
+			move_and_slide()
 		if is_dead and _down_time > 25.0:
 			queue_free()
 		elif _down_time > 25.0:
@@ -137,11 +140,25 @@ func _physics_process(delta: float) -> void:
 		_route_direction = 1
 		_rejoin_route()
 	_reaction_timer -= delta
+	# En una recta despejada, la dirección se conserva hasta la siguiente
+	# observación. Cada paso sigue resolviendo colisiones con la velocidad real.
+	if (_straight_walk and not _animator.active and _reaction_timer > 0.0
+			and is_on_floor() and not is_on_wall() and _hit_push.is_zero_approx()):
+		velocity.y = -0.5
+		move_and_slide()
+		return
+	_straight_walk = false
 	var react := false
 	if _reaction_timer <= 0.0:
-		_reaction_timer = 0.18
 		react = true
-		_check_surroundings()
+		var moving_car := _check_surroundings()
+		var camera := get_viewport().get_camera_3d()
+		var distant := camera != null and global_position.distance_squared_to(camera.global_position) > 90.0 * 90.0
+		var quiet := (not moving_car and not fleeing and not _avoiding
+			and _separation.is_zero_approx() and crossing_direction.is_zero_approx() and _curb_wait <= 0.0)
+		_reaction_timer = 0.4 if distant and quiet else 0.18
+		_straight_walk = (distant and quiet and not _rejoining and _watch_time <= 0.0
+			and _hit_push.is_zero_approx() and global_position.distance_squared_to(route[_target_index]) > 4.0)
 		_route_segment = int(_nearest_route_point(global_position)["segment"])
 	var destination := _rejoin_point if _rejoining else route[_target_index]
 	var offset := destination - global_position
@@ -169,13 +186,17 @@ func _physics_process(delta: float) -> void:
 	var drift := next - nearest
 	drift.y = 0.0
 	var route_margin := 2.2 if _avoiding else 0.8
-	if drift.length() > route_margin:
+	if drift.length_squared() > route_margin * route_margin:
+		_straight_walk = false
 		# Tras una caída se regresa andando, sin corregir toda la distancia en un cuadro
 		var correction := nearest + drift.normalized() * route_margin - global_position
 		correction.y = 0.0
 		desired = (correction / delta).limit_length(speed + _hit_push.length())
 	if react:
 		_update_avoidance(desired)
+		if _avoiding:
+			_straight_walk = false
+			_reaction_timer = minf(_reaction_timer, 0.18)
 	if _avoiding and not desired.is_zero_approx():
 		desired = _avoid_direction * desired.length()
 	velocity.x = desired.x
@@ -188,8 +209,9 @@ func _physics_process(delta: float) -> void:
 	if _animator.current_animation != clip:
 		_animator.play(clip, 0.15)
 	move_and_slide()
-	var actual := get_real_velocity()
-	_animator.speed_scale = clampf(Vector2(actual.x, actual.z).length() / (4.5 if fleeing else 1.4), 0.0, 1.5)
+	if _animator.active:
+		var actual := get_real_velocity()
+		_animator.speed_scale = clampf(Vector2(actual.x, actual.z).length() / (4.5 if fleeing else 1.4), 0.0, 1.5)
 
 
 func _advance_route(delta: float) -> void:
@@ -232,12 +254,14 @@ func _crosswalk_clear(start: Vector3, end: Vector3) -> bool:
 
 
 func _refresh_crossing() -> void:
+	_straight_walk = false
 	_curb_retry = 0.0
 	_curb_wait = 0.0
 	_avoiding = false
 	var previous := posmod(_target_index - _route_direction, route.size())
 	_route_segment = previous if _route_direction > 0 else _target_index
 	if not is_down and crosswalk_segments.has(_route_segment):
+		_reaction_timer = minf(_reaction_timer, 0.18)
 		crossing_direction = (route[_target_index] - route[previous]).normalized()
 		_watch_time = 0.0
 		if not is_in_group("crossing_pedestrians"):
@@ -303,6 +327,7 @@ func _rejoin_route() -> void:
 func flee_from(threat: Vector3, duration: float = -1.0) -> void:
 	if is_down or is_dead:
 		return
+	_reaction_timer = minf(_reaction_timer, 0.18)
 	fleeing = true
 	_watch_time = 0.0
 	_flee_time = Ajustes.num("peatones", "segundos_huida") if duration < 0.0 else duration
@@ -335,7 +360,7 @@ func _on_person_down(at: Vector3) -> void:
 		flee_from(at)
 
 
-func _check_surroundings() -> void:
+func _check_surroundings() -> bool:
 	_separation = Vector3.ZERO
 	var forward := (_rejoin_point if _rejoining else route[_target_index]) - global_position
 	forward.y = 0.0
@@ -360,10 +385,12 @@ func _check_surroundings() -> void:
 			_separation += gap.normalized() * (1.1 - distance) * 2.0
 	_separation = _separation.limit_length(2.8 if fleeing else 1.4)
 	_nearby_cars.transform = _neighbors.transform
+	var moving_car := false
 	for hit in get_world_3d().direct_space_state.intersect_shape(_nearby_cars, 20):
 		var car := hit.collider as DriveableCar
 		if car == null or car.is_queued_for_deletion():
 			continue
+		moving_car = moving_car or car.velocity.length_squared() > 1.0
 		var gap := global_position - car.global_position
 		gap.y = 0.0
 		var distance := gap.length()
@@ -384,6 +411,7 @@ func _check_surroundings() -> void:
 				flee_from(car.global_position)
 			else:
 				_watch_time = randf_range(1.0, 2.8)
+	return moving_car
 
 
 func apply_damage(amount: float, by_player: bool = false, push: Vector3 = Vector3.ZERO, melee: bool = false) -> void:

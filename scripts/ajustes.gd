@@ -158,8 +158,11 @@ const DEFAULTS := {
 	},
 }
 
+enum Profile { NORMAL, BALANCED, PERFORMANCE }
+const PROFILE_NAMES := ["Normal", "Equilibrado", "Rendimiento"]
+
 var _config := ConfigFile.new()
-var performance_mode := false
+var profile: int = Profile.NORMAL
 
 
 func _init() -> void:
@@ -167,13 +170,16 @@ func _init() -> void:
 		push_warning("No se pudo leer ajustes.cfg, se usan los valores por defecto")
 	var video := ConfigFile.new()
 	if video.load(VIDEO_PATH) == OK:
-		performance_mode = video.get_value("video", "rendimiento", false) == true
+		profile = PROFILE_NAMES.find(video.get_value("video", "perfil", ""))
+		if profile < 0:
+			# Las partidas anteriores guardaban únicamente la opción de rendimiento.
+			profile = Profile.PERFORMANCE if video.get_value("video", "rendimiento", false) == true else Profile.NORMAL
 
 
-func toggle_performance() -> void:
-	performance_mode = not performance_mode
+func next_profile() -> void:
+	profile = (profile + 1) % PROFILE_NAMES.size()
 	var video := ConfigFile.new()
-	video.set_value("video", "rendimiento", performance_mode)
+	video.set_value("video", "perfil", PROFILE_NAMES[profile])
 	if video.save(VIDEO_PATH) != OK:
 		push_warning("El perfil gráfico se aplicará solo durante esta sesión")
 

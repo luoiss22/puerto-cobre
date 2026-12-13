@@ -43,7 +43,10 @@ func _apply_variant() -> void:
 				Ajustes._config.set_value("mapa", "distancia_dibujo", float(v.substr(1)))
 				get_tree().call_group("city_buildings", "refresh_draw_distance")
 			"lod4": get_viewport().mesh_lod_threshold = 4.0
-			"perf": Ajustes.performance_mode = true; main._apply_profile(); get_tree().call_group("city_buildings", "refresh_draw_distance")
+			"perf", "balanced":
+				Ajustes.profile = Ajustes.Profile.PERFORMANCE if v == "perf" else Ajustes.Profile.BALANCED
+				main._apply_profile()
+				get_tree().call_group("city_buildings", "refresh_draw_distance")
 
 func _process(_d: float) -> void:
 	frames += 1

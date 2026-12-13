@@ -241,7 +241,12 @@ Las animaciones de peatones fuera de pantalla se suspenden mientras continúan s
 | `scenes/vehicles.tscn` | Distribución de coches y recorrido del tráfico |
 | `assets/vehicles/*.tres` | Modelo, dimensiones y conducción de cada vehículo |
 | `assets/city/styles/*.tres` | Plantas, anchura y módulos de cada estilo de edificio |
-| `scripts/city_buildings.gd` | Construcción y agrupación de las fachadas |
+| `scripts/city_buildings.gd` | Carga de manzanas y cambio de detalle según la distancia |
+| `scripts/facade_layout.gd` | Distribución de puertas, ventanas, letreros y balcones |
+| `assets/city/facades.png` | Textura compartida de las fachadas lejanas |
+| `tools/bake_facades.tscn` | Generación de las 32 vistas a partir de los modelos y estilos |
+| `assets/city/palms/distant.png` | Dieciséis vistas de la palmera para los sectores lejanos |
+| `tools/bake_palms.gd` | Generación de las vistas a partir de `palm_tree.glb` |
 | `scripts/pedestrian.gd` | Recorridos y vestuario de peatones |
 | `art/urban_modules.blend` | Piezas de fachadas editables |
 | `assets/city/sources.json` | Fuentes y licencia de las descargas |
@@ -255,6 +260,14 @@ python tools/fetch_urban_assets.py C:/ruta/cache-urban-assets
 
 Este proceso escribe las exportaciones de `assets/city/`, los cuatro vehículos descargados de `assets/vehicles/` y `art/urban_modules.blend`
 Los estilos de edificio y la distribución de la ciudad se editan en sus recursos y escenas
+
+Si cambias las fachadas o la palmera, regenera la textura correspondiente desde la raíz del proyecto con Godot y una sesión gráfica. El primer comando genera las fachadas y el segundo genera las palmeras. Al terminar, ejecuta el último comando para importar los cambios antes de abrir `Jugar.cmd`.
+
+```powershell
+Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . res://tools/bake_facades.tscn' -Wait -WindowStyle Hidden
+Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --script res://tools/bake_palms.gd' -Wait -WindowStyle Hidden
+Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --headless --import' -Wait -WindowStyle Hidden
+```
 
 ## Movimiento y rendimiento
 
@@ -296,14 +309,20 @@ Con **F3** puedes ver los FPS y el perfil activo debajo del nombre de la ciudad
 Con **F4** o desde la pausa puedes cambiar de perfil durante la partida
 El juego recuerda el último perfil en `user://puerto_cobre_video.cfg`
 
-- **Normal** usa MSAA 4x, resolución 3D nativa y sombras del sol en cascada
-- **Rendimiento** usa escala 3D de 0.68, desactiva MSAA y las sombras del sol y limita el detalle de las fachadas a 145 metros
+- **Normal** usa MSAA 4x, resolución 3D nativa y sombras del sol hasta 70 metros
+- **Equilibrado** usa MSAA 2x, escala 3D de 0.85 y sombras del sol hasta 52 metros
+- **Rendimiento** usa escala 3D de 0.68, desactiva MSAA y las sombras del sol y limita el alcance de las fachadas lejanas a 145 metros
 
-Ambos perfiles conservan la resolución de la interfaz, las colisiones, el tráfico y los peatones
+Los tres perfiles conservan la resolución de la interfaz, las colisiones y la cantidad de coches y peatones
+Las fachadas cambian de modelo 3D a textura plana alrededor de los 75, 58 o 44 metros según el perfil. La distancia se mide hasta el centro de la manzana y tiene un margen de 3 metros en cada dirección
+Los coches civiles agrupan la carrocería y las ruedas en una sola malla a partir de unos 45 metros y conservan las luces de freno
+Las palmeras usan una malla simplificada a 48 metros del centro de su grupo. A 72 metros cada palmera muestra una de 16 vistas según el ángulo de la cámara
 Las sombras de edificios se generan con sus volúmenes sólidos y techos
-Cada manzana agrupa los cuatro techos y los cuatro interiores en dos lotes de dibujo
+Cada manzana agrupa sus cuatro techos y los cuatro bloques sólidos detrás de las fachadas en un solo lote de dibujo
 Los edificios conservan sus colisiones individuales y comparten las formas que tienen las mismas dimensiones
-El detalle de las fachadas se dibuja en la vista principal
+Las fachadas lejanas usan una sola malla por manzana. Al acercarte se activa la geometría de las ventanas, los letreros, los balcones y los escaparates
+Al alejarte se liberan esas piezas. Los edificios conservan su posición y estilo al volver
+Las texturas de color de calles y banquetas están disponibles desde el inicio. El relieve y la rugosidad se cargan en segundo plano
 Se mantiene un solo mapa de sombras direccionales
 
 ## Trabajo pendiente

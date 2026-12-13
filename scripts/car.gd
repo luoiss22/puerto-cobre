@@ -2,6 +2,7 @@ class_name DriveableCar
 extends CharacterBody3D
 
 static var _brake_overlays := {}
+static var _traffic_meshes: Dictionary[PackedScene, Mesh] = {}
 
 const GEAR_LIMITS: Array[float] = [0.34, 0.59, 0.82, 1.16]
 const SHIFT_TIME := 0.13
@@ -28,6 +29,10 @@ const POLICE_TINTS := {
 var leaving: bool = false
 var _wreck_time: float = 0.0
 var _traffic_wait: float = 0.0
+var _traffic_elapsed := 0.0
+var _traffic_input := Vector2.ZERO
+var _traffic_clear := false
+var _has_merged_mesh := false
 var _traffic_stuck: float = 0.0
 var _horn_time: float = 0.0
 var _pass_points: PackedVector3Array
@@ -112,7 +117,7 @@ func _ready() -> void:
 	_body.name = "Model"
 	visual.add_child(_body)
 	_prepare_brake_lights()
-	if definition.detail_range > 0.0:
+	if definition.detail_range > 0.0 and not definition.merge_distant:
 		_prepare_distant_meshes()
 	_wheel_ray.collision_mask = 1
 	for wheel_name in ["WheelFrontLeft", "WheelFrontRight", "WheelBackLeft", "WheelBackRight"]:
@@ -130,6 +135,8 @@ func _ready() -> void:
 	if _hubs.size() == 4:
 		_wheelbase = maxf(0.5, (_rest_centers[2].z + _rest_centers[3].z - _rest_centers[0].z - _rest_centers[1].z) * 0.5)
 		_track_width = maxf(0.5, _rest_centers[1].x - _rest_centers[0].x)
+		if definition.merge_distant and definition.detail_range > 0.0:
+			_prepare_traffic_mesh()
 	var size := definition.collision_size
 	add_child(preload("res://scripts/contact_shadow.gd").new(Vector2(size.x * 1.32, size.z * 1.14)))
 	var shape := _chassis(size)
@@ -147,6 +154,43 @@ func _ready() -> void:
 	_obstacle_query.exclude = [get_rid()]
 	_obstacle_query.collision_mask = 7
 	add_to_group("driveable_cars")
+
+
+func _prepare_traffic_mesh() -> void:
+	# Los cuatro modelos civiles comparten una textura entre carrocería y ruedas.
+	# Una sola malla por modelo evita dibujar las cinco piezas por separado a distancia.
+	var panel := _body.find_child("Body", true, false) as MeshInstance3D
+	if panel == null or panel.mesh == null or panel.mesh.get_surface_count() != 1:
+		return
+	var parts: Array[MeshInstance3D] = [panel]
+	parts.append_array(wheel_meshes)
+	if not _traffic_meshes.has(definition.model):
+		var surface := SurfaceTool.new()
+		surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+		var to_local_space := visual.global_transform.affine_inverse()
+		var material := panel.get_active_material(0)
+		for part in parts:
+			if part.mesh == null or part.mesh.get_surface_count() != 1 or part.get_active_material(0) != material:
+				return
+			var mesh := MeshLod.simplified(part.mesh, 0.10)
+			surface.append_from(mesh, 0, to_local_space * part.global_transform)
+		surface.set_material(material)
+		var merged := surface.commit()
+		if merged == null:
+			return
+		_traffic_meshes[definition.model] = merged
+	var distant := MeshInstance3D.new()
+	distant.name = "DistantCar"
+	distant.mesh = _traffic_meshes[definition.model]
+	distant.visibility_range_begin = definition.detail_range
+	distant.visibility_range_begin_margin = 2.0
+	visual.add_child(distant)
+	_has_merged_mesh = true
+	# Las cinco piezas cambian juntas aunque sus centros estén a distintas distancias.
+	for part in parts:
+		part.visibility_parent = part.get_path_to(distant)
+	if panel in _brake_meshes:
+		_brake_meshes.append(distant)
 
 
 func _prepare_distant_meshes() -> void:
@@ -219,18 +263,23 @@ func _physics_process(delta: float) -> void:
 	_update_siren(delta)
 	if is_destroyed:
 		_wreck_time += delta
-		var camera := get_viewport().get_camera_3d()
-		if _wreck_time > Ajustes.num("trafico", "segundos_retirar_destruido") and not _driver_active and (camera == null or not camera.is_position_in_frustum(global_position + Vector3.UP)):
-			queue_free()
+		if not _driver_active and _wreck_time > Ajustes.num("trafico", "segundos_retirar_destruido"):
+			var camera := get_viewport().get_camera_3d()
+			if camera == null or not camera.is_position_in_frustum(global_position + Vector3.UP):
+				queue_free()
+				return
+		signed_speed = 0.0
+		if is_on_floor() and velocity.is_zero_approx():
+			return
 		velocity.x = move_toward(velocity.x, 0.0, 12.0 * delta)
 		velocity.z = move_toward(velocity.z, 0.0, 12.0 * delta)
 		velocity.y = -0.5 if is_on_floor() else velocity.y - 22.0 * delta
 		move_and_slide()
-		signed_speed = 0.0
 		return
 	var throttle := 0.0
 	var steer := 0.0
 	var ai_brake := false
+	var far_traffic := false
 	_brake_linger = maxf(0.0, _brake_linger - delta)
 	if _driver_active:
 		throttle = -1.0 if Input.is_action_pressed("reverse") else Input.get_action_strength("accelerate")
@@ -254,9 +303,18 @@ func _physics_process(delta: float) -> void:
 	elif police_kind != "" or not traffic_route.is_empty():
 		if police_kind != "" and not leaving:
 			leave_patrol()
-		var controls := _traffic_controls(delta)
-		steer = controls.x
-		throttle = controls.y
+		var view := get_viewport().get_camera_3d()
+		far_traffic = (police_kind == "" and view != null
+			and global_position.distance_squared_to(view.global_position) > 100.0 * 100.0)
+		_traffic_elapsed += delta
+		# Alternar los coches por turno solo en vías despejadas, conservando el
+		# tiempo real de los temporizadores y el movimiento en cada paso de física.
+		var reuse := far_traffic and _traffic_clear and _grip_recovery <= 0.0 and _traffic_elapsed < 0.05
+		if not reuse or (Engine.get_physics_frames() + get_instance_id()) % 3 == 0:
+			_traffic_input = _traffic_controls(_traffic_elapsed)
+			_traffic_elapsed = 0.0
+		steer = _traffic_input.x
+		throttle = _traffic_input.y
 	elif _is_resting():
 		return
 	var handbrake := _driver_active and Input.is_action_pressed("handbrake")
@@ -274,7 +332,10 @@ func _physics_process(delta: float) -> void:
 	if _driver_active:
 		_update_tire_slip(delta, handbrake, throttle)
 		_update_engine_sound(delta, throttle, handbrake)
-	_update_wheels(previous_basis, handbrake)
+	if far_traffic and _has_merged_mesh and not _on_raised_surface and not CityGrid.near_loose_ground(global_position):
+		_loose_ground = 0.0
+	else:
+		_update_wheels(previous_basis, handbrake)
 	var lean := clampf(-_steering * absf(signed_speed) * 0.0018 + _impact_roll, -0.105, 0.105)
 	_body.rotation.z = lerpf(_body.rotation.z, _surface_roll + lean, 1.0 - exp(-10.0 * delta))
 	_body.rotation.x = lerpf(_body.rotation.x, _surface_pitch + _body_pitch + _impact_pitch, 1.0 - exp(-12.0 * delta))
@@ -511,6 +572,7 @@ func _is_resting() -> bool:
 
 
 func _traffic_controls(delta: float) -> Vector2:
+	_traffic_clear = false
 	_horn_time = maxf(0.0, _horn_time - delta)
 	_traffic_reverse_cooldown = maxf(0.0, _traffic_reverse_cooldown - delta)
 	_traffic_pass_retry = maxf(0.0, _traffic_pass_retry - delta)
@@ -562,6 +624,8 @@ func _traffic_controls(delta: float) -> Vector2:
 	var front := global_position + forward * (definition.collision_size.z * 0.5 - 0.1)
 	var look_ahead := 3.0 + maxf(signed_speed, 0.0) * 0.45 + signed_speed * signed_speed / 32.0
 	var hit := _lane_obstacle(front, forward, look_ahead)
+	_traffic_clear = (hit.is_empty() and not yielding and not passing
+		and absf(heading) < 0.2 and offset.length_squared() > 12.0 * 12.0)
 	var blocked_by_traffic := false
 	if not hit.is_empty():
 		var obstacle := hit["collider"] as Node3D
@@ -597,6 +661,7 @@ func _traffic_controls(delta: float) -> Vector2:
 	else:
 		_traffic_stuck = 0.0
 	if _traffic_stuck >= Ajustes.num("trafico", "segundos_antes_reversa") and _traffic_reverse_cooldown <= 0.0:
+		_traffic_clear = false
 		_traffic_stuck = 0.0
 		var rear := global_position - forward * (definition.collision_size.z * 0.5 - 0.1)
 		if _lane_obstacle(rear, -forward, 4.0).is_empty():
@@ -1087,6 +1152,8 @@ func park(coast := false) -> void:
 
 
 func _reset_handling() -> void:
+	_traffic_clear = false
+	_traffic_elapsed = 0.0
 	gear = 1
 	_shift_time = 0.0
 	_brake_linger = 0.0

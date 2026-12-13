@@ -21,6 +21,7 @@ var _parks: Array[Vector2] = []
 
 
 func _ready() -> void:
+	_load_paving_detail(get_tree(), _material(ASPHALT), _material(SIDEWALK))
 	_rng.seed = Ajustes.entero("mapa", "semilla")
 	var lines := CityGrid.roads()
 	var border := CityGrid.border()
@@ -130,6 +131,7 @@ func _build_sidewalks(centers: Array[Vector2]) -> void:
 	var sidewalks := MultiMeshInstance3D.new()
 	sidewalks.multimesh = batch
 	sidewalks.material_override = _material(SIDEWALK)
+	sidewalks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sidewalks)
 
 
@@ -363,6 +365,8 @@ func _flush_geometry() -> void:
 		var instance := MultiMeshInstance3D.new()
 		instance.multimesh = batch
 		instance.material_override = _material(color)
+		if color == ASPHALT or color == Color("b6a38a") or color == Color("eee9da"):
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(instance)
 	_instances.clear()
 
@@ -374,13 +378,13 @@ func _material(color: Color) -> ShaderMaterial:
 		material.set_shader_parameter("base_color", color)
 		material.set_shader_parameter("asphalt", color == ASPHALT)
 		if color == ASPHALT:
-			_paving(material, 7.5, preload("res://assets/city/coast/worn_asphalt_diff_4k.jpg"), preload("res://assets/city/coast/worn_asphalt_nor_gl_4k.jpg"), preload("res://assets/city/coast/worn_asphalt_rough_2k.jpg"))
+			_paving(material, 7.5, preload("res://assets/city/coast/worn_asphalt_diff_4k.jpg"))
 			material.set_shader_parameter("road_pitch", CityGrid.PITCH)
 			material.set_shader_parameter("city_limit", CityGrid.half_extent())
 			material.set_shader_parameter("road_half", CityGrid.ROAD_HALF)
 			material.set_shader_parameter("crosswalk_offset", CityGrid.CROSSWALK_OFFSET)
 		elif color == SIDEWALK:
-			_paving(material, 4.5, preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"), preload("res://assets/city/coast/concrete_pavement_02_nor_gl_4k.jpg"), preload("res://assets/city/coast/concrete_pavement_02_rough_2k.jpg"))
+			_paving(material, 4.5, preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"))
 			material.set_shader_parameter("sidewalk", true)
 		elif color == Color("6d8a55"):
 			_paving(material, 5.0, preload("res://assets/city/coast/grass_ground_diff_1k.jpg"), preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
@@ -390,11 +394,35 @@ func _material(color: Color) -> ShaderMaterial:
 	return _materials[color]
 
 
-func _paving(material: ShaderMaterial, meters: float, albedo: Texture2D, relief: Texture2D = null, roughness: Texture2D = null) -> void:
+func _paving(material: ShaderMaterial, meters: float, albedo: Texture2D, relief: Texture2D = null) -> void:
 	material.set_shader_parameter("tile_meters", meters)
 	material.set_shader_parameter("paving", albedo)
 	material.set_shader_parameter("relief", relief)
-	material.set_shader_parameter("matte", roughness)
+
+
+# La textura base ya está en el material. Se incorpora un mapa por vez y solo
+# se obtiene el recurso cuando está listo, sin bloquear el hilo de la escena.
+static func _load_paving_detail(tree: SceneTree, road: ShaderMaterial, sidewalk: ShaderMaterial) -> void:
+	var maps := [
+		[road, "relief", "res://assets/city/coast/worn_asphalt_nor_gl_4k.jpg"],
+		[sidewalk, "relief", "res://assets/city/coast/concrete_pavement_02_nor_gl_4k.jpg"],
+		[road, "matte", "res://assets/city/coast/worn_asphalt_rough_2k.jpg"],
+		[sidewalk, "matte", "res://assets/city/coast/concrete_pavement_02_rough_2k.jpg"],
+	]
+	for entry: Array in maps:
+		var path: String = entry[2]
+		if ResourceLoader.load_threaded_request(path, "Texture2D") != OK:
+			push_warning("No se pudo solicitar " + path)
+			continue
+		await tree.process_frame
+		while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+			await tree.process_frame
+		var texture := ResourceLoader.load_threaded_get(path) as Texture2D
+		if texture != null:
+			var material: ShaderMaterial = entry[0]
+			material.set_shader_parameter(entry[1], texture)
+		else:
+			push_warning("No se pudo cargar " + path)
 
 
 func _mark_parking() -> void:
