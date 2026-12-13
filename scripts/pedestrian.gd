@@ -32,6 +32,12 @@ var _walk_clip: StringName
 var _death_clip: StringName
 var _run_clip: StringName
 var _idle_clip: StringName
+## Velocidad a la que el clip de caminar y el de correr pisan sin patinar
+var _walk_ref := 1.4
+var _run_ref := 4.5
+const UAL_LIBRARY := "res://assets/animations/ual_peaton.res"
+const UAL_WALK_SPEED := 0.92
+const UAL_RUN_SPEED := 4.6
 ## Tiempo que le queda para levantarse del suelo
 var _rising: float = 0.0
 var fleeing: bool = false
@@ -103,9 +109,18 @@ func _ready() -> void:
 		elif String(clip).ends_with("Man_Death"):
 			_animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
 			_death_clip = clip
+	if ResourceLoader.exists(UAL_LIBRARY):
+		# Clips de la Universal Animation Library (Quaternius, CC0) pasados a este esqueleto
+		_animator.add_animation_library("ual", load(UAL_LIBRARY))
+		_walk_clip = &"ual/Walk_Formal" if outfit % 3 == 1 else &"ual/Walk"
+		_run_clip = &"ual/Jog_Fwd"
+		_idle_clip = &"ual/Idle_Talking" if outfit % 4 == 2 else &"ual/Idle"
+		_death_clip = &"ual/Death01"
+		_walk_ref = UAL_WALK_SPEED
+		_run_ref = UAL_RUN_SPEED
 	_animator.play(_walk_clip)
 	_speed = 1.1 + float(outfit % 4) * 0.16
-	_animator.speed_scale = _speed / 1.4
+	_animator.speed_scale = _speed / _walk_ref
 	_animator.active = false
 	var visibility := VisibleOnScreenNotifier3D.new()
 	visibility.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.2, 1.2))
@@ -272,7 +287,7 @@ func _animate_motion(speed: float) -> void:
 	if clip == _idle_clip:
 		_animator.speed_scale = 1.0
 	else:
-		_animator.speed_scale = clampf(speed / (4.5 if fleeing else 1.4), 0.3, 1.5)
+		_animator.speed_scale = clampf(speed / (_run_ref if fleeing else _walk_ref), 0.3, 2.0)
 
 
 ## Vuelve a su banqueta tras bajarse de un coche
@@ -535,7 +550,7 @@ func _get_up() -> void:
 		_animator.seek(_animator.current_animation_length, true)
 		_animator.speed_scale = -_animator.current_animation_length / _rising
 	else:
-		_animator.speed_scale = _speed / 1.4
+		_animator.speed_scale = _speed / _walk_ref
 		_animator.play(_walk_clip)
 	_rejoin_route()
 
