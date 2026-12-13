@@ -26,6 +26,13 @@ var _recovery_seconds := 6.0
 
 var weapons: WeaponInventory
 var _punch_pose := preload("res://scripts/punch_pose.gd").new()
+var _cross_pose := preload("res://scripts/punch_pose.gd").new()
+var _hit_poses: Array = []
+var _hit_pose: Node
+var _hit_time := -1.0
+## Agachado (tecla V o el stick izquierdo hundido)
+var crouching := false
+var _land_time := 0.0
 var view_camera: Camera3D
 var health: float = 100.0
 var armor: float = 0.0
@@ -51,8 +58,19 @@ var _foot_last_position := Vector3.ZERO
 var riding: Node3D
 var driving_pose: DrivingPose
 var _ride_offset := Vector3.ZERO
-## Cuadro del clip Sitting en el que ya está sentado
-const SEATED_TIME := 0.8
+## Cuadro del clip Sitting en el que ya está sentado (con los clips UAL, el de manejar)
+var seated_time := 0.8
+## Clips de la Universal Animation Library (Quaternius, CC0) ya pasados al esqueleto de Luis
+const UAL_LIBRARY := "res://assets/animations/ual_luis.res"
+const UAL_CLIPS := {
+	"Idle": "Idle", "Walk": "Walk", "Run": "Jog_Fwd", "Jump": "Jump", "RunningJump": "Jump", "Land": "Jump_Land",
+	"Death": "Death01", "Punch": "Punch_Jab", "Cross": "Punch_Cross", "Sitting": "Driving", "SitDown": "Sitting_Enter",
+	"Standing": "Sitting_Exit", "Crouch": "Crouch_Idle", "CrouchWalk": "Crouch_Fwd", "PistolIdle": "Pistol_Idle",
+	"HitChest": "Hit_Chest", "HitHead": "Hit_Head",
+}
+## Velocidad a la que cada clip pisa sin patinar (medida contra Man_Walk y Man_Run)
+const UAL_SPEED := {"Walk": 2.81, "Run": 7.17, "CrouchWalk": 1.93}
+var _clip_speed := {}
 ## Respaldo inclinado hacia atrás, como en un asiento de coche
 const RECLINE := 0.2
 ## Cadera respecto a los pies cuando está sentado, en el espacio de Visual
@@ -77,11 +95,18 @@ func _ready() -> void:
 					animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 				elif suffix in ["Death", "Punch", "Sitting", "Standing"]:
 					animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
+	_clip_speed = {"Walk": walk_speed, "Run": run_speed}
+	if ResourceLoader.exists(UAL_LIBRARY):
+		animator.add_animation_library("ual", load(UAL_LIBRARY))
+		for key: String in UAL_CLIPS:
+			_clips[key] = StringName("ual/" + UAL_CLIPS[key])
+		_clip_speed = UAL_SPEED.duplicate()
+		seated_time = 0.0
 	# Cada ciclo de la animación contiene dos apoyos
 	if _clips.has("Walk"):
-		_walking_stride = maxf(0.1, animator.get_animation(_clips["Walk"]).length * walk_speed * 0.5)
+		_walking_stride = maxf(0.1, animator.get_animation(_clips["Walk"]).length * _clip_speed["Walk"] * 0.5)
 	if _clips.has("Run"):
-		_running_stride = maxf(0.1, animator.get_animation(_clips["Run"]).length * run_speed * 0.5)
+		_running_stride = maxf(0.1, animator.get_animation(_clips["Run"]).length * _clip_speed["Run"] * 0.5)
 	reset_vitals()
 	_play_animation("Idle")
 	weapons = WeaponInventory.new()
@@ -97,12 +122,32 @@ func _ready() -> void:
 		_punch_pose.configure(animator.get_animation(_clips["Punch"]))
 	else:
 		_punch_pose.free()
+	if _clips.has("Cross") and weapons.arm_pose != null:
+		weapons.arm_pose.get_skeleton().add_child(_cross_pose)
+		_cross_pose.configure(animator.get_animation(_clips["Cross"]))
+	else:
+		_cross_pose.free()
+	# Sacudida del torso al recibir un golpe o un balazo, sin cortar el paso
+	for key in ["HitChest", "HitHead"]:
+		if _clips.has(key) and weapons.arm_pose != null:
+			var pose: Node = preload("res://scripts/punch_pose.gd").new()
+			weapons.arm_pose.get_skeleton().add_child(pose)
+			pose.configure(animator.get_animation(_clips[key]))
+			_hit_poses.append(pose)
 
 
 func _physics_process(delta: float) -> void:
+	var cross := is_instance_valid(_cross_pose) and weapons.combo_step == 2
 	if is_instance_valid(_punch_pose):
-		_punch_pose.progress = weapons.punch_progress
-		_punch_pose.mirror = weapons.combo_step == 2
+		_punch_pose.progress = -1.0 if cross else weapons.punch_progress
+		_punch_pose.mirror = weapons.combo_step == 2 and not is_instance_valid(_cross_pose)
+	if is_instance_valid(_cross_pose):
+		_cross_pose.progress = weapons.punch_progress if cross else -1.0
+	if _hit_pose != null:
+		_hit_time += delta / Ajustes.num("jugador", "segundos_golpe_recibido")
+		_hit_pose.progress = _hit_time if _hit_time < 1.0 else -1.0
+		if _hit_time >= 1.0:
+			_hit_pose = null
 	hurt_flash = maxf(0.0, hurt_flash - delta)
 	var can_move := not controls_locked and not is_dead
 	if _foot_tracking and global_position.distance_squared_to(_foot_last_position) > 0.25:
@@ -114,14 +159,23 @@ func _physics_process(delta: float) -> void:
 	forward.y = 0.0
 	right.y = 0.0
 	var direction := (right.normalized() * input_axis.x - forward.normalized() * input_axis.y)
-	var sprinting := _sprint(delta, can_move and input_axis.length_squared() > 0.04)
+	if can_move and _clips.has("Crouch") and is_on_floor() and Input.is_action_just_pressed("crouch"):
+		crouching = not crouching
+	if crouching and (not can_move or Input.is_action_just_pressed("sprint")):
+		crouching = false
+	var sprinting := _sprint(delta, can_move and not crouching and input_axis.length_squared() > 0.04)
 	var speed := run_speed if sprinting else walk_speed
+	if crouching:
+		speed = walk_speed * Ajustes.num("jugador", "velocidad_agachado")
 	if weapons.zoom_enabled():
 		speed = walk_speed * 0.55
 	_jump_pending = maxf(0.0, _jump_pending - delta)
 	_ground_grace = EDGE_GRACE if is_on_floor() else maxf(0.0, _ground_grace - delta)
 	if can_move and not weapons.zoom_enabled() and Input.is_action_just_pressed("jump"):
-		_jump_pending = JUMP_BUFFER
+		if crouching:
+			crouching = false
+		else:
+			_jump_pending = JUMP_BUFFER
 	if _knock.length_squared() > 0.25:
 		velocity.x = _knock.x
 		velocity.z = _knock.z
@@ -156,6 +210,8 @@ func _physics_process(delta: float) -> void:
 		_landing = 0.18
 		_landing_strength = clampf((fall_speed - 3.0) * 0.026, 0.04, 0.19)
 		_running_jump = false
+		if fall_speed > 7.0:
+			_land_time = 0.35
 	_landing = maxf(_landing - delta, 0.0)
 	visual.position.y = -_landing_strength * sin(PI * _landing / 0.18)
 	_contact.visible = is_on_floor()
@@ -247,6 +303,7 @@ func _update_footsteps(can_move: bool, was_grounded: bool, fall_speed: float) ->
 
 
 func _update_animation(speed: float) -> void:
+	_land_time = maxf(0.0, _land_time - get_physics_process_delta_time())
 	if is_dead and _clips.has("Death"):
 		animator.speed_scale = 1.0
 		_play_animation("Death")
@@ -254,18 +311,33 @@ func _update_animation(speed: float) -> void:
 	if not is_on_floor():
 		var jump := "RunningJump" if _running_jump else "Jump"
 		_play_animation(jump)
-		if _clips.has(jump):
+		if _clips.has(jump) and not String(_clips[jump]).begins_with("ual/"):
 			var flight := 2.0 * jump_speed * (1.08 if _running_jump else 1.0) / 18.0
 			animator.speed_scale = animator.get_animation(_clips[jump]).length / maxf(0.25, flight)
+		else:
+			animator.speed_scale = 1.0
+	elif crouching:
+		if speed > 0.2:
+			_play_animation("CrouchWalk")
+			animator.speed_scale = clampf(speed / _clip_speed.get("CrouchWalk", 1.9), 0.3, 1.6)
+		else:
+			animator.speed_scale = 1.0
+			_play_animation("Crouch")
+	elif _land_time > 0.0 and speed < 1.0 and _clips.has("Land"):
+		# Solo el final del clip, cuando ya toca el suelo
+		if _active_animation != _clips["Land"]:
+			_play_animation("Land")
+			animator.seek(animator.current_animation_length * 0.55, true)
+		animator.speed_scale = 1.4
 	elif speed > (5.2 if _active_animation == _clips.get("Run") else 5.8):
 		_play_animation("Run")
-		animator.speed_scale = clampf(speed / maxf(run_speed, 0.01), 0.1, 1.5)
+		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.1, 1.5)
 	elif speed > 0.2:
 		_play_animation("Walk")
-		animator.speed_scale = clampf(speed / maxf(walk_speed, 0.01), 0.1, 1.5)
+		animator.speed_scale = clampf(speed / maxf(_clip_speed["Walk"], 0.01), 0.1, 1.6)
 	else:
 		animator.speed_scale = 1.0
-		_play_animation("Idle")
+		_play_animation("PistolIdle" if _clips.has("PistolIdle") and weapons.selected in ["pistola", "subfusil"] else "Idle")
 
 
 func _play_animation(suffix: String) -> void:
@@ -289,6 +361,7 @@ func reset_vitals() -> void:
 	health = max_health
 	armor = minf(max_armor, Ajustes.num("jugador", "blindaje_inicial"))
 	is_dead = false
+	crouching = false
 	controls_locked = false
 	hurt_flash = 0.0
 	_knock = Vector3.ZERO
@@ -308,6 +381,9 @@ func apply_damage(amount: float) -> void:
 	armor -= absorbed
 	health -= amount - absorbed
 	hurt_flash = 0.35
+	if not _hit_poses.is_empty() and amount >= Ajustes.num("jugador", "danio_para_sacudida"):
+		_hit_pose = _hit_poses[randi() % _hit_poses.size()]
+		_hit_time = 0.0
 	if health <= 0.0:
 		health = 0.0
 		is_dead = true
@@ -360,7 +436,7 @@ func sit_in_vehicle(car: Node3D = null, seat_offset := Vector3.ZERO) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if _clips.has("Sitting"):
 		animator.play(_clips["Sitting"], 0.1)
-		animator.seek(SEATED_TIME, true)
+		animator.seek(seated_time, true)
 		animator.speed_scale = 0.0
 		_active_animation = _clips["Sitting"]
 	if driving_pose != null:
@@ -377,7 +453,7 @@ func _measure_seated_hip() -> void:
 	if hips < 0:
 		return
 	animator.play(_clips["Sitting"])
-	animator.seek(SEATED_TIME, true)
+	animator.seek(seated_time, true)
 	var hip_world := skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin
 	_seated_hip = visual.global_basis.inverse() * (hip_world - visual.global_position)
 	animator.play(_clips["Idle"] if _clips.has("Idle") else _clips["Sitting"])
@@ -469,6 +545,10 @@ func play_clip(suffix: String, speed: float = 1.0) -> void:
 	animator.speed_scale = speed
 	animator.play(_clips[suffix], 0.15)
 	_active_animation = _clips[suffix]
+
+
+func has_clip(suffix: String) -> bool:
+	return _clips.has(suffix)
 
 
 func clip_length(suffix: String) -> float:

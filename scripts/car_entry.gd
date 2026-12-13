@@ -81,7 +81,10 @@ func _start_sit() -> void:
 		_duration += 0.25 / _haste
 		driver_pulled.emit(car, _driver_spot)
 	# Solo la parte en que se sienta; el resto del clip es estar sentado
-	player.play_clip("Sitting", player.SEATED_TIME / maxf(0.1, _duration))
+	if player.has_clip("SitDown"):
+		player.play_clip("SitDown", player.clip_length("SitDown") / maxf(0.1, _duration))
+	else:
+		player.play_clip("Sitting", player.seated_time / maxf(0.1, _duration))
 
 
 func begin_exit(vehicle: DriveableCar, spot: Vector3, stars: int) -> void:
