@@ -10,6 +10,8 @@ const GROUND_LIGHT: Shader = preload("res://shaders/heli_ground_light.gdshader")
 var target: Node3D
 var wanted: WantedSystem
 var leaving: bool = false
+## Te perdió de vista y busca con el reflector donde te vio por última vez
+var searching: bool = false
 var health: float = 600.0
 var falling: bool = false
 var _hit_body: StaticBody3D
@@ -88,12 +90,16 @@ func _physics_process(delta: float) -> void:
 		var separation := absf(angle_difference(orbit_angle, bearing))
 		# Observa despacio desde el frente y completa más rápido el tramo trasero
 		orbit_angle += delta * lerpf(0.045, 0.65, smoothstep(0.55, 0.85, separation))
-		goal = center + Vector3(cos(orbit_angle) * orbit_radius, 0.0, sin(orbit_angle) * orbit_radius)
+		if searching:
+			# Vuelta lenta y cerrada sobre la zona donde te perdió
+			orbit_angle += delta * 0.25
+		var radius := orbit_radius * (0.5 if searching else 1.0)
+		goal = center + Vector3(cos(orbit_angle) * radius, 0.0, sin(orbit_angle) * radius)
 		goal += motion.limit_length(30.0) * lead * 0.6
 		goal.y = maxf(center.y + altitude, _roof_height(goal) + 6.5)
 	else:
 		goal = global_position + Vector3(0.0, 12.0, -40.0)
-	var desired := (goal - global_position).limit_length(38.0)
+	var desired := (goal - global_position).limit_length(Ajustes.num("helicopteros", "velocidad_maxima"))
 	_velocity = _velocity.move_toward(desired, 16.0 * delta)
 	global_position += _velocity * delta
 	if has_target:
@@ -115,8 +121,11 @@ func _physics_process(delta: float) -> void:
 	if not has_target:
 		return
 	var target_point := target.global_position + Vector3.UP
+	if searching:
+		# El reflector barre el suelo alrededor del último avistamiento
+		target_point += Vector3(cos(_flight_time * 0.9), 0.0, sin(_flight_time * 0.7)) * 18.0
 	_update_searchlight(target_point)
-	if wanted == null or wanted.stars < Ajustes.entero("helicopteros", "disparan_desde"):
+	if searching or wanted == null or wanted.stars < Ajustes.entero("helicopteros", "disparan_desde"):
 		return
 	_fire_timer -= delta
 	if _fire_timer > 0.0:

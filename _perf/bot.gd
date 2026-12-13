@@ -40,6 +40,14 @@ func _plans() -> Dictionary:
 			[30.0, "log", "150s 3 estrellas"], [30.0, "log", "180s"], [30.0, "log", "210s"], [31.0, "log", "240s"],
 			[1.0, "quit", ""],
 		],
+		"escape": [
+			[2.0, "tap", "interact"], [0.5, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"],
+			[1.0, "route", "240"], [0.0, "every", "2"], [90.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"perder": [
+			[2.0, "tap", "interact"], [2.0, "warp", "en:2.7,-180,0,1"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"],
+			[0.0, "every", "1"], [10.0, "log", "antes"], [0.0, "warp", "en:158.7,150,0,1"], [40.0, "log", "fin"], [1.0, "quit", ""],
+		],
 		"sirena": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "route", "150"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "tap", "wanted_up"], [0.0, "every", "2"],
@@ -504,7 +512,10 @@ func _state() -> String:
 	s += "orillados=%d " % orillados
 	for n in main.find_children("*", "WantedSystem", true, false):
 		var rb: Array = n.get("_roadblock")
-		s += "barricada=%d " % rb.size()
+		s += "barricada=%d busca=%s sin_ver=%.1f puntos=%.1f " % [rb.size(), "si" if n.is_searching() else "no", float(n.get("unseen_time")), float(n.get("points"))]
+		for h in get_tree().get_nodes_in_group("police_helis"):
+			var flat := Vector2(h.global_position.x - (car.global_position.x if car else 0.0), h.global_position.z - (car.global_position.z if car else 0.0)).length()
+			s += "heli(%.0fm%s) " % [flat, " busca" if h.get("searching") else ""]
 		for pc in get_tree().get_nodes_in_group("police_cars"):
 			s += "pc%s%s " % [pc.global_position.snapped(Vector3.ONE), "D" if pc.deployed else ""]
 	if car: s += "drift=%.1f/%.1f " % [float(car.get("_drift_time")), float(car.get("_drift_score"))]

@@ -326,3 +326,49 @@ Qué revisar a mano: si el aviso de inicio molesta, se quita en game.gd (_ready)
   y pulsa Num 8), el taxi, la carrera y las rampas desde el mapa de la pausa.
 - Tus récords se guardan en user://puerto_cobre_record.cfg; las pruebas del bot no
   los dejaron cambiados.
+
+### 20. Policía más tranquila y un helicóptero que se puede perder
+Commit: "Calm the police down and let the player lose them"
+
+Esto sale de tu queja del 13 de diciembre: la policía era muy agresiva, el
+helicóptero no se podía perder y te perseguían por cualquier cosa.
+
+Por qué te perseguían por cualquier cosa: la primera estrella salía con 1 punto, y
+robar un coche frente a una patrulla, golpear a alguien, rozar una patrulla a más de
+6 m/s o disparar cerca de un policía daban 1 punto cada uno. Una sola falta = una
+estrella. Ahora:
+- La primera estrella pide 2 puntos (puntos_por_estrella=[0, 2, 6, 13, 23, 36, 52]).
+- Sin estrellas los puntos sueltos se olvidan, uno cada 20 s (olvido_por_segundo=0.05).
+- Sin estrellas, el mismo delito repetido en 2.5 s cuenta una vez (un raspón largo
+  contra la patrulla ya no suma varias veces).
+
+Agresividad, por estrellas (antes → ahora):
+- Patrullas a la vez: [0, 2, 3, 4, 5, 6, 7] → [0, 1, 2, 3, 4, 5, 6].
+- Embestida extra en m/s: [0, 3, 4, 7, 9, 12, 14] → [0, 0, 2, 4, 7, 10, 13]. Por encima
+  de 6 la patrulla te embiste con daño; ahora eso empieza en 5 estrellas.
+- Los agentes disparan desde 3 estrellas (antes 2).
+- Helicópteros: [0, 0, 0, 1, 2, 3, 4] → [0, 0, 0, 0, 1, 2, 3], y disparan desde 5 (antes 4).
+- Barricadas cada 50 s como mínimo (antes 35).
+
+Cómo se pierde ahora a la policía y al helicóptero: antes todos te seguían a ti
+directamente aunque no te vieran, así que nunca había forma de esconderse. Ahora,
+si nadie te ve durante 0.75 s, todos (patrullas, refuerzos que llegan y helicóptero)
+van al último lugar donde te vieron, suponiendo que seguiste derecho unos 4 s. El
+helicóptero baja a la mitad su radio, gira despacio y barre el suelo con el
+reflector; mientras busca no dispara. Te vuelve a encontrar si estás a menos de 75 m
+en horizontal y nada se interpone. Además vuela a 30 m/s como máximo (antes 38).
+Si nadie te ve durante el tiempo de escape (10 s + 3 s por estrella) pierdes las
+estrellas. Al subir de nivel saben dónde estás, así que no se puede esconder uno
+en el mismo instante del delito.
+
+La forma de perderlos: doblar esquinas, meterte entre edificios, alejarte en recta
+con un coche rápido o bajo un techo. Teletransportando el coche lejos con el bot,
+todos fueron a buscar al lugar viejo y las 4 estrellas se perdieron a los 22 s.
+
+Prueba: `--plan=perder` (4 estrellas, luego el coche aparece lejos) y `--plan=testigos`
+(robar frente a una patrulla ya no da estrella). El log ahora trae busca=, sin_ver=,
+puntos= y la distancia del helicóptero.
+
+Qué revisar a mano: si ahora quedó demasiado fácil escapar, sube segundos_para_buscar
+en [busqueda] (por ejemplo a 1.5) o distancia_vista_helicoptero. Si sigue pesada, baja
+patrullas o embestida en [policia].

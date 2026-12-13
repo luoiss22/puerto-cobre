@@ -1023,6 +1023,9 @@ func _pursuit_controls(delta: float) -> Vector2:
 		target_speed = minf(target_speed, 7.0)
 	if pursuit_target is PlayerController and distance < 14.0:
 		target_speed = minf(target_speed, distance * 0.7)
+	elif not (pursuit_target is DriveableCar) and not (pursuit_target is PlayerController) and distance < 30.0:
+		# Buscando donde te vieron por última vez: recorren la zona despacio
+		target_speed = minf(target_speed, 7.0)
 	elif pursuit_target is DriveableCar and distance < 20.0:
 		# Cerca del coche del jugador la patrulla iguala su velocidad y solo lo empuja.
 		# Con más estrellas embiste más fuerte

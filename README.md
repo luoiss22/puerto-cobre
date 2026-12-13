@@ -94,11 +94,13 @@ Con + y - puedes poner las estrellas que quieras para practicar escapes
 
 - Las patrullas llegan por las calles fuera de la vista de la cámara y te persiguen siguiendo la cuadrícula
 - Si estás a pie o casi detenido en el coche, las patrullas cercanas pueden desplegar agentes
-- Con una estrella solo intentan arrestarte y desde dos disparan
+- Con una y dos estrellas solo intentan arrestarte; desde tres disparan
 - Desde cuatro estrellas llega el SWAT en camionetas oscuras y con seis el ejército en camionetas verdes
 - No hay tanques
-- Los helicópteros vuelan en círculos sobre ti, te iluminan y disparan desde cuatro estrellas
-- Si ningún policía te ve durante unos segundos pierdes las estrellas. En el HUD las estrellas parpadean mientras no te ven
+- Los helicópteros llegan desde cuatro estrellas, vuelan en círculos sobre ti, te iluminan y disparan desde cinco
+- Si nadie te ve por menos de un segundo (doblaste una esquina, te metiste entre edificios) la policía y el helicóptero van a buscarte donde te vieron por última vez, suponiendo que seguiste derecho unos segundos. Si en ese rato no te vuelven a ver, pierdes las estrellas. En el HUD las estrellas parpadean mientras no te ven
+- El helicóptero vuela a 30 m/s como mucho y solo te ve a 75 m en horizontal con línea libre, así que en recta un coche rápido lo deja atrás
+- Sin estrellas, una falta menor sola ya no da estrella: hacen falta 2 puntos para la primera, y los puntos sueltos se olvidan a razón de uno cada 20 segundos
 - Si un agente te alcanza y permaneces casi quieto, aparece el porcentaje de arresto. Dentro del coche el arresto tarda el doble. Alejarte reduce el porcentaje. Tras un arresto o al perder toda la vida reapareces sin estrellas
 
 Las balas que te dan mientras vas en coche dañan el coche. Con poca vida el coche echa humo y al llegar a cero explota y te saca

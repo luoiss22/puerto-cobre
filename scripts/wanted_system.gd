@@ -30,9 +30,15 @@ var _rng := RandomNumberGenerator.new()
 var _ray := PhysicsRayQueryParameters3D.new()
 var _space_query := PhysicsShapeQueryParameters3D.new()
 var _shot_players: Array[AudioStreamPlayer3D] = []
+## Último lugar donde la policía te vio. Si te pierden de vista un rato, buscan ahí
+var _search_marker := Node3D.new()
+var _last_seen_velocity := Vector3.ZERO
+var _crime_cooldowns: Dictionary = {}
 
 
 func _ready() -> void:
+	_search_marker.name = "UltimoAvistamiento"
+	add_child(_search_marker)
 	process_mode = Node.PROCESS_MODE_PAUSABLE
 	_rng.randomize()
 	_ray.collision_mask = 1
@@ -77,9 +83,21 @@ func _physics_process(delta: float) -> void:
 		return
 	var target := target_node()
 	var active := stars > 0
+	if stars == 0 and points > 0.0:
+		points = maxf(0.0, points - Ajustes.num("busqueda", "olvido_por_segundo") * delta)
+	for kind: String in _crime_cooldowns.keys():
+		_crime_cooldowns[kind] = float(_crime_cooldowns[kind]) - delta
+		if float(_crime_cooldowns[kind]) <= 0.0:
+			_crime_cooldowns.erase(kind)
+	var chase: Node3D = target
+	if active and not is_seen and unseen_time < 4.0:
+		# Suponen que seguiste en la misma dirección unos segundos
+		_search_marker.global_position += _last_seen_velocity * delta
+	if active and is_searching():
+		chase = _search_marker
 	var ram := Ajustes.por_estrella("policia", "embestida", stars)
 	for car in police_cars():
-		car.pursuit_target = target if active else null
+		car.pursuit_target = chase if active else null
 		car.ram_margin = ram
 		if active and car.leaving:
 			car.resume_pursuit()
@@ -88,19 +106,20 @@ func _physics_process(delta: float) -> void:
 	for officer in officers():
 		officer.target = target if active else null
 	for heli in helis():
-		heli.target = target if active else null
+		heli.target = chase if active else null
+		heli.searching = chase != target
 		if not active:
 			heli.leaving = true
 	if active:
 		_update_vision(target)
 		if stars == 0:
 			return
-		_update_cars(delta, target)
-		_update_helis(delta, target)
+		_update_cars(delta, target, chase)
+		_update_helis(delta, chase)
 		_update_arrest(delta, target)
 	else:
 		_update_patrols(delta, target)
-	_cleanup(target)
+	_cleanup(chase)
 
 
 ## Sin estrellas unas pocas patrullas recorren la ciudad. Son las que pueden verte cometer un delito.
@@ -133,6 +152,11 @@ func _witnessed(kind: String, where: Vector3) -> bool:
 	return false
 
 
+## La policía te perdió de vista lo bastante para ir a buscarte donde te vio
+func is_searching() -> bool:
+	return stars > 0 and unseen_time >= Ajustes.num("busqueda", "segundos_para_buscar")
+
+
 func escape_time() -> float:
 	return Ajustes.num("busqueda", "segundos_para_perder") + Ajustes.num("busqueda", "segundos_extra_por_estrella") * float(stars)
 
@@ -157,11 +181,21 @@ func _update_vision(target: Node3D) -> void:
 				break
 	if not is_seen:
 		for heli in helis():
-			if not heli.leaving and _sees(heli.global_position + Vector3.DOWN * 1.5, target_point, heli_sight):
+			if heli.leaving:
+				continue
+			var eye := heli.global_position + Vector3.DOWN * 1.5
+			var flat := Vector2(eye.x - target_point.x, eye.z - target_point.z).length()
+			if flat <= heli_sight and has_clear_shot(eye, target_point):
 				is_seen = true
 				break
 	if is_seen:
 		unseen_time = 0.0
+		_search_marker.global_position = target.global_position
+		_last_seen_velocity = Vector3.ZERO
+		if target is CharacterBody3D:
+			_last_seen_velocity = (target as CharacterBody3D).velocity
+			_last_seen_velocity.y = 0.0
+			_last_seen_velocity = _last_seen_velocity.limit_length(25.0)
 		return
 	unseen_time += 0.25
 	if unseen_time >= escape_time():
@@ -181,17 +215,19 @@ func has_clear_shot(from: Vector3, to: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(_ray).is_empty()
 
 
-func _update_cars(delta: float, target: Node3D) -> void:
+func _update_cars(delta: float, target: Node3D, chase: Node3D) -> void:
 	var desired := int(Ajustes.por_estrella("policia", "patrullas", stars))
 	var working := 0
 	for car in police_cars():
 		if not car.is_destroyed and not _roadblock.has(car):
 			working += 1
-	_update_roadblock(delta, target)
+	if chase == target:
+		_update_roadblock(delta, target)
 	_car_timer -= delta
 	if working < desired and _car_timer <= 0.0:
 		_car_timer = 1.0
-		_spawn_police_car(target)
+		# Mientras te buscan, los refuerzos llegan a donde te vieron por última vez
+		_spawn_police_car(chase)
 	var stopped := target is DriveableCar and (target as DriveableCar).ground_speed < 1.2
 	for car in police_cars():
 		if car.is_destroyed:
@@ -432,6 +468,12 @@ func fire(origin: Vector3, aim: Vector3, damage: float, precision: float) -> voi
 func _on_crime(kind: String, where: Vector3) -> void:
 	if suspended or not _witnessed(kind, where):
 		return
+	# Sin estrellas, el mismo delito repetido en un par de segundos (un raspón largo
+	# contra la patrulla, dos golpes seguidos) cuenta una sola vez
+	if stars == 0:
+		if _crime_cooldowns.has(kind):
+			return
+		_crime_cooldowns[kind] = 2.5
 	add_points(Ajustes.num("busqueda", "puntos_" + kind))
 
 
@@ -464,6 +506,11 @@ func _set_stars(value: int) -> void:
 		return
 	if value > stars:
 		unseen_time = 0.0
+		# Al subir de nivel saben dónde estás
+		var target := target_node()
+		if is_instance_valid(target):
+			_search_marker.global_position = target.global_position
+			_last_seen_velocity = Vector3.ZERO
 	stars = value
 	if stars == 0:
 		arrest_progress = 0.0
