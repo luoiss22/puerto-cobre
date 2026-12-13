@@ -5,7 +5,6 @@ const PLAYER_SPAWN := Vector3(8.1, 0.05, 18.0)
 var _current_vehicle: DriveableCar
 var _vehicles: Array[DriveableCar] = []
 var _exit_query := PhysicsShapeQueryParameters3D.new()
-var _notice_time: float = 0.0
 
 @onready var player: PlayerController = $Player
 @onready var camera_rig: FollowCameraRig = $CameraRig
@@ -58,10 +57,9 @@ func _notification(what: int) -> void:
 		_toggle_pause()
 
 
-func _physics_process(delta: float) -> void:
+func _physics_process(_delta: float) -> void:
 	if get_tree().paused:
 		return
-	_notice_time = maxf(0.0, _notice_time - delta)
 	if Input.is_action_just_pressed("recover"):
 		_recover()
 	if Input.is_action_just_pressed("interact"):
@@ -93,6 +91,7 @@ func _enter_car(car: DriveableCar) -> void:
 	_current_vehicle = car
 	player.sit_in_vehicle()
 	car.take_control()
+	Pedestrian.danger = car
 	camera_rig.follow(car, true)
 	_notice(car.definition.title + "  /  Listo para salir")
 
@@ -117,6 +116,7 @@ func _try_exit() -> void:
 		player.stand_at(candidate)
 		player.visual.rotation.y = car.rotation.y
 		_current_vehicle = null
+		Pedestrian.danger = null
 		camera_rig.follow(player, false)
 		_notice("De vuelta a pie")
 		return
@@ -134,13 +134,10 @@ func _update_hud() -> void:
 	var speed := absf(_current_vehicle.signed_speed) * 3.6 if driving else Vector2(player.velocity.x, player.velocity.z).length() * 3.6
 	var title := _current_vehicle.definition.title if driving else "A PIE"
 	hud.update_status(driving, speed, prompt, title)
-	if _notice_time <= 0.0:
-		hud.show_notice("")
 
 
 func _notice(text: String) -> void:
 	hud.show_notice(text)
-	_notice_time = 3.0
 
 
 func _recover() -> void:
@@ -163,6 +160,7 @@ func _restart() -> void:
 	for vehicle in _vehicles:
 		vehicle.restart()
 	_current_vehicle = null
+	Pedestrian.danger = null
 	player.stand_at(PLAYER_SPAWN)
 	camera_rig.follow(player, false)
 	if get_tree().paused:

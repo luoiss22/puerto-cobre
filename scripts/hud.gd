@@ -16,6 +16,10 @@ var _prompt: Label
 var _notice: Label
 var _pause_overlay: ColorRect
 var _resume_button: Button
+var _hints: PanelContainer
+var _notice_tween: Tween
+var _hints_tween: Tween
+var _was_driving: bool = true
 
 
 func _ready() -> void:
@@ -36,6 +40,7 @@ func _ready() -> void:
 	edition.offset_top = 26.0
 	edition.offset_bottom = 55.0
 	var hints := PanelContainer.new()
+	_hints = hints
 	root.add_child(hints)
 	hints.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hints.offset_left = 24.0
@@ -110,15 +115,38 @@ func update_status(driving: bool, speed_kmh: float, prompt: String, vehicle_titl
 	_speed.text = str(roundi(speed_kmh))
 	_mode.text = vehicle_title
 	_prompt.text = prompt
+	if driving == _was_driving:
+		return
+	_was_driving = driving
+	_flash(_hints, 9.0)
 	_controls.text = "WASD  Conducir     SHIFT  Acelerar     ESPACIO  Freno de mano\nRATÓN  Mirar     E  Bajar     R  Recuperar     ESC  Pausa" if driving else "WASD  Mover     SHIFT  Correr     ESPACIO  Saltar\nRATÓN  Mirar     E  Subir     R  Recuperar     ESC  Pausa"
 
 
 func show_notice(text: String) -> void:
 	_notice.text = text
+	if _notice_tween != null:
+		_notice_tween.kill()
+	_notice_tween = _fade_after(_notice, 2.6)
+
+
+func _flash(control: Control, hold: float) -> void:
+	if _hints_tween != null:
+		_hints_tween.kill()
+	_hints_tween = _fade_after(control, hold)
+
+
+func _fade_after(control: Control, hold: float) -> Tween:
+	control.modulate.a = 1.0
+	var tween := create_tween()
+	tween.tween_interval(hold)
+	tween.tween_property(control, "modulate:a", 0.0, 0.8)
+	return tween
 
 
 func show_pause(paused: bool) -> void:
 	_pause_overlay.visible = paused
+	if not paused:
+		_flash(_hints, 5.0)
 	if paused:
 		_resume_button.grab_focus()
 

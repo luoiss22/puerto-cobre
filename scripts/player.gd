@@ -9,6 +9,8 @@ extends CharacterBody3D
 var view_camera: Camera3D
 var _clips: Dictionary = {}
 var _active_animation: StringName
+var _coyote_time: float = 0.0
+var _jump_buffer: float = 0.0
 
 @onready var visual: Node3D = $Visual
 @onready var body_shape: CollisionShape3D = $CollisionShape3D
@@ -34,12 +36,22 @@ func _physics_process(delta: float) -> void:
 	right.y = 0.0
 	var direction := (right.normalized() * input_axis.x - forward.normalized() * input_axis.y)
 	var speed := run_speed if Input.is_action_pressed("sprint") else walk_speed
-	velocity.x = move_toward(velocity.x, direction.x * speed, acceleration * delta)
-	velocity.z = move_toward(velocity.z, direction.z * speed, acceleration * delta)
-	if is_on_floor():
-		velocity.y = jump_speed if Input.is_action_just_pressed("jump_brake") else -0.5
+	var grip := acceleration if is_on_floor() else acceleration * 0.45
+	velocity.x = move_toward(velocity.x, direction.x * speed, grip * delta)
+	velocity.z = move_toward(velocity.z, direction.z * speed, grip * delta)
+	_coyote_time = 0.12 if is_on_floor() else maxf(0.0, _coyote_time - delta)
+	_jump_buffer = 0.12 if Input.is_action_just_pressed("jump_brake") else maxf(0.0, _jump_buffer - delta)
+	if _jump_buffer > 0.0 and _coyote_time > 0.0:
+		velocity.y = jump_speed
+		_jump_buffer = 0.0
+		_coyote_time = 0.0
+	elif is_on_floor():
+		velocity.y = -0.5
 	else:
-		velocity.y -= 18.0 * delta
+		var gravity := 18.0
+		if velocity.y > 0.0 and not Input.is_action_pressed("jump_brake"):
+			gravity *= 2.2
+		velocity.y -= gravity * delta
 	move_and_slide()
 	if direction.length_squared() > 0.01:
 		var heading := atan2(-direction.x, -direction.z)
@@ -77,6 +89,7 @@ func sit_in_vehicle() -> void:
 func stand_at(exit_position: Vector3) -> void:
 	global_position = exit_position
 	velocity = Vector3.ZERO
+	_jump_buffer = 0.0
 	visible = true
 	collision_layer = 4
 	collision_mask = 3
