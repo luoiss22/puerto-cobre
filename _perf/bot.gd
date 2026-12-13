@@ -67,6 +67,13 @@ func _plans() -> Dictionary:
 		"robarshot": [
 			[2.0, "stop_traffic", ""], [2.5, "near_traffic", ""], [0.5, "tap", "interact"], [0.5, "shot", "robar_sentando"], [2.5, "shot", "robar_atras"], [0.0, "hold", "look_back"], [0.6, "shot", "robar_frente"], [1.0, "quit", ""],
 		],
+		"ualshot": [
+			[2.5, "cam", "3.1416"], [0.8, "shot", "ual_parado"], [0.0, "tap", "crouch"], [0.8, "shot", "ual_agachado"],
+			[0.0, "hold", "move_right"], [0.9, "shot", "ual_agachado_camina"], [0.0, "release", "move_right"], [0.0, "tap", "crouch"],
+			[0.6, "tap", "quick_punch"], [0.16, "shot", "ual_jab"], [1.0, "hurt", "12"], [0.15, "shot", "ual_golpe"],
+			[0.8, "hold", "move_right"], [1.0, "shot", "ual_camina"], [0.0, "hold", "sprint"], [1.2, "shot", "ual_trota"],
+			[0.0, "release", "sprint"], [0.0, "release", "move_right"], [0.0, "tap", "jump"], [0.25, "shot", "ual_salto"], [1.0, "quit", ""],
+		],
 		"subirshot": [
 			[2.5, "tap", "interact"], [0.25, "shot", "subir_camina"], [0.3, "shot", "subir_sienta"], [2.0, "tap", "interact"], [0.25, "shot", "bajar_parado"], [1.0, "quit", ""],
 		],
@@ -575,6 +582,7 @@ func _process(delta: float) -> void:
 			"warp": _warp(str(st[2]))
 			"count": print("BOT mobiliario en pie: ", get_tree().get_nodes_in_group("breakable_props").size())
 			"damage": _car().apply_damage(float(st[2]))
+			"hurt": main.get("player").apply_damage(float(st[2]))
 			"crime":
 				var ref: Node3D = _car() if _car() else main.get("player")
 				Eventos.crimen.emit(str(st[2]), ref.global_position)
