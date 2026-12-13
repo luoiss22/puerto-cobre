@@ -172,3 +172,20 @@ puedes abrirte camino. Se apaga con ceder_a_sirenas=false en ajustes.cfg.
 
 Qué revisar a mano: que al orillarse no se suban a la banqueta en tu ciudad y que
 no se vea raro cuando están cerca de una esquina (ahí no se orillan).
+
+### 11. Dinero
+Commit: "Add money: jobs pay and the paint shop charges"
+
+Las chambas ya pagan algo que se queda. Arriba a la derecha, debajo de las
+estrellas, está tu dinero, y cada cambio aparece abajo unos segundos (+$161 en
+verde o -$250 en rojo). Empiezas con $300. El taxi te paga cada viaje con propina y
+la ruta de entregas paga al terminar ($45 por parada, 10 % más por nivel). El
+taller cobra $100 por reparar y pintar, o $250 si además te quita las estrellas, y
+si no te alcanza te dice cuánto te falta. Al salir de la comisaría pierdes $150 y
+del hospital $100, sin bajar de $0. Se guarda entre partidas en el archivo de
+récords.
+
+Qué revisar a mano: los precios (todo está en [cartera] en ajustes.cfg). Lo dejé
+caro a propósito para que el taxi y las entregas tengan sentido; si se siente
+castigado baja costo_taller_con_estrellas. Si quieres reiniciar el dinero borra la
+sección [cartera] de puerto_cobre_record.cfg.

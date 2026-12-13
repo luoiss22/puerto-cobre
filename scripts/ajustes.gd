@@ -149,6 +149,14 @@ const DEFAULTS := {
 		"rifle_municion_maxima": 450,
 		"escopeta_perdigones": 8,
 	},
+	"cartera": {
+		"dinero_inicial": 300,
+		"costo_taller": 100,
+		"costo_taller_con_estrellas": 250,
+		"pago_entrega_por_parada": 45,
+		"multa_arresto": 150,
+		"cuenta_hospital": 100,
+	},
 	"mapa": {
 		"armas_en_mapa": 12,
 		"manzanas_por_lado": 8,

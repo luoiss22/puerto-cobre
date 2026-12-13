@@ -390,6 +390,8 @@ func _state() -> String:
 	for c in get_tree().get_nodes_in_group("driveable_cars"):
 		if float(c.get("_pull_over")) > 0.5: orillados += 1
 	s += "orillados=%d " % orillados
+	var wallet = main.get("_wallet")
+	if wallet: s += "dinero=%d " % int(wallet.get("money"))
 	s += "fps=%d" % Engine.get_frames_per_second()
 	return s0 + s
 

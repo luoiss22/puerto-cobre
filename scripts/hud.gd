@@ -41,6 +41,9 @@ var _map_button: Button
 var _district_banner: Label
 var _district_name := ""
 var _district_tween: Tween
+var _money: Label
+var _money_change: Label
+var _money_tween: Tween
 
 
 func _ready() -> void:
@@ -103,6 +106,23 @@ func _ready() -> void:
 	_weapon.offset_right = -26.0
 	_weapon.offset_top = 71.0
 	_weapon.offset_bottom = 99.0
+	_money = _label("$0", 22, MINT, TITLE_FONT)
+	_money.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(_money)
+	_money.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_money.offset_left = -300.0
+	_money.offset_right = -26.0
+	_money.offset_top = 138.0
+	_money.offset_bottom = 166.0
+	_money_change = _label("", 18, MINT, TITLE_FONT)
+	_money_change.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	root.add_child(_money_change)
+	_money_change.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	_money_change.offset_left = -300.0
+	_money_change.offset_right = -26.0
+	_money_change.offset_top = 166.0
+	_money_change.offset_bottom = 190.0
+	_money_change.modulate.a = 0.0
 	_crosshair = _label("+", 32, CREAM)
 	_crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_crosshair.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -336,6 +356,29 @@ func update_radar(center: Vector3, right_axis: Vector2, forward_axis: Vector2, h
 
 
 # Muestra el barrio en la esquina y lo anuncia unos segundos al cambiar
+func update_money(money: int, delta: int) -> void:
+	_money.text = "$" + _thousands(money)
+	if delta == 0:
+		return
+	_money_change.text = ("+$" if delta > 0 else "-$") + _thousands(absi(delta))
+	_money_change.add_theme_color_override("font_color", MINT if delta > 0 else Color("ff8a7a"))
+	if _money_tween != null:
+		_money_tween.kill()
+	_money_change.modulate.a = 1.0
+	_money_tween = create_tween()
+	_money_tween.tween_interval(2.2)
+	_money_tween.tween_property(_money_change, "modulate:a", 0.0, 0.8)
+
+
+func _thousands(value: int) -> String:
+	var digits := str(value)
+	var grouped := ""
+	while digits.length() > 3:
+		grouped = "," + digits.right(3) + grouped
+		digits = digits.left(digits.length() - 3)
+	return digits + grouped
+
+
 func update_district(district: String) -> void:
 	if district == _district_name:
 		return

@@ -19,6 +19,7 @@ var _tracks := preload("res://scripts/tire_tracks.gd").new()
 var _delivery := preload("res://scripts/delivery.gd").new()
 var _paint_shop := preload("res://scripts/paint_shop.gd").new()
 var _taxi := preload("res://scripts/taxi_job.gd").new()
+var _wallet := preload("res://scripts/wallet.gd").new()
 var _radio := AudioStreamPlayer.new()
 var _tracks_by_station: Dictionary[int, AudioStreamWAV] = {}
 var _station := 0
@@ -35,6 +36,12 @@ func _ready() -> void:
 	add_child(_tracks)
 	add_child(_delivery)
 	add_child(_taxi)
+	add_child(_wallet)
+	_wallet.changed.connect(hud.update_money)
+	hud.update_money(_wallet.money, 0)
+	_taxi.paid.connect(_wallet.add)
+	_delivery.paid.connect(_wallet.add)
+	_paint_shop.wallet = _wallet
 	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
 	add_child(_paint_shop)
 	_paint_shop.finished.connect(_notice)
@@ -61,9 +68,9 @@ func _ready() -> void:
 	player.weapons.camera = camera_rig.camera
 	player.weapons.wanted = _wanted
 	_wanted.stars_changed.connect(_on_stars_changed)
-	_wanted.arrested.connect(func() -> void: _respawn_sequence("ARRESTADO", "Saliste de la comisaría de Puerto Cobre"))
+	_wanted.arrested.connect(func() -> void: _respawn_sequence("ARRESTADO", "Saliste de la comisaría de Puerto Cobre", Ajustes.entero("cartera", "multa_arresto"), "multa"))
 	_wanted.escaped.connect(func() -> void: _notice("Perdiste a la policía"))
-	player.died.connect(func() -> void: _respawn_sequence("TE MATARON", "Saliste del hospital de Puerto Cobre"))
+	player.died.connect(func() -> void: _respawn_sequence("TE MATARON", "Saliste del hospital de Puerto Cobre", Ajustes.entero("cartera", "cuenta_hospital"), "cuenta del hospital"))
 	Eventos.coche_destruido.connect(_on_car_destroyed)
 	Eventos.explosion.connect(_on_explosion)
 	Sonidos.prewarm()
@@ -544,7 +551,7 @@ func _recover() -> void:
 	_notice("De vuelta al inicio")
 
 
-func _respawn_sequence(title: String, place: String) -> void:
+func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: String = "") -> void:
 	if _respawning:
 		return
 	_respawning = true
@@ -570,6 +577,9 @@ func _respawn_sequence(title: String, place: String) -> void:
 	camera_rig.follow(player, false)
 	hud.show_big_message("")
 	_respawning = false
+	var charged: int = _wallet.take(fee)
+	if charged > 0:
+		place += "   ·   %s $%d" % [fee_name, charged]
 	_notice(place)
 
 

@@ -218,6 +218,7 @@ func _update_riding(car: DriveableCar) -> String:
 		notes.append("sin choques")
 	fares += 1
 	earned += _fare + tip
+	paid.emit(_fare + tip)
 	_drop_off(car, true)
 	var message := "Viaje %d completo   ·   $%d" % [fares, _fare]
 	if tip > 0:
@@ -349,3 +350,6 @@ func status(spot: Vector3) -> String:
 
 func marker_position() -> Vector3:
 	return global_position
+
+
+signal paid(amount: int)

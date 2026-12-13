@@ -13,6 +13,9 @@ const COLORS: Array[Color] = [
 	Color("1f2326"), Color("5a3b7a"), Color("cf5a22"), Color("3d8f9b"), Color("6b6f73"),
 ]
 
+## Cartera del jugador; si es null el taller no cobra
+var wallet = null
+var _charged := 0
 var _cooldown := 0.0
 var _busy := false
 var _warned := false
@@ -136,6 +139,15 @@ func update(car: DriveableCar, wanted: WantedSystem, delta: float) -> String:
 			return ""
 		_warned = true
 		return "La policía te vio entrar. Piérdela de vista y vuelve"
+	var price := price_for(wanted.stars > 0)
+	if wallet != null and not wallet.can_pay(price):
+		if _warned:
+			return ""
+		_warned = true
+		return "El taller cobra $%d   ·   Te faltan $%d" % [price, price - wallet.money]
+	if wallet != null:
+		wallet.take(price)
+	_charged = price if wallet != null else 0
 	_service(car, wanted)
 	return ""
 
@@ -168,7 +180,12 @@ func _service(car: DriveableCar, wanted: WantedSystem) -> void:
 	_warned = true
 	var painted: bool = is_instance_valid(car) and car.get_meta("pintado", false)
 	var text := "Pintura nueva   ·   " if painted else "Coche reparado   ·   "
-	finished.emit(text + ("Perdiste a la policía" if had_stars else "Listo para salir"))
+	var bill := "   ·   -$%d" % _charged if _charged > 0 else ""
+	finished.emit(text + ("Perdiste a la policía" if had_stars else "Listo para salir") + bill)
+
+
+func price_for(with_stars: bool) -> int:
+	return Ajustes.entero("cartera", "costo_taller_con_estrellas" if with_stars else "costo_taller")
 
 
 signal finished(message: String)

@@ -109,7 +109,9 @@ func update_route(car: DriveableCar, delta: float) -> String:
 	if _step == _stops.size():
 		cancel()
 		car.repair()
-		var message := "RUTA %d COMPLETA   ·   Coche reparado" % level
+		var pay := roundi(Ajustes.num("cartera", "pago_entrega_por_parada") * _stops.size() * (1.0 + 0.1 * (level - 1)))
+		paid.emit(pay)
+		var message := "RUTA %d COMPLETA   ·   $%d   ·   Coche reparado" % [level, pay]
 		if level > best_level:
 			best_level = level
 			_save_record()
@@ -134,3 +136,6 @@ func _save_record() -> void:
 
 func status(spot: Vector3) -> String:
 	return "RUTA %d   ·   ENTREGA   %d / %d     ·     %d m     ·     %02d s" % [level, _step + 1, _stops.size(), roundi(spot.distance_to(global_position)), ceili(remaining)]
+
+
+signal paid(amount: int)

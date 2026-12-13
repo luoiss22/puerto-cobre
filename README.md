@@ -160,6 +160,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/controles.gd` | Teclas de PPSSPP y equivalentes de mando |
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
+| `scripts/wallet.gd` | Dinero del jugador: cobros, pagos y guardado |
 | `scripts/delivery.gd` | Rutas por niveles, cronómetro por tramo, marcas de entrega, récord y reparación al terminar |
 | `scripts/taxi_job.gd` | Turno de taxi: pasajeros en la banqueta, destino, tarifa y propina |
 | `scripts/street_props.gd` | Mobiliario de banqueta que se tumba |
@@ -317,6 +318,13 @@ Se mantiene un solo mapa de sombras direccionales
 
 Con poca vida el coche echa humo. Al llegar a cero se incendia y explota a los 5 segundos (`segundos_fuego` en `[coches]`); bájate antes, porque quedarte dentro hace mucho daño (`danio_explosion_dentro`)
 
+## Dinero
+
+Tu dinero aparece arriba a la derecha, debajo de las estrellas, y se guarda en `user://puerto_cobre_record.cfg` junto con los récords
+Empiezas con $300. Ganas con cada viaje de taxi (tarifa más propina) y al terminar una ruta de entregas ($45 por parada, un poco más en cada nivel)
+Lo gastas en el taller de pintura, y pierdes $150 si te arrestan y $100 si sales del hospital, sin bajar nunca de $0
+Todas las cantidades están en la sección `[cartera]` de `ajustes.cfg`; para empezar de cero borra la sección `[cartera]` del archivo de récords
+
 ## Taller de pintura
 
 Pintura Cobre está en la franja de arena del sur, frente a la avenida del borde, a media cuadra al oeste del centro
@@ -324,6 +332,7 @@ Con estrellas aparece como un cuadro rosa en el borde del radar
 Entra con el coche y frena: la cortina baja, el coche sale reparado, con otro color y sin estrellas
 Si una patrulla o un agente te está viendo cuando entras no te atienden; piérdelos y vuelve
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
+El servicio cuesta $100, o $250 si además te quita las estrellas; si no te alcanza, el taller te dice cuánto te falta
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
 
 ## Sirenas
