@@ -264,6 +264,7 @@ func _physics_process(delta: float) -> void:
 	_update_siren(delta)
 	if burning:
 		_burn_time += delta
+		_grow_fire()
 		if _burn_time >= Ajustes.num("coches", "segundos_fuego"):
 			_explode()
 	if is_destroyed:
@@ -1252,6 +1253,22 @@ func apply_damage(amount: float, by_player: bool = false) -> void:
 		_start_smoke()
 	if health <= 0.0:
 		_ignite()
+
+
+## Segundos que le quedan a un coche en llamas antes de explotar
+func fuse_left() -> float:
+	return maxf(0.0, Ajustes.num("coches", "segundos_fuego") - _burn_time)
+
+
+## Las llamas crecen y suben más rápido mientras se acaba la mecha
+func _grow_fire() -> void:
+	if _fire == null:
+		return
+	var fuse := maxf(0.1, Ajustes.num("coches", "segundos_fuego"))
+	var progress := clampf(_burn_time / fuse, 0.0, 1.0)
+	_fire.scale_amount_min = lerpf(0.5, 1.2, progress)
+	_fire.scale_amount_max = lerpf(1.1, 2.6, progress)
+	_fire.initial_velocity_max = lerpf(3.2, 6.5, progress)
 
 
 ## Un coche sin vida arde unos segundos antes de explotar, como aviso para bajarse

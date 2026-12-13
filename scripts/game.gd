@@ -216,14 +216,29 @@ func _update_drive_actions(delta: float) -> void:
 	if countdown != "" or _race_counting:
 		hud.show_big_message(countdown)
 		_race_counting = countdown != ""
-	if _current_vehicle.burning and not _fire_warned:
-		_fire_warned = true
-		_notice("El coche se está quemando   ·   S para bajarte")
-	elif not _current_vehicle.burning:
-		_fire_warned = false
+	if _current_vehicle.burning:
+		if not _fire_warned:
+			_fire_warned = true
+			_notice("El coche se está quemando   ·   S para bajarte")
+		_show_fuse(_current_vehicle.fuse_left())
+	elif _fire_warned:
+		_clear_fuse()
 	var shop_message: String = _paint_shop.update(_current_vehicle, _wanted, delta)
 	if not shop_message.is_empty():
 		_notice(shop_message)
+
+
+## Cuenta regresiva grande que parpadea cada vez más rápido en los últimos segundos
+func _show_fuse(left: float) -> void:
+	var blink_rate := 2.0 if left > 3.0 else 5.0
+	var lit := fmod(left * blink_rate, 1.0) > 0.35
+	hud.show_big_message("¡BÁJATE!   " + str(ceili(left)) if lit else "")
+
+
+func _clear_fuse() -> void:
+	_fire_warned = false
+	if not _race_counting:
+		hud.show_big_message("")
 
 
 func _tune_radio() -> void:
@@ -480,6 +495,8 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 	if _vigilante.active:
 		_notice(_vigilante.stop("Dejaste la patrulla   ·   Vigilante terminado"))
 	_exit_hold = 0.0
+	if _fire_warned:
+		_clear_fuse()
 	_tracks.follow(null)
 	car.park(jumping)
 	player.stand_at(spot)

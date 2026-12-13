@@ -25,6 +25,7 @@ func _ready() -> void:
 	Eventos.coche_destruido.connect(func(c: Node3D) -> void: print("BOT coche destruido ", c.name))
 
 var last_notice := ""
+var last_big := ""
 func _watch_notice() -> void:
 	var hud = main.get("hud")
 	if hud == null: return
@@ -32,6 +33,10 @@ func _watch_notice() -> void:
 	if l and l.text != last_notice:
 		last_notice = l.text
 		if last_notice != "": print("BOT aviso: ", last_notice)
+	var big = hud.get("_big")
+	if big and big.text != last_big:
+		last_big = big.text
+		if last_big != "": print("BOT grande: ", last_big)
 
 func _plans() -> Dictionary:
 	return {

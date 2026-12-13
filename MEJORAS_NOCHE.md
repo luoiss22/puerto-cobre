@@ -442,3 +442,16 @@ Lo que no se pudo con los clips que hay: reacción al recibir un golpe, caída l
 Archivos: `scripts/driving_pose.gd` (nuevo), `scripts/player.gd`, `scripts/car_entry.gd`, `scripts/game.gd`, `scripts/pedestrian.gd`, `scripts/police_officer.gd`, `scripts/street_props.gd`. Herramienta: `_perf/anim_view.gd` pone el modelo frente a la cámara y guarda cuadros de cualquier clip. Planes del bot: `conducirshot` y `robarshot`.
 
 Qué revisar a mano: que la cabeza no salga por el techo en los coches que no tienen volante como pieza (sedán, taxi, furgón, hatchback) y que las manos queden en el volante en la Sierra 4x4.
+
+## Coches más resistentes, aviso de explosión y policía más tranquila
+
+- `coches.danio_por_choque` baja de 22 a 10: un choque a 30 m/s contra una pared quita
+  unos 240 de 1000 en vez de 528, así que aguantas cuatro o cinco golpes fuertes.
+- Un coche en llamas muestra una cuenta regresiva grande, ¡BÁJATE! con los segundos que faltan,
+  y parpadea más rápido en los últimos 3 s. Las llamas crecen mientras se acaba la mecha.
+  `coches.segundos_fuego` sube de 5 a 6.
+- Policía: una sola patrulla de ronda, menos patrullas por estrella, embestidas desde 3 estrellas,
+  disparos y barricadas desde 4, barricadas cada 80 s. Te pierden de vista a 45 m y bastan
+  7 s escondido (más 2 por estrella) para perder las estrellas.
+
+Prueba: `--plan=fuego` imprime ahora también los mensajes grandes (`BOT grande:`).
