@@ -1,6 +1,7 @@
 extends Node
 
 var _held_car = null
+var lineup: Lineup = null
 # Recorrido automático headless: aprieta acciones en orden y registra estado.
 var main: Node
 var t := 0.0
@@ -61,6 +62,11 @@ func _plans() -> Dictionary:
 		"steer": [[3.0, "dbg_steer", ""], [0.5, "quit", ""]],
 		"robarshot": [
 			[2.0, "stop_traffic", ""], [2.5, "near_traffic", ""], [0.5, "tap", "interact"], [0.5, "shot", "robar_sentando"], [2.5, "shot", "robar_atras"], [0.0, "hold", "look_back"], [0.6, "shot", "robar_frente"], [1.0, "quit", ""],
+		],
+		"personajes": [
+			[2.0, "lineup", ""], [0.5, "pose", "golpe"], [0.5, "shot", "pj_golpe"], [0.0, "pose", "agachado"], [0.5, "shot", "pj_agachado"],
+			[0.0, "pose", "conducir"], [0.5, "shot", "pj_conducir"], [0.0, "pose", "pistola"], [0.5, "shot", "pj_pistola"],
+			[0.0, "pose", "muerte"], [0.5, "shot", "pj_muerte"], [0.0, "pose", "correr"], [0.5, "shot", "pj_correr"], [1.0, "quit", ""],
 		],
 		"subirshot": [
 			[2.5, "tap", "interact"], [0.25, "shot", "subir_camina"], [0.3, "shot", "subir_sienta"], [2.0, "tap", "interact"], [0.25, "shot", "bajar_parado"], [1.0, "quit", ""],
@@ -575,6 +581,15 @@ func _process(delta: float) -> void:
 				Eventos.crimen.emit(str(st[2]), ref.global_position)
 			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
+			"lineup":
+				var lu := Lineup.new()
+				main.add_child(lu)
+				var pl: Node3D = main.get("player")
+				lu.global_position = pl.global_position + Vector3(2.8, 0, -9)
+				for c in main.find_children("*", "CanvasLayer", true, false): c.visible = false
+				lu.build()
+				lineup = lu
+			"pose": lineup.pose(str(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"race": deliver = float(st[2]); job = "_race"
