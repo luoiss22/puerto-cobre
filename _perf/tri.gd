@@ -89,8 +89,10 @@ func _walk(n: Node, cam: Camera3D, planes: Array, acc: Dictionary, mult: float, 
 
 func _process(_d: float) -> void:
 	frames += 1
-	if frames == 3 and variant.contains("perf"):
-		Ajustes.performance_mode = true; main._apply_profile(); get_tree().call_group("city_buildings", "refresh_draw_distance")
+	if frames == 3 and (variant.contains("perf") or variant.contains("balanced")):
+		Ajustes.profile = Ajustes.Profile.PERFORMANCE if variant.contains("perf") else Ajustes.Profile.BALANCED
+		main._apply_profile()
+		get_tree().call_group("city_buildings", "refresh_draw_distance")
 	if frames == 15:
 		var cam := get_viewport().get_camera_3d()
 		var vp_size := get_viewport().get_visible_rect().size

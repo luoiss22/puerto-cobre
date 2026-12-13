@@ -261,8 +261,9 @@ func _build_pause(root: Control) -> void:
 	_pause_overlay.hide()
 
 
-func show_profile(performance: bool) -> void:
-	_profile_button.text = "F4    RENDIMIENTO" if performance else "F4    NORMAL"
+func show_profile() -> void:
+	_profile_button.text = "F4    " + Ajustes.PROFILE_NAMES[Ajustes.profile].to_upper()
+	_fps_elapsed = 0.5
 
 
 func toggle_fps() -> void:
@@ -276,7 +277,7 @@ func _process(delta: float) -> void:
 	_fps_elapsed += delta
 	if _fps_elapsed >= 0.5:
 		_fps_elapsed = 0.0
-		var profile := "RENDIMIENTO" if Ajustes.performance_mode else "NORMAL"
+		var profile: String = Ajustes.PROFILE_NAMES[Ajustes.profile].to_upper()
 		_fps_label.text = "%d FPS    /    %s" % [Engine.get_frames_per_second(), profile]
 
 

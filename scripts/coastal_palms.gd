@@ -2,6 +2,8 @@ extends Node3D
 
 const MeshLod := preload("res://scripts/mesh_lod.gd")
 const DETAIL_RANGE := 48.0
+const FLAT_RANGE := 72.0
+const BILLBOARD_SIZE := 2.16
 const PALM_SCENE: PackedScene = preload("res://assets/city/palms/palm_tree.glb")
 const MODEL_HEIGHT := 1.9044979
 const MODEL_BOTTOM := -0.9594723
@@ -42,13 +44,33 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		collision.shape = trunk
 		body.add_child(collision)
 		add_child(body)
-	var far_mesh := MeshLod.simplified(mesh)
+	var middle_mesh := MeshLod.simplified(mesh, 0.0, [], 3)
+	var distant_mesh := QuadMesh.new()
+	distant_mesh.size = Vector2.ONE * BILLBOARD_SIZE
+	var leaves := ShaderMaterial.new()
+	leaves.shader = preload("res://shaders/distant_palm.gdshader")
+	leaves.set_shader_parameter("views", preload("res://assets/city/palms/distant.png"))
+	distant_mesh.material = leaves
 	for sector: Array in sectors.values():
+		# El mismo centro para las tres versiones evita huecos al cambiar de distancia.
+		var first: Transform3D = sector[0]
+		var bounds := AABB(first.origin, Vector3.ZERO)
+		for placement: Transform3D in sector:
+			var radius := BILLBOARD_SIZE * 0.5 * placement.basis.y.length()
+			bounds = bounds.merge(AABB(placement.origin - Vector3.ONE * radius, Vector3.ONE * radius * 2.0))
 		var near_palms := MeshLod.batch(mesh, sector)
+		near_palms.custom_aabb = bounds
 		near_palms.visibility_range_end = DETAIL_RANGE
 		add_child(near_palms)
-		var far_palms := MeshLod.batch(far_mesh, sector)
-		far_palms.visibility_range_begin = DETAIL_RANGE
+		var middle := MeshLod.batch(middle_mesh, sector)
+		middle.custom_aabb = bounds
+		middle.visibility_range_begin = DETAIL_RANGE
+		middle.visibility_range_end = FLAT_RANGE
+		middle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(middle)
+		var far_palms := MeshLod.batch(distant_mesh, sector)
+		far_palms.custom_aabb = bounds
+		far_palms.visibility_range_begin = FLAT_RANGE
 		far_palms.visibility_range_end = 128.0
 		far_palms.visibility_range_end_margin = 8.0
 		add_child(far_palms)

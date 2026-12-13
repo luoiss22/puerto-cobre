@@ -1,0 +1,217 @@
+extends Node3D
+
+# Generación compartida por la ciudad y la herramienta de horneado.
+const MeshLod := preload("res://scripts/mesh_lod.gd")
+const MODULE_LIBRARY: PackedScene = preload("res://assets/city/urban_modules.glb")
+const STYLES: Array[BuildingStyle] = [
+	preload("res://assets/city/styles/apartamentos_mar.tres"),
+	preload("res://assets/city/styles/taller_cobre.tres"),
+	preload("res://assets/city/styles/hotel_sierra.tres"),
+	preload("res://assets/city/styles/almacen_puerto.tres"),
+	preload("res://assets/city/styles/oficinas_costa.tres"),
+	preload("res://assets/city/styles/fabrica_reforma.tres"),
+	preload("res://assets/city/styles/pension_sol.tres"),
+	preload("res://assets/city/styles/comercio_esquina.tres"),
+]
+
+# Cada estilo se prepara una vez por esquina, en coordenadas de la manzana.
+class Facade:
+	var batches := {}
+	var signs: Array[Dictionary] = []
+	var sides: Array[Dictionary] = []
+
+
+const TILE := 256
+const BORDER := 12
+const SIDES := 4
+const SIGN_RANGE := 90.0
+var _modules := {}
+var _plan: Facade
+var _volume_mesh := BoxMesh.new()
+var _trim_material := StandardMaterial3D.new()
+var _shop_glass := ShaderMaterial.new()
+var _canopy_mesh: Mesh
+const SHOP_NAMES := ["CAFÉ BAHÍA", "PALMA  SUR", "HOTEL SIERRA", "MERCADO  24", "COSTA AZUL", "LA MARINA", "PENSIÓN SOL", "PAN DEL PUERTO"]
+const SHOP_COLORS := ["116267", "af4c2f", "1e566b", "a03732", "146767", "304964", "b75629", "9b3828"]
+
+const METAL := "273436"
+
+
+func _prepare_modules() -> void:
+	_shop_glass.shader = preload("res://shaders/storefront.gdshader")
+	_trim_material.vertex_color_use_as_albedo = true
+	_trim_material.roughness = 0.78
+	_canopy_mesh = _make_canopy()
+	var library := MODULE_LIBRARY.instantiate() as Node3D
+	add_child(library)
+	library.visible = false
+	var prepared_meshes := {}
+	for module: Node3D in library.find_child("BuildingModules", true, false).get_children():
+		var parts: Array = []
+		var inverse := module.global_transform.affine_inverse()
+		for part: MeshInstance3D in module.find_children("*", "MeshInstance3D", true, false):
+			var material_id := part.material_override.get_instance_id() if part.material_override else 0
+			var key := "%s:%s" % [part.mesh.get_instance_id(), material_id]
+			var surface_overrides: Array[Material] = []
+			var has_surface_overrides := false
+			for surface in part.mesh.get_surface_count():
+				var material := part.get_surface_override_material(surface)
+				surface_overrides.append(material)
+				key += ":%s" % (material.get_instance_id() if material else 0)
+				has_surface_overrides = has_surface_overrides or material != null
+			if not prepared_meshes.has(key):
+				var mesh := part.mesh
+				if has_surface_overrides:
+					mesh = part.mesh.duplicate() as Mesh
+					for surface in surface_overrides.size():
+						if surface_overrides[surface] != null:
+							mesh.surface_set_material(surface, surface_overrides[surface])
+				prepared_meshes[key] = mesh
+			parts.append({"key": key, "mesh": prepared_meshes[key], "material": part.material_override, "transform": inverse * part.global_transform})
+		_modules[StringName(module.name)] = parts
+	library.free()
+
+
+func _plan_facade(style: BuildingStyle, x_offset: float, side_offset: float) -> void:
+	var location := Vector3(x_offset, 0.0, side_offset)
+	var width := float(style.columns) * 3.0
+	var depth := float(style.depth_columns) * 3.0
+	var origins: Array[Vector3] = [Vector3(-width/2, 0, -depth/2), Vector3(width/2, 0, -depth/2), Vector3(width/2, 0, depth/2), Vector3(-width/2, 0, depth/2)]
+	var headings: Array[float] = [0.0, -PI/2, PI, PI/2]
+	var entrance_side := 0 if side_offset < 0.0 else 2
+	for side in range(4):
+		var face_basis := Basis(Vector3.UP, headings[side])
+		var street := side == entrance_side or side == (3 if x_offset < 0.0 else 1)
+		var face := side % 2 if street else 2 + side % 2
+		_plan_side(style, Transform3D(face_basis, location + origins[side]), face)
+
+
+# 0 y 1 son frente y costado de calle. 2 y 3 miran hacia el patio.
+func _plan_side(style: BuildingStyle, frame: Transform3D, face: int) -> void:
+	var columns := style.columns if face % 2 == 0 else style.depth_columns
+	var height := float(style.floors) * 3.0
+	var street := face < 2
+	var shop := street and style.door_module != &"BrickGarage"
+	var brand := STYLES.find(style)
+	_plan.sides.append({"frame": frame, "width": columns * 3.0, "height": height + 0.20, "tile": Vector2(face, brand)})
+	if street:
+		var facade := frame.translated_local(Vector3(columns * 1.5, 0, 0))
+		_frontage(facade, columns * 3.0, brand, style, shop, face == 0)
+	var window_module := style.window_module if street else _plain_wall(style)
+	for floor_index in range(1 if shop else 0, style.floors):
+		var column := 0
+		while column < columns:
+			var module_name := window_module
+			var span := 1
+			if floor_index == 0 and face == 0 and column == 1:
+				module_name = style.door_module
+				span = 2 if module_name == &"BrickGarage" else 1
+			_place_module(module_name, frame.translated_local(Vector3(column * 3.0, floor_index * 3.0, 0.0)))
+			column += span
+	for column in range(columns):
+		_place_module(style.cornice_module, frame.translated_local(Vector3(column * 3.0, height, 0.0)))
+
+
+func _plain_wall(style: BuildingStyle) -> StringName:
+	return &"BrickWall" if String(style.window_module).begins_with("Brick") else &"ApartmentWall"
+
+
+func _trim(frame: Transform3D, offset: Vector3, size: Vector3, color: String) -> void:
+	_box(size, frame * offset, _trim_material, frame.basis)
+	_plan.batches[_trim_material].colors.append(Color(color))
+
+
+func _frontage(frame: Transform3D, span: float, brand: int, style: BuildingStyle, shop: bool, entrance: bool) -> void:
+	const IVORY := "e1d3b4"
+	var paint: String = SHOP_COLORS[brand]
+	if shop:
+		_box(Vector3(span, 2.94, 0.10), frame * Vector3(0, 1.47, 0), _shop_glass, frame.basis)
+		_trim(frame, Vector3(0, 0.23, -0.08), Vector3(span, 0.37, 0.16), METAL)
+		_trim(frame, Vector3(0, 2.18, -0.09), Vector3(span, 0.065, 0.14), METAL)
+		var bays := roundi(span / 1.5)
+		for i in range(bays + 1):
+			var x := i * 1.5 - span * 0.5
+			var column := i == 0 or i == bays or i % 4 == 0
+			_trim(frame, Vector3(x, 1.5, -0.08), Vector3(0.34 if column else 0.067, 3, 0.22), IVORY if column else METAL)
+		_trim(frame, Vector3(0, 2.96, -0.21), Vector3(span + 0.38, 0.18, 0.46), IVORY)
+		_canopy(frame, span - 0.38, paint)
+		_sign(frame, SHOP_NAMES[brand], 2.64, -1.18, span - 0.38, paint, 0.0095)
+		for level in range(1, style.floors):
+			if level > 2 and brand != 2:
+				break
+			var y := 3.0 * level + 0.14
+			var length := span - 0.68
+			_trim(frame, Vector3(0, y, -0.51), Vector3(length, 0.14, 1.04), IVORY)
+			for rail in [0.18, 0.84, 0.96]:
+				_trim(frame, Vector3(0, y + rail, -0.98), Vector3(length, 0.042, 0.045), METAL)
+			var posts := ceili(length / 0.35)
+			for post in range(posts + 1):
+				_trim(frame, Vector3(length * (float(post) / posts - 0.5), y + 0.53, -0.98), Vector3(0.032, 0.89, 0.032), METAL)
+			for side: float in [-1.0, 1.0]:
+				_trim(frame, Vector3(side * length * 0.5, y + 0.96, -0.49), Vector3(0.044, 0.045, 1.0), METAL)
+	elif entrance:
+		_sign(frame, style.title, 3.15, -0.38, span * 0.72, paint, 0.012)
+
+
+func _sign(frame: Transform3D, caption: String, height: float, depth: float, width: float, paint: String, scale_factor: float) -> void:
+	var center := Vector3(0, height, depth)
+	_trim(frame, center, Vector3(width, 0.66, 0.1), paint)
+	for dy in [-0.31, 0.31]:
+		_trim(frame, center + Vector3(0, dy, -0.055), Vector3(width, 0.027, 0.02), "e1d3b4")
+	_plan.signs.append({
+		"text": caption, "scale": scale_factor,
+		"transform": frame * Transform3D(Basis(Vector3.UP, PI), center + Vector3(0, 0, -0.065))
+	})
+
+
+func _add_lettering(layer: Node3D, sign_data: Dictionary) -> void:
+	var lettering := Label3D.new()
+	lettering.text = sign_data.text
+	lettering.font = preload("res://assets/fonts/barlow-condensed.ttf")
+	lettering.font_size = 64
+	lettering.pixel_size = sign_data.scale
+	lettering.outline_size = 0
+	lettering.modulate = Color("ffedc7")
+	lettering.transform = sign_data.transform
+	lettering.visibility_range_end = SIGN_RANGE
+	layer.add_child(lettering)
+
+
+func _make_canopy() -> Mesh:
+	var surface := SurfaceTool.new()
+	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for segment in 10:
+		for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
+			var a := (segment + corner.y) * PI / 20.0
+			surface.set_uv(Vector2(corner.x, (segment + corner.y) / 10.0))
+			surface.set_normal(Vector3(0, cos(a), -sin(a)))
+			surface.add_vertex(Vector3(corner.x - 0.5, 2.40 + 0.55 * cos(a), -1.16 * sin(a)))
+	var fabric := ShaderMaterial.new()
+	fabric.shader = preload("res://shaders/awning.gdshader")
+	surface.set_material(fabric)
+	return surface.commit()
+
+
+func _canopy(frame: Transform3D, length: float, paint: String) -> void:
+	if not _plan.batches.has(_canopy_mesh):
+		_plan.batches[_canopy_mesh] = {"mesh": _canopy_mesh, "material": null, "transforms": [], "colors": []}
+	var batch: Dictionary = _plan.batches[_canopy_mesh]
+	batch.transforms.append(frame.scaled_local(Vector3(length, 1, 1)))
+	batch.colors.append(Color(paint))
+
+
+func _place_module(module_name: StringName, placement: Transform3D) -> void:
+	for part: Dictionary in _modules[module_name]:
+		var key: String = part.key
+		if not _plan.batches.has(key):
+			_plan.batches[key] = {"mesh": part.mesh, "material": part.material, "transforms": [], "colors": []}
+		_plan.batches[key].transforms.append(placement * part.transform)
+
+
+func _box(size: Vector3, center: Vector3, material: Material, orientation: Basis = Basis.IDENTITY) -> void:
+	# Las piezas de una manzana que comparten material se dibujan juntas.
+	if not _plan.batches.has(material):
+		_plan.batches[material] = {
+			"mesh": _volume_mesh, "material": material, "transforms": [], "colors": []
+		}
+	_plan.batches[material].transforms.append(Transform3D(orientation * Basis.from_scale(size), center))

@@ -6,7 +6,8 @@ extends Area3D
 var kind: String = "vida"
 var _visual: Node3D
 var _available: bool = true
-var _respawn_time: float = 0.0
+var _player: PlayerController
+var _on_screen := false
 var _age: float = 0.0
 
 var is_available: bool:
@@ -25,6 +26,7 @@ func _ready() -> void:
 	collider.position.y = 1.0
 	add_child(collider)
 	_visual = Node3D.new()
+	_visual.position.y = 0.36
 	add_child(_visual)
 	var badge := Label3D.new()
 	badge.font = preload("res://assets/fonts/barlow-condensed.ttf")
@@ -50,27 +52,56 @@ func _ready() -> void:
 			badge.modulate = Color("e1b3ff")
 			badge.pixel_size = 0.0015
 	_visual.add_child(badge)
+	set_process(false)
+	var notifier := VisibleOnScreenNotifier3D.new()
+	notifier.aabb = AABB(Vector3(-0.75, 0.0, -0.75), Vector3(1.5, 0.75, 1.5))
+	notifier.screen_entered.connect(_set_on_screen.bind(true))
+	notifier.screen_exited.connect(_set_on_screen.bind(false))
+	add_child(notifier)
 	body_entered.connect(_on_body_entered)
+	body_exited.connect(_on_body_exited)
 	add_to_group("pickups")
 
 
+func _set_on_screen(value: bool) -> void:
+	_on_screen = value
+	set_process(_available and (_on_screen or is_instance_valid(_player)))
+
+
 func _process(delta: float) -> void:
-	_age += delta
-	if not _available:
-		_respawn_time -= delta
-		if _respawn_time <= 0.0:
-			_available = true
-			_visual.visible = true
-		return
-	_visual.position.y = 0.36 + sin(_age * 2.4) * 0.035
-	for body in get_overlapping_bodies():
-		_on_body_entered(body)
+	if _on_screen:
+		_age += delta
+		_visual.position.y = 0.36 + sin(_age * 2.4) * 0.035
+	# Si llegó con la vida llena, puede necesitar el botiquín sin salir del área.
+	if is_instance_valid(_player):
+		_try_collect()
 
 
 func _on_body_entered(body: Node3D) -> void:
-	if not _available or not body is PlayerController:
+	if body is PlayerController:
+		_player = body
+		if _available:
+			set_process(true)
+			_try_collect()
+
+
+func _on_body_exited(body: Node3D) -> void:
+	if body == _player:
+		_player = null
+		set_process(_available and _on_screen)
+
+
+func _try_collect() -> void:
+	if not _player.collect(kind):
 		return
-	if (body as PlayerController).collect(kind):
-		_available = false
-		_visual.visible = false
-		_respawn_time = Ajustes.num("mapa", "segundos_reaparicion_objetos")
+	_available = false
+	_visual.hide()
+	set_process(false)
+	var delay := Ajustes.num("mapa", "segundos_reaparicion_objetos")
+	get_tree().create_timer(maxf(delay, 0.0), false).timeout.connect(_respawn)
+
+
+func _respawn() -> void:
+	_available = true
+	_visual.show()
+	set_process(_on_screen or is_instance_valid(_player))

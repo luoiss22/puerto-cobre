@@ -9,6 +9,9 @@ var _boarding_time := 0.0
 var _exit_hold := 0.0
 var _exit_query := PhysicsShapeQueryParameters3D.new()
 var _nearby_query := PhysicsShapeQueryParameters3D.new()
+var _access_query := PhysicsRayQueryParameters3D.new()
+var _vehicle_prompt := ""
+var _prompt_remaining := 0.0
 var _blips: Array = []
 var _blips_remaining := 0.0
 var _notice_time: float = 0.0
@@ -77,6 +80,7 @@ func _ready() -> void:
 	reach.radius = 3.8
 	_nearby_query.shape = reach
 	_nearby_query.collision_mask = 2
+	_access_query.collision_mask = 3
 	hud.pause_requested.connect(_toggle_pause)
 	hud.reset_requested.connect(_restart, CONNECT_DEFERRED)
 	hud.profile_requested.connect(_toggle_profile)
@@ -121,17 +125,26 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _apply_profile() -> void:
 	var viewport := get_viewport()
-	viewport.msaa_3d = Viewport.MSAA_DISABLED if Ajustes.performance_mode else Viewport.MSAA_4X
-	viewport.scaling_3d_scale = 0.68 if Ajustes.performance_mode else 1.0
-	$Sun.shadow_enabled = not Ajustes.performance_mode
-	hud.show_profile(Ajustes.performance_mode)
+	match Ajustes.profile:
+		Ajustes.Profile.NORMAL:
+			viewport.msaa_3d = Viewport.MSAA_4X
+			viewport.scaling_3d_scale = 1.0
+		Ajustes.Profile.BALANCED:
+			viewport.msaa_3d = Viewport.MSAA_2X
+			viewport.scaling_3d_scale = 0.85
+		Ajustes.Profile.PERFORMANCE:
+			viewport.msaa_3d = Viewport.MSAA_DISABLED
+			viewport.scaling_3d_scale = 0.68
+	$Sun.shadow_enabled = Ajustes.profile != Ajustes.Profile.PERFORMANCE
+	$Sun.directional_shadow_max_distance = 52.0 if Ajustes.profile == Ajustes.Profile.BALANCED else 70.0
+	hud.show_profile()
 
 
 func _toggle_profile() -> void:
-	Ajustes.toggle_performance()
+	Ajustes.next_profile()
 	_apply_profile()
 	get_tree().call_group("city_buildings", "refresh_draw_distance")
-	_notice("Gráficos en modo rendimiento" if Ajustes.performance_mode else "Gráficos en modo normal")
+	_notice("Gráficos en modo " + Ajustes.PROFILE_NAMES[Ajustes.profile].to_lower())
 
 
 func _notification(what: int) -> void:
@@ -326,8 +339,10 @@ func _can_reach(car: DriveableCar, reach: float) -> bool:
 	if player.global_position.distance_squared_to(car.global_position) > reach * reach:
 		return false
 	var eye := Vector3.UP * 0.8
-	var access := PhysicsRayQueryParameters3D.create(player.global_position + eye, car.global_position + eye, 3, [car.get_rid()])
-	return get_world_3d().direct_space_state.intersect_ray(access).is_empty()
+	_access_query.from = player.global_position + eye
+	_access_query.to = car.global_position + eye
+	_access_query.exclude = [car.get_rid()]
+	return get_world_3d().direct_space_state.intersect_ray(_access_query).is_empty()
 
 
 func _nearest_vehicle() -> DriveableCar:
@@ -341,14 +356,17 @@ func _nearest_vehicle() -> DriveableCar:
 		var vehicle := hit.collider as DriveableCar
 		if vehicle == null or vehicle.is_queued_for_deletion():
 			continue
-		if vehicle.is_destroyed or not _can_reach(vehicle, distance):
+		if vehicle.is_destroyed:
 			continue
-		if vehicle.ground_speed >= 1.5:
-			if vehicle.ground_speed > 10.5 or vehicle.police_kind != "" or vehicle.traffic_route.is_empty():
+		var speed := vehicle.ground_speed
+		if speed >= 1.5:
+			if speed > 10.5 or vehicle.police_kind != "" or vehicle.traffic_route.is_empty():
 				continue
 			var local := vehicle.to_local(player.global_position)
 			if absf(local.z) > 1.65 or absf(local.x) < vehicle.definition.collision_size.x * 0.5:
 				continue
+		if not _can_reach(vehicle, distance):
+			continue
 		distance = player.global_position.distance_to(vehicle.global_position)
 		nearest = vehicle
 	return nearest
@@ -544,7 +562,18 @@ func _on_stars_changed(stars: int) -> void:
 
 func _update_hud(delta: float) -> void:
 	var driving := _current_vehicle != null
-	var nearby := _nearest_vehicle() if not driving and not _respawning else null
+	# Solo se guarda el texto. La interacción consulta la posición real al pulsar S.
+	if driving or _respawning or is_instance_valid(_boarding) or not player.is_on_floor():
+		_prompt_remaining = 0.0
+		_vehicle_prompt = ""
+	else:
+		_prompt_remaining -= delta
+		if _prompt_remaining <= 0.0:
+			_prompt_remaining = 0.08
+			var nearby := _nearest_vehicle()
+			_vehicle_prompt = ""
+			if nearby != null:
+				_vehicle_prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
 	var prompt := ""
 	if _entry.busy():
 		prompt = ""
@@ -556,8 +585,8 @@ func _update_hud(delta: float) -> void:
 		prompt = "S / TRIÁNGULO   BAJAR DEL COCHE"
 	elif not driving and not _respawning and _armory.pad_at(player.global_position) >= 0:
 		prompt = _armory.prompt(_armory.pad_at(player.global_position))
-	elif nearby != null:
-		prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
+	else:
+		prompt = _vehicle_prompt
 	var motion := player.get_real_velocity()
 	var speed := _current_vehicle.ground_speed * 3.6 if driving else Vector2(motion.x, motion.z).length() * 3.6
 	var title := _current_vehicle.definition.title if driving else "A PIE"
@@ -592,13 +621,13 @@ func _update_hud(delta: float) -> void:
 	var facing := -focus.global_basis.z if driving else -player.visual.global_basis.z
 	_blips_remaining -= delta
 	if _blips_remaining <= 0.0:
-		_blips = _radar_blips()
+		_blips = _radar_blips(focus.global_position)
 		_blips_remaining = 0.08
 	hud.update_radar(focus.global_position, right_axis, forward_axis, Vector2(facing.x, facing.z), _blips)
 	hud.update_district(CityGrid.district(focus.global_position))
 
 
-func _radar_blips() -> Array:
+func _radar_blips(center: Vector3) -> Array:
 	var blips: Array = []
 	if _delivery.active:
 		blips.append({"position": _delivery.global_position, "kind": "delivery"})
@@ -622,10 +651,15 @@ func _radar_blips() -> Array:
 			blips.append({"position": officer.global_position, "kind": "officer"})
 	for heli in _wanted.helis():
 		blips.append({"position": heli.global_position, "kind": "heli"})
+	# Dejar margen para el movimiento hasta la próxima actualización del radar.
+	var reach := GameHud.Radar.RANGE + 5.0
 	for node in get_tree().get_nodes_in_group("pickups"):
 		var pickup := node as Pickup
-		if pickup.is_available:
-			blips.append({"position": pickup.global_position, "kind": pickup.kind})
+		if not pickup.is_available:
+			continue
+		var spot := pickup.global_position
+		if Vector2(spot.x - center.x, spot.z - center.z).length_squared() <= reach * reach:
+			blips.append({"position": spot, "kind": pickup.kind})
 	return blips
 
 

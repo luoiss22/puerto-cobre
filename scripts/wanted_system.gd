@@ -317,7 +317,7 @@ func _update_roadblock(delta: float, target: Node3D) -> void:
 	for car in placed:
 		_spawn_officers(car)
 	for officer in officers():
-		if placed.has(officer.home_patrol):
+		if is_instance_valid(officer.home_patrol) and placed.has(officer.home_patrol):
 			officer.guarding = true
 	_roadblock = placed
 	_roadblock_timer = Ajustes.num("policia", "segundos_entre_barricadas")
@@ -444,7 +444,8 @@ func _cleanup(target: Node3D) -> void:
 		var distance := officer.global_position.distance_to(center)
 		var on_screen := camera.is_position_in_frustum(officer.global_position + Vector3.UP)
 		# Los agentes de una barricada esperan en su puesto aunque estés lejos
-		var guarding := _roadblock.has(officer.home_patrol) and distance < 170.0 and stars > 0
+		# La patrulla de origen puede haberse retirado ya de la escena
+		var guarding := is_instance_valid(officer.home_patrol) and _roadblock.has(officer.home_patrol) and distance < 170.0 and stars > 0
 		if officer.is_down and officer.down_time > 20.0:
 			officer.queue_free()
 		elif not on_screen and not guarding and (stars == 0 or distance > 90.0 or officer.returning):

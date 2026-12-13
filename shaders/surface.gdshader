@@ -24,9 +24,6 @@ void vertex() {
 }
 
 void fragment() {
-	float fine = grain(floor(world_position * (asphalt ? 24.0 : 7.0)));
-	float broad = grain(floor(world_position * 2.0));
-	float variation = mix(0.97, 1.03, fine) * mix(0.98, 1.02, broad);
 	vec3 tint = base_color.rgb;
 	ROUGHNESS = 0.87;
 	if (tile_meters > 0.0) {
@@ -35,7 +32,10 @@ void fragment() {
 		vec2 slope = texture(relief, uv).xy * 2.0 - 1.0;
 		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, -slope.y) * 0.52);
 		ROUGHNESS = clamp(texture(matte, uv).r, 0.46, 0.96);
-		variation = 1.0;
+	} else {
+		float fine = grain(floor(world_position * 7.0));
+		float broad = grain(floor(world_position * 2.0));
+		tint *= mix(0.97, 1.03, fine) * mix(0.98, 1.02, broad);
 	}
 	if (sidewalk) {
 		if (world_position.y < 0.124) {
@@ -54,17 +54,25 @@ void fragment() {
 		tint *= (1.0 - gutter * 0.42 - tracks * 0.13) * vec3(0.69, 0.77, 0.84);
 		vec2 pixel = fwidth(world_position.xz);
 		float aa = clamp(max(pixel.x, pixel.y) * 0.45, 0.005, 0.24);
-		float paint = (0.77 + 0.19 * fine) * (1.0 - smoothstep(58.0, 135.0, length(VERTEX)));
-		float period = road_pitch / 7.0;
-		float dash = abs(mod(along + period * 0.5, period) - period * 0.5) - 1.55;
-		float line_edge = max(max(across - 0.075, dash), crosswalk_offset + 2.5 - along);
-		tint = mix(tint, lane_paint.rgb, paint * (1.0 - smoothstep(-aa, aa, line_edge)));
-		// Las franjas terminan junto a las banquetas y dejan libre el centro del cruce
-		float stripe = abs(fract(across + 0.5) - 0.5) - 0.27;
-		float cross_edge = max(abs(along - crosswalk_offset) - 1.04, across - (road_half - 0.3));
-		float inside = 1.0 - step(city_limit - road_half, max(p.x, p.y));
-		float crossing = 1.0 - smoothstep(-aa, aa, max(stripe, cross_edge));
-		tint = mix(tint, crossing_paint.rgb, paint * crossing * inside);
+		// El ruido de la pintura solo se necesita dentro de las franjas.
+		float line = 0.0;
+		float crossing = 0.0;
+		if (across < 0.075 + aa && along > crosswalk_offset + 2.5 - aa) {
+			float period = road_pitch / 7.0;
+			float dash = abs(mod(along + period * 0.5, period) - period * 0.5) - 1.55;
+			float edge = max(max(across - 0.075, dash), crosswalk_offset + 2.5 - along);
+			line = 1.0 - smoothstep(-aa, aa, edge);
+		} else if (abs(along - crosswalk_offset) < 1.04 + aa && max(p.x, p.y) < city_limit - road_half) {
+			float stripe = abs(fract(across + 0.5) - 0.5) - 0.27;
+			float edge = max(abs(along - crosswalk_offset) - 1.04, across - (road_half - 0.3));
+			crossing = 1.0 - smoothstep(-aa, aa, max(stripe, edge));
+		}
+		if (line + crossing > 0.0) {
+			float fine = grain(floor(world_position * 24.0));
+			float paint = (0.77 + 0.19 * fine) * (1.0 - smoothstep(58.0, 135.0, length(VERTEX)));
+			tint = mix(tint, lane_paint.rgb, paint * line);
+			tint = mix(tint, crossing_paint.rgb, paint * crossing);
+		}
 	}
-	ALBEDO = tint * variation;
+	ALBEDO = tint;
 }
