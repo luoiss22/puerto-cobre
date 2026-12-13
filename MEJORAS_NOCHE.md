@@ -207,3 +207,20 @@ récord. Las banquetas y lo demás no cambian, el impulso solo aplica en las ram
 Qué revisar a mano: cómo se siente el vuelo y el aterrizaje, si quieres rampas
 más altas o más (están en scripts/stunt_ramps.gd), y que la cámara no se vaya
 rara en el aire. Se apagan con rampas=false en [mapa].
+
+### 13. Carrera contra reloj
+Commit: "Add a time trial street race"
+
+En la avenida del sur, a una cuadra y media al este del centro, hay una bandera
+(anillo blanco con letrero CARRERA, y una bandera a cuadros en el radar y en el
+mapa de la pausa). Frena dentro con cualquier coche: cuenta regresiva de 3
+segundos con el coche detenido y arrancas. Son 10 puntos en cruceros de la
+ciudad, marcados con un anillo azul y en el radar; solo hay que pasar por ellos,
+sin frenar. El último dice META. El circuito sale de la semilla del mapa, así que
+siempre es el mismo y el récord se puede comparar. Vencer el tiempo a vencer paga
+$120 más $10 por segundo de sobra; el mejor tiempo se guarda. Num 8 cancela, igual
+que bajarte del coche.
+
+Qué revisar a mano: el tiempo a vencer (el bot, que maneja con cuidado y no pasa
+de 80 km/h, hizo 43.1 s contra 42.0, así que manejando en serio debería salir), y
+si el recorrido pasa por algún crucero que se sienta mal.

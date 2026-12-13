@@ -160,6 +160,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/controles.gd` | Teclas de PPSSPP y equivalentes de mando |
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
+| `scripts/street_race.gd` | Carrera contra reloj: salida, circuito, cronómetro y récord |
 | `scripts/stunt_ramps.gd` | Rampas de salto en la arena |
 | `scripts/wallet.gd` | Dinero del jugador: cobros, pagos y guardado |
 | `scripts/delivery.gd` | Rutas por niveles, cronómetro por tramo, marcas de entrega, récord y reparación al terminar |
@@ -335,6 +336,13 @@ Si una patrulla o un agente te está viendo cuando entras no te atienden; piérd
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 El servicio cuesta $100, o $250 si además te quita las estrellas; si no te alcanza, el taller te dice cuánto te falta
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
+
+## Carrera
+
+En la avenida del sur hay una bandera con el letrero CARRERA; en el radar y en el mapa es la bandera a cuadros
+Frena dentro con cualquier coche, espera la cuenta de 3 y pasa por los 10 anillos azules hasta la META
+El circuito siempre es el mismo para la misma semilla. Vencer el tiempo paga `premio_carrera` más $10 por segundo de sobra y el mejor tiempo queda en `user://puerto_cobre_record.cfg`
+Num 8 o bajarte del coche cancelan la carrera
 
 ## Rampas
 

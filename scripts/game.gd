@@ -20,6 +20,8 @@ var _delivery := preload("res://scripts/delivery.gd").new()
 var _paint_shop := preload("res://scripts/paint_shop.gd").new()
 var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _wallet := preload("res://scripts/wallet.gd").new()
+var _race := preload("res://scripts/street_race.gd").new()
+var _race_counting := false
 var _last_jump_paid := -100000
 const JUMP_RECORD_PATH := "user://puerto_cobre_record.cfg"
 var _radio := AudioStreamPlayer.new()
@@ -43,6 +45,8 @@ func _ready() -> void:
 	hud.update_money(_wallet.money, 0)
 	_taxi.paid.connect(_wallet.add)
 	_delivery.paid.connect(_wallet.add)
+	add_child(_race)
+	_race.paid.connect(_wallet.add)
 	_paint_shop.wallet = _wallet
 	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
 	add_child(_paint_shop)
@@ -149,7 +153,10 @@ func _update_drive_actions(delta: float) -> void:
 		_station = posmod(_station + change, STATIONS.size())
 		_tune_radio()
 		_notice(STATIONS[_station])
-	if Input.is_action_just_pressed("activity") and _taxi.is_taxi(_current_vehicle):
+	if Input.is_action_just_pressed("activity") and _race.active:
+		_race.cancel()
+		_notice("Carrera cancelada")
+	elif Input.is_action_just_pressed("activity") and _taxi.is_taxi(_current_vehicle):
 		if _taxi.active:
 			_notice(_taxi.stop(_current_vehicle, "Turno de taxi terminado"))
 		else:
@@ -171,6 +178,13 @@ func _update_drive_actions(delta: float) -> void:
 		var taxi_message: String = _taxi.update(_current_vehicle, _wanted.stars, delta)
 		if not taxi_message.is_empty():
 			_notice(taxi_message)
+	var race_message: String = _race.update(_current_vehicle, _delivery.active or _taxi.active, delta)
+	if not race_message.is_empty():
+		_notice(race_message)
+	var countdown: String = _race.countdown_text()
+	if countdown != "" or _race_counting:
+		hud.show_big_message(countdown)
+		_race_counting = countdown != ""
 	if _current_vehicle.burning and not _fire_warned:
 		_fire_warned = true
 		_notice("El coche se está quemando   ·   S para bajarte")
@@ -412,6 +426,8 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 		_notice("Entrega cancelada al dejar el coche")
 	if _taxi.active:
 		_notice(_taxi.stop(car, "Dejaste el taxi   ·   Turno terminado"))
+	if _race.cancel():
+		_notice("Carrera cancelada al dejar el coche")
 	_exit_hold = 0.0
 	_tracks.follow(null)
 	car.park(jumping)
@@ -481,6 +497,8 @@ func _update_hud(delta: float) -> void:
 		route_text = _delivery.status(_current_vehicle.global_position)
 	elif driving and _taxi.active:
 		route_text = _taxi.status(_current_vehicle.global_position)
+	elif driving and _race.active:
+		route_text = _race.status(_current_vehicle.global_position)
 	hud.show_route(route_text)
 	var reversing := driving and _current_vehicle.signed_speed < -0.15
 	var checking_rear := driving and _current_vehicle.ground_speed < 1.5 and (Input.is_action_pressed("look_back") or Input.is_action_pressed("reverse"))
@@ -512,6 +530,10 @@ func _radar_blips() -> Array:
 		blips.append({"position": _delivery.global_position, "kind": "delivery"})
 	if _taxi.active:
 		blips.append({"position": _taxi.marker_position(), "kind": "delivery"})
+	if _race.active:
+		blips.append({"position": _race.next_gate(), "kind": "delivery"})
+	else:
+		blips.append({"position": _race.start_position(), "kind": "race"})
 	# Con estrellas el taller de pintura se marca en el borde del radar aunque esté lejos
 	blips.append({"position": _paint_shop.entrance(), "kind": "paint", "edge": _wanted.stars > 0 and _current_vehicle != null})
 	for car in _wanted.police_cars():
@@ -541,6 +563,9 @@ func _recover() -> void:
 		return
 	if _taxi.active:
 		_notice("Termina el turno de taxi con Num 8 antes de regresar")
+		return
+	if _race.active:
+		_notice("Cancela la carrera con Num 8 antes de regresar")
 		return
 	_cancel_boarding()
 	_exit_hold = 0.0
@@ -581,6 +606,8 @@ func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: Str
 	_radio.stop()
 	_delivery.fail()
 	_taxi.stop(_current_vehicle, "")
+	_race.cancel()
+	_race_counting = false
 	_cancel_boarding()
 	_exit_hold = 0.0
 	player.controls_locked = true

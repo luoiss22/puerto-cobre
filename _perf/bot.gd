@@ -48,6 +48,13 @@ func _plans() -> Dictionary:
 		"hudshot": [
 			[2.0, "tap", "interact"], [2.0, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.0, "warp", "dentro"], [6.0, "shot", "hud_dinero"], [1.0, "quit", ""],
 		],
+		"carrera": [
+			[2.0, "tap", "interact"], [2.0, "warp", "carrera"], [0.5, "log", "en la salida"], [0.0, "every", "2"], [4.0, "race", "120"], [120.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"carrerashot": [
+			[2.0, "tap", "interact"], [0.0, "call", "_toggle_pause"], [0.2, "hudcall", "_toggle_map"], [0.5, "shot", "mapa_bandera"], [0.0, "hudcall", "_toggle_map"], [0.0, "call", "_toggle_pause"],
+			[0.5, "warp", "carrera"], [1.2, "shot", "carrera_cuenta"], [1.0, "quit", ""],
+		],
 		"rampa": [
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
 			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
@@ -175,6 +182,14 @@ func _warp(where: String) -> void:
 		car.reset_physics_interpolation()
 		var rig = main.get("camera_rig")
 		if rig: rig.set("_yaw", atan2(-along.x, -along.z))
+		return
+	if where == "carrera":
+		var race: Node3D = main.get("_race")
+		car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT, Vector3.UP), race.global_position + Vector3.RIGHT * 2.0 + Vector3.UP * 0.3)
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		var rig = main.get("camera_rig")
+		if rig: rig.set("_yaw", atan2(1.0, 0.0))
 		return
 	if where == "rampa":
 		var ramps := get_tree().get_nodes_in_group("stunt_ramps")
@@ -304,6 +319,7 @@ func _deliver_drive(delta: float) -> void:
 	var d: Node3D = main.get(job)
 	if not d.active:
 		for a in ["accelerate", "reverse", "move_left", "move_right"]: Input.action_release(a)
+		if job == "_race": return
 		restart_in -= delta
 		if restart_in <= 0.0:
 			restart_in = 3.0
@@ -311,6 +327,7 @@ func _deliver_drive(delta: float) -> void:
 		return
 	var p: Vector3 = car.global_position
 	var goal: Vector3 = d.global_position
+	if job == "_race": goal = d.next_gate()
 	var halt := false
 	if job == "_taxi":
 		var pas = d.get("_passenger")
@@ -334,6 +351,7 @@ func _deliver_drive(delta: float) -> void:
 	if to.length() < 25.0 and target != goal: want = 35.0
 	if dist < 30.0: want = clampf(dist * 1.2, 0.0, 30.0)
 	if dist < 5.0 or halt: want = 0.0
+	if job == "_race": want = maxf(want, 30.0) if absf(ang) < 0.6 else 25.0
 	if kmh < want - 4.0: Input.action_release("reverse"); Input.action_press("accelerate")
 	elif kmh > want + 4.0: Input.action_release("accelerate"); Input.action_press("reverse")
 	else: Input.action_release("accelerate"); Input.action_release("reverse")
@@ -406,6 +424,8 @@ func _state() -> String:
 		s += "taxi=fase%d viajes=%d $%d quedan=%.0fs " % [tx.phase, tx.fares, tx.earned, tx.remaining]
 		var pas = tx.get("_passenger")
 		if pas and car: s += "pasajero=%s cara=%s dist=%.1f " % [pas.global_position.snapped(Vector3.ONE * 0.1), pas.errand_face, pas.global_position.distance_to(car.global_position)]
+	var rc = main.get("_race")
+	if rc and rc.active: s += "carrera=%s " % str(rc.status(_car().global_position if _car() else Vector3.ZERO)).replace(" ", "")
 	var hud = main.get("hud")
 	if hud: s += "barrio=%s " % str(hud.get("_district_name")).replace(" ", "_")
 	var orillados := 0
@@ -448,6 +468,7 @@ func _process(delta: float) -> void:
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
 			"deliver": deliver = float(st[2]); job = "_delivery"
+			"race": deliver = float(st[2]); job = "_race"
 			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
 			"taxi_enter": _enter_taxi()
 			"call": main.call(str(st[2]))

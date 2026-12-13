@@ -155,6 +155,7 @@ const DEFAULTS := {
 		"costo_taller_con_estrellas": 250,
 		"pago_entrega_por_parada": 45,
 		"pago_por_metro_salto": 2,
+		"premio_carrera": 120,
 		"multa_arresto": 150,
 		"cuenta_hospital": 100,
 	},
