@@ -42,7 +42,7 @@ Medido en llvmpipe en la nube, 4 vistas, `_perf/sh/run.sh base`. Los números de
 | ed28cff | Base del relevo | 876 | 932 |
 | a90d463 | Sesgo normal 1.3, niebla 0.0026 con cielo 0.1, palmeras lejanas con sombra | 865 | 938 |
 | 356da09 | Coches lejanos y peatones a más de 25 m sin sombra del sol | 867 | 890 |
-| (siguiente) | Sierra, Brasa y Bahía GT: sombra con copia de una superficie y versión lejana sin interior ni bajos | 876 | 709 |
+| 69d470c | Sierra, Brasa y Bahía GT: sombra con copia de una superficie y versión lejana sin interior ni bajos | 876 | 709 |
 
 - Con sesgo normal 1.3 las rayas de la banqueta no salen y la sombra de los coches queda más pegada que con 2.0. Con 1.0 o menos vuelven las rayas.
 - Las palmeras lejanas vuelven a hacer sombra. El pase de sombra solo toma lo que cae dentro de 70 m, así que costó casi nada.
