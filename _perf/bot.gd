@@ -54,6 +54,17 @@ func _plans() -> Dictionary:
 			[0.0, "hold", "reverse"], [1.6, "release", "reverse"], [1.2, "shot", "taller_pintado"],
 			[0.5, "quit", ""],
 		],
+		"ronda": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"], [0.0, "every", "5"],
+			[0.0, "route", "150"], [150.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"testigos": [
+			[2.0, "tap", "interact"], [3.0, "log", "subido"],
+			[0.0, "crime", "robar_coche"], [1.0, "log", "robo sin testigos"],
+			[0.0, "crime", "golpear_peaton"], [1.0, "log", "golpe sin testigos"],
+			[0.0, "warp", "policia"], [0.5, "crime", "robar_coche"], [1.0, "log", "robo junto a patrulla"],
+			[1.0, "quit", ""],
+		],
 		"drive": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "time0", ""], [0.0, "hold", "accelerate"], [12.0, "log", "recta"],
@@ -102,6 +113,14 @@ func _warp(where: String) -> void:
 	var car = _car()
 	var shop: Node3D = main.get("_paint_shop")
 	if car == null or shop == null: return
+	if where == "policia":
+		var cops := get_tree().get_nodes_in_group("police_cars")
+		if cops.is_empty(): return
+		var cop: Node3D = cops[0]
+		car.global_transform = Transform3D(cop.global_basis, cop.global_position + cop.global_basis.z * 12.0 + Vector3.UP * 0.3)
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		return
 	var local := Vector3(0, 0.3, 5.0)
 	if where == "entrada": local = Vector3(0, 0.3, -6.0)
 	elif where == "lejos": local = Vector3(4.0, 0.3, -16.0)
@@ -269,6 +288,9 @@ func _process(delta: float) -> void:
 			"tap": _press(st[2], true); to_release.append(st[2])
 			"every": every = float(st[2])
 			"warp": _warp(str(st[2]))
+			"crime":
+				var ref: Node3D = _car() if _car() else main.get("player")
+				Eventos.crimen.emit(str(st[2]), ref.global_position)
 			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"route": route = float(st[2]); route_nodes = 0

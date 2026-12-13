@@ -49,6 +49,7 @@ const DEFAULTS := {
 	},
 	"busqueda": {
 		"puntos_robar_coche": 1.0,
+		"solo_con_testigos": true,
 		"puntos_herir_policia": 2.0,
 		"puntos_matar_policia": 7.0,
 		"puntos_matar_peaton": 3.0,
@@ -71,6 +72,7 @@ const DEFAULTS := {
 		"patrullas": [0, 2, 3, 4, 5, 6, 7],
 		"velocidad_patrulla": 1.0,
 		"embestida": [0.0, 3.0, 4.0, 7.0, 9.0, 12.0, 14.0],
+		"patrullas_ronda": 2,
 		"agentes_por_patrulla": 2,
 		"agentes_maximos": 16,
 		"distancia_volver_patrulla": 35.0,

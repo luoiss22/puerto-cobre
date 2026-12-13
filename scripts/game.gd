@@ -474,7 +474,8 @@ func _radar_blips() -> Array:
 	blips.append({"position": _paint_shop.entrance(), "kind": "paint", "edge": _wanted.stars > 0 and _current_vehicle != null})
 	for car in _wanted.police_cars():
 		if not car.is_destroyed:
-			blips.append({"position": car.global_position, "kind": "car", "phase": float(car.get_instance_id() % 7) * 0.07})
+			var kind := "patrol" if _wanted.stars == 0 else "car"
+			blips.append({"position": car.global_position, "kind": kind, "phase": float(car.get_instance_id() % 7) * 0.07})
 	for officer in _wanted.officers():
 		if not officer.is_down:
 			blips.append({"position": officer.global_position, "kind": "officer"})

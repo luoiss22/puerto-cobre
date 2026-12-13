@@ -45,3 +45,24 @@ la textura (Costa S, Bahía, Taxi y Furgón) solo se reparan; los detallados
 Qué revisar a mano: cómo se ve el edificio de día (el frente queda a la sombra),
 si la boca es cómoda para entrar a velocidad normal y si el color nuevo se ve bien
 en los cuatro coches detallados.
+
+### 3. Patrullas de ronda y testigos
+Commit: "Add patrol cars and require police witnesses for minor crimes"
+
+Antes, robar cualquier coche con conductor te daba una estrella al instante,
+aunque no hubiera policía en kilómetros, y golpear o atropellar a alguien igual.
+
+Ahora:
+- Sin estrellas hay dos patrullas haciendo ronda cerca de ti, con la sirena
+  apagada. Salen en el radar como puntos azules fijos.
+- Robar un coche, golpear o atropellar peatones sin estrellas solo cuenta si una
+  patrulla o un agente te ve (misma distancia de vista de la búsqueda). Matar,
+  disparar cerca de la policía, chocar patrullas y lo demás cuenta como antes.
+- Si ya tienes estrellas todo cuenta, y las patrullas de ronda se unen a la
+  persecución.
+
+Se ajusta en `ajustes.cfg`: `[policia] patrullas_ronda` y
+`[busqueda] solo_con_testigos` (ponlo en false para volver al comportamiento de antes).
+
+Qué revisar a mano: robar un coche lejos de la policía (no debe subir) y frente a
+una patrulla (sí debe subir).

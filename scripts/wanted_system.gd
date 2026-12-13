@@ -15,6 +15,7 @@ var player: PlayerController
 var camera: Camera3D
 var vehicle_getter: Callable
 var stars: int = 0
+const MINOR_CRIMES := ["robar_coche", "golpear_peaton", "atropellar_peaton"]
 var points: float = 0.0
 var unseen_time: float = 0.0
 var is_seen: bool = false
@@ -95,7 +96,39 @@ func _physics_process(delta: float) -> void:
 		_update_cars(delta, target)
 		_update_helis(delta, target)
 		_update_arrest(delta, target)
+	else:
+		_update_patrols(delta, target)
 	_cleanup(target)
+
+
+## Sin estrellas unas pocas patrullas recorren la ciudad. Son las que pueden verte cometer un delito.
+func _update_patrols(delta: float, target: Node3D) -> void:
+	var desired := Ajustes.entero("policia", "patrullas_ronda")
+	var working := 0
+	for car in police_cars():
+		if not car.is_destroyed:
+			working += 1
+	_car_timer -= delta
+	if working < desired and _car_timer <= 0.0:
+		_car_timer = 4.0
+		var car := _spawn_police_car(target, "policia")
+		if car != null:
+			car.leave_patrol()
+
+
+## Los delitos menores solo cuentan si los ve la policía mientras no te buscan
+func _witnessed(kind: String, where: Vector3) -> bool:
+	if stars > 0 or kind not in MINOR_CRIMES or not Ajustes.valor("busqueda", "solo_con_testigos"):
+		return true
+	var sight := Ajustes.num("busqueda", "distancia_vista")
+	var point := where + Vector3.UP
+	for car in police_cars():
+		if not car.is_destroyed and _sees(car.global_position + Vector3.UP * 1.5, point, sight):
+			return true
+	for officer in officers():
+		if not officer.is_down and _sees(officer.global_position + Vector3.UP * 1.5, point, sight):
+			return true
+	return false
 
 
 func escape_time() -> float:
@@ -184,8 +217,8 @@ func _unit_kind() -> String:
 	return "policia"
 
 
-func _spawn_police_car(target: Node3D) -> void:
-	var kind := _unit_kind()
+func _spawn_police_car(target: Node3D, forced_kind := "") -> DriveableCar:
+	var kind := forced_kind if forced_kind != "" else _unit_kind()
 	var definition := POLICE_SEDAN if kind == "policia" else POLICE_VAN
 	var origin := target.global_position
 	for attempt in range(30):
@@ -212,7 +245,8 @@ func _spawn_police_car(target: Node3D) -> void:
 		car.transform = Transform3D(Basis(Vector3.UP, yaw), spot)
 		add_child(car)
 		car.make_police(kind)
-		return
+		return car
+	return null
 
 
 func _spawn_officers(car: DriveableCar) -> void:
@@ -286,7 +320,9 @@ func _cleanup(target: Node3D) -> void:
 		var on_screen := camera.is_position_in_frustum(car.global_position + Vector3.UP)
 		if on_screen:
 			continue
-		if stars == 0 or distance > 170.0 or (car.is_destroyed and distance > 40.0):
+		# Las patrullas de ronda se quedan mientras sigan cerca; las que sobran se retiran
+		var extra := stars == 0 and police_cars().find(car) >= Ajustes.entero("policia", "patrullas_ronda")
+		if extra or distance > 170.0 or (car.is_destroyed and distance > 40.0):
 			car.queue_free()
 	for officer in officers():
 		var distance := officer.global_position.distance_to(center)
@@ -322,8 +358,8 @@ func fire(origin: Vector3, aim: Vector3, damage: float, precision: float) -> voi
 		player.apply_damage(damage)
 
 
-func _on_crime(kind: String, _where: Vector3) -> void:
-	if suspended:
+func _on_crime(kind: String, where: Vector3) -> void:
+	if suspended or not _witnessed(kind, where):
 		return
 	add_points(Ajustes.num("busqueda", "puntos_" + kind))
 

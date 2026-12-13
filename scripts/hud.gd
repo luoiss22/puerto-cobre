@@ -513,6 +513,8 @@ class Radar extends Control:
 				"car":
 					var red := fmod(_time + float(blip.get("phase", 0.0)), 0.5) < 0.25
 					draw_circle(spot, 5.0, Color(0.95, 0.2, 0.15) if red else Color(0.25, 0.5, 1.0))
+				"patrol":
+					draw_circle(spot, 4.0, Color(0.25, 0.5, 1.0))
 				"officer":
 					draw_circle(spot, 3.0, Color(0.4, 0.62, 1.0))
 				"heli":
