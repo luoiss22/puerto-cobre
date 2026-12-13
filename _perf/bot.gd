@@ -62,6 +62,10 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.0, "every", "0.1"], [0.5, "hold", "accelerate"], [2.0, "hold", "handbrake"], [0.0, "hold", "move_right"],
 			[0.35, "release", "handbrake"], [0.9, "release", "move_right"], [0.0, "hold", "move_left"], [0.4, "release", "move_left"], [0.0, "release", "accelerate"], [2.5, "log", "fin"], [1.0, "quit", ""],
 		],
+		"derrape2": [
+			[2.0, "tap", "interact"], [2.0, "warp", "carrera2"], [0.0, "every", "0.1"], [0.3, "hold", "accelerate"], [2.4, "hold", "handbrake"], [0.0, "hold", "move_right"],
+			[0.45, "release", "handbrake"], [0.6, "release", "move_right"], [1.5, "release", "accelerate"], [2.5, "log", "fin"], [1.0, "quit", ""],
+		],
 		"rampa": [
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
 			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
@@ -189,6 +193,12 @@ func _warp(where: String) -> void:
 		car.reset_physics_interpolation()
 		var rig = main.get("camera_rig")
 		if rig: rig.set("_yaw", atan2(-along.x, -along.z))
+		return
+	if where == "carrera2":
+		var race2: Node3D = main.get("_race")
+		car.global_transform = Transform3D(Basis.looking_at(Vector3.LEFT, Vector3.UP), race2.global_position + Vector3.RIGHT * 40.0 + Vector3.UP * 0.3)
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
 		return
 	if where == "carrera":
 		var race: Node3D = main.get("_race")

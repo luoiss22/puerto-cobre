@@ -235,11 +235,11 @@ las que ya tengas.
 ### 15. Derrapes que pagan
 Commit: "Reward drifts"
 
-Si el coche avanza de lado a más de 40 km/h durante más de 1.2 segundos (freno de
+Si el coche avanza de lado a más de 40 km/h durante más de 0.8 segundos (freno de
 mano en una esquina y controlar con el volante), al terminar aparece "DERRAPE ·
 2.4 s · 18 m de lado · +$27". Paga $1.5 por metro de lado (pago_por_metro_derrape
 en [cartera]). Un choque fuerte a media maniobra la cancela.
 
-Qué revisar a mano: no lo pude probar bien con el bot porque la franja de arena es
+Qué revisar a mano: con el bot vi que el conteo funciona, pero la franja de arena es
 angosta y el bot no sabe controlar un derrape; el conteo sí arranca. Vale la pena
-probar unas esquinas con W y ver si el umbral se siente bien.
+probar unas esquinas con W y ver si el umbral se siente bien. Con el bot, una vuelta con freno de mano a 100 km/h dio medio segundo de derrape, así que bajé el mínimo a 0.8 s.

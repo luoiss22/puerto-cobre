@@ -421,7 +421,7 @@ func _update_tire_slip(delta: float, handbrake: bool, throttle: float) -> void:
 
 # Derrapes del jugador: cuenta los metros que el coche avanza de lado a buena velocidad
 func _track_drift(delta: float, speed: float, sideways: float) -> void:
-	var drifting := is_on_floor() and speed > 11.0 and sideways > 3.2 and not is_destroyed
+	var drifting := is_on_floor() and speed > 11.0 and sideways > 2.8 and not is_destroyed
 	if drifting:
 		_drift_time += delta
 		_drift_score += sideways * delta
@@ -432,7 +432,7 @@ func _track_drift(delta: float, speed: float, sideways: float) -> void:
 	_drift_grace -= delta
 	if _drift_grace > 0.0 and is_on_floor():
 		return
-	if _drift_time >= 1.2:
+	if _drift_time >= 0.8:
 		Eventos.derrape.emit(minf(_drift_time, 10.0), minf(_drift_score, 60.0))
 	_drift_time = 0.0
 	_drift_score = 0.0
