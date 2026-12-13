@@ -24,7 +24,7 @@ La traducción está en `scripts/controles.gd`; cambiar PPSSPP después requiere
 | Shift derecho + flechas | Limitador del stick | Caminar despacio | Girar menos |
 | Z | Cruz | Mantener para correr o pulsar varias veces para ahorrar energía | Acelerar |
 | A | Cuadrado | Saltar | Frenar y entrar en reversa |
-| S | Triángulo | Subir o detener un coche del tráfico desde un costado | Bajar en parado o mantener para saltar en marcha |
+| S | Triángulo | Subir o detener un coche del tráfico desde un costado | Bajar en parado o saltar en marcha (rueda al caer) |
 | X | Círculo | Disparar o golpear | Disparar desde el coche |
 | F o pulsar stick derecho | Atajo adicional | Golpe rápido | — |
 | W mantenida | R | Fijar un objetivo visible | Freno de mano |

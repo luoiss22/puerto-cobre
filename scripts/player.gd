@@ -33,6 +33,9 @@ var _hit_time := -1.0
 ## Agachado (tecla V o el stick izquierdo hundido)
 var crouching := false
 var _land_time := 0.0
+## Saltó de un coche en marcha: rueda por el suelo al caer
+var _bailing := false
+var _roll_time := 0.0
 var view_camera: Camera3D
 var health: float = 100.0
 var armor: float = 0.0
@@ -66,10 +69,13 @@ const UAL_CLIPS := {
 	"Idle": "Idle", "Walk": "Walk", "Run": "Jog_Fwd", "Jump": "Jump", "RunningJump": "Jump", "Land": "Jump_Land",
 	"Death": "Death01", "Punch": "Punch_Jab", "Cross": "Punch_Cross", "Sitting": "Driving", "SitDown": "Sitting_Enter",
 	"Standing": "Sitting_Exit", "Crouch": "Crouch_Idle", "CrouchWalk": "Crouch_Fwd", "PistolIdle": "Pistol_Idle",
-	"HitChest": "Hit_Chest", "HitHead": "Hit_Head",
+	"HitChest": "Hit_Chest", "HitHead": "Hit_Head", "Roll": "Roll",
 }
-## Velocidad a la que cada clip pisa sin patinar (medida contra Man_Walk y Man_Run)
-const UAL_SPEED := {"Walk": 2.81, "Run": 7.17, "CrouchWalk": 1.93}
+## Velocidad a la que cada clip pisa sin patinar, medida con el pie de apoyo en luis.glb.
+## Caminar es lento (Shift o el stick a medias); moverse normal ya es trotar, como en GTA
+const UAL_SPEED := {"Walk": 0.95, "Run": 6.6, "CrouchWalk": 0.55}
+## Mezcla entre animaciones de movimiento, en segundos
+const LOCOMOTION_BLEND := 0.22
 var _clip_speed := {}
 ## Respaldo inclinado hacia atrás, como en un asiento de coche
 const RECLINE := 0.2
@@ -86,7 +92,9 @@ var _contact := preload("res://scripts/contact_shadow.gd").new(Vector2(0.91, 0.6
 
 func _ready() -> void:
 	visual.add_child(_contact)
-	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	# Se avanza en cada cuadro dibujado: a 60 Hz los brazos y piernas iban a saltos
+	# en pantallas más rápidas, aunque el cuerpo se moviera interpolado
+	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
 	for clip in animator.get_animation_list():
 		for suffix in ["Idle", "Walk", "Run", "Jump", "RunningJump", "Death", "Punch", "Sitting", "Standing"]:
 			if String(clip).ends_with("Man_" + suffix):
@@ -154,6 +162,9 @@ func _physics_process(delta: float) -> void:
 		_reset_footsteps()
 	var was_grounded := is_on_floor()
 	var input_axis := Controles.stick() if can_move and not Input.is_action_pressed("camera_look") else Vector2.ZERO
+	if Input.is_action_pressed("walk_slow"):
+		# Con Shift se camina de verdad (~1.5 m/s); sin él se trota
+		input_axis = input_axis.limit_length(0.35)
 	var forward := -view_camera.global_basis.z
 	var right := view_camera.global_basis.x
 	forward.y = 0.0
@@ -206,6 +217,9 @@ func _physics_process(delta: float) -> void:
 		velocity.y = maxf(velocity.y - 18.0 * delta, -45.0)
 	var fall_speed := maxf(-velocity.y, 0.0)
 	move_and_slide()
+	if is_on_floor() and not was_grounded and _bailing and _clips.has("Roll"):
+		_bailing = false
+		_roll_time = animator.get_animation(_clips["Roll"]).length / 1.25
 	if is_on_floor() and not was_grounded and fall_speed > 3.0:
 		_landing = 0.18
 		_landing_strength = clampf((fall_speed - 3.0) * 0.026, 0.04, 0.19)
@@ -258,6 +272,8 @@ func recover_stamina(delta: float) -> void:
 
 
 func _reset_motion() -> void:
+	_bailing = false
+	_roll_time = 0.0
 	_tap_window = 0.0
 	_sprint_grace = 0.0
 	_running_jump = false
@@ -304,9 +320,14 @@ func _update_footsteps(can_move: bool, was_grounded: bool, fall_speed: float) ->
 
 func _update_animation(speed: float) -> void:
 	_land_time = maxf(0.0, _land_time - get_physics_process_delta_time())
+	_roll_time = maxf(0.0, _roll_time - get_physics_process_delta_time())
 	if is_dead and _clips.has("Death"):
 		animator.speed_scale = 1.0
 		_play_animation("Death")
+		return
+	if _roll_time > 0.0:
+		animator.speed_scale = 1.25
+		_play_animation("Roll", 0.08)
 		return
 	if not is_on_floor():
 		var jump := "RunningJump" if _running_jump else "Jump"
@@ -329,23 +350,24 @@ func _update_animation(speed: float) -> void:
 			_play_animation("Land")
 			animator.seek(animator.current_animation_length * 0.55, true)
 		animator.speed_scale = 1.4
-	elif speed > (5.2 if _active_animation == _clips.get("Run") else 5.8):
-		_play_animation("Run")
-		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.1, 1.5)
+	elif speed > (1.9 if _active_animation == _clips.get("Run") else 2.4):
+		_play_animation("Run", LOCOMOTION_BLEND)
+		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.5, 1.3)
 	elif speed > 0.2:
-		_play_animation("Walk")
-		animator.speed_scale = clampf(speed / maxf(_clip_speed["Walk"], 0.01), 0.1, 1.6)
+		_play_animation("Walk", LOCOMOTION_BLEND)
+		animator.speed_scale = clampf(speed / maxf(_clip_speed["Walk"], 0.01), 0.5, 1.7)
 	else:
 		animator.speed_scale = 1.0
-		_play_animation("PistolIdle" if _clips.has("PistolIdle") and weapons.selected in ["pistola", "subfusil"] else "Idle")
+		# El arma la sostiene WeaponArmPose; Pistol_Idle dejaba la mano izquierda flotando
+		_play_animation("Idle", LOCOMOTION_BLEND)
 
 
-func _play_animation(suffix: String) -> void:
+func _play_animation(suffix: String, blend := 0.12) -> void:
 	if not _clips.has(suffix):
 		return
 	var clip: StringName = _clips[suffix]
 	if clip != _active_animation:
-		animator.play(clip, 0.12)
+		animator.play(clip, blend)
 		_active_animation = clip
 
 
@@ -395,6 +417,9 @@ func jump_from_car(motion: Vector3) -> void:
 	_knock = (planar * 0.55).limit_length(10.0)
 	_knock_up = 2.6
 	_running_jump = true
+	_bailing = true
+	if planar.length_squared() > 1.0:
+		visual.rotation.y = atan2(-planar.x, -planar.z)
 	apply_damage(maxf(0.0, planar.length() - 8.0) * 2.0)
 
 
@@ -507,7 +532,8 @@ func _follow_seat() -> void:
 		driving_pose.wheel = seat * cabin(riding).wheel
 		driving_pose.wheel_basis = seat.basis.orthonormalized()
 		driving_pose.steer = -float(riding.get("_steering")) * 1.1
-		driving_pose.free_right = weapons.aiming
+		driving_pose.free_right = weapons.arm_pose != null and weapons.arm_pose.holds_right_arm()
+		driving_pose.free_left = weapons.arm_pose != null and weapons.arm_pose.holds_left_arm()
 
 
 func _stop_riding() -> void:

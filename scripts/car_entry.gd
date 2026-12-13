@@ -23,6 +23,8 @@ var _to := Vector3.ZERO
 var _yaw_from := 0.0
 var _yaw_to := 0.0
 var _haste := 1.0
+## Lado por el que entra: -1 puerta del conductor, 1 puerta del copiloto
+var _side := -1.0
 
 
 func busy() -> bool:
@@ -37,9 +39,9 @@ func _seat() -> Vector3:
 	return car.to_global(player.seat_root(car))
 
 
-func _door() -> Vector3:
+func _door(side := _side) -> Vector3:
 	var half := car.definition.collision_size * 0.5
-	var door := car.to_global(Vector3(-(half.x + 0.55), 0.0, -half.z * 0.08))
+	var door := car.to_global(Vector3(side * (half.x + 0.55), 0.0, -half.z * 0.08))
 	door.y = player.global_position.y
 	return door
 
@@ -50,7 +52,13 @@ func begin_enter(vehicle: DriveableCar, occupied: bool, stars: int) -> void:
 	_haste = Ajustes.num("jugador", "prisa_subir_con_estrellas") if stars > 0 else 1.0
 	player.begin_scripted()
 	_from = player.global_position
+	# Del lado del copiloto entra por esa puerta y se desliza al volante, como en GTA,
+	# en vez de caminar a través del coche hasta la puerta del conductor
+	_side = 1.0 if car.to_local(_from).x > 0.0 else -1.0
 	var door := _door()
+	if _side > 0.0 and standing_spot.is_valid() and standing_spot.call(door) == null:
+		_side = -1.0
+		door = _door()
 	var reachable: Variant = standing_spot.call(door) if standing_spot.is_valid() else door
 	# Si la puerta del conductor está tapada, entra desde donde estás
 	_to = (reachable as Vector3) if reachable != null else _from
@@ -72,7 +80,7 @@ func _start_sit() -> void:
 	_time = 0.0
 	_from = player.global_position
 	_to = _seat()
-	_driver_spot = _door() + car.global_basis.z * 1.3
+	_driver_spot = _door(-1.0) + car.global_basis.z * 1.3
 	_yaw_from = _yaw_for(player.global_position - _seat()) if player.global_position.distance_to(_seat()) > 0.2 else car.rotation.y + PI * 0.5
 	_yaw_to = car.rotation.y
 	_duration = Ajustes.num("jugador", "segundos_subir") / _haste

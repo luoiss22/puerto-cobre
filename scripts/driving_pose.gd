@@ -9,8 +9,9 @@ var wheel := Vector3.ZERO
 var wheel_basis := Basis.IDENTITY
 
 var holding: bool = false
-## Brazo derecho libre para apuntar desde el coche
+## Brazo libre para apuntar desde el coche
 var free_right: bool = false
+var free_left: bool = false
 ## Giro del volante en radianes, mueve las manos sobre el aro
 var steer: float = 0.0
 var _arms: Array = []
@@ -44,7 +45,7 @@ func _process_modification() -> void:
 	var to_skeleton := skeleton.global_transform.affine_inverse()
 	for arm: Array in _arms:
 		var side: String = arm[0]
-		if side == "R" and free_right:
+		if (side == "R" and free_right) or (side == "L" and free_left):
 			continue
 		# Cada mano en el aro, a "las diez y diez", girando con el volante
 		var angle := (-1.0 if side == "L" else 1.0) * 1.15 + steer

@@ -4,7 +4,9 @@ extends Node3D
 const IDS: Array[String] = ["punos", "pistola", "subfusil", "escopeta", "rifle"]
 const TITLES := {"punos": "PUÑOS", "pistola": "PISTOLA", "subfusil": "SUBFUSIL", "escopeta": "ESCOPETA", "rifle": "RIFLE"}
 const SHOT_MASK := 1 | 2 | 4 | 16
-const PUNCH_CONTACT := 0.45 # Máxima extensión de Man_Punch en el cuadro 10 de 22
+## Máxima extensión del puño, medida en ual_luis.res: jab al 25 %, cross (segundo golpe) al 37.5 %
+const PUNCH_CONTACT := 0.25
+const CROSS_CONTACT := 0.375
 const PUNCH_BUFFER := 0.14
 const MELEE_LOCK_RANGE := 5.0
 
@@ -20,6 +22,7 @@ var auto_target: Node3D
 var arm_pose: WeaponArmPose
 var _attachment: BoneAttachment3D
 var _weapon_model: Node3D
+var _model_id := ""
 var _cooldown: float = 0.0
 var _pose_time: float = 0.0
 var _crime_cooldown: float = 0.0
@@ -148,7 +151,8 @@ func update_combat(delta: float, current_vehicle: DriveableCar, enabled: bool) -
 			if Input.is_action_just_pressed("weapon_" + str(index + 1)):
 				select_weapon(IDS[index])
 	_update_punch(delta, allowed and vehicle == null)
-	aiming = allowed and vehicle == null and active_weapon() != "punos" and (Input.is_action_pressed("free_aim") or (target_held and (_manual_aim or Input.is_action_pressed("camera_look"))))
+	# Desde el coche también se apunta libre con el clic derecho: el brazo sale por la ventana
+	aiming = allowed and active_weapon() != "punos" and (Input.is_action_pressed("free_aim") or (vehicle == null and target_held and (_manual_aim or Input.is_action_pressed("camera_look"))))
 	targeting = target_held and not aiming
 	if targeting != was_targeting:
 		auto_target = null
@@ -174,11 +178,23 @@ func update_combat(delta: float, current_vehicle: DriveableCar, enabled: bool) -
 	if allowed and attacking and _punch_pending <= 0.0 and active_weapon() != "punos":
 		try_fire()
 	if arm_pose != null:
-		arm_pose.aiming = allowed and vehicle == null and active_weapon() != "punos" and (aiming or targeting or _pose_time > 0.0)
+		arm_pose.weapon = active_weapon() if allowed or vehicle != null else "punos"
+		arm_pose.in_vehicle = vehicle != null
+		if vehicle != null:
+			# Lado de la ventana del conductor: depende de dónde quedó el volante en cada modelo
+			var seat_side := signf(vehicle.to_local(player.global_position + player.visual.global_basis.y * 0.9).x)
+			arm_pose.vehicle_left = vehicle.global_basis.x * (seat_side if seat_side != 0.0 else -1.0)
+		arm_pose.body_forward = -player.visual.global_basis.z
+		var car_target := vehicle != null and auto_target != null and _pose_time > 0.0
+		arm_pose.aiming = allowed and active_weapon() != "punos" and (aiming or (targeting and vehicle == null) or _pose_time > 0.0)
+		if vehicle != null and not aiming and not car_target:
+			# Sin blanco, el brazo apunta hacia donde mira la cámara
+			arm_pose.target_position = camera_aim(stat(active_weapon(), "alcance"))
 		if arm_pose.aiming and aiming:
 			arm_pose.target_position = camera_aim(stat(active_weapon(), "alcance"))
 		elif arm_pose.aiming and targeting:
 			arm_pose.target_position = target_point(auto_target) if auto_target != null else camera_aim(stat(active_weapon(), "alcance"))
+	_sync_model()
 	if allowed and vehicle == null and (aiming or targeting or _pose_time > 0.0):
 		var direction := -camera.global_basis.z
 		if targeting and auto_target != null:
@@ -247,6 +263,9 @@ func try_fire(aim_point: Variant = null) -> bool:
 
 func muzzle_position() -> Vector3:
 	if vehicle != null:
+		# Si el brazo ya está fuera de la ventana, la bala sale de la pistola
+		if arm_pose != null and (arm_pose.holds_right_arm() or arm_pose.holds_left_arm()) and _attachment != null:
+			return _attachment.global_position + (arm_pose.target_position - _attachment.global_position).normalized() * 0.3
 		return vehicle.global_position + Vector3.UP * 1.4
 	return player.global_position + Vector3.UP * 1.4 + player.visual.global_basis.x * 0.22
 
@@ -403,7 +422,8 @@ func _update_punch(delta: float, allowed: bool) -> void:
 	if punch_progress >= 0.0:
 		var previous := punch_progress
 		punch_progress += delta / _punch_duration
-		if previous < PUNCH_CONTACT and punch_progress >= PUNCH_CONTACT:
+		var contact := CROSS_CONTACT if combo_step == 2 else PUNCH_CONTACT
+		if previous < contact and punch_progress >= contact:
 			_punch()
 		if punch_progress >= 1.0 or _cooldown <= 0.0:
 			punch_progress = -1.0
@@ -456,10 +476,30 @@ func _nearby_crime(origin: Vector3) -> void:
 				return
 
 
-func _refresh_model() -> void:
+## En el coche se ve la pistola o el subfusil, y solo con el brazo fuera de la ventana
+func _sync_model() -> void:
+	if _attachment == null:
+		return
+	var id := selected if vehicle == null else active_weapon()
+	if id != _model_id:
+		_refresh_model(id)
+	if not is_instance_valid(_weapon_model):
+		return
+	# El arma va en la mano que apunta: en el coche puede ser la izquierda
+	var bone := "MiddleHand." + arm_pose.hand
+	if _attachment.bone_name != bone:
+		_attachment.bone_name = bone
+	if vehicle != null:
+		_weapon_model.visible = arm_pose.holds_right_arm() or arm_pose.holds_left_arm()
+	elif punch_progress < 0.0:
+		_weapon_model.visible = true
+
+
+func _refresh_model(id: String = selected) -> void:
+	_model_id = id
 	if _weapon_model != null:
 		_weapon_model.queue_free()
 	if _attachment != null:
-		_weapon_model = WeaponArmPose.make_weapon(selected)
+		_weapon_model = WeaponArmPose.make_weapon(id)
 		_attachment.add_child(_weapon_model)
 		_weapon_model.scale = Vector3.ONE / arm_pose.get_skeleton().global_basis.get_scale().abs()

@@ -6,7 +6,6 @@ const Controles := preload("res://scripts/controles.gd")
 var _current_vehicle: DriveableCar
 var _boarding: DriveableCar
 var _boarding_time := 0.0
-var _exit_hold := 0.0
 var _exit_query := PhysicsShapeQueryParameters3D.new()
 var _nearby_query := PhysicsShapeQueryParameters3D.new()
 var _access_query := PhysicsRayQueryParameters3D.new()
@@ -290,16 +289,9 @@ func _update_vehicle_interaction(delta: float) -> void:
 		return
 	var pressed := Input.is_action_just_pressed("interact")
 	if _current_vehicle != null:
-		if pressed and _current_vehicle.ground_speed <= 1.5:
-			_try_exit()
-		elif pressed:
-			_exit_hold = 0.38
-		elif not Input.is_action_pressed("interact"):
-			_exit_hold = 0.0
-		elif _exit_hold > 0.0:
-			_exit_hold = maxf(0.0, _exit_hold - delta)
-			if _exit_hold <= 0.0:
-				_try_exit(true)
+		# Con el coche en marcha, S salta fuera y el personaje rueda por el suelo
+		if pressed:
+			_try_exit(_current_vehicle.ground_speed > 1.5)
 		return
 	if is_instance_valid(_boarding):
 		_boarding_time += delta
@@ -512,7 +504,6 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 		_notice("Carrera cancelada al dejar el coche")
 	if _vigilante.active:
 		_notice(_vigilante.stop("Dejaste la patrulla   ·   Vigilante terminado"))
-	_exit_hold = 0.0
 	if _fire_warned:
 		_clear_fuse()
 	_tracks.follow(null)
@@ -579,8 +570,6 @@ func _update_hud(delta: float) -> void:
 		prompt = ""
 	elif is_instance_valid(_boarding):
 		prompt = "DETENIENDO EL COCHE   ·   S  CANCELAR"
-	elif _exit_hold > 0.0:
-		prompt = "MANTÉN S PARA SALTAR DEL COCHE"
 	elif driving and _current_vehicle.ground_speed <= 1.5 and absf(_current_vehicle.velocity.y) <= 1.0:
 		prompt = "S / TRIÁNGULO   BAJAR DEL COCHE"
 	elif not driving and not _respawning and _armory.pad_at(player.global_position) >= 0:
@@ -682,7 +671,6 @@ func _recover() -> void:
 		_notice("Termina el vigilante con Num 8 antes de regresar")
 		return
 	_cancel_boarding()
-	_exit_hold = 0.0
 	if _current_vehicle != null:
 		if not _current_vehicle.recover():
 			_notice("El punto de regreso está ocupado")
@@ -736,7 +724,6 @@ func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: Str
 	_race.cancel()
 	_race_counting = false
 	_cancel_boarding()
-	_exit_hold = 0.0
 	player.controls_locked = true
 	_wanted.suspended = true
 	if _current_vehicle != null:

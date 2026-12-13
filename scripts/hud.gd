@@ -221,7 +221,7 @@ func _build_pause(root: Control) -> void:
 		"F  Golpe rápido   ·   W  Fijar   ·   Num 4 / 6  Cambiar arma u objetivo",
 		"2–5  Equipar   ·   X  Disparar   ·   W + Num 2  Mira libre   ·   A / Z  Zoom al apuntar",
 		"",
-		"COCHE     S  Subir o bajar   ·   Mantén S para saltar en marcha",
+		"COCHE     S  Subir o bajar   ·   S en marcha para saltar",
 		"Flechas  Girar   ·   Z  Acelerar   ·   A  Frenar o retroceder   ·   W  Freno de mano",
 		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Entrega (taxi en el taxi, vigilante en patrulla; cancela la carrera)",
 		"",

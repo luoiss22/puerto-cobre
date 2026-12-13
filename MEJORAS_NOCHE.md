@@ -475,3 +475,21 @@ Valores nuevos en `ajustes.cfg`, sección `[jugador]`: `velocidad_agachado`, `se
 Plan del bot: `ualshot` saca capturas parado, agachado, agachado caminando, golpe, recibiendo daño, caminando, corriendo y saltando.
 
 Qué revisar a mano: que al subir al coche la cabeza no se asome por el techo a la mitad del movimiento en los coches bajos, que agacharse con V no choque con algo que ya uses, y si la sacudida al recibir daño se nota poco o mucho.
+
+## Armas a dos manos, disparo desde el coche, salto en marcha y movimiento sin patinar
+
+- **Armas:** `WeaponArmPose` resuelve los dos brazos como cadenas de dos huesos. Pistola con las dos
+  manos al frente; subfusil, escopeta y rifle al hombro con la izquierda bajo el cañón. Sin apuntar,
+  las armas largas van en guardia baja con las dos manos y la pistola a un costado.
+- **Desde el coche:** el clic derecho también apunta en el coche. Hacia el frente y el lado del conductor
+  el brazo de ese lado sale por su ventana (el lado se toma de dónde quedó sentado, porque cada modelo
+  pone el volante en un lado distinto); hacia el otro lado dispara con la otra mano. La bala sale de la
+  pistola y el arma solo se ve con el brazo fuera.
+- **Bajar en marcha:** S una vez con el coche en movimiento salta fuera; al caer rueda con `Roll`.
+- **Subir:** del lado del copiloto entra por esa puerta y se desliza al volante en vez de cruzar el coche
+  caminando. `segundos_subir` 0.95 y `segundos_bajar` 0.75 (antes 0.7 y 0.55).
+- **Fluidez:** el AnimationPlayer del jugador avanza en cada cuadro dibujado (antes a 60 Hz). Las
+  velocidades de pisada se midieron con el pie de apoyo: `Walk` 0.95 m/s y `Jog_Fwd` 6.6 m/s (antes se
+  suponían 2.81 y 7.17, y al moverse a 4.3 m/s los pies patinaban). Moverse normal ya trota; Shift
+  limita el stick al 35 % para caminar de verdad. Mezclas de movimiento de 0.22 s.
+- **Golpes:** el impacto cae en la máxima extensión del jab (25 %) y del cross (37.5 %).
