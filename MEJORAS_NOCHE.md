@@ -283,3 +283,20 @@ Qué revisar a mano: el bot llegó al nivel 4 en unos 25 s de juego, pero choca
 contra todo y su coche terminó en llamas. Dime si el sospechoso huye muy lento o
 muy rápido (velocidad_huida en [vigilante] de ajustes.cfg) y si cuesta poco
 rendirlo.
+
+### 18. Barricadas de policía
+Commit: "Add police roadblocks from three stars"
+
+Desde 3 estrellas, si vas en coche a buen paso por una calle, la policía cierra esa
+misma calle entre 95 y 150 m adelante, a media cuadra: dos patrullas atravesadas y
+un poco abiertas en V, con sus agentes ya abajo. Quedan huecos a los lados y en
+medio, así que puedes pasar con cuidado, embestirlas o dar vuelta antes. Hay una a
+la vez y la siguiente tarda al menos 35 s. Las patrullas de la barricada no cuentan
+para el número de patrullas que te persiguen, y si tumbas a sus agentes se suman a
+la persecución. Los agentes esperan junto a su patrulla hasta que estás a menos de
+35 m; cuando te alejas más de 170 m la barricada se levanta y vuelven a perseguirte.
+En la prueba, embestirla de frente a toda velocidad quitó cerca de la mitad de la vida.
+
+Qué revisar a mano: que no te salgan encima a la vuelta de la esquina y si 35 s
+entre barricadas es mucho o poco (segundos_entre_barricadas en [policia]).
+barricada_desde=7 las quita.

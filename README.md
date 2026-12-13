@@ -359,6 +359,11 @@ Llega rápido y en línea recta: a unos 95 km/h el coche vuela unos 24 m
 Un salto de 10 m o más paga `pago_por_metro_salto` por metro (sección `[cartera]`) y el más largo queda como récord en `user://puerto_cobre_record.cfg`
 Se desactivan con `rampas=false` en `[mapa]`
 
+## Barricadas
+
+Desde 3 estrellas la policía cierra tu calle más adelante con dos patrullas atravesadas y sus agentes.
+Dejan huecos para pasar con cuidado. Se ajustan con `barricada_desde` y `segundos_entre_barricadas` en `[policia]`.
+
 ## Vigilante
 
 En una patrulla robada y sin estrellas, Num 8 marca a un sospechoso que huye (flecha roja

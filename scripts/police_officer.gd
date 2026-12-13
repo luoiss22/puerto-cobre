@@ -35,6 +35,8 @@ var _detour_time: float = 0.0
 var _detour: Vector3
 var home_patrol: DriveableCar
 var returning: bool = false
+## Agente de barricada: espera en su puesto hasta que el jugador se acerca
+var guarding: bool = false
 var _agent: NavigationAgent3D
 var _navigation: CityNavigation
 var _safe_velocity: Vector3
@@ -115,6 +117,15 @@ func _physics_process(delta: float) -> void:
 		velocity.z = move_toward(velocity.z, 0.0, 9.0 * delta)
 		move_and_slide()
 		return
+	if guarding and is_instance_valid(target) and wanted != null and wanted.stars > 0:
+		if global_position.distance_to(target.global_position) > Ajustes.num("policia", "distancia_volver_patrulla"):
+			_agent.velocity = Vector3.ZERO
+			velocity.x = move_toward(velocity.x, 0.0, 20.0 * delta)
+			velocity.z = move_toward(velocity.z, 0.0, 20.0 * delta)
+			move_and_slide()
+			_play("Idle")
+			return
+		guarding = false
 	if not is_instance_valid(target) or wanted == null or wanted.stars == 0:
 		returning = true
 	if is_instance_valid(target) and target is DriveableCar and global_position.distance_to(target.global_position) > Ajustes.num("policia", "distancia_volver_patrulla"):

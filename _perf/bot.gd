@@ -80,6 +80,14 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [2.0, "policar", ""], [0.5, "tap", "activity"], [0.5, "vigil", "60"], [5.0, "shot", "vigilante_a"], [3.0, "shot", "vigilante_b"],
 			[0.0, "call", "_toggle_pause"], [0.2, "hudcall", "_toggle_map"], [0.5, "shot", "vigilante_mapa"], [1.0, "quit", ""],
 		],
+		"barricada": [
+			[2.0, "tap", "interact"], [2.0, "warp", "en:2.7,-200,0,1"], [0.0, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.0, "wset", "_roadblock_timer=0"],
+			[0.0, "every", "0.5"], [0.0, "hold", "accelerate"], [9.0, "release", "accelerate"], [4.0, "log", "fin"], [1.0, "quit", ""],
+		],
+		"barricadashot": [
+			[2.0, "tap", "interact"], [2.0, "warp", "en:2.7,-200,0,1"], [0.0, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.3, "tap", "wanted_up"], [0.0, "wset", "_roadblock_timer=0"],
+			[0.0, "hold", "accelerate"], [4.0, "shot", "barricada_a"], [1.2, "shot", "barricada_b"], [1.0, "quit", ""],
+		],
 		"malecon": [
 			[2.0, "tap", "interact"], [2.0, "warp", "en:80,-105.7,1,0"], [0.0, "every", "0.5"], [0.5, "hold", "accelerate"], [6.0, "release", "accelerate"], [3.0, "log", "fin"], [1.0, "quit", ""],
 		],
@@ -494,6 +502,11 @@ func _state() -> String:
 	for c in get_tree().get_nodes_in_group("driveable_cars"):
 		if float(c.get("_pull_over")) > 0.5: orillados += 1
 	s += "orillados=%d " % orillados
+	for n in main.find_children("*", "WantedSystem", true, false):
+		var rb: Array = n.get("_roadblock")
+		s += "barricada=%d " % rb.size()
+		for pc in get_tree().get_nodes_in_group("police_cars"):
+			s += "pc%s%s " % [pc.global_position.snapped(Vector3.ONE), "D" if pc.deployed else ""]
 	if car: s += "drift=%.1f/%.1f " % [float(car.get("_drift_time")), float(car.get("_drift_score"))]
 	var wallet = main.get("_wallet")
 	if wallet: s += "dinero=%d " % int(wallet.get("money"))
@@ -533,6 +546,9 @@ func _process(delta: float) -> void:
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"race": deliver = float(st[2]); job = "_race"
 			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
+			"wset":
+				var kv := str(st[2]).split("=")
+				for n in main.find_children("*", "WantedSystem", true, false): n.set(kv[0], float(kv[1]))
 			"vigil": deliver = float(st[2]); job = "_vigilante"
 			"policar":
 				var pc = _car(); pc.make_police("policia"); pc.police_kind = ""; pc.remove_from_group("police_cars"); pc.call("_set_player_siren", false)

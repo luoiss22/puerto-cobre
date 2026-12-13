@@ -23,6 +23,8 @@ var arrest_progress: float = 0.0
 var suspended: bool = false
 var _car_timer: float = 0.0
 var _heli_timer: float = 0.0
+var _roadblock_timer: float = 12.0
+var _roadblock: Array[DriveableCar] = []
 var _vision_timer: float = 0.0
 var _rng := RandomNumberGenerator.new()
 var _ray := PhysicsRayQueryParameters3D.new()
@@ -183,8 +185,9 @@ func _update_cars(delta: float, target: Node3D) -> void:
 	var desired := int(Ajustes.por_estrella("policia", "patrullas", stars))
 	var working := 0
 	for car in police_cars():
-		if not car.is_destroyed:
+		if not car.is_destroyed and not _roadblock.has(car):
 			working += 1
+	_update_roadblock(delta, target)
 	_car_timer -= delta
 	if working < desired and _car_timer <= 0.0:
 		_car_timer = 1.0
@@ -205,6 +208,72 @@ func _update_cars(delta: float, target: Node3D) -> void:
 					break
 			if not crew_present:
 				car.resume_pursuit()
+
+
+## Con suficientes estrellas, dos patrullas se atraviesan en tu calle más adelante.
+## Dejan huecos a los lados y en medio: se puede pasar con cuidado o embistiendo.
+func _update_roadblock(delta: float, target: Node3D) -> void:
+	var still_up := false
+	for car in _roadblock:
+		if is_instance_valid(car) and not car.is_destroyed and car.deployed and car.global_position.distance_to(target.global_position) < 170.0:
+			still_up = true
+	if not still_up:
+		_roadblock.clear()
+	_roadblock_timer -= delta
+	var from := Ajustes.entero("policia", "barricada_desde")
+	if still_up or _roadblock_timer > 0.0 or from < 1 or from > 6 or stars < from or not target is DriveableCar:
+		return
+	var driven := target as DriveableCar
+	var velocity := Vector3(driven.velocity.x, 0.0, driven.velocity.z)
+	if velocity.length() < 10.0:
+		return
+	_roadblock_timer = 3.0
+	var origin := driven.global_position
+	var along_z := absf(velocity.z) > absf(velocity.x)
+	var heading_sign := signf(velocity.z if along_z else velocity.x)
+	var road := CityGrid.nearest_road(origin.x if along_z else origin.z)
+	if absf((origin.x if along_z else origin.z) - road) > CityGrid.ROAD_HALF:
+		return
+	# Media cuadra adelante, lejos de los cruces, entre 95 y 150 m
+	var here := origin.z if along_z else origin.x
+	var limit := CityGrid.half_extent()
+	var best := INF
+	for junction in CityGrid.roads():
+		var middle := junction + CityGrid.PITCH * 0.5
+		var ahead := (middle - here) * heading_sign
+		if ahead < 95.0 or ahead > 150.0 or absf(middle) > limit:
+			continue
+		if absf(ahead - 120.0) < absf(best - 120.0):
+			best = ahead
+	if best == INF:
+		return
+	var center := Vector3(road, 0.05, here + best * heading_sign) if along_z else Vector3(here + best * heading_sign, 0.05, road)
+	var across := Vector3.RIGHT if along_z else Vector3.BACK
+	var kind := _unit_kind()
+	var placed: Array[DriveableCar] = []
+	for side: float in [-1.0, 1.0]:
+		# Atravesadas y un poco abiertas en V
+		var yaw := atan2(-across.x, -across.z) + side * 0.4
+		var spot := center + across * side * 3.4
+		_space_query.transform = Transform3D(Basis(Vector3.UP, yaw), spot + Vector3.UP * 1.1)
+		if not get_world_3d().direct_space_state.intersect_shape(_space_query, 1).is_empty():
+			continue
+		var car := CAR_SCENE.instantiate() as DriveableCar
+		car.definition = POLICE_SEDAN if kind == "policia" else POLICE_VAN
+		car.transform = Transform3D(Basis(Vector3.UP, yaw), spot)
+		add_child(car)
+		car.make_police(kind)
+		car.deploy()
+		placed.append(car)
+	if placed.is_empty():
+		return
+	for car in placed:
+		_spawn_officers(car)
+	for officer in officers():
+		if placed.has(officer.home_patrol):
+			officer.guarding = true
+	_roadblock = placed
+	_roadblock_timer = Ajustes.num("policia", "segundos_entre_barricadas")
 
 
 func _unit_kind() -> String:
@@ -327,9 +396,11 @@ func _cleanup(target: Node3D) -> void:
 	for officer in officers():
 		var distance := officer.global_position.distance_to(center)
 		var on_screen := camera.is_position_in_frustum(officer.global_position + Vector3.UP)
+		# Los agentes de una barricada esperan en su puesto aunque estés lejos
+		var guarding := _roadblock.has(officer.home_patrol) and distance < 170.0 and stars > 0
 		if officer.is_down and officer.down_time > 20.0:
 			officer.queue_free()
-		elif not on_screen and (stars == 0 or distance > 90.0 or officer.returning):
+		elif not on_screen and not guarding and (stars == 0 or distance > 90.0 or officer.returning):
 			officer.queue_free()
 	for heli in helis():
 		if heli.global_position.distance_to(center) > 260.0:

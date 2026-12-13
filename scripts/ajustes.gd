@@ -85,6 +85,8 @@ const DEFAULTS := {
 		"swat_desde": 4,
 		"ejercito_desde": 6,
 		"disparan_desde": 2,
+		"barricada_desde": 3,
+		"segundos_entre_barricadas": 35.0,
 	},
 	"disparos": {
 		"policia_vida": 100.0,
