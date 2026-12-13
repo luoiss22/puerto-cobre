@@ -322,10 +322,18 @@ Si una patrulla o un agente te está viendo cuando entras no te atienden; piérd
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
 
+## Mobiliario de las banquetas
+
+Las banquetas tienen botes de basura, bancas, hidrantes, jardineras, expendedores de periódico y paradas de camión
+Los coches, los disparos y las explosiones los tumban; un hidrante tumbado echa agua unos segundos
+Las paradas no se rompen
+Se quitan con `[mapa] mobiliario_calles=false`
+
+El HUD muestra el barrio: Centro, El Malecón, La Loma, La Aduana y Barrio Cobre
+
 ## Trabajo pendiente
 
 - Incorporar más modelos de personas y sus animaciones
-- Más detalle en las calles
 
 Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos
 

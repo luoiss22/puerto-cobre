@@ -107,12 +107,12 @@ botes de basura con franja cobre, bancas de madera, hidrantes, jardineras con
 arbustos, expendedores de periódico y unas cuantas paradas de camión con techo.
 Todo está hecho con geometría simple en el código (sin modelos externos) y se
 dibuja en un lote por tipo y manzana, con distancia de dibujo de 72 m. En la
-prueba de rendimiento no cambió el tiempo por cuadro.
+prueba de rendimiento el cuadro quedó igual (860 ms contra 866 en el render por
+software) con 13 llamadas de dibujo más.
 
 Si los chocas con el coche a más de 8 km/h salen volando y quedan tirados 30 s.
 Casi no te frenan. Un hidrante tumbado echa un chorro de agua unos 14 s. Las
-explosiones también avientan lo que esté a menos de 7 m. Las paradas no se
-rompen.
+explosiones también avientan lo que esté a menos de 7 m. Los disparos también los tumban. Las paradas no se rompen.
 
 Se quitan todos con `[mapa] mobiliario_calles=false` en `ajustes.cfg`. Junto al
 punto de inicio la banqueta queda libre para que no estorbe al subir al coche.
