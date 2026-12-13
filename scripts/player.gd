@@ -47,6 +47,16 @@ var _running_stride := 3.5
 var _foot_armed := false
 var _foot_tracking := false
 var _foot_last_position := Vector3.ZERO
+## Coche en el que va sentado y visible, con las manos al volante
+var riding: Node3D
+var driving_pose: DrivingPose
+var _ride_offset := Vector3.ZERO
+## Cuadro del clip Sitting en el que ya está sentado
+const SEATED_TIME := 0.8
+## Respaldo inclinado hacia atrás, como en un asiento de coche
+const RECLINE := 0.2
+## Cadera respecto a los pies cuando está sentado, en el espacio de Visual
+var _seated_hip := Vector3(0.0, 0.5, 0.0)
 
 @onready var visual: Node3D = $Visual
 @onready var body_shape: CollisionShape3D = $CollisionShape3D
@@ -77,6 +87,11 @@ func _ready() -> void:
 	weapons = WeaponInventory.new()
 	weapons.name = "Armas"
 	add_child(weapons)
+	_measure_seated_hip()
+	driving_pose = DrivingPose.attach(visual)
+	if driving_pose != null and weapons.arm_pose != null:
+		# Antes que la pose de apuntar, así el brazo derecho apunta aunque vayas al volante
+		driving_pose.get_parent().move_child(driving_pose, weapons.arm_pose.get_index())
 	if _clips.has("Punch") and weapons.arm_pose != null:
 		weapons.arm_pose.get_skeleton().add_child(_punch_pose)
 		_punch_pose.configure(animator.get_animation(_clips["Punch"]))
@@ -329,19 +344,107 @@ func collect(kind: String) -> bool:
 	return true
 
 
-func sit_in_vehicle() -> void:
+func sit_in_vehicle(car: Node3D = null, seat_offset := Vector3.ZERO) -> void:
 	if is_instance_valid(_punch_pose):
 		_punch_pose.progress = -1.0
 	_reset_motion()
 	velocity = Vector3.ZERO
-	visible = false
+	visible = car != null
 	set_physics_process(false)
 	collision_layer = 0
 	collision_mask = 0
+	riding = car
+	_ride_offset = seat_offset
+	if car == null:
+		return
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	if _clips.has("Sitting"):
+		animator.play(_clips["Sitting"], 0.1)
+		animator.seek(SEATED_TIME, true)
+		animator.speed_scale = 0.0
+		_active_animation = _clips["Sitting"]
+	if driving_pose != null:
+		driving_pose.holding = true
+	_follow_seat()
+
+
+func _measure_seated_hip() -> void:
+	var skeletons := visual.find_children("*", "Skeleton3D", true, false)
+	if skeletons.is_empty() or not _clips.has("Sitting"):
+		return
+	var skeleton := skeletons[0] as Skeleton3D
+	var hips := skeleton.find_bone("Hips")
+	if hips < 0:
+		return
+	animator.play(_clips["Sitting"])
+	animator.seek(SEATED_TIME, true)
+	var hip_world := skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin
+	_seated_hip = visual.global_basis.inverse() * (hip_world - visual.global_position)
+	animator.play(_clips["Idle"] if _clips.has("Idle") else _clips["Sitting"])
+	_active_animation = &""
+
+
+## Dónde van los pies (la raíz del personaje), en el espacio del coche, para que la cadera quede en el asiento del conductor
+func seat_root(car: Node3D) -> Vector3:
+	return cabin(car).hip - Basis(Vector3.RIGHT, RECLINE) * _seated_hip
+
+
+## Cadera y centro del volante del conductor en el espacio del coche.
+## Se toman de las piezas del modelo cuando las trae (Steering, Asiento izquierdo); si no, de su tamaño.
+static var _cabins: Dictionary = {}
+
+func cabin(car: Node3D) -> Dictionary:
+	var key: String = car.definition.resource_path
+	if _cabins.has(key):
+		return _cabins[key]
+	var size: Vector3 = car.definition.collision_size
+	var hip := Vector3(-size.x * 0.19, clampf(size.y * 0.25, 0.25, 0.62), size.z * 0.02)
+	var wheel := Vector3.INF
+	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		var center := car.to_local(part.global_transform * part.get_aabb().get_center())
+		if String(part.name).begins_with("Steering"):
+			wheel = center
+			hip = center + Vector3(0.0, -0.52, 0.46)
+			break
+		if String(part.name) == "Asiento izquierdo":
+			hip = Vector3(center.x, center.y - part.get_aabb().size.y * 0.3, center.z + 0.05)
+	if wheel == Vector3.INF:
+		wheel = hip + Vector3(0.0, 0.52, -0.46)
+	_cabins[key] = {"hip": hip, "wheel": wheel}
+	return _cabins[key]
+
+
+func _process(_delta: float) -> void:
+	if riding != null:
+		if is_instance_valid(riding):
+			_follow_seat()
+		else:
+			_stop_riding()
+
+
+func _follow_seat() -> void:
+	var seat := riding.get_global_transform_interpolated()
+	var lean := seat.basis.orthonormalized() * Basis(Vector3.RIGHT, RECLINE)
+	visual.global_basis = lean
+	global_position = seat * (_ride_offset + Basis(Vector3.RIGHT, RECLINE) * _seated_hip) - lean * _seated_hip
+	if driving_pose != null:
+		driving_pose.wheel = seat * cabin(riding).wheel
+		driving_pose.wheel_basis = seat.basis.orthonormalized()
+		driving_pose.steer = -float(riding.get("_steering")) * 1.1
+		driving_pose.free_right = weapons.aiming
+
+
+func _stop_riding() -> void:
+	riding = null
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	if driving_pose != null:
+		driving_pose.holding = false
+	visual.rotation = Vector3(0.0, visual.rotation.y, 0.0)
 
 
 ## Para animaciones guiadas desde fuera (subir y bajar del coche): sin física ni colisiones
 func begin_scripted() -> void:
+	_stop_riding()
 	if is_instance_valid(_punch_pose):
 		_punch_pose.progress = -1.0
 	_reset_motion()
@@ -373,6 +476,7 @@ func clip_length(suffix: String) -> float:
 
 
 func stand_at(exit_position: Vector3) -> void:
+	_stop_riding()
 	_reset_motion()
 	global_position = exit_position
 	velocity = Vector3.ZERO

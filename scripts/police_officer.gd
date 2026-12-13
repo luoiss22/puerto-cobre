@@ -220,12 +220,16 @@ func _move_toward(goal: Vector3, delta: float) -> void:
 	if direction.length_squared() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 1.0 - exp(-10.0 * delta))
 	var horizontal := Vector2(velocity.x, velocity.z).length()
+	# El clip sigue la velocidad real para que los pies no patinen (mismas referencias que el jugador)
 	if horizontal > 3.0:
 		_play("Run")
+		_animator.speed_scale = clampf(horizontal / 7.0, 0.6, 1.4)
 	elif horizontal > 0.3:
 		_play("Walk")
+		_animator.speed_scale = clampf(horizontal / 4.3, 0.4, 1.4)
 	else:
 		_play("Idle")
+		_animator.speed_scale = 1.0
 
 
 func _line_of_sight(aim: Vector3) -> bool:
@@ -263,6 +267,7 @@ func knock_down(push: Vector3) -> void:
 	collision_mask = 1
 	velocity = Vector3(push.x, 0.0, push.z) * 0.5 + Vector3.UP * 3.5
 	if _clips.has("Death"):
+		_animator.speed_scale = 1.0
 		_play("Death")
 	else:
 		_model.rotation.x = -PI * 0.5

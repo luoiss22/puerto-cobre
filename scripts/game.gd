@@ -162,7 +162,7 @@ func _physics_process(delta: float) -> void:
 	camera_rig.zoom_enabled = player.weapons.zoom_enabled()
 	camera_rig.lock_target = player.weapons.auto_target if player.weapons.targeting else null
 	_update_hud(delta)
-	if player.visible and player.global_position.y < -10.0:
+	if player.visible and _current_vehicle == null and player.global_position.y < -10.0:
 		_return_on_foot()
 		camera_rig.snap_to_target()
 
@@ -357,7 +357,7 @@ func _finish_enter(car: DriveableCar) -> void:
 	car.stopping_for_entry = false
 	_current_vehicle = car
 	player.weapons.vehicle = car
-	player.sit_in_vehicle()
+	player.sit_in_vehicle(car, player.seat_root(car))
 	car.take_control()
 	_tracks.follow(car)
 	_tune_radio()

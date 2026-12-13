@@ -55,6 +55,13 @@ func _plans() -> Dictionary:
 			[0.0, "every", "0.5"], [0.0, "stop_traffic", ""], [2.5, "every", "0.25"], [0.0, "near_traffic", ""], [0.5, "tap", "interact"], [3.5, "log", "robado"],
 			[0.0, "tap", "interact"], [1.5, "log", "fuera2"], [0.0, "tap", "wanted_up"], [0.5, "every", "0.15"], [0.0, "tap", "interact"], [1.5, "log", "con estrella"], [0.5, "quit", ""],
 		],
+		"conducirshot": [
+			[2.5, "tap", "interact"], [2.0, "shot", "volante_atras"], [0.0, "hold", "accelerate"], [0.0, "hold", "move_left"], [1.2, "shot", "volante_giro"], [0.0, "release", "move_left"], [2.0, "release", "accelerate"], [0.0, "hold", "look_back"], [0.6, "shot", "volante_frente"], [1.0, "quit", ""],
+		],
+		"steer": [[3.0, "dbg_steer", ""], [0.5, "quit", ""]],
+		"robarshot": [
+			[2.0, "stop_traffic", ""], [2.5, "near_traffic", ""], [0.5, "tap", "interact"], [0.5, "shot", "robar_sentando"], [2.5, "shot", "robar_atras"], [0.0, "hold", "look_back"], [0.6, "shot", "robar_frente"], [1.0, "quit", ""],
+		],
 		"subirshot": [
 			[2.5, "tap", "interact"], [0.25, "shot", "subir_camina"], [0.3, "shot", "subir_sienta"], [2.0, "tap", "interact"], [0.25, "shot", "bajar_parado"], [1.0, "quit", ""],
 		],
@@ -579,6 +586,24 @@ func _process(delta: float) -> void:
 			"policar":
 				var pc = _car(); pc.make_police("policia"); pc.police_kind = ""; pc.remove_from_group("police_cars"); pc.call("_set_player_siren", false)
 			"taxi_enter": _enter_taxi()
+			"dbg_steer":
+				var seen := {}
+				for c in get_tree().get_nodes_in_group("driveable_cars"):
+					if seen.has(c.definition.title): continue
+					seen[c.definition.title] = true
+					var info := []
+					for m in c.find_children("*", "MeshInstance3D", true, false):
+						var nm := String(m.name).to_lower()
+						if "steer" in nm or "asiento" in nm or "volante" in nm or "seat" in nm:
+							info.append("%s %s" % [m.name, c.to_local(m.global_transform * m.get_aabb().get_center()).snapped(Vector3.ONE * 0.01)])
+					var body := AABB()
+					var first := true
+					for m in c.find_children("*", "MeshInstance3D", true, false):
+						var a: AABB = m.global_transform * m.get_aabb()
+						a.position = c.to_local(a.position)
+						if first: body = a; first = false
+						else: body = body.merge(a)
+					print("BOT steer ", c.definition.title, " size=", c.definition.collision_size, " body=", body, " ", info)
 			"stop_traffic":
 				var pl = main.get("player")
 				var bd := INF

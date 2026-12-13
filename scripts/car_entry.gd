@@ -34,10 +34,7 @@ static func _yaw_for(direction: Vector3) -> float:
 
 
 func _seat() -> Vector3:
-	var half := car.definition.collision_size * 0.5
-	var seat := car.to_global(Vector3(-half.x * 0.3, 0.0, -half.z * 0.08))
-	seat.y = player.global_position.y
-	return seat
+	return car.to_global(player.seat_root(car))
 
 
 func _door() -> Vector3:
@@ -83,7 +80,8 @@ func _start_sit() -> void:
 		# El conductor sale empujado antes de que te sientes
 		_duration += 0.25 / _haste
 		driver_pulled.emit(car, _driver_spot)
-	player.play_clip("Sitting", player.clip_length("Sitting") / maxf(0.1, _duration))
+	# Solo la parte en que se sienta; el resto del clip es estar sentado
+	player.play_clip("Sitting", player.SEATED_TIME / maxf(0.1, _duration))
 
 
 func begin_exit(vehicle: DriveableCar, spot: Vector3, stars: int) -> void:
@@ -93,7 +91,7 @@ func begin_exit(vehicle: DriveableCar, spot: Vector3, stars: int) -> void:
 	mode = "stand"
 	_time = 0.0
 	_from = _seat()
-	_from.y = spot.y
+	# Sale desde la altura del asiento
 	_to = spot
 	_yaw_from = car.rotation.y
 	_yaw_to = _yaw_for(spot - _from)

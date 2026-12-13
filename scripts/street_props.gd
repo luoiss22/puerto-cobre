@@ -160,8 +160,12 @@ func _on_explosion(at: Vector3) -> void:
 	for key: Vector2 in _by_sector:
 		if key.distance_to(Vector2(at.x, at.z)) > CityGrid.PITCH * 0.9:
 			continue
-		for body: Prop in _by_sector[key]:
-			if not is_instance_valid(body) or body.knocked:
+		# Sin tipo en el bucle: un poste ya liberado no se puede asignar a una variable Prop
+		for item in _by_sector[key]:
+			if not is_instance_valid(item):
+				continue
+			var body := item as Prop
+			if body.knocked:
 				continue
 			var away := body.global_position - at
 			away.y = 0.0

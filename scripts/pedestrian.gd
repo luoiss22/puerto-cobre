@@ -31,6 +31,9 @@ var _shadow_check: float = 0.0
 var _walk_clip: StringName
 var _death_clip: StringName
 var _run_clip: StringName
+var _idle_clip: StringName
+## Tiempo que le queda para levantarse del suelo
+var _rising: float = 0.0
 var fleeing: bool = false
 var _flee_time: float = 0.0
 var _route_direction: int = 1
@@ -93,6 +96,9 @@ func _ready() -> void:
 		elif String(clip).ends_with("Man_Run"):
 			_animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 			_run_clip = clip
+		elif String(clip).ends_with("Man_Idle"):
+			_animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+			_idle_clip = clip
 		elif String(clip).ends_with("Man_Death"):
 			_animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
 			_death_clip = clip
@@ -145,6 +151,11 @@ func _physics_process(delta: float) -> void:
 			queue_free()
 		elif _down_time > 25.0:
 			_get_up()
+		return
+	if _rising > 0.0:
+		_rising -= delta
+		velocity = Vector3(0.0, -0.5 if is_on_floor() else velocity.y - 18.0 * delta, 0.0)
+		move_and_slide()
 		return
 	if errand and not fleeing:
 		_run_errand(delta)
@@ -206,12 +217,9 @@ func _physics_process(delta: float) -> void:
 	velocity.y = -0.5 if is_on_floor() else velocity.y - 18.0 * delta
 	if not desired.is_zero_approx():
 		rotation.y = lerp_angle(rotation.y, atan2(-desired.x, -desired.z), 1.0 - exp(-8.0 * delta))
-	var clip := _run_clip if fleeing and _run_clip != &"" else _walk_clip
-	if _animator.current_animation != clip:
-		_animator.play(clip, 0.15)
 	move_and_slide()
 	var actual := get_real_velocity()
-	_animator.speed_scale = clampf(Vector2(actual.x, actual.z).length() / (4.5 if fleeing else 1.4), 0.0, 1.5)
+	_animate_motion(Vector2(actual.x, actual.z).length())
 
 
 func _run_errand(delta: float) -> void:
@@ -225,15 +233,24 @@ func _run_errand(delta: float) -> void:
 	var look := desired if walking else errand_face
 	if not look.is_zero_approx():
 		rotation.y = lerp_angle(rotation.y, atan2(-look.x, -look.z), 1.0 - exp(-8.0 * delta))
-	if _animator.current_animation != _walk_clip:
-		_animator.play(_walk_clip, 0.15)
-	if walking:
-		_animator.speed_scale = 1.2
-	elif _animator.speed_scale > 0.0:
-		# Pies juntos: el inicio del ciclo de caminata
-		_animator.seek(0.0, true)
-		_animator.speed_scale = 0.0
+	_animate_motion(1.7 if walking else 0.0)
 	move_and_slide()
+
+
+## Camina, corre o se queda en reposo según lo rápido que se mueve de verdad
+func _animate_motion(speed: float) -> void:
+	var idle := _animator.current_animation == String(_idle_clip)
+	var still := speed < (0.45 if idle else 0.2)
+	var clip := _idle_clip if still and _idle_clip != &"" else _run_clip if fleeing and _run_clip != &"" else _walk_clip
+	if _animator.current_animation != String(clip):
+		_animator.play(clip, 0.25)
+		if clip == _idle_clip:
+			# Cada quien respira a su ritmo; si no, toda la esquina se mueve igual
+			_animator.seek(randf() * _animator.current_animation_length, true)
+	if clip == _idle_clip:
+		_animator.speed_scale = 1.0
+	else:
+		_animator.speed_scale = clampf(speed / (4.5 if fleeing else 1.4), 0.3, 1.5)
 
 
 ## Vuelve a su banqueta tras bajarse de un coche
@@ -456,6 +473,7 @@ func knock_down(push: Vector3) -> void:
 	if is_down:
 		return
 	is_down = true
+	_rising = 0.0
 	_refresh_crossing()
 	Eventos.peaton_caido.emit(global_position)
 	fleeing = false
@@ -482,8 +500,15 @@ func _get_up() -> void:
 	collision_layer = 4
 	collision_mask = 7
 	_model.rotation = Vector3.ZERO
-	_animator.speed_scale = _speed / 1.4
-	_animator.play(_walk_clip)
+	if _death_clip != &"":
+		# Se levanta con la caída al revés antes de seguir caminando
+		_rising = 1.1
+		_animator.play(_death_clip, 0.1)
+		_animator.seek(_animator.current_animation_length, true)
+		_animator.speed_scale = -_animator.current_animation_length / _rising
+	else:
+		_animator.speed_scale = _speed / 1.4
+		_animator.play(_walk_clip)
 	_rejoin_route()
 
 

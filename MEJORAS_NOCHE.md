@@ -424,3 +424,21 @@ Valores en `ajustes.cfg`, sección `[jugador]`:
 Archivos: `scripts/car_entry.gd` (nuevo), `scripts/player.gd`, `scripts/game.gd`, `scripts/camera_rig.gd`. Planes del bot: `subir` y `subirshot` (capturas).
 
 Qué revisar a mano: que el personaje no atraviese el coche al sentarse en los coches más chicos y más grandes (el asiento se calcula con el tamaño de cada uno), y si 0.7 s se siente bien o lento. Si se siente lento, baja `segundos_subir`.
+
+### 23. Animaciones revisadas: conductor visible, peatones y policías
+Revisé con capturas de cerca todos los clips del personaje (caminar, correr, saltar, sentarse, levantarse, morir, golpe) y cómo los usan el jugador, los peatones y la policía. Lo que cambió:
+
+- **Conductor visible:** antes el personaje desaparecía al subir y el coche iba vacío. Ahora va sentado al volante, con el respaldo un poco inclinado y las dos manos en el aro, que giran con la dirección. Si apuntas desde el coche, el brazo derecho se suelta para apuntar. El asiento se calcula con el volante de cada modelo (Bahía GT, Brasa V8, Sierra 4x4), con los asientos del Cobre GT, o con el tamaño del coche en los que no traen esas piezas (sedán, taxi, furgón, hatchback).
+- **Sentarse:** el clip `Sitting` dura 8.3 s y casi todo es estar sentado. Antes se comprimía entero en 0.7 s, así que el personaje caía al asiento de golpe. Ahora solo se usa la parte en que se sienta.
+- **Peatones parados:** al esperar en la esquina o quedarse mirando se congelaban en un cuadro de la caminata. Ahora usan el clip `Idle`, cada uno desfasado para que no respiren todos igual.
+- **Peatones que se levantan:** después de que los tiran pasaban de estar tirados a caminar de golpe. Ahora se levantan con la caída al revés (1.1 s) antes de seguir.
+- **Policías a pie:** caminaban y corrían con el clip a velocidad fija, así que los pies patinaban. Ahora el clip sigue su velocidad real, igual que el jugador.
+- De paso arreglé un error que salía cuando una explosión alcanzaba un poste de la calle que ya se había borrado.
+
+Las rodillas que atraviesan el pantalón: no lo pude reproducir. El cuerpo base no tiene piernas debajo del pantalón (solo los zapatos y la parte de la cadera), así que no hay nada que pueda salir por la rodilla. Lo revisé con el cuerpo de abajo pintado de rojo en todas las poses y no asoma. Si lo ves en el juego, mándame una captura con el momento y la pose.
+
+Lo que no se pudo con los clips que hay: reacción al recibir un golpe, caída larga distinta del salto, y peatones agachándose. El modelo Quaternius solo trae los 11 clips de arriba; hacerlos bien necesita clips nuevos.
+
+Archivos: `scripts/driving_pose.gd` (nuevo), `scripts/player.gd`, `scripts/car_entry.gd`, `scripts/game.gd`, `scripts/pedestrian.gd`, `scripts/police_officer.gd`, `scripts/street_props.gd`. Herramienta: `_perf/anim_view.gd` pone el modelo frente a la cámara y guarda cuadros de cualquier clip. Planes del bot: `conducirshot` y `robarshot`.
+
+Qué revisar a mano: que la cabeza no salga por el techo en los coches que no tienen volante como pieza (sedán, taxi, furgón, hatchback) y que las manos queden en el volante en la Sierra 4x4.
