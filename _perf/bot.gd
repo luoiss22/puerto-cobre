@@ -55,6 +55,9 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [0.0, "call", "_toggle_pause"], [0.2, "hudcall", "_toggle_map"], [0.5, "shot", "mapa_bandera"], [0.0, "hudcall", "_toggle_map"], [0.0, "call", "_toggle_pause"],
 			[0.5, "warp", "carrera"], [1.2, "shot", "carrera_cuenta"], [1.0, "quit", ""],
 		],
+		"records": [
+			[2.0, "call", "_toggle_pause"], [0.2, "hudprint", "_records"], [0.5, "quit", ""],
+		],
 		"rampa": [
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
 			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
@@ -472,6 +475,7 @@ func _process(delta: float) -> void:
 			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
 			"taxi_enter": _enter_taxi()
 			"call": main.call(str(st[2]))
+			"hudprint": print("BOT hud ", str(st[2]), ": ", main.get("hud").get(str(st[2])).text)
 			"hudcall": main.get("hud").call(str(st[2]))
 			"auto": autodrive = float(st[2]); _press("accelerate", true)
 			"time0": timing = true; accel_t = 0.0; t100 = -1.0

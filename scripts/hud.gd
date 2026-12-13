@@ -42,6 +42,7 @@ var _district_banner: Label
 var _district_name := ""
 var _district_tween: Tween
 var _money: Label
+var _records: Label
 var _money_change: Label
 var _money_tween: Tween
 
@@ -222,7 +223,7 @@ func _build_pause(root: Control) -> void:
 		"",
 		"COCHE     S  Subir o bajar   ·   Mantén S para saltar en marcha",
 		"Flechas  Girar   ·   Z  Acelerar   ·   A  Frenar o retroceder   ·   W  Freno de mano",
-		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Entrega (en el taxi, turno de taxi)",
+		"Num 2  Claxon o sirena   ·   Num 4 / 6  Radio   ·   Num 8  Entrega (en el taxi, turno de taxi; cancela la carrera)",
 		"",
 		"Q + flechas  Mirar   ·   Q  Centrar   ·   C  Distancia   ·   V  Ver atrás   ·   R  Recuperar",
 		"Espacio / Esc  Pausa   ·   Z / Enter  Confirmar",
@@ -235,6 +236,9 @@ func _build_pause(root: Control) -> void:
 	_city_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_city_map.hide()
 	menu.add_child(_city_map)
+	_records = _label("", 17, MINT)
+	_records.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	menu.add_child(_records)
 	_resume_button = _button("CONTINUAR", menu)
 	_resume_button.pressed.connect(func() -> void: pause_requested.emit())
 	_map_button = _button("VER MAPA", menu)
@@ -427,7 +431,28 @@ func show_pause(paused: bool) -> void:
 		_city_map.heading = _radar.heading
 		_city_map.blips = _radar.blips
 		_city_map.queue_redraw()
+		_records.text = _records_text()
 		_resume_button.grab_focus()
+
+
+func _records_text() -> String:
+	var record := ConfigFile.new()
+	if record.load("user://puerto_cobre_record.cfg") != OK:
+		return ""
+	var parts: Array[String] = []
+	var level := int(record.get_value("entregas", "mejor_nivel", 0))
+	if level > 0:
+		parts.append("Entregas: ruta %d" % level)
+	var shift := int(record.get_value("taxi", "mejor_turno", 0))
+	if shift > 0:
+		parts.append("Taxi: $%s en un turno" % _thousands(shift))
+	var jump := float(record.get_value("saltos", "mejor_distancia", 0.0))
+	if jump > 0.0:
+		parts.append("Salto: %d m" % roundi(jump))
+	var race := float(record.get_value("carrera", "mejor_tiempo", 0.0))
+	if race > 0.0:
+		parts.append("Carrera: %d:%04.1f" % [floori(race) / 60, fmod(race, 60.0)])
+	return "" if parts.is_empty() else "RÉCORDS   ·   " + "   ·   ".join(parts)
 
 
 func _toggle_map() -> void:

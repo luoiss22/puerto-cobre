@@ -224,3 +224,10 @@ que bajarte del coche.
 Qué revisar a mano: el tiempo a vencer (el bot, que maneja con cuidado y no pasa
 de 80 km/h, hizo 43.1 s contra 42.0, así que manejando en serio debería salir), y
 si el recorrido pasa por algún crucero que se sienta mal.
+
+### 14. Récords en la pausa
+Commit: "Show records on the pause screen"
+
+La pausa muestra en una línea tus mejores marcas: ruta de entregas más alta,
+mejor turno de taxi, salto más largo y mejor tiempo de la carrera. Solo aparecen
+las que ya tengas.
