@@ -24,6 +24,10 @@ var shooting: bool = false
 var _model: Node3D
 var _animator: AnimationPlayer
 var _clips: Dictionary = {}
+var _walk_ref := 4.3
+var _run_ref := 7.0
+var _hit_pose: Node
+const UAL_LIBRARY := "res://assets/animations/ual_peaton.res"
 var _active: StringName
 var _fire_timer: float = 1.0
 var _sight := PhysicsRayQueryParameters3D.new()
@@ -83,6 +87,16 @@ func _ready() -> void:
 			if String(clip).ends_with("Man_" + suffix):
 				_clips[suffix] = clip
 				_animator.get_animation(clip).loop_mode = Animation.LOOP_NONE if suffix == "Death" else Animation.LOOP_LINEAR
+	if ResourceLoader.exists(UAL_LIBRARY):
+		# Clips de la Universal Animation Library (Quaternius, CC0) pasados a este esqueleto
+		_animator.add_animation_library("ual", load(UAL_LIBRARY))
+		_clips = {"Idle": &"ual/Idle", "Walk": &"ual/Walk", "Run": &"ual/Jog_Fwd", "Death": &"ual/Death01", "Aim": &"ual/Pistol_Idle"}
+		_walk_ref = 2.81
+		_run_ref = 7.17
+		if _arm_pose != null:
+			_hit_pose = preload("res://scripts/punch_pose.gd").new()
+			_arm_pose.get_skeleton().add_child(_hit_pose)
+			_hit_pose.configure(_animator.get_animation(&"ual/Hit_Chest"))
 	_sight.collision_mask = 3
 	_fire_timer = randf_range(0.6, 1.6)
 	_last_position = global_position
@@ -220,15 +234,19 @@ func _move_toward(goal: Vector3, delta: float) -> void:
 	if direction.length_squared() > 0.01:
 		rotation.y = lerp_angle(rotation.y, atan2(-direction.x, -direction.z), 1.0 - exp(-10.0 * delta))
 	var horizontal := Vector2(velocity.x, velocity.z).length()
+	if _hit_pose != null and _hit_pose.progress >= 0.0:
+		_hit_pose.progress += delta / 0.45
+		if _hit_pose.progress >= 1.0:
+			_hit_pose.progress = -1.0
 	# El clip sigue la velocidad real para que los pies no patinen (mismas referencias que el jugador)
 	if horizontal > 3.0:
 		_play("Run")
-		_animator.speed_scale = clampf(horizontal / 7.0, 0.6, 1.4)
+		_animator.speed_scale = clampf(horizontal / _run_ref, 0.6, 1.4)
 	elif horizontal > 0.3:
 		_play("Walk")
-		_animator.speed_scale = clampf(horizontal / 4.3, 0.4, 1.4)
+		_animator.speed_scale = clampf(horizontal / _walk_ref, 0.4, 1.8)
 	else:
-		_play("Idle")
+		_play("Aim" if shooting and _clips.has("Aim") else "Idle")
 		_animator.speed_scale = 1.0
 
 
@@ -247,6 +265,8 @@ func apply_damage(amount: float, by_player: bool = false, push: Vector3 = Vector
 		return
 	health = maxf(0.0, health - amount)
 	_hit_push = push
+	if _hit_pose != null and health > 0.0:
+		_hit_pose.progress = 0.0
 	if health <= 0.0:
 		knock_down(push)
 	if by_player:
@@ -261,6 +281,8 @@ func knock_down(push: Vector3) -> void:
 	health = 0.0
 	if _arm_pose != null:
 		_arm_pose.aiming = false
+	if _hit_pose != null:
+		_hit_pose.progress = -1.0
 	shooting = false
 	down_time = 0.0
 	collision_layer = 0

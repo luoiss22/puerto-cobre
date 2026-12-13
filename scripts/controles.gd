@@ -14,7 +14,7 @@ const KEYS := {
 	"radio_next": [KEY_KP_6], "radio_previous": [KEY_KP_4], "activity": [KEY_KP_8],
 	"dpad_down": [KEY_KP_2], "horn": [KEY_KP_2],
 	"pause": [KEY_SPACE, KEY_ESCAPE, KEY_P],
-	"look_back": [KEY_V], "recover": [KEY_R],
+	"look_back": [KEY_V], "crouch": [KEY_V], "recover": [KEY_R],
 	"toggle_fps": [KEY_F3], "toggle_profile": [KEY_F4],
 	"weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3],
 	"weapon_4": [KEY_4], "weapon_5": [KEY_5],
@@ -23,7 +23,7 @@ const KEYS := {
 }
 const BUTTONS := {
 	"sprint": JOY_BUTTON_A, "jump": JOY_BUTTON_X,
-	"quick_punch": JOY_BUTTON_RIGHT_STICK,
+	"quick_punch": JOY_BUTTON_RIGHT_STICK, "crouch": JOY_BUTTON_LEFT_STICK,
 	"accelerate": JOY_BUTTON_A, "reverse": JOY_BUTTON_X,
 	"handbrake": JOY_BUTTON_RIGHT_SHOULDER,
 	"fire": JOY_BUTTON_B, "target": JOY_BUTTON_RIGHT_SHOULDER,

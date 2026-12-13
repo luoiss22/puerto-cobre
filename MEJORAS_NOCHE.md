@@ -455,3 +455,23 @@ Qué revisar a mano: que la cabeza no salga por el techo en los coches que no ti
   7 s escondido (más 2 por estrella) para perder las estrellas.
 
 Prueba: `--plan=fuego` imprime ahora también los mensajes grandes (`BOT grande:`).
+
+### 24. Animaciones nuevas de la Universal Animation Library (Quaternius, CC0)
+Pasé los clips de la Universal Animation Library al esqueleto que ya tienen Luis, los peatones y los policías. No cambié ningún modelo. La herramienta `_perf/bake_ual.gd` copia el giro de cada hueso del esqueleto UAL al de Quaternius y guarda dos librerías, `assets/animations/ual_luis.res` y `assets/animations/ual_peaton.res`, con 36 clips cada una. El original y su licencia CC0 están en `assets/anim_src/ual/`. Si cambias el bake, vuelve a correrlo con `godot --headless --path . -s _perf/bake_ual.gd`.
+
+Dónde se usa cada clip:
+
+- **Jugador:** `Idle`, `Walk`, `Jog_Fwd` al correr, `Jump`, `Jump_Land` en caídas fuertes, `Death01`, `Punch_Jab` en el primer golpe y `Punch_Cross` en el segundo del combo (antes era el mismo golpe en espejo), `Hit_Chest` o `Hit_Head` como sacudida del torso al recibir daño, `Pistol_Idle` parado con pistola o subfusil, `Sitting_Enter` al subir al coche, `Driving` sentado al volante y `Sitting_Exit` al bajar.
+- **Agacharse (nuevo):** V en el teclado o el stick izquierdo hundido en el control. `Crouch_Idle` y `Crouch_Fwd`, a 45 % de la velocidad al caminar. Saltar o correr te levanta. V sigue siendo mirar atrás cuando manejas.
+- **Peatones:** `Walk` o `Walk_Formal` según la ropa, `Jog_Fwd` al huir, `Idle` o `Idle_Talking` cuando esperan, `Death01` al caer y al revés para levantarse.
+- **Policías a pie:** `Walk`, `Jog_Fwd`, `Pistol_Idle` cuando disparan parados, `Hit_Chest` al recibir un balazo y `Death01`.
+
+La velocidad de cada clip se midió con el paso de los pies, así que no patinan: caminar del jugador 2.81 m/s, trotar 7.17, agachado 1.93, caminar del peatón 0.92 y huir 4.6.
+
+Clips que no usé porque el juego no tiene con qué: espada (`Sword_*`), magia (`Spell_*`), nadar (`Swim_*`), antorcha, recargar (no hay recarga), rodar, bailar, `Fixing_Kneeling`, `Push`, `PickUp_Table`, `Interact` y sentarse a platicar. Quedan en la librería, listos si se agrega esa mecánica. `A_TPose` y las versiones con movimiento de raíz (`_RM`) no se pasaron.
+
+Valores nuevos en `ajustes.cfg`, sección `[jugador]`: `velocidad_agachado`, `segundos_golpe_recibido` y `danio_para_sacudida` (daño mínimo para que el torso se sacuda).
+
+Plan del bot: `ualshot` saca capturas parado, agachado, agachado caminando, golpe, recibiendo daño, caminando, corriendo y saltando.
+
+Qué revisar a mano: que al subir al coche la cabeza no se asome por el techo a la mitad del movimiento en los coches bajos, que agacharse con V no choque con algo que ya uses, y si la sacudida al recibir daño se nota poco o mucho.
