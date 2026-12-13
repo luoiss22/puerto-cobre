@@ -694,9 +694,48 @@ class Radar extends Control:
 # Mapa de toda la ciudad en la pantalla de pausa, con el norte arriba
 class CityMap extends Control:
 	const LABELS := {"EL MALECÓN": Vector2(0.78, 0.5), "LA LOMA": Vector2(-0.78, 0.5), "LA ADUANA": Vector2(0.0, -0.72), "BARRIO COBRE": Vector2(0.0, 0.72), "CENTRO": Vector2(0.0, 0.0)}
+	const RAMPS := preload("res://scripts/stunt_ramps.gd")
+	const LEGEND := [["paint", "Taller de pintura"], ["shop", "Armería Cobre"], ["race", "Salida de carrera"], ["ramp", "Rampa de salto"], ["delivery", "Destino"], ["suspect", "Sospechoso"], ["me", "Tú"]]
 	var player := Vector3.ZERO
 	var heading := Vector2(0.0, -1.0)
 	var blips: Array = []
+
+	func _draw_ramp(spot: Vector2, out: Vector2) -> void:
+		var along := out.normalized()
+		var across := Vector2(-along.y, along.x)
+		draw_colored_polygon(PackedVector2Array([spot + along * 9.0, spot - along * 7.0 + across * 8.0, spot - along * 7.0 - across * 8.0]), Color("243136"))
+		draw_colored_polygon(PackedVector2Array([spot + along * 6.0, spot - along * 5.0 + across * 5.5, spot - along * 5.0 - across * 5.5]), Color("f2c230"))
+
+	func _draw_icon(kind: String, spot: Vector2) -> void:
+		match kind:
+			"paint":
+				draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
+				draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
+			"shop":
+				GameHud.draw_shop(self, spot)
+			"race":
+				GameHud.draw_flag(self, spot)
+			"ramp":
+				_draw_ramp(spot, Vector2(0.0, -1.0))
+			"delivery":
+				draw_circle(spot, 7.0, Color("243136"))
+				draw_circle(spot, 5.0, Color("ffd36c"))
+			"suspect":
+				GameHud.draw_suspect(self, spot)
+			"me":
+				draw_colored_polygon(PackedVector2Array([spot + Vector2(0.0, -11.0), spot + Vector2(7.0, 7.0), spot + Vector2(0.0, 3.0), spot + Vector2(-7.0, 7.0)]), GameHud.CREAM)
+
+	## Leyenda en la franja libre a la izquierda del mapa
+	func _draw_legend(origin: Vector2, font: Font) -> void:
+		if origin.x < 120.0:
+			return
+		var row := 22.0
+		var top := origin.y + 8.0
+		for i in LEGEND.size():
+			var item: Array = LEGEND[i]
+			var spot := Vector2(14.0, top + i * row + 8.0)
+			_draw_icon(String(item[0]), spot)
+			draw_string(font, spot + Vector2(14.0, 5.0), String(item[1]), HORIZONTAL_ALIGNMENT_LEFT, origin.x - 32.0, 14, GameHud.CREAM)
 
 	func _draw() -> void:
 		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
@@ -734,6 +773,12 @@ class CityMap extends Control:
 				"paint":
 					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
 					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
+		if Ajustes.valor("mapa", "rampas"):
+			for spot: Array in RAMPS.spots():
+				var start: Vector3 = spot[0]
+				var out: Vector3 = spot[1]
+				_draw_ramp(to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5), Vector2(out.x, out.z))
+		_draw_legend(origin, font)
 		var direction := heading.normalized() if heading.length_squared() > 0.01 else Vector2(0.0, -1.0)
 		var normal := Vector2(-direction.y, direction.x)
 		var me: Vector2 = to_map.call(player.x, player.z)

@@ -300,3 +300,14 @@ En la prueba, embestirla de frente a toda velocidad quitó cerca de la mitad de 
 Qué revisar a mano: que no te salgan encima a la vuelta de la esquina y si 35 s
 entre barricadas es mucho o poco (segundos_entre_barricadas en [policia]).
 barricada_desde=7 las quita.
+
+### 19. Leyenda en el mapa de la pausa
+Commit: "Add a legend and ramp markers to the pause map"
+
+El mapa de la pausa ahora trae, a la izquierda, qué significa cada símbolo (taller,
+armería, salida de carrera, rampa, destino, sospechoso y tú) y marca las cuatro
+rampas de salto con un triángulo amarillo que apunta hacia donde se sale volando.
+Al arrancar la partida sale un aviso de 6 s que dice que en la pausa, con VER MAPA,
+se ven esos lugares, para que no tengas que buscar las cosas nuevas a ciegas.
+
+Qué revisar a mano: si el aviso de inicio molesta, se quita en game.gd (_ready).

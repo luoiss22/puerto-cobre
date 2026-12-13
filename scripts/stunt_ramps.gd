@@ -14,6 +14,18 @@ const CONCRETE := Color("8f8a80")
 var _material := StandardMaterial3D.new()
 
 
+## Inicio de cada rampa y hacia dónde se sale volando; todas van a lo largo de la franja
+static func spots() -> Array:
+	var strip := CityGrid.half_extent() + 24.0
+	var pitch := CityGrid.PITCH
+	return [
+		[Vector3(pitch * 1.5 - 14.0, 0.0, strip), Vector3.RIGHT],
+		[Vector3(-pitch * 1.5 + 14.0, 0.0, -strip), Vector3.LEFT],
+		[Vector3(-strip, 0.0, pitch * 0.5 - 14.0), Vector3.BACK],
+		[Vector3(strip - 6.0, 0.0, -pitch * 1.5 + 14.0), Vector3.FORWARD],
+	]
+
+
 func build() -> void:
 	if not Ajustes.valor("mapa", "rampas"):
 		return
@@ -26,16 +38,7 @@ func build() -> void:
 		Vector3(-w, 0.0, 0.0), Vector3(w, 0.0, 0.0), Vector3(w, 0.0, -LENGTH),
 		Vector3(-w, 0.0, -LENGTH), Vector3(-w, HEIGHT, -LENGTH), Vector3(w, HEIGHT, -LENGTH),
 	])
-	var strip := CityGrid.half_extent() + 24.0
-	var pitch := CityGrid.PITCH
-	# Inicio de la rampa y hacia dónde se sale volando; todas van a lo largo de la franja
-	var spots := [
-		[Vector3(pitch * 1.5 - 14.0, 0.0, strip), Vector3.RIGHT],
-		[Vector3(-pitch * 1.5 + 14.0, 0.0, -strip), Vector3.LEFT],
-		[Vector3(-strip, 0.0, pitch * 0.5 - 14.0), Vector3.BACK],
-		[Vector3(strip - 6.0, 0.0, -pitch * 1.5 + 14.0), Vector3.FORWARD],
-	]
-	for spot: Array in spots:
+	for spot: Array in spots():
 		var start: Vector3 = spot[0]
 		var direction: Vector3 = spot[1]
 		var ramp := StaticBody3D.new()
