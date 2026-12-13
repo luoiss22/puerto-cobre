@@ -138,11 +138,11 @@ func _update_drive_actions(delta: float) -> void:
 		_notice(STATIONS[_station])
 	if Input.is_action_just_pressed("activity"):
 		if _delivery.active:
-			_delivery.cancel()
+			_delivery.fail()
 			_notice("Entrega cancelada")
 		else:
 			_delivery.start(_current_vehicle.global_position)
-			_notice("Frena en los tres círculos amarillos antes de que se acabe el tiempo")
+			_notice("Ruta %d   ·   Frena en los %d círculos amarillos   ·   Cada entrega suma tiempo" % [_delivery.level, _delivery.stop_count()])
 	if _delivery.active:
 		var message := _delivery.update_route(_current_vehicle, delta)
 		if not message.is_empty():
@@ -378,7 +378,7 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 	var car := _current_vehicle
 	_radio.stop()
 	if _delivery.active:
-		_delivery.cancel()
+		_delivery.fail()
 		_notice("Entrega cancelada al dejar el coche")
 	_exit_hold = 0.0
 	_tracks.follow(null)
@@ -514,7 +514,7 @@ func _respawn_sequence(title: String, place: String) -> void:
 		return
 	_respawning = true
 	_radio.stop()
-	_delivery.cancel()
+	_delivery.fail()
 	_cancel_boarding()
 	_exit_hold = 0.0
 	player.controls_locked = true

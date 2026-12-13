@@ -43,7 +43,7 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 
 **Radio**. Usa Num 4 o Num 6 para recorrer Brisa 91.3, Neón 104.7 y el silencio. La radio empieza apagada. Cada estación tiene un instrumental original en bucle. Se recuerda la selección al cambiar de coche durante la partida.
 
-**Entregas**. Pulsa Num 8 en cualquier coche. Tienes 60 segundos para frenar en tres círculos amarillos, en orden. Entra a 7 km/h o menos para entregar cada paquete. El radar señala el siguiente cruce. Al terminar se repara tu coche. Bajarte o volver a pulsar Num 8 cancela la ruta.
+**Entregas**. Pulsa Num 8 en cualquier coche. La ruta 1 tiene tres paradas repartidas por la ciudad, junto a la banqueta a media cuadra. Empiezas con el tiempo para llegar a la primera y cada paquete entregado suma el tiempo del siguiente tramo. Entra a 7 km/h o menos para entregar cada paquete. Al terminar se repara tu coche y Num 8 empieza la ruta siguiente, con una parada más y algo menos de margen (hasta ocho paradas). Si se acaba el tiempo, cancelas o te bajas, vuelves a la ruta 1. El mejor nivel completado se guarda en `user://puerto_cobre_record.cfg`.
 
 Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS y F4 para gráficos
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
@@ -158,7 +158,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/controles.gd` | Teclas de PPSSPP y equivalentes de mando |
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
-| `scripts/delivery.gd` | Ruta, cronómetro, marcas de entrega y reparación al terminar |
+| `scripts/delivery.gd` | Rutas por niveles, cronómetro por tramo, marcas de entrega, récord y reparación al terminar |
 | `scripts/weapons.gd` | Inventario, selección, munición, apuntado, rayos y combate desde coches |
 | `scripts/weapon_arm_pose.gd` | Modificador de brazo y modelos de armas con cajas |
 | `scripts/car.gd` | Conducción y animación de ruedas |

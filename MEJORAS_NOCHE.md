@@ -66,3 +66,19 @@ Se ajusta en `ajustes.cfg`: `[policia] patrullas_ronda` y
 
 Qué revisar a mano: robar un coche lejos de la policía (no debe subir) y frente a
 una patrulla (sí debe subir).
+
+### 4. Entregas por niveles
+Commit: "Spread delivery stops over the city and chain routes by level"
+
+Antes las tres paradas eran siempre los tres cruces de una misma cuadra junto a
+ti, con 60 segundos fijos, así que no había reto. Ahora:
+- Las paradas caen junto a la banqueta, a media cuadra, entre 90 y 230 m una de otra.
+- Empiezas con el tiempo del primer tramo y cada entrega suma el del siguiente
+  (calculado por la distancia por calles).
+- Al terminar una ruta se repara el coche y Num 8 inicia la siguiente: una parada
+  más (hasta ocho) y un poco menos de margen. Si fallas, cancelas o te bajas,
+  vuelves a la ruta 1.
+- Se guarda tu mejor ruta completada y el aviso te dice cuando haces récord.
+
+Qué revisar a mano: si el tiempo por tramo se siente justo manejando tú con
+tráfico. El margen está en `scripts/delivery.gd` (`LEG_SPEED` y los 8 s extra).

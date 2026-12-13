@@ -65,6 +65,10 @@ func _plans() -> Dictionary:
 			[0.0, "warp", "policia"], [0.5, "crime", "robar_coche"], [1.0, "log", "robo junto a patrulla"],
 			[1.0, "quit", ""],
 		],
+		"entrega": [
+			[2.0, "tap", "interact"], [2.0, "log", "subido"], [0.0, "tap", "activity"], [0.0, "every", "3"],
+			[0.0, "deliver", "420"], [420.0, "log", "fin"], [1.0, "quit", ""],
+		],
 		"drive": [
 			[2.0, "tap", "interact"], [2.0, "log", "subido"],
 			[0.0, "time0", ""], [0.0, "hold", "accelerate"], [12.0, "log", "recta"],
@@ -189,6 +193,8 @@ func _auto(delta: float) -> void:
 		print("BOT fin manejo: atascos=%d max=%.0f km/h" % [stuck_events, max_kmh])
 
 var every := 0.0
+var deliver := 0.0
+var restart_in := 3.0
 var route := 0.0
 var node := Vector2.ZERO
 var prev_node := Vector2.ZERO
@@ -203,6 +209,40 @@ func _pick_next(car: Node3D) -> void:
 			opts.append(n)
 	prev_node = node
 	node = opts.pick_random()
+
+func _deliver_drive(delta: float) -> void:
+	var car = _car()
+	if car == null or deliver <= 0.0: return
+	deliver -= delta
+	var d: Node3D = main.get("_delivery")
+	if not d.active:
+		for a in ["accelerate", "reverse", "move_left", "move_right"]: Input.action_release(a)
+		restart_in -= delta
+		if restart_in <= 0.0:
+			restart_in = 3.0
+			_press("activity", true); to_release.append("activity")
+		return
+	var p: Vector3 = car.global_position
+	var goal: Vector3 = d.global_position
+	var target := CityGrid.pursuit_waypoint(p, goal)
+	if p.distance_to(goal) < 40.0: target = goal
+	var to := target - p; to.y = 0
+	var fwd: Vector3 = -car.global_basis.z; fwd.y = 0
+	var ang := fwd.normalized().signed_angle_to(to.normalized(), Vector3.UP)
+	var steer := clampf(ang * 2.5, -1.0, 1.0)
+	Input.action_release("move_left"); Input.action_release("move_right")
+	if steer > 0.05: Input.action_press("move_left", steer)
+	elif steer < -0.05: Input.action_press("move_right", -steer)
+	var kmh: float = car.signed_speed * 3.6
+	var dist := p.distance_to(goal)
+	var want := 80.0
+	if absf(ang) > 0.6: want = 25.0
+	if to.length() < 25.0 and target != goal: want = 35.0
+	if dist < 30.0: want = clampf(dist * 1.2, 0.0, 30.0)
+	if dist < 5.0: want = 0.0
+	if kmh < want - 4.0: Input.action_release("reverse"); Input.action_press("accelerate")
+	elif kmh > want + 4.0: Input.action_release("accelerate"); Input.action_press("reverse")
+	else: Input.action_release("accelerate"); Input.action_release("reverse")
 
 func _route(delta: float) -> void:
 	var car = _car()
@@ -264,6 +304,8 @@ func _state() -> String:
 	s += "policia_cerca=%.0f " % near
 	for n in main.find_children("*", "WantedSystem", true, false):
 		s += "stars=%d arrest=%.2f " % [n.stars, n.arrest_progress]
+	var dl = main.get("_delivery")
+	if dl and dl.active: s += "entrega=%d/%d quedan=%.0fs " % [dl._step + 1, dl._stops.size(), dl.remaining]
 	s += "fps=%d" % Engine.get_frames_per_second()
 	return s0 + s
 
@@ -273,6 +315,7 @@ func _process(delta: float) -> void:
 	t += delta
 	_auto(delta)
 	_route(delta)
+	_deliver_drive(delta)
 	_watch_notice()
 	if every > 0.0:
 		next_log -= delta
@@ -294,6 +337,7 @@ func _process(delta: float) -> void:
 			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
+			"deliver": deliver = float(st[2])
 			"auto": autodrive = float(st[2]); _press("accelerate", true)
 			"time0": timing = true; accel_t = 0.0; t100 = -1.0
 			"log": print("BOT [", st[2], "] ", _state())
