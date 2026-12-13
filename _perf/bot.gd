@@ -66,6 +66,13 @@ func _plans() -> Dictionary:
 			[2.0, "tap", "interact"], [2.0, "warp", "carrera2"], [0.0, "every", "0.1"], [0.3, "hold", "accelerate"], [2.4, "hold", "handbrake"], [0.0, "hold", "move_right"],
 			[0.45, "release", "handbrake"], [0.6, "release", "move_right"], [1.5, "release", "accelerate"], [2.5, "log", "fin"], [1.0, "quit", ""],
 		],
+		"armeria": [
+			[2.0, "pad", "0"], [0.5, "log", "en chaleco"], [0.0, "tap", "interact"], [0.5, "pad", "1"], [0.3, "tap", "interact"],
+			[0.5, "pad", "2"], [0.3, "tap", "interact"], [0.5, "pad", "3"], [0.3, "tap", "interact"], [0.5, "pad", "0"], [0.3, "tap", "interact"], [0.5, "log", "fin"], [0.5, "quit", ""],
+		],
+		"armeriashot": [
+			[2.0, "pad", "0"], [0.0, "cam", "0"], [1.5, "shot", "armeria_a"], [0.0, "cam", "3.1416"], [1.5, "shot", "armeria_b"], [0.5, "quit", ""],
+		],
 		"rampa": [
 			[2.0, "tap", "interact"], [2.0, "warp", "rampa"], [0.5, "every", "0.1"], [0.0, "hold", "accelerate"],
 			[6.0, "release", "accelerate"], [0.0, "hold", "reverse"], [2.0, "release", "reverse"], [0.0, "every", "1"], [1.0, "log", "fin"], [1.0, "quit", ""],
@@ -490,6 +497,7 @@ func _process(delta: float) -> void:
 			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
 			"taxi_enter": _enter_taxi()
 			"call": main.call(str(st[2]))
+			"pad": var arm = main.get("_armory"); var pl = main.get("player"); pl.global_position = arm.get("_pads")[int(st[2])] + Vector3.UP * 0.2; pl.reset_physics_interpolation()
 			"hudprint": print("BOT hud ", str(st[2]), ": ", main.get("hud").get(str(st[2])).text)
 			"hudcall": main.get("hud").call(str(st[2]))
 			"auto": autodrive = float(st[2]); _press("accelerate", true)

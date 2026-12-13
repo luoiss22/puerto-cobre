@@ -243,3 +243,17 @@ en [cartera]). Un choque fuerte a media maniobra la cancela.
 Qué revisar a mano: el bot no sabe sostener un derrape. En su mejor intento, una
 vuelta con freno de mano a 100 km/h, el coche se deslizó medio segundo, por eso el
 mínimo quedó en 0.8 s. Prueba unas esquinas con W y dime si el umbral se siente bien.
+
+### 16. Armería Cobre
+Commit: "Add the Armería Cobre stall"
+
+Para que el dinero tenga en qué gastarse, en el parque más cercano al inicio (al
+noroeste del centro) hay un puesto, ARMERÍA COBRE, con cuatro tapetes de colores
+en fila sobre el andador. Párate a pie en uno y pulsa S: chaleco $80 (blindaje
+completo), botiquín $50 (vida completa), parque $60 (llena todas tus armas) y
+rifle $450. No te vende si ya lo tienes lleno o si traes estrellas, y si no te
+alcanza te dice cuánto falta. En el radar y el mapa es el cuadro verde con una
+mira. Sirve sobre todo después de morir o caer arrestado, que te quitan las armas.
+
+Qué revisar a mano: los precios ([cartera] en ajustes.cfg) y si quieres el puesto
+en otro lado.

@@ -22,6 +22,7 @@ var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _wallet := preload("res://scripts/wallet.gd").new()
 var _race := preload("res://scripts/street_race.gd").new()
 var _race_counting := false
+var _armory := preload("res://scripts/armory.gd").new()
 var _last_jump_paid := -100000
 const JUMP_RECORD_PATH := "user://puerto_cobre_record.cfg"
 var _radio := AudioStreamPlayer.new()
@@ -46,6 +47,7 @@ func _ready() -> void:
 	_taxi.paid.connect(_wallet.add)
 	_delivery.paid.connect(_wallet.add)
 	add_child(_race)
+	add_child(_armory)
 	_race.paid.connect(_wallet.add)
 	_paint_shop.wallet = _wallet
 	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
@@ -251,6 +253,10 @@ func _update_vehicle_interaction(delta: float) -> void:
 			_enter_car(car)
 		return
 	if not pressed or not player.is_on_floor():
+		return
+	var pad: int = _armory.pad_at(player.global_position)
+	if pad >= 0:
+		_notice(_armory.buy(pad, player, _wallet, _wanted.stars))
 		return
 	var nearby := _nearest_vehicle()
 	if nearby == null:
@@ -485,6 +491,8 @@ func _update_hud(delta: float) -> void:
 		prompt = "MANTÉN S PARA SALTAR DEL COCHE"
 	elif driving and _current_vehicle.ground_speed <= 1.5 and absf(_current_vehicle.velocity.y) <= 1.0:
 		prompt = "S / TRIÁNGULO   BAJAR DEL COCHE"
+	elif not driving and not _respawning and _armory.pad_at(player.global_position) >= 0:
+		prompt = _armory.prompt(_armory.pad_at(player.global_position))
 	elif nearby != null:
 		prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
 	var motion := player.get_real_velocity()
@@ -531,6 +539,7 @@ func _radar_blips() -> Array:
 		blips.append({"position": _delivery.global_position, "kind": "delivery"})
 	if _taxi.active:
 		blips.append({"position": _taxi.marker_position(), "kind": "delivery"})
+	blips.append({"position": _armory.entrance(), "kind": "shop"})
 	if _race.active:
 		blips.append({"position": _race.next_gate(), "kind": "delivery"})
 	else:

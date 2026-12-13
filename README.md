@@ -160,6 +160,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/controles.gd` | Teclas de PPSSPP y equivalentes de mando |
 | `scripts/player.gd` | Movimiento y selección de animaciones |
 | `scripts/punch_pose.gd` | Movimiento de torso y brazos que se combina con los pasos durante un golpe |
+| `scripts/armory.gd` | Armería Cobre: puesto, tapetes de compra y precios |
 | `scripts/street_race.gd` | Carrera contra reloj: salida, circuito, cronómetro y récord |
 | `scripts/stunt_ramps.gd` | Rampas de salto en la arena |
 | `scripts/wallet.gd` | Dinero del jugador: cobros, pagos y guardado |
@@ -336,6 +337,12 @@ Si una patrulla o un agente te está viendo cuando entras no te atienden; piérd
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 El servicio cuesta $100, o $250 si además te quita las estrellas; si no te alcanza, el taller te dice cuánto te falta
 Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
+
+## Armería Cobre
+
+En el parque más cercano al inicio hay un puesto con cuatro tapetes; en el radar es el cuadro verde con una mira
+Párate a pie en un tapete y pulsa S para comprar: chaleco, botiquín, parque para todas tus armas o rifle
+No atienden con estrellas. Los precios están en `[cartera]` de `ajustes.cfg`
 
 ## Carrera
 

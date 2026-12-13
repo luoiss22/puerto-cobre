@@ -360,6 +360,15 @@ func update_radar(center: Vector3, right_axis: Vector2, forward_axis: Vector2, h
 
 
 # Muestra el barrio en la esquina y lo anuncia unos segundos al cambiar
+## Armería en el radar y el mapa: cuadro verde con una mira
+static func draw_shop(canvas: CanvasItem, spot: Vector2) -> void:
+	canvas.draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
+	canvas.draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("1f7a6a"))
+	canvas.draw_arc(spot, 3.2, 0.0, TAU, 12, Color("f4ead6"), 1.4)
+	canvas.draw_line(spot - Vector2(5.0, 0.0), spot + Vector2(5.0, 0.0), Color("f4ead6"), 1.2)
+	canvas.draw_line(spot - Vector2(0.0, 5.0), spot + Vector2(0.0, 5.0), Color("f4ead6"), 1.2)
+
+
 ## Bandera a cuadros para la salida de la carrera en el radar y el mapa
 static func draw_flag(canvas: CanvasItem, spot: Vector2) -> void:
 	canvas.draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
@@ -639,6 +648,8 @@ class Radar extends Control:
 					draw_circle(spot, 5.0, Color("ffd36c"))
 				"race":
 					GameHud.draw_flag(self, spot)
+				"shop":
+					GameHud.draw_shop(self, spot)
 				"paint":
 					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
 					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
@@ -705,6 +716,8 @@ class CityMap extends Control:
 					draw_circle(spot, 5.0, Color("ffd36c"))
 				"race":
 					GameHud.draw_flag(self, spot)
+				"shop":
+					GameHud.draw_shop(self, spot)
 				"paint":
 					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
 					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
