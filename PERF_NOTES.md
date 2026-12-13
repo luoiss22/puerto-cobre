@@ -42,12 +42,14 @@ Medido en llvmpipe en la nube, 4 vistas, `_perf/sh/run.sh base`. Los números de
 | ed28cff | Base del relevo | 876 | 932 |
 | a90d463 | Sesgo normal 1.3, niebla 0.0026 con cielo 0.1, palmeras lejanas con sombra | 865 | 938 |
 | 356da09 | Coches lejanos y peatones a más de 25 m sin sombra del sol | 867 | 890 |
+| (siguiente) | Sierra, Brasa y Bahía GT: sombra con copia de una superficie y versión lejana sin interior ni bajos | 876 | 709 |
 
 - Con sesgo normal 1.3 las rayas de la banqueta no salen y la sombra de los coches queda más pegada que con 2.0. Con 1.0 o menos vuelven las rayas.
 - Las palmeras lejanas vuelven a hacer sombra. El pase de sombra solo toma lo que cae dentro de 70 m, así que costó casi nada.
 - Las sombras siguen costando ~230 ms de 867 en llvmpipe (sin sombras: 637 ms). Lo que queda en el pase de sombra es sobre todo edificios cercanos y los coches que se pueden manejar cerca del inicio.
 - Física con Jolt, headless: ~4.2 ms por cuadro y ~5 ms de física por tick. La CPU ya no es el cuello.
-- Lo que más se dibuja ahora son los coches: ~320 mil triángulos y 342 superficies en pantalla desde el inicio. Sierra 4x4 (91 superficies), Brasa V8 (72) y Bahía GT (70) son los más caros en llamadas de dibujo.
+- Los tres coches detallados (Sierra 4x4, Brasa V8, Bahía GT) tienen de 94 a 120 superficies cada uno. Ahora de cerca su sombra la hace una copia de una sola superficie (`MeshLod.shadow_proxy`) y de lejos se omiten interior, bajos y detalles chicos (`FAR_MATERIALS` en `scripts/car.gd`). En llvmpipe el tiempo no cambia porque ahí pesa el relleno de píxeles; en GPU real lo que baja es el trabajo del procesador al mandar cada llamada.
+- Antes de este cambio, lo que más se dibujaba eran los coches: ~320 mil triángulos y 342 superficies en pantalla desde el inicio. Sierra 4x4 (91 superficies), Brasa V8 (72) y Bahía GT (70) son los más caros en llamadas de dibujo.
 - Las manzanas ya se esconden solas pasando la distancia de dibujo (150 m) porque cada lote de edificios es por manzana con su `visibility_range`. Cargar la ciudad por partes no ahorraría dibujo.
 
 ## Pendiente
