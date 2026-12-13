@@ -20,6 +20,3 @@ art/previews/
 Thumbs.db
 .DS_Store
 desktop.ini
-
-# Python
-__pycache__/

@@ -4,7 +4,7 @@ extends Node3D
 const IDS: Array[String] = ["punos", "pistola", "subfusil", "escopeta", "rifle"]
 const TITLES := {"punos": "PUÑOS", "pistola": "PISTOLA", "subfusil": "SUBFUSIL", "escopeta": "ESCOPETA", "rifle": "RIFLE"}
 const SHOT_MASK := 1 | 2 | 4 | 16
-const PUNCH_CONTACT := 0.275 # Máxima extensión de UAL_Punch_Jab, medida en luis.glb
+const PUNCH_CONTACT := 0.45 # Máxima extensión de Man_Punch en el cuadro 10 de 22
 const PUNCH_BUFFER := 0.14
 const MELEE_LOCK_RANGE := 5.0
 

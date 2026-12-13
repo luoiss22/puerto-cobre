@@ -51,22 +51,8 @@ var _foot_last_position := Vector3.ZERO
 var riding: Node3D
 var driving_pose: DrivingPose
 var _ride_offset := Vector3.ZERO
-## Segundo del clip Sitting en el que ya está sentado. Se mide al cargar el modelo
-var seated_time := 0.8
-## Clips de cada acción: primero los de Universal Animation Library (Quaternius, CC0)
-## horneados en luis.glb por tools/ual_retarget.py; los Man_ originales quedan de respaldo
-const CLIP_SOURCES := {
-	"Idle": ["UAL_Idle", "Man_Idle"],
-	"Walk": ["UAL_Walk", "Man_Walk"],
-	"Run": ["UAL_Sprint", "Man_Run"],
-	"Jump": ["UAL_Jump", "Man_Jump"],
-	"RunningJump": ["UAL_Jump", "Man_RunningJump"],
-	"Death": ["UAL_Death01", "Man_Death"],
-	"Punch": ["UAL_Punch_Jab", "Man_Punch"],
-	"Sitting": ["UAL_Sitting_Enter", "Man_Sitting"],
-	"Standing": ["UAL_Sitting_Exit", "Man_Standing"],
-}
-const LOOPING := ["Idle", "Walk", "Run", "Jump", "RunningJump"]
+## Cuadro del clip Sitting en el que ya está sentado
+const SEATED_TIME := 0.8
 ## Respaldo inclinado hacia atrás, como en un asiento de coche
 const RECLINE := 0.2
 ## Cadera respecto a los pies cuando está sentado, en el espacio de Visual
@@ -83,22 +69,14 @@ var _contact := preload("res://scripts/contact_shadow.gd").new(Vector2(0.91, 0.6
 func _ready() -> void:
 	visual.add_child(_contact)
 	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
-	var available := animator.get_animation_list()
-	for action: String in CLIP_SOURCES:
-		for wanted: String in CLIP_SOURCES[action]:
-			var found := ""
-			for clip in available:
-				if String(clip) == wanted or String(clip).ends_with("|" + wanted):
-					found = clip
-					break
-			if found != "":
-				_clips[action] = StringName(found)
-				animator.get_animation(found).loop_mode = Animation.LOOP_LINEAR if action in LOOPING else Animation.LOOP_NONE
-				break
-	if _clips.has("Sitting"):
-		# Los UAL terminan ya sentados; el clip original llegaba al asiento en 0.8 s
-		var sitting := animator.get_animation(_clips["Sitting"])
-		seated_time = sitting.length - 0.02 if String(_clips["Sitting"]).begins_with("UAL_") else 0.8
+	for clip in animator.get_animation_list():
+		for suffix in ["Idle", "Walk", "Run", "Jump", "RunningJump", "Death", "Punch", "Sitting", "Standing"]:
+			if String(clip).ends_with("Man_" + suffix):
+				_clips[suffix] = clip
+				if suffix in ["Idle", "Walk", "Run"]:
+					animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
+				elif suffix in ["Death", "Punch", "Sitting", "Standing"]:
+					animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
 	# Cada ciclo de la animación contiene dos apoyos
 	if _clips.has("Walk"):
 		_walking_stride = maxf(0.1, animator.get_animation(_clips["Walk"]).length * walk_speed * 0.5)
@@ -276,7 +254,7 @@ func _update_animation(speed: float) -> void:
 	if not is_on_floor():
 		var jump := "RunningJump" if _running_jump else "Jump"
 		_play_animation(jump)
-		if _clips.has(jump) and animator.get_animation(_clips[jump]).loop_mode == Animation.LOOP_NONE:
+		if _clips.has(jump):
 			var flight := 2.0 * jump_speed * (1.08 if _running_jump else 1.0) / 18.0
 			animator.speed_scale = animator.get_animation(_clips[jump]).length / maxf(0.25, flight)
 	elif speed > (5.2 if _active_animation == _clips.get("Run") else 5.8):
@@ -382,7 +360,7 @@ func sit_in_vehicle(car: Node3D = null, seat_offset := Vector3.ZERO) -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if _clips.has("Sitting"):
 		animator.play(_clips["Sitting"], 0.1)
-		animator.seek(seated_time, true)
+		animator.seek(SEATED_TIME, true)
 		animator.speed_scale = 0.0
 		_active_animation = _clips["Sitting"]
 	if driving_pose != null:
@@ -399,7 +377,7 @@ func _measure_seated_hip() -> void:
 	if hips < 0:
 		return
 	animator.play(_clips["Sitting"])
-	animator.seek(seated_time, true)
+	animator.seek(SEATED_TIME, true)
 	var hip_world := skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin
 	_seated_hip = visual.global_basis.inverse() * (hip_world - visual.global_position)
 	animator.play(_clips["Idle"] if _clips.has("Idle") else _clips["Sitting"])

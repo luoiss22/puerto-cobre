@@ -1,6 +1,6 @@
 extends SkeletonModifier3D
 
-# Superpone el torso del golpe (UAL_Punch_Jab) sin interrumpir el ciclo de las piernas.
+# Superpone el torso de Man_Punch sin interrumpir el ciclo de las piernas.
 var progress := -1.0
 var mirror := false
 var _clip: Animation
