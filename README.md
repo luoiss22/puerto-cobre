@@ -51,6 +51,8 @@ Esc y P también abren la pausa; Z o Enter confirman los botones del menú
 R queda bloqueada mientras tengas estrellas, una entrega o un turno de taxi activo
 
 **R** recupera al personaje o al coche dentro de la partida actual
+**Ver mapa** en el menú de pausa muestra la ciudad completa con los barrios, tu posición y los puntos del radar; el mismo botón regresa a los controles.
+
 **Reiniciar partida** en el menú de pausa vuelve a cargar la ciudad con la misma semilla
 Esta opción restaura los vehículos retirados, los peatones y los objetos recogidos, y cancela cualquier reaparición pendiente
 

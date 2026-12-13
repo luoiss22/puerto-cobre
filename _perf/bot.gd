@@ -93,6 +93,9 @@ func _plans() -> Dictionary:
 			[2.0, "taxi_enter", ""], [1.0, "tap", "interact"], [3.0, "log", "en el taxi"], [0.0, "every", "3"],
 			[0.0, "taxi", "200"], [200.0, "log", "fin"], [1.0, "quit", ""],
 		],
+		"mapshot": [
+			[3.0, "call", "_toggle_pause"], [0.5, "shot", "pausa"], [0.0, "hudcall", "_toggle_map"], [0.5, "shot", "pausa_mapa"], [0.2, "quit", ""],
+		],
 		"fuegoshot": [
 			[2.0, "tap", "interact"], [1.5, "damage", "1200"], [1.5, "shot", "fuego"], [1.0, "quit", ""],
 		],
@@ -414,6 +417,8 @@ func _process(delta: float) -> void:
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"taxi": deliver = float(st[2]); job = "_taxi"; shots_on = DisplayServer.get_name() != "headless"
 			"taxi_enter": _enter_taxi()
+			"call": main.call(str(st[2]))
+			"hudcall": main.get("hud").call(str(st[2]))
 			"auto": autodrive = float(st[2]); _press("accelerate", true)
 			"time0": timing = true; accel_t = 0.0; t100 = -1.0
 			"log": print("BOT [", st[2], "] ", _state())

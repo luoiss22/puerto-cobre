@@ -35,6 +35,9 @@ var _target_marker: Label
 var _route: Label
 var _arrest: Label
 var _district: Label
+var _city_map: CityMap
+var _help: Label
+var _map_button: Button
 var _district_banner: Label
 var _district_name := ""
 var _district_tween: Tween
@@ -206,8 +209,16 @@ func _build_pause(root: Control) -> void:
 	]), 18, CREAM)
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(help)
+	_help = help
+	_city_map = CityMap.new()
+	_city_map.custom_minimum_size = Vector2(560.0, 300.0)
+	_city_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_city_map.hide()
+	menu.add_child(_city_map)
 	_resume_button = _button("CONTINUAR", menu)
 	_resume_button.pressed.connect(func() -> void: pause_requested.emit())
+	_map_button = _button("VER MAPA", menu)
+	_map_button.pressed.connect(_toggle_map)
 	var video_row := HBoxContainer.new()
 	video_row.add_theme_constant_override("separation", 10)
 	menu.add_child(video_row)
@@ -360,7 +371,17 @@ func show_pause(paused: bool) -> void:
 	_restart_error.hide()
 	_pause_overlay.visible = paused
 	if paused:
+		_city_map.player = _radar.center_position
+		_city_map.heading = _radar.heading
+		_city_map.blips = _radar.blips
+		_city_map.queue_redraw()
 		_resume_button.grab_focus()
+
+
+func _toggle_map() -> void:
+	_city_map.visible = not _city_map.visible
+	_help.visible = not _city_map.visible
+	_map_button.text = "VER CONTROLES" if _city_map.visible else "VER MAPA"
 
 
 func _label(text: String, size: int, color: Color, font: Font = BODY_FONT) -> Label:
@@ -567,3 +588,47 @@ class Radar extends Control:
 		var side := Vector2(-direction.y, direction.x)
 		draw_colored_polygon(PackedVector2Array([middle + direction * 9.0, middle - direction * 6.0 + side * 6.0, middle - direction * 3.0, middle - direction * 6.0 - side * 6.0]), CREAM)
 		draw_arc(middle, radius - 1.0, 0.0, TAU, 64, MINT, 2.0, true)
+
+
+# Mapa de toda la ciudad en la pantalla de pausa, con el norte arriba
+class CityMap extends Control:
+	const LABELS := {"EL MALECÓN": Vector2(0.78, 0.5), "LA LOMA": Vector2(-0.78, 0.5), "LA ADUANA": Vector2(0.0, -0.72), "BARRIO COBRE": Vector2(0.0, 0.72), "CENTRO": Vector2(0.0, 0.0)}
+	var player := Vector3.ZERO
+	var heading := Vector2(0.0, -1.0)
+	var blips: Array = []
+
+	func _draw() -> void:
+		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
+		var side := minf(size.x, size.y)
+		var scale_factor := side / (limit * 2.0)
+		var origin := Vector2((size.x - side) * 0.5, (size.y - side) * 0.5)
+		var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + limit, z + limit) * scale_factor
+		draw_rect(Rect2(origin, Vector2(side, side)), Color(0.42, 0.5, 0.52, 0.95))
+		var block := CityGrid.BLOCK_SIZE * scale_factor
+		for center: Vector2 in CityGrid.block_centers():
+			var color := Color("4d6d47") if CityGrid.is_park(center) else Color("1d3238")
+			draw_rect(Rect2(to_map.call(center.x, center.y) - Vector2(block, block) * 0.5, Vector2(block, block)), color)
+		# El mar al este
+		draw_rect(Rect2(origin + Vector2(side, 0.0), Vector2(minf(28.0, size.x - origin.x - side), side)), Color("3f8592"))
+		var font: Font = GameHud.TITLE_FONT
+		for name: String in LABELS:
+			var where: Vector2 = LABELS[name]
+			var at: Vector2 = origin + Vector2(side, side) * 0.5 + where * side * 0.36
+			var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+			draw_string_outline(font, at - Vector2(width * 0.5, -5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0.05, 0.1, 0.12, 0.9))
+			draw_string(font, at - Vector2(width * 0.5, -5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GameHud.MINT)
+		for blip: Dictionary in blips:
+			var place: Vector3 = blip["position"]
+			var spot: Vector2 = to_map.call(place.x, place.z)
+			match String(blip["kind"]):
+				"delivery":
+					draw_circle(spot, 7.0, Color("243136"))
+					draw_circle(spot, 5.0, Color("ffd36c"))
+				"paint":
+					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
+					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
+		var direction := heading.normalized() if heading.length_squared() > 0.01 else Vector2(0.0, -1.0)
+		var normal := Vector2(-direction.y, direction.x)
+		var me: Vector2 = to_map.call(player.x, player.z)
+		draw_colored_polygon(PackedVector2Array([me + direction * 11.0, me - direction * 7.0 + normal * 7.0, me - direction * 3.0, me - direction * 7.0 - normal * 7.0]), GameHud.CREAM)
+		draw_rect(Rect2(origin, Vector2(side, side)), GameHud.MINT, false, 2.0)

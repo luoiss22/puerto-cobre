@@ -148,3 +148,15 @@ cualquier otro coche Num 8 sigue siendo la ruta de entregas.
 Qué revisar a mano: que el peatón llegue bien a la puerta (si algo lo tapa se
 sube solo a los 7 segundos), si los tiempos se sienten justos, y si quieres que
 el dinero sirva para algo más adelante.
+
+### 9. Mapa de la ciudad en la pausa
+Commit: "Add a city map to the pause screen"
+
+En la pausa hay un botón nuevo, VER MAPA, que cambia la lista de controles por un
+mapa de toda la ciudad: las manzanas (los parques en verde), el mar al este, el
+nombre de cada barrio, tu posición con una flecha y los mismos puntos del radar
+(entregas, taxi, taller). El botón cambia a VER CONTROLES para regresar. Sirve
+para ubicarse con los nombres de barrio que ahora usan el taxi y el HUD.
+
+Qué revisar a mano: que el mapa se lea bien en tu resolución y si prefieres que
+la pausa abra directo en el mapa.
