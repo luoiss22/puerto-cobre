@@ -73,6 +73,11 @@ func _plans() -> Dictionary:
 			[0.0, "camat", "malecon:-6,9,-30,70,2,-70"], [1.0, "shot", "p_bahia"], [0.0, "camat", "malecon:-6,4,-16,8,0,-30"], [1.0, "shot", "p_muelle"],
 			[0.0, "camat", "norte:3,2,30,0,4,5"], [1.0, "shot", "p_letrero"], [0.5, "quit", ""],
 		],
+		"iconoshot": [
+			[3.0, "camat", "abs:6,10,30,-60,8,26"], [1.0, "shot", "i_zocalo"], [0.0, "camat", "abs:-14,3,34,-26,2.5,26"], [1.0, "shot", "i_kiosco"],
+			[0.0, "camat", "abs:-40,2.5,26,-66,9,26"], [1.0, "shot", "i_parroquia"], [0.0, "camat", "abs:-20,3,50,-26,4,66"], [1.0, "shot", "i_mercado"],
+			[0.0, "camat", "faro:-40,10,40,0,10,0"], [1.0, "shot", "i_faro"], [0.0, "camat", "abs:40,60,90,-40,0,30"], [1.0, "shot", "i_aereo"], [0.5, "quit", ""],
+		],
 		"ualshot": [
 			[2.5, "cam", "3.1416"], [0.8, "shot", "ual_parado"], [0.0, "tap", "crouch"], [0.8, "shot", "ual_agachado"],
 			[0.0, "hold", "move_right"], [0.9, "shot", "ual_agachado_camina"], [0.0, "release", "move_right"], [0.0, "tap", "crouch"],
@@ -668,6 +673,10 @@ func _cam_at(spec: String) -> void:
 		base = Vector3(CityGrid.border(), 0.0, 0.0)
 	elif parts[0] == "norte":
 		base = Vector3(0.0, 0.0, -CityGrid.border())
+	elif parts[0] == "oeste":
+		base = Vector3(-CityGrid.border(), 0.0, 0.0)
+	elif parts[0] == "faro":
+		base = Vector3(CityGrid.border() + 34.0, 0.0, -CityGrid.border() + 46.0)
 	var v := parts[1].split_floats(",")
 	var cam := get_viewport().get_camera_3d()
 	var free_cam: Camera3D = get_node_or_null("FreeCam")

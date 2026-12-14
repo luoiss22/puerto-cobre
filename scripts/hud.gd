@@ -748,6 +748,8 @@ class CityMap extends Control:
 		var block := CityGrid.BLOCK_SIZE * scale_factor
 		for center: Vector2 in CityGrid.block_centers():
 			var color := Color("4d6d47") if CityGrid.is_park(center) else Color("1d3238")
+			if CityGrid.special_kind(center) != "":
+				color = Color("6b5a3e")
 			draw_rect(Rect2(to_map.call(center.x, center.y) - Vector2(block, block) * 0.5, Vector2(block, block)), color)
 		# El mar al este
 		draw_rect(Rect2(origin + Vector2(side, 0.0), Vector2(minf(28.0, size.x - origin.x - side), side)), Color("3f8592"))

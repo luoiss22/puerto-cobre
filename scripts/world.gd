@@ -35,8 +35,11 @@ func _ready() -> void:
 		_box(Vector3(border * 2.0, 0.04, road_width), Vector3(0.0, 0.025, road), ASPHALT)
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
+	var specials: Array[Vector2] = []
 	for center in centers:
-		if CityGrid.is_park(center):
+		if CityGrid.special_kind(center) != "":
+			specials.append(center)
+		elif CityGrid.is_park(center):
 			_parks.append(center)
 			_park(center)
 		else:
@@ -69,6 +72,9 @@ func _ready() -> void:
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)
 	landmarks.build(_parks)
+	var iconic := preload("res://scripts/iconic_places.gd").new()
+	add_child(iconic)
+	iconic.build(specials, border)
 	_mountains(border)
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"
