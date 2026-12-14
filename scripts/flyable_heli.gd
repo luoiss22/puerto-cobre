@@ -99,8 +99,9 @@ func landed() -> bool:
 	return not wrecked and is_on_floor() and ground_speed < 1.5 and absf(velocity.y) < 1.0
 
 
+## Altura de los patines sobre el terreno que hay debajo
 func altitude() -> float:
-	return global_position.y - SKIDS
+	return global_position.y - SKIDS - CityGrid.ground_y(global_position.x, global_position.z)
 
 
 func _physics_process(delta: float) -> void:

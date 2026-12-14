@@ -25,7 +25,9 @@ func _ready() -> void:
 		hide()
 		return
 	# Sobre el brazo sur del andador, con el puesto al fondo mirando a la fuente
-	position = Vector3(best.x, 0.0, best.y)
+	# Se asienta en el terreno y se inclina con la pendiente de la plaza
+	position = CityGrid.lift(Vector3(best.x, 0.0, best.y))
+	basis = Basis(Quaternion(Vector3.UP, CityTerrain.normal_at(best.x, best.y + 10.0)))
 	_material.vertex_color_use_as_albedo = true
 	_build_stall()
 	for index in ITEMS.size():

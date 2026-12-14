@@ -20,8 +20,8 @@ func build(centers: Array[Vector2]) -> void:
 		for side: float in [-1.0, 1.0]:
 			for along in LAMP_SPACING:
 				if signf(center.x) == side or along > 0:
-					_add_lamp(placements, batches, pole_shape, Vector3(center.x + side * SIDE_OFFSET, CityGrid.SIDEWALK_Y, center.y + along), 0.0 if side > 0.0 else PI)
-				_add_lamp(placements, batches, pole_shape, Vector3(center.x + along, CityGrid.SIDEWALK_Y, center.y + side * SIDE_OFFSET), PI * 0.5 if side > 0.0 else -PI * 0.5)
+					_add_lamp(placements, batches, pole_shape, CityGrid.lift(Vector3(center.x + side * SIDE_OFFSET, CityGrid.SIDEWALK_Y, center.y + along)), 0.0 if side > 0.0 else PI)
+				_add_lamp(placements, batches, pole_shape, CityGrid.lift(Vector3(center.x + along, CityGrid.SIDEWALK_Y, center.y + side * SIDE_OFFSET)), PI * 0.5 if side > 0.0 else -PI * 0.5)
 		_collect_meshes(source, Transform3D.IDENTITY, placements, batches)
 	_far_meshes.clear()
 	source.free()

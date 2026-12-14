@@ -35,7 +35,7 @@ var active: bool:
 func _ready() -> void:
 	var half := CityGrid.half_extent()
 	# En el carril norte de la avenida del sur, mirando al oeste, a media cuadra
-	position = Vector3(CityGrid.PITCH * 1.5, 0.12, half - 3.6)
+	position = CityGrid.lift(Vector3(CityGrid.PITCH * 1.5, 0.12, half - 3.6))
 	_build_course()
 	_start_ring.mesh = _ring_mesh(START_RADIUS, Color("f4ead6"))
 	_start_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -67,9 +67,9 @@ func _build_course() -> void:
 		node.x = last / 2
 	var heading := Vector2i(-1, 0)
 	var visited := {node: true}
-	var length := global_position.distance_to(Vector3(roads[node.x], 0.12, roads[node.y]))
+	var length := global_position.distance_to(CityGrid.lift(Vector3(roads[node.x], 0.12, roads[node.y])))
 	_gates.clear()
-	_gates.append(Vector3(roads[node.x], 0.12, roads[node.y]))
+	_gates.append(CityGrid.lift(Vector3(roads[node.x], 0.12, roads[node.y])))
 	for step in CHECKPOINTS - 1:
 		var options: Array[Vector2i] = []
 		for turn: Vector2i in [heading, Vector2i(heading.y, -heading.x), Vector2i(-heading.y, heading.x)]:
@@ -85,7 +85,7 @@ func _build_course() -> void:
 		heading = options[rng.randi() % options.size()]
 		node += heading
 		visited[node] = true
-		_gates.append(Vector3(roads[node.x], 0.12, roads[node.y]))
+		_gates.append(CityGrid.lift(Vector3(roads[node.x], 0.12, roads[node.y])))
 		length += CityGrid.PITCH
 	par_time = roundf(length / 16.0 + float(_gates.size()) * 0.8 + 3.0)
 

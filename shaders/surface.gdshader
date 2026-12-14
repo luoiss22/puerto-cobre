@@ -38,7 +38,8 @@ void fragment() {
 		tint *= mix(0.97, 1.03, fine) * mix(0.98, 1.02, broad);
 	}
 	if (sidewalk) {
-		if (world_position.y < 0.124) {
+		// El borde inclinado de la banqueta lleva UV2.x = 1 (CityTerrain.sidewalk)
+		if (UV2.x > 0.5) {
 			tint *= vec3(0.81, 0.62, 0.30);
 		}
 	}

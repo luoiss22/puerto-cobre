@@ -181,6 +181,13 @@ func _ready() -> void:
 	_clearance.collision_mask = 7
 	_clearance.exclude = [get_rid()]
 	_sight_query.collision_mask = 1
+	# Los coches de las escenas se colocaron cuando la ciudad era plana: se suben al terreno
+	var ground := CityGrid.ground_y(global_position.x, global_position.z)
+	if global_position.y < ground + 0.3:
+		global_position.y = ground + 0.3
+	for index in traffic_route.size():
+		var point := traffic_route[index]
+		traffic_route[index] = Vector3(point.x, CityGrid.ground_y(point.x, point.z) + 0.05, point.z)
 	_spawn = global_transform
 	_route_index = route_start_index
 	reset_physics_interpolation()
@@ -437,7 +444,7 @@ func _align_to_surface() -> void:
 	if _hubs.size() != 4:
 		return
 	# El asfalto plano no necesita consultas de suspensión
-	var raised := global_position.y > 0.055 and is_on_floor()
+	var raised := global_position.y - CityGrid.ground_y(global_position.x, global_position.z) > 0.055 and is_on_floor()
 	if not raised and not _on_raised_surface:
 		return
 	_on_raised_surface = raised
@@ -598,8 +605,12 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 	if is_on_floor() and _ramp_normal != Vector3.ZERO:
 		# Sobre una rampa la velocidad sigue la pendiente, así al salir conserva el impulso hacia arriba
 		velocity.y = -(_ramp_normal.x * velocity.x + _ramp_normal.z * velocity.z) / _ramp_normal.y - 0.3
+	elif is_on_floor():
+		# En las lomas de la ciudad la velocidad sigue el piso, así no despega en cada cresta
+		var floor_normal := get_floor_normal()
+		velocity.y = -(floor_normal.x * velocity.x + floor_normal.z * velocity.z) / maxf(floor_normal.y, 0.5) - 0.5
 	else:
-		velocity.y = -0.5 if is_on_floor() else maxf(-45.0, velocity.y - 22.0 * delta)
+		velocity.y = maxf(-45.0, velocity.y - 22.0 * delta)
 	_body_pitch = clampf((speed - previous) / delta * 0.0014, -0.055, 0.03)
 
 
@@ -624,8 +635,9 @@ func _track_air(delta: float, falling: float) -> void:
 		_airborne_time = 0.0
 		_jump_from_ramp = false
 		_last_ramp = ramp != Vector3.ZERO
-		if _last_ramp:
-			target_pitch = atan2(-ramp.dot(forward), ramp.y)
+		# La carrocería se inclina con la rampa o con la pendiente de la calle
+		var surface := ramp if _last_ramp else get_floor_normal()
+		target_pitch = atan2(-surface.dot(forward), surface.y)
 	else:
 		if _airborne_time == 0.0:
 			_jump_from_ramp = _last_ramp

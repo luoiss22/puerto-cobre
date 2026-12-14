@@ -17,12 +17,14 @@ func _ready() -> void:
 	var t := Vector3(c.x, 0.0, c.y)
 	print("TOWER_BLOCK ", c)
 	shots = [
-		["inicio", null, null],
 		["calle", t + Vector3(-20.0, 1.7, 52.0), t + Vector3(0.0, 60.0, 0.0)],
 		["esquina", t + Vector3(30.0, 1.7, 30.0), t + Vector3(0.0, 180.0, 0.0)],
 		["lejos", Vector3(-150.0, 4.0, 190.0), t + Vector3(0.0, 90.0, 0.0)],
 		["malecon", Vector3(230.0, 3.0, 60.0), t + Vector3(0.0, 110.0, 0.0)],
-		["helipuerto", Vector3(-118.0, 4.0, 244.0), Vector3(-130.0, 1.0, 231.0)],
+		["avenida_oeste", CityGrid.lift(Vector3(200.0, 1.7, 0.0)), CityGrid.lift(Vector3(0.0, 1.7, 0.0))],
+		["avenida_norte", CityGrid.lift(Vector3(0.0, 1.7, 200.0)), CityGrid.lift(Vector3(0.0, 1.7, 40.0))],
+		["colina", CityGrid.lift(Vector3(78.0, 2.0, 236.0)), CityGrid.lift(Vector3(40.0, 2.0, 120.0))],
+		["desde_loma", CityGrid.lift(Vector3(-200.0, 6.0, -26.0)), CityGrid.lift(Vector3(60.0, -6.0, -26.0))],
 	]
 
 func _process(_d: float) -> void:

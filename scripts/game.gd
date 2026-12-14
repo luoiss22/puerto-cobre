@@ -7,7 +7,6 @@ var _current_vehicle: DriveableCar
 ## Helicóptero pilotable y si el jugador va a los mandos
 var _heli: FlyableHelicopter
 var _flying := false
-const HELIPAD := Vector3(-130.0, 0.0, 231.0)
 var _boarding: DriveableCar
 var _boarding_time := 0.0
 var _exit_query := PhysicsShapeQueryParameters3D.new()
@@ -70,7 +69,13 @@ func _ready() -> void:
 	add_child(_vigilante)
 	_vigilante.paid.connect(_wallet.add)
 	_paint_shop.wallet = _wallet
-	_paint_shop.position = Vector3(-CityGrid.PITCH * 0.5, 0.0, CityGrid.half_extent() + 8.6)
+	_paint_shop.position = CityGrid.lift(CityGrid.paint_shop())
+	# El taller sigue la pendiente de la ladera para que los coches entren rodando
+	var shop := CityGrid.paint_shop()
+	_paint_shop.basis = Basis(Quaternion(Vector3.UP, CityTerrain.normal_at(shop.x, shop.z + 4.0)))
+	# La escena pone al jugador como si la ciudad fuera plana
+	player.global_position = CityGrid.lift(PLAYER_SPAWN)
+	player.reset_physics_interpolation()
 	add_child(_paint_shop)
 	_paint_shop.finished.connect(_notice)
 	_radio.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -390,15 +395,21 @@ func _enter_car(car: DriveableCar) -> void:
 func _spawn_heli() -> void:
 	_build_helipad()
 	_heli = FlyableHelicopter.new()
-	_heli.position = HELIPAD + Vector3.UP * (FlyableHelicopter.SKIDS + 0.05)
+	_heli.position = _helipad() + Vector3.UP * (FlyableHelicopter.SKIDS + 0.05)
 	# Mira hacia la ciudad
 	_heli.rotation.y = 0.0
 	$World.add_child(_heli)
 	_heli.crashed.connect(_on_heli_crashed)
 
 
+## El terreno queda plano alrededor del helipuerto (CityGrid._flat_zones)
+func _helipad() -> Vector3:
+	return CityGrid.lift(CityGrid.helipad())
+
+
 ## Losa con la H, a ras de la arena en la franja sur de la ciudad
 func _build_helipad() -> void:
+	var pad := _helipad()
 	var parts := [
 		[Vector3(16.0, 0.04, 16.0), Vector3(0.0, 0.02, 0.0), Color("7d7a74")],
 		[Vector3(13.0, 0.045, 13.0), Vector3(0.0, 0.025, 0.0), Color("f2c230")],
@@ -417,7 +428,7 @@ func _build_helipad() -> void:
 		instance.mesh = mesh
 		instance.material_override = material
 		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.position = HELIPAD + part[1]
+		instance.position = pad + part[1]
 		$World.add_child(instance)
 	var sign := Label3D.new()
 	sign.text = "HELIPUERTO"
@@ -428,7 +439,7 @@ func _build_helipad() -> void:
 	sign.modulate = Color("f2c230")
 	sign.outline_modulate = Color("243136")
 	sign.outline_size = 10
-	sign.position = HELIPAD + Vector3(0.0, 4.5, -9.0)
+	sign.position = pad + Vector3(0.0, 4.5, -9.0)
 	$World.add_child(sign)
 
 
@@ -588,11 +599,11 @@ func _return_on_foot() -> void:
 	for step in range(17):
 		var along := ceilf(step * 0.5) * (1.0 if step % 2 else -1.0)
 		for across: float in [0.0, 1.0]:
-			var spot: Variant = _standing_spot(PLAYER_SPAWN + Vector3(across, 0.0, along))
+			var spot: Variant = _standing_spot(CityGrid.lift(PLAYER_SPAWN + Vector3(across, 0.0, along)))
 			if spot != null:
 				player.stand_at(spot)
 				return
-	player.stand_at(PLAYER_SPAWN + Vector3.UP * 2.8)
+	player.stand_at(CityGrid.lift(PLAYER_SPAWN) + Vector3.UP * 2.8)
 
 
 func _try_exit(allow_jump := false) -> void:

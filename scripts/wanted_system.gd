@@ -294,7 +294,7 @@ func _update_roadblock(delta: float, target: Node3D) -> void:
 			best = ahead
 	if best == INF:
 		return
-	var center := Vector3(road, 0.05, here + best * heading_sign) if along_z else Vector3(here + best * heading_sign, 0.05, road)
+	var center := CityGrid.lift(Vector3(road, 0.05, here + best * heading_sign) if along_z else Vector3(here + best * heading_sign, 0.05, road))
 	var across := Vector3.RIGHT if along_z else Vector3.BACK
 	var kind := _unit_kind()
 	var placed: Array[DriveableCar] = []

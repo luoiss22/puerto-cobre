@@ -96,7 +96,7 @@ func _find_passenger(from: Vector3) -> bool:
 	phase = Phase.WAITING
 	# El punto de recogida es el carril pegado a la banqueta, frente al pasajero
 	_pickup = _passenger.global_position + _passenger.errand_face * 5.2
-	_pickup.y = 0.0
+	_pickup.y = CityGrid.ground_y(_pickup.x, _pickup.z)
 	remaining = _time_for(from, _pickup) * 1.3 + 25.0
 	global_position = _pickup
 	_set_ring(PICKUP_RADIUS, Color("ffd36c"))
@@ -247,17 +247,17 @@ func _drop_off(car: DriveableCar, arrived: bool) -> void:
 		spot.x = center.x + signf(outward.x) * path
 	else:
 		spot.z = center.y + signf(outward.z) * path
-	spot.y = 0.15
+	spot.y = CityGrid.ground_y(spot.x, spot.z) + 0.15
 	person.global_position = spot
 	person.reset_physics_interpolation()
 	person.collision_layer = 4
 	person.process_mode = Node.PROCESS_MODE_PAUSABLE
 	person.show()
 	person.resume_route(PackedVector3Array([
-		Vector3(center.x - path, 0.15, center.y - path),
-		Vector3(center.x + path, 0.15, center.y - path),
-		Vector3(center.x + path, 0.15, center.y + path),
-		Vector3(center.x - path, 0.15, center.y + path),
+		CityGrid.lift(Vector3(center.x - path, 0.15, center.y - path)),
+		CityGrid.lift(Vector3(center.x + path, 0.15, center.y - path)),
+		CityGrid.lift(Vector3(center.x + path, 0.15, center.y + path)),
+		CityGrid.lift(Vector3(center.x - path, 0.15, center.y + path)),
 	]))
 	if not arrived and car != null:
 		person.flee_from(car.global_position, 3.0)
@@ -319,7 +319,7 @@ func _pick_destination(from: Vector3) -> Vector3:
 		var block := _rng.randi_range(0, lines.size() - 2)
 		var along := lines[block] + CityGrid.PITCH * 0.5
 		var lane := 3.6 * (-1.0 if _rng.randf() < 0.5 else 1.0)
-		var stop := Vector3(road + lane, 0.12, along) if _rng.randf() < 0.5 else Vector3(along, 0.12, road + lane)
+		var stop := CityGrid.lift(Vector3(road + lane, 0.12, along) if _rng.randf() < 0.5 else Vector3(along, 0.12, road + lane))
 		var gap := absf(stop.x - from.x) + absf(stop.z - from.z)
 		best = stop
 		if gap > 120.0 and gap < 320.0:

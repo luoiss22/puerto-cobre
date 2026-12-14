@@ -45,7 +45,10 @@ func build() -> void:
 		ramp.collision_layer = 1
 		ramp.collision_mask = 0
 		ramp.add_to_group("stunt_ramps")
-		ramp.transform = Transform3D(Basis.looking_at(direction, Vector3.UP), start)
+		# La entrada queda a ras del suelo; el resto de la cuña sigue la pendiente
+		var middle := start + direction * LENGTH * 0.5
+		var slope := Basis(Quaternion(Vector3.UP, CityTerrain.normal_at(middle.x, middle.z)))
+		ramp.transform = Transform3D(slope * Basis.looking_at(direction, Vector3.UP), CityGrid.lift(start) + Vector3.DOWN * 0.03)
 		var collider := CollisionShape3D.new()
 		collider.shape = shape
 		ramp.add_child(collider)

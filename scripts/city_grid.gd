@@ -18,6 +18,52 @@ static var _park_cells := {}
 static var _street_limit := 0.0
 
 
+## Altura del suelo de la ciudad. La Loma, al oeste, queda unos 18 m por encima del
+## Malecón, al este. Encima hay lomas suaves y una colina de 6 m en Barrio Cobre.
+## El helipuerto queda plano
+static func ground_y(x: float, z: float) -> float:
+	var height := _natural_y(x, z)
+	for zone: Vector4 in _flat_zones():
+		var gap := Vector2(x - zone.x, z - zone.y).length()
+		if gap >= zone.w:
+			continue
+		var blend := 1.0 - smoothstep(zone.z, zone.w, gap)
+		height = lerpf(height, _natural_y(zone.x, zone.y), blend)
+	return height
+
+
+static func _natural_y(x: float, z: float) -> float:
+	var t := clampf((130.0 - x) / 300.0, 0.0, 1.0)
+	var loma := 18.0 * t * t * (3.0 - 2.0 * t)
+	var rolling := 2.0 * (0.5 + 0.5 * sin(x / 68.0 + 0.6) * sin(z / 82.0 + 1.3))
+	var hill := 6.0 * exp(-(pow(x - 40.0, 2.0) + pow(z - 150.0, 2.0)) / 8450.0)
+	return loma + rolling + hill
+
+
+## Devuelve el punto con su altura sumada a la del suelo en esa posición
+static func lift(point: Vector3) -> Vector3:
+	return Vector3(point.x, point.y + ground_y(point.x, point.z), point.z)
+
+
+## Centro del helipuerto, en la franja de arena del sur
+static func helipad() -> Vector3:
+	return Vector3(-PITCH * 2.5, 0.0, half_extent() + 23.0)
+
+
+## Centro del taller de pintura, al sur de la calle del borde
+static func paint_shop() -> Vector3:
+	return Vector3(-PITCH * 0.5, 0.0, half_extent() + 8.6)
+
+
+static var _zones: Array[Vector4] = []
+
+static func _flat_zones() -> Array[Vector4]:
+	if _zones.is_empty():
+		var pad := helipad()
+		_zones = [Vector4(pad.x, pad.z, 11.0, 26.0)]
+	return _zones
+
+
 static func register_ground(parks: Array[Vector2]) -> void:
 	_street_limit = half_extent()
 	_park_cells.clear()
@@ -27,7 +73,7 @@ static func register_ground(parks: Array[Vector2]) -> void:
 
 static func near_loose_ground(point: Vector3) -> bool:
 	# En una avenida interior plana las cuatro ruedas siempre pisan asfalto
-	return point.y > 0.055 or maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0
+	return point.y - ground_y(point.x, point.z) > 0.055 or maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0
 
 
 static func ground_at(point: Vector3) -> Ground:
@@ -135,19 +181,22 @@ static func snap_to_road(point: Vector3) -> Dictionary:
 	var rz := nearest_road(point.z)
 	var limit := half_extent()
 	if absf(point.x - rx) < absf(point.z - rz):
-		return {"position": Vector3(rx, 0.05, clampf(point.z, -limit, limit)), "vertical": true}
-	return {"position": Vector3(clampf(point.x, -limit, limit), 0.05, rz), "vertical": false}
+		return {"position": lift(Vector3(rx, 0.05, clampf(point.z, -limit, limit))), "vertical": true}
+	return {"position": lift(Vector3(clampf(point.x, -limit, limit), 0.05, rz)), "vertical": false}
 
 
 static func loop_route(center: Vector2) -> PackedVector3Array:
 	var lo := center - Vector2.ONE * CityGrid.PITCH * 0.5
 	var hi := center + Vector2.ONE * CityGrid.PITCH * 0.5
-	return PackedVector3Array([
+	var route := PackedVector3Array([
 		Vector3(lo.x + 8.0, 0.05, lo.y + 2.7), Vector3(hi.x - 8.0, 0.05, lo.y + 2.7),
 		Vector3(hi.x - 2.7, 0.05, lo.y + 8.0), Vector3(hi.x - 2.7, 0.05, hi.y - 8.0),
 		Vector3(hi.x - 8.0, 0.05, hi.y - 2.7), Vector3(lo.x + 8.0, 0.05, hi.y - 2.7),
 		Vector3(lo.x + 2.7, 0.05, hi.y - 8.0), Vector3(lo.x + 2.7, 0.05, lo.y + 8.0),
 	])
+	for index in route.size():
+		route[index] = lift(route[index])
+	return route
 
 
 # Nombre del barrio para el HUD. El mar queda al este y los cerros al oeste

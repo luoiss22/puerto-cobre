@@ -27,7 +27,8 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		var offsets: Array = [-15.2, 7.0] if center.y > 0.0 else [15.2, -7.0]
 		for offset: float in offsets:
 			bases.append(Vector3(x, CityGrid.SIDEWALK_Y, center.y + offset))
-	for base in bases:
+	for flat_base in bases:
+		var base := CityGrid.lift(flat_base)
 		var key := absi(roundi(base.x * 13.0 + base.z * 17.0))
 		var height := 7.1 + float(key % 32) * 0.1
 		var factor := height / MODEL_HEIGHT

@@ -164,7 +164,7 @@ func _sign(frame: Transform3D, caption: String, height: float, depth: float, wid
 	})
 
 
-func _add_lettering(layer: Node3D, sign_data: Dictionary) -> void:
+func _add_lettering(layer: Node3D, sign_data: Dictionary, lift := Vector3.ZERO) -> void:
 	var lettering := Label3D.new()
 	lettering.text = sign_data.text
 	lettering.font = preload("res://assets/fonts/barlow-condensed.ttf")
@@ -172,7 +172,7 @@ func _add_lettering(layer: Node3D, sign_data: Dictionary) -> void:
 	lettering.pixel_size = sign_data.scale
 	lettering.outline_size = 0
 	lettering.modulate = Color("ffedc7")
-	lettering.transform = sign_data.transform
+	lettering.transform = (sign_data.transform as Transform3D).translated(lift)
 	lettering.visibility_range_end = SIGN_RANGE
 	layer.add_child(lettering)
 

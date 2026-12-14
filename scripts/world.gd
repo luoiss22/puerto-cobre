@@ -13,6 +13,7 @@ const SIDEWALK := Color("d2bfa1")
 
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
+var _surfaces: Dictionary = {}
 var _solid_boxes: Dictionary[Vector3, BoxShape3D] = {}
 var _palm_bases: Array[Vector3] = []
 var _rng := RandomNumberGenerator.new()
@@ -25,14 +26,13 @@ func _ready() -> void:
 	_rng.seed = Ajustes.entero("mapa", "semilla")
 	var lines := CityGrid.roads()
 	var border := CityGrid.border()
-	var ground_size := Vector3(border * 2.0 + 4.0, 1.0, border * 2.0 + 4.0)
-	_box(ground_size, Vector3(0.0, -0.5, 0.0), Color("b6a38a"))
-	_box_collider(ground_size, Vector3(0.0, -0.46, 0.0))
+	# Suelo con lomas: la Loma al oeste, el Malecón al este (CityGrid.ground_y)
+	CityTerrain.patch(_surface(Color("b6a38a")), Vector2.ZERO, Vector2.ONE * (border + 2.0), 0.0, 4.0)
+	add_child(CityTerrain.ground_body(border + 2.0))
 	# El asfalto llega hasta debajo del borde inclinado de la banqueta
-	var road_width := CityGrid.ASPHALT_HALF * 2.0
 	for road in lines:
-		_box(Vector3(road_width, 0.04, border * 2.0), Vector3(road, 0.02, 0.0), ASPHALT)
-		_box(Vector3(border * 2.0, 0.04, road_width), Vector3(0.0, 0.025, road), ASPHALT)
+		CityTerrain.patch(_surface(ASPHALT), Vector2(road, 0.0), Vector2(CityGrid.ASPHALT_HALF, border), 0.04, 2.0)
+		CityTerrain.patch(_surface(ASPHALT), Vector2(0.0, road), Vector2(border, CityGrid.ASPHALT_HALF), 0.045, 2.0)
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
@@ -61,20 +61,16 @@ func _ready() -> void:
 	var ramps := preload("res://scripts/stunt_ramps.gd").new()
 	add_child(ramps)
 	ramps.build()
-	for side in [-1.0, 1.0]:
-		_solid_box(Vector3(1.0, 1.5, border * 2.0), Vector3(side * border, 0.75, 0.0), Color("a6a090"))
-		_solid_box(Vector3(border * 2.0, 1.5, 1.0), Vector3(0.0, 0.75, side * border), Color("a6a090"))
+	_border_wall(border)
 	var palm_z := -border + 12.0
 	while palm_z < border - 10.0:
 		_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
 		_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
 		palm_z += 20.0
 	palms.build(centers, _palm_bases)
-	_box(Vector3(280.0, 0.15, border * 2.0 + 320.0), Vector3(border + 142.0, -0.5, 0.0), Color("478e9a"))
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)
 	landmarks.build(_parks)
-	_mountains(border)
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"
 	welcome.font_size = 64
@@ -82,12 +78,14 @@ func _ready() -> void:
 	welcome.modulate = Color("fff0d4")
 	welcome.outline_modulate = Color("203e49")
 	welcome.outline_size = 12
-	welcome.position = Vector3(0.0, 5.5, -border + 5.95)
+	var sign_ground := CityGrid.ground_y(0.0, -border + 5.8)
+	welcome.position = Vector3(0.0, sign_ground + 5.5, -border + 5.95)
 	add_child(welcome)
 	# El letrero va pintado en un tablero sobre dos postes, no flotando en el aire
-	_box(Vector3(10.4, 3.0, 0.25), Vector3(0.0, 5.5, -border + 5.8), Color("2f5d68"))
+	_box(Vector3(10.4, 3.0, 0.25), Vector3(0.0, sign_ground + 5.5, -border + 5.8), Color("2f5d68"))
 	for side in [-1.0, 1.0]:
-		_solid_box(Vector3(0.35, 7.0, 0.35), Vector3(side * 5.4, 3.5, -border + 5.8), Color("8d8676"))
+		_solid_box(Vector3(0.35, 7.6, 0.35), Vector3(side * 5.4, CityGrid.ground_y(side * 5.4, -border + 5.8) + 3.5, -border + 5.8), Color("8d8676"))
+	_flush_surfaces()
 	_flush_geometry()
 	_solid_boxes.clear()
 	_populate_sidewalks()
@@ -98,67 +96,60 @@ func _ready() -> void:
 	call_deferred("_mark_parking")
 
 
-func _mountains(border: float) -> void:
-	var mountain_x := -border - 48.0
-	var index := 0
-	while mountain_x < border + 60.0:
-		var mountain := MeshInstance3D.new()
-		var shape := SphereMesh.new()
-		shape.radius = 32.0
-		shape.height = 64.0
-		shape.radial_segments = 5
-		shape.rings = 6
-		mountain.mesh = shape
-		mountain.material_override = _material(Color("889693"))
-		mountain.position = Vector3(mountain_x, -6.0, -border - 53.0)
-		mountain.scale = Vector3(1.3, 0.45 + float(index % 3) * 0.08, 1.0)
-		add_child(mountain)
-		mountain_x += 34.0
-		index += 1
+## Superficie que sigue el terreno, una por color, que _flush_surfaces convierte en malla
+func _surface(color: Color) -> SurfaceTool:
+	if not _surfaces.has(color):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		_surfaces[color] = st
+	return _surfaces[color]
+
+
+func _flush_surfaces() -> void:
+	for color: Color in _surfaces:
+		var instance := MeshInstance3D.new()
+		instance.mesh = (_surfaces[color] as SurfaceTool).commit()
+		instance.material_override = _material(color)
+		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(instance)
+	_surfaces.clear()
+
+
+## Muro bajo del borde de la ciudad, que sube y baja con el terreno
+func _border_wall(border: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var corners: Array[Vector2] = [Vector2(-border, -border), Vector2(border, -border), Vector2(border, border), Vector2(-border, border)]
+	for side in 4:
+		CityTerrain.wall(st, corners[side], corners[(side + 1) % 4], 1.0, 1.5, 4.0)
+	var mesh := st.commit()
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = _material(Color("a6a090"))
+	add_child(instance)
+	_static_shape(mesh.create_trimesh_shape(), Vector3.ZERO)
 
 
 func _build_sidewalks(centers: Array[Vector2]) -> void:
-	# El dibujo y la colisión usan exactamente las mismas ocho esquinas
+	# El dibujo y la colisión salen de la misma malla de cada manzana
 	var half := CityGrid.BLOCK_SIZE * 0.5
-	var top := PackedVector3Array()
-	var base := PackedVector3Array()
-	for corner: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
-		top.append(Vector3(corner.x * half, CityGrid.SIDEWALK_Y, corner.y * half))
-		base.append(Vector3(corner.x * (half + 0.45), 0.015, corner.y * (half + 0.45)))
-	var surface := SurfaceTool.new()
-	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
-	surface.set_normal(Vector3.UP)
-	for index: int in [0, 2, 1, 0, 3, 2]:
-		surface.add_vertex(top[index])
-	for i in 4:
-		var j := (i + 1) % 4
-		surface.set_normal((base[i] - top[i]).cross(top[j] - top[i]).normalized())
-		for vertex: Vector3 in [top[i], top[j], base[j], top[i], base[j], base[i]]:
-			surface.add_vertex(vertex)
-	var ramp := ConvexPolygonShape3D.new()
-	ramp.points = top + base
-	ramp.margin = 0.005
-	var batch := MultiMesh.new()
-	batch.transform_format = MultiMesh.TRANSFORM_3D
-	batch.mesh = surface.commit()
-	batch.instance_count = centers.size()
-	for i in centers.size():
-		var location := Vector3(centers[i].x, 0.0, centers[i].y)
-		batch.set_instance_transform(i, Transform3D(Basis.IDENTITY, location))
-		_static_shape(ramp, location)
-	var sidewalks := MultiMeshInstance3D.new()
-	sidewalks.multimesh = batch
+	var all := SurfaceTool.new()
+	all.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for center in centers:
+		var slab := CityTerrain.sidewalk(center, half, CityGrid.SIDEWALK_Y, 0.45, 4.7)
+		all.append_from(slab, 0, Transform3D.IDENTITY)
+		_static_shape(slab.create_trimesh_shape(), Vector3.ZERO)
+	var sidewalks := MeshInstance3D.new()
+	sidewalks.mesh = all.commit()
 	sidewalks.material_override = _material(SIDEWALK)
 	sidewalks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(sidewalks)
 
 
 func _park(center: Vector2) -> void:
-	var lawn := CityGrid.LAWN_HALF * 2.0
-	var path := CityGrid.PATH_HALF * 2.0
-	_box(Vector3(lawn, 0.06, lawn), Vector3(center.x, 0.101, center.y), Color("6d8a55"))
-	_box(Vector3(path, 0.07, lawn), Vector3(center.x, 0.103, center.y), Color("c9b48f"))
-	_box(Vector3(lawn, 0.07, path), Vector3(center.x, 0.105, center.y), Color("c9b48f"))
+	CityTerrain.patch(_surface(Color("6d8a55")), center, Vector2.ONE * CityGrid.LAWN_HALF, 0.131, 4.0)
+	CityTerrain.patch(_surface(Color("c9b48f")), center, Vector2(CityGrid.PATH_HALF, CityGrid.LAWN_HALF), 0.138, 4.0)
+	CityTerrain.patch(_surface(Color("c9b48f")), center, Vector2(CityGrid.LAWN_HALF, CityGrid.PATH_HALF), 0.14, 4.0)
 	# La fuente, las bancas y los botes los pone CityLandmarks
 	for index in range(8):
 		var spot := Vector3(center.x + _rng.randf_range(-13.0, 13.0), 0.15, center.y + _rng.randf_range(-13.0, 13.0))
@@ -207,12 +198,20 @@ func release_driver(spot: Vector3, car_position: Vector3) -> void:
 
 func _sidewalk_loop(center: Vector2) -> PackedVector3Array:
 	var path := CityGrid.PITCH * 0.5 - CityGrid.CROSSWALK_OFFSET
-	return PackedVector3Array([
-		Vector3(center.x - path, 0.15, center.y - path),
-		Vector3(center.x + path, 0.15, center.y - path),
-		Vector3(center.x + path, 0.15, center.y + path),
-		Vector3(center.x - path, 0.15, center.y + path),
-	])
+	return _on_sidewalk(PackedVector3Array([
+		Vector3(center.x - path, 0.0, center.y - path),
+		Vector3(center.x + path, 0.0, center.y - path),
+		Vector3(center.x + path, 0.0, center.y + path),
+		Vector3(center.x - path, 0.0, center.y + path),
+	]))
+
+
+## Pone cada punto de una ruta de peatón a 0.15 m sobre el terreno
+static func _on_sidewalk(route: PackedVector3Array) -> PackedVector3Array:
+	for index in route.size():
+		var point := route[index]
+		route[index] = Vector3(point.x, CityGrid.ground_y(point.x, point.z) + 0.15, point.z)
+	return route
 
 
 func _add_pedestrian(center: Vector2, index: int, outfit: int) -> void:
@@ -231,7 +230,7 @@ func _add_pedestrian(center: Vector2, index: int, outfit: int) -> void:
 		var neighbor := center + Vector2(shift.x, shift.z)
 		var limit := CityGrid.half_extent()
 		if absf(neighbor.x) < limit and absf(neighbor.y) < limit:
-			pedestrian.route = PackedVector3Array([a, b, a + shift, b + shift, c + shift, d + shift, c, d])
+			pedestrian.route = _on_sidewalk(PackedVector3Array([a, b, a + shift, b + shift, c + shift, d + shift, c, d]))
 			pedestrian.crosswalk_segments = PackedInt32Array([1, 5])
 			pedestrian.start_segment = 0
 	pedestrian.start_fraction = 0.25 if index < 4 else 0.72
@@ -255,7 +254,9 @@ func _spawn_traffic() -> void:
 		car.definition = CIVILIAN_CARS[_rng.randi() % CIVILIAN_CARS.size()]
 		car.traffic_route = route
 		car.route_start_index = start
-		car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), previous.lerp(route[start], 0.5))
+		# A media recta el terreno puede quedar por encima de la línea entre dos puntos
+		var middle := previous.lerp(route[start], 0.5)
+		car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
 		add_child(car)
 
 
@@ -295,7 +296,7 @@ func _spawn_parked() -> void:
 			yaw = -PI * 0.5 if side > 0.0 else PI * 0.5
 		var car := CAR_SCENE.instantiate() as DriveableCar
 		car.definition = CIVILIAN_CARS[_rng.randi() % CIVILIAN_CARS.size()]
-		car.transform = Transform3D(Basis(Vector3.UP, yaw), spot)
+		car.transform = Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(spot + Vector3.UP * 0.25))
 		add_child(car)
 		used.append(spot)
 
@@ -307,7 +308,7 @@ func _spawn_pickups() -> void:
 	if weapon_count > 0:
 		var starter := Pickup.new()
 		starter.kind = "subfusil"
-		starter.position = Vector3(10.6, 0.15, 14.3)
+		starter.position = CityGrid.lift(Vector3(10.6, 0.15, 14.3))
 		add_child(starter)
 	var spots: Array[Vector3] = []
 	for park in _parks:
@@ -324,7 +325,7 @@ func _spawn_pickups() -> void:
 			pickup.kind = "blindaje"
 		else:
 			pickup.kind = ["subfusil", "escopeta", "rifle", "municion"][(index - health_count - armor_count) % 4]
-		pickup.position = spots[index]
+		pickup.position = CityGrid.lift(spots[index])
 		add_child(pickup)
 
 
@@ -446,11 +447,14 @@ func _mark_parking() -> void:
 		var spot := car.global_position
 		var basis := car.global_basis
 		var size := car.definition.collision_size
+		# Las rayas se inclinan con la calle para no hundirse en la pendiente
+		var slope := Basis(Quaternion(Vector3.UP, CityTerrain.normal_at(spot.x, spot.z)))
+		var angles := (slope * Basis(Vector3.UP, car.rotation.y)).get_euler()
 		for end: float in [-1.0, 1.0]:
 			var center := spot + basis.z * end * (size.z * 0.5 + 0.6)
-			center.y = 0.053
-			_box(Vector3(2.25, 0.015, 0.08), center, Color("eee9da"), Vector3(0.0, car.rotation.y, 0.0))
+			center.y = CityGrid.ground_y(center.x, center.z) + 0.053
+			_box(Vector3(2.25, 0.015, 0.08), center, Color("eee9da"), angles)
 		var edge := spot + basis.x * -1.15
-		edge.y = 0.053
-		_box(Vector3(0.08, 0.015, size.z + 1.2), edge, Color("eee9da"), Vector3(0.0, car.rotation.y, 0.0))
+		edge.y = CityGrid.ground_y(edge.x, edge.z) + 0.053
+		_box(Vector3(0.08, 0.015, size.z + 1.2), edge, Color("eee9da"), angles)
 	_flush_geometry()

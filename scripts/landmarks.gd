@@ -1,13 +1,10 @@
 class_name CityLandmarks
 extends Node3D
-## Vida de puerto y mobiliario de plaza, con modelos CC0 de Poly Haven (assets/city/landmarks).
-## En la bahía: boyas y marcas del canal. En el malecón: muelle de madera y bancas con botes
-## mirando al mar. En cada plaza: fuente redonda, bancas, botes, macetas, un gabinete de luz
-## y un carrito de café con mesitas.
+## Mobiliario de plaza, con modelos CC0 de Poly Haven (assets/city/landmarks).
+## En el malecón: bancas con botes junto al muro. En cada plaza: fuente redonda, bancas,
+## botes, macetas, un gabinete de luz y un carrito de café con mesitas.
 
 const ROOT := "res://assets/city/landmarks/%s/%s.gltf"
-## Nivel del agua: la caja del mar está en y = -0.5 con 0.15 de alto
-const WATER_Y := -0.425
 const STONE := Color("b9a585")
 
 var _scenes := {}
@@ -15,9 +12,7 @@ var _meshes := {}
 
 
 func build(parks: Array[Vector2]) -> void:
-	var border := CityGrid.border()
-	_bay(border)
-	_waterfront(border)
+	_waterfront(CityGrid.border())
 	var armory_park := -1
 	for index in parks.size():
 		if armory_park < 0 or parks[index].length() < parks[armory_park].length():
@@ -26,36 +21,22 @@ func build(parks: Array[Vector2]) -> void:
 		_park(parks[index], index, index == armory_park)
 
 
-func _bay(border: float) -> void:
-	for spot in [Vector3(border + 22.0, 0.0, -44.0), Vector3(border + 26.0, 0.0, -18.0), Vector3(border + 30.0, 0.0, 24.0), Vector3(border + 58.0, 0.0, -60.0)]:
-		_far(_place("ocean_buoy", Transform3D(Basis(Vector3.UP, spot.z), Vector3(spot.x, WATER_Y + 0.35, spot.z))), 140.0, false)
-	for spot in [Vector3(border + 64.0, 0.0, -70.0), Vector3(border + 64.0, 0.0, -122.0)]:
-		_far(_place("lateral_sea_marker", Transform3D(Basis.IDENTITY, Vector3(spot.x, WATER_Y + 0.4, spot.z))), 220.0, true)
-
-
+## Fuera del muro ya no hay nada: el mar, el muelle y las boyas se quitaron
 func _waterfront(border: float) -> void:
-	# Muelle que sale del muro del malecón hacia el mar, entre la calle 0 y la -52
-	var pier_z := -30.0
-	# El tramo mide de +7.5 a -12 m en su eje Z; girado, el extremo de tierra toca el muro
-	var pier := _place("modular_wooden_pier", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(border + 7.6, -1.55, pier_z)))
-	_far(pier, 160.0, true)
-	for spot in [Vector3(border + 0.62, 0.75, pier_z - 4.0), Vector3(border + 0.62, 0.75, pier_z + 4.0)]:
-		_far(_place("lifebuoy", Transform3D(Basis(Vector3.UP, PI * 0.5), spot)), 70.0, false)
-	for offset in [Vector3(6.0, 0.0, 0.7), Vector3(6.6, 0.0, -0.4), Vector3(15.0, 0.0, 0.6)]:
-		_far(_place("barrel_03", Transform3D(Basis(Vector3.UP, offset.x), Vector3(border + offset.x, 1.06, pier_z + offset.z))), 70.0, false)
-	# Bancas del malecón mirando al mar, cada una con su bote, entre las palmeras y lejos de las calles
-	var to_sea := Basis(Vector3.UP, PI * 0.5)
+	# Bancas del malecón junto al muro, cada una con su bote, entre las palmeras y lejos de las calles
+	var to_wall := Basis(Vector3.UP, PI * 0.5)
 	for z: float in [-126.0, -86.0, 20.0, 32.0, 74.0, 134.0, 174.0]:
-		_bench(Transform3D(to_sea, Vector3(border - 3.4, 0.0, z)))
-		_bin(Transform3D(to_sea, Vector3(border - 3.6, 0.0, z + 1.9)), int(z) % 3 == 0)
+		_bench(Transform3D(to_wall, CityGrid.lift(Vector3(border - 3.4, 0.0, z))))
+		_bin(Transform3D(to_wall, CityGrid.lift(Vector3(border - 3.6, 0.0, z + 1.9))), int(z) % 3 == 0)
 
 
 ## Plaza de barrio: fuente redonda al centro, bancas junto a los andadores, botes, macetas,
 ## un gabinete de luz en la esquina y un carrito de café con mesitas
 func _park(center: Vector2, index: int, armory: bool) -> void:
 	# Pasto y andadores quedan a 0.14 m sobre la calle
+	# Cada pieza se asienta en el terreno de su propio lugar (CityGrid.lift)
 	var middle := Vector3(center.x, 0.14, center.y)
-	_fountain(middle)
+	_fountain(CityGrid.lift(middle))
 	# Cuatro brazos del andador; el del sur de la plaza de la armería queda libre para el puesto
 	var arms: Array[Vector3] = [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]
 	for arm in arms:
@@ -67,24 +48,26 @@ func _park(center: Vector2, index: int, armory: bool) -> void:
 			var spot: Vector3 = middle + arm * along + across * side * 2.7
 			# La banca mira hacia el andador
 			var facing := Basis.looking_at(across * side, Vector3.UP)
-			_bench(Transform3D(facing, spot))
+			_bench(Transform3D(facing, CityGrid.lift(spot)))
 			if side > 0.0:
-				_bin(Transform3D(facing, spot + arm * 1.9), (index + int(along)) % 2 == 0)
+				_bin(Transform3D(facing, CityGrid.lift(spot + arm * 1.9)), (index + int(along)) % 2 == 0)
 	for corner: Vector3 in [Vector3(1, 0, 1), Vector3(-1, 0, 1), Vector3(1, 0, -1), Vector3(-1, 0, -1)]:
-		_pot(middle + corner * 4.2)
-	_far(_place("utility_box_02", Transform3D(Basis(Vector3.UP, PI * 0.5), middle + Vector3(14.4, 0.0, -12.5))), 60.0, false)
-	_box_collider(Vector3(0.5, 1.12, 0.95), middle + Vector3(14.4, 0.56, -12.5))
+		_pot(CityGrid.lift(middle + corner * 4.2))
+	var box_spot := CityGrid.lift(middle + Vector3(14.4, 0.0, -12.5))
+	_far(_place("utility_box_02", Transform3D(Basis(Vector3.UP, PI * 0.5), box_spot)), 60.0, false)
+	_box_collider(Vector3(0.5, 1.12, 0.95), box_spot + Vector3(0.0, 0.56, 0.0))
 	# Carrito de café junto a un sendero, con sillas de plástico y una mesita
 	var corner := Vector2(1.0 if index % 2 == 0 else -1.0, 1.0 if index % 3 == 0 else -1.0)
-	var spot := Vector3(center.x + corner.x * 5.2, 0.14, center.y + corner.y * 9.5)
+	var flat_spot := Vector3(center.x + corner.x * 5.2, 0.14, center.y + corner.y * 9.5)
+	var spot := CityGrid.lift(flat_spot)
 	var facing := 0.0 if corner.x > 0.0 else PI
 	var cart := _place("CoffeeCart_01", Transform3D(Basis(Vector3.UP, facing + PI * 0.5), spot))
 	_far(cart, 75.0, true)
 	_box_collider(Vector3(1.2, 1.7, 2.2), spot + Vector3(0.0, 0.85, 0.0))
 	for chair in [Vector3(2.0, 0.0, 1.2), Vector3(2.4, 0.0, -0.9)]:
-		var place := spot + Vector3(chair.x * corner.x, 0.0, chair.z)
+		var place := CityGrid.lift(flat_spot + Vector3(chair.x * corner.x, 0.0, chair.z))
 		_far(_place("plastic_monobloc_chair_01", Transform3D(Basis(Vector3.UP, facing + chair.z), place)), 50.0, false)
-	var table := spot + Vector3(3.9 * corner.x, 0.0, 0.2)
+	var table := CityGrid.lift(flat_spot + Vector3(3.9 * corner.x, 0.0, 0.2))
 	_far(_place("outdoor_table_chair_set_01", Transform3D(Basis(Vector3.UP, facing), table)), 50.0, false)
 
 

@@ -92,7 +92,7 @@ func _pick_kind(rng: RandomNumberGenerator, has_hydrant: bool) -> String:
 func _place(placements: Dictionary, kind: String, center: Vector2, outward: Vector2, along: float) -> void:
 	var normal := Vector3(outward.x, 0.0, outward.y)
 	var tangent := Vector3.UP.cross(normal)
-	var spot := Vector3(center.x, CityGrid.SIDEWALK_Y, center.y) + normal * ROW + tangent * along
+	var spot := CityGrid.lift(Vector3(center.x, CityGrid.SIDEWALK_Y, center.y) + normal * ROW + tangent * along)
 	# Eje local +Z hacia la calle
 	var basis := Basis(tangent, Vector3.UP, normal)
 	for clear in KEEP_CLEAR:

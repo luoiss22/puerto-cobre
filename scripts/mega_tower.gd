@@ -29,7 +29,16 @@ static func block() -> Vector2:
 
 func build(center: Vector2) -> void:
 	name = "TorreCobre"
-	position = Vector3(center.x, 0.0, center.y)
+	# Se apoya en el punto más alto bajo el podio; un zócalo cubre la pendiente
+	var lowest := INF
+	var highest := -INF
+	for sx: float in [-1.0, 0.0, 1.0]:
+		for sz: float in [-1.0, 0.0, 1.0]:
+			var y := CityGrid.ground_y(center.x + sx * PODIUM_HALF, center.y + sz * PODIUM_HALF) + CityGrid.SIDEWALK_Y
+			lowest = minf(lowest, y)
+			highest = maxf(highest, y)
+	position = Vector3(center.x, highest, center.y)
+	_plinth(highest - lowest + 0.3)
 	var model := MODEL.instantiate()
 	add_child(model)
 	var materials := {}
@@ -62,6 +71,28 @@ func match_fog() -> void:
 	for material in _materials:
 		material.set_shader_parameter("fog_color", environment.fog_light_color)
 		material.set_shader_parameter("fog_density", environment.fog_density if environment.fog_enabled else 0.0)
+
+
+func _plinth(depth: float) -> void:
+	var size := Vector3(PODIUM_HALF * 2.0 + 0.4, depth, PODIUM_HALF * 2.0 + 0.4)
+	var mesh := BoxMesh.new()
+	mesh.size = size
+	var material := StandardMaterial3D.new()
+	material.albedo_color = Color("8d877c")
+	material.roughness = 0.9
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = material
+	instance.position.y = 0.02 - depth * 0.5
+	add_child(instance)
+	var body := StaticBody3D.new()
+	body.position.y = instance.position.y
+	var shape := BoxShape3D.new()
+	shape.size = size
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	body.add_child(collider)
+	add_child(body)
 
 
 func _solid(size: Vector3, center_y: float) -> void:

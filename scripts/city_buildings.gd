@@ -5,6 +5,8 @@ extends "res://scripts/facade_layout.gd"
 class CityBlock:
 	var center: Vector2
 	var facades: Array[Facade] = []
+	## Altura de la planta baja de cada edificio, en el mismo orden que facades
+	var floors: Array[float] = []
 	var exterior: MeshInstance3D
 	var detail: Node3D
 
@@ -54,7 +56,10 @@ func build(blocks: Array[Vector2]) -> void:
 					_plan_facade(style, dx, dz)
 					plans[key] = _plan
 				block.facades.append(plans[key])
-				_add_structure(style, Vector3(center.x + dx, 0.0, center.y + dz), solids, colors)
+				var location := Vector3(center.x + dx, 0.0, center.y + dz)
+				var footing := _footing(style, location)
+				block.floors.append(footing.y)
+				_add_structure(style, location + Vector3.UP * footing.y, solids, colors, footing.x)
 				index += 1
 		_add_solids(solids, colors)
 	_plan = null
@@ -156,22 +161,42 @@ func _solid_range() -> float:
 	return _draw_distance + 40.0 if _draw_distance > 0.0 else 0.0
 
 
-func _add_structure(style: BuildingStyle, location: Vector3, solids: Array[Transform3D], colors: Array[Color]) -> void:
+## Suelo más bajo (x) y más alto (y) bajo la planta de un edificio, sobre la banqueta.
+## El edificio se apoya en el más alto y un zócalo cubre la diferencia
+func _footing(style: BuildingStyle, location: Vector3) -> Vector2:
+	var half := Vector2(float(style.columns), float(style.depth_columns)) * 1.5
+	var lowest := INF
+	var highest := -INF
+	for sx: float in [-1.0, 0.0, 1.0]:
+		for sz: float in [-1.0, 0.0, 1.0]:
+			var y := CityGrid.ground_y(location.x + sx * half.x, location.z + sz * half.y) + CityGrid.SIDEWALK_Y
+			lowest = minf(lowest, y)
+			highest = maxf(highest, y)
+	return Vector2(lowest, highest)
+
+
+func _add_structure(style: BuildingStyle, location: Vector3, solids: Array[Transform3D], colors: Array[Color], ground_low: float) -> void:
 	var width := float(style.columns) * 3.0
 	var depth := float(style.depth_columns) * 3.0
 	var height := float(style.floors) * 3.0
+	# Zócalo de concreto desde el punto más bajo del terreno hasta la planta baja
+	var plinth := location.y - ground_low + 0.3
+	solids.append(Transform3D(Basis.from_scale(Vector3(width + 0.3, plinth, depth + 0.3)), Vector3(location.x, location.y - plinth * 0.5 + 0.02, location.z)))
+	colors.append(Color("8d877c"))
 	var body := StaticBody3D.new()
 	body.name = style.title.validate_node_name()
 	body.position = location
 	add_child(body)
-	var size := Vector3(width + 0.2, height + 0.2, depth + 0.2)
+	# La colisión baja hasta el suelo para que el zócalo también sea macizo
+	var below := snappedf(plinth, 0.1)
+	var size := Vector3(width + 0.2, height + 0.2 + below, depth + 0.2)
 	if not _colliders.has(size):
 		var shape := BoxShape3D.new()
 		shape.size = size
 		_colliders[size] = shape
 	var collider := CollisionShape3D.new()
 	collider.shape = _colliders[size]
-	collider.position.y = height * 0.5 + 0.1
+	collider.position.y = (height + 0.2 - below) * 0.5
 	body.add_child(collider)
 	# El volumen del edificio tapa lo que está detrás: Godot deja de dibujar las manzanas ocultas
 	var occluder := OccluderInstance3D.new()
@@ -200,9 +225,9 @@ func _load_exterior(block: CityBlock) -> void:
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	surface.set_material(_flat_material)
-	for plan in block.facades:
-		for side in plan.sides:
-			_add_quad(surface, side)
+	for index in block.facades.size():
+		for side in block.facades[index].sides:
+			_add_quad(surface, side, block.floors[index])
 	var exterior := MeshInstance3D.new()
 	exterior.mesh = surface.commit()
 	exterior.position = Vector3(block.center.x, 0.0, block.center.y)
@@ -214,7 +239,7 @@ func _load_exterior(block: CityBlock) -> void:
 	exterior.reset_physics_interpolation()
 
 
-func _add_quad(surface: SurfaceTool, side: Dictionary) -> void:
+func _add_quad(surface: SurfaceTool, side: Dictionary, floor_y: float) -> void:
 	var frame: Transform3D = side.frame
 	var tile: Vector2 = side.tile
 	var size := Vector2(side.width, side.height)
@@ -225,21 +250,25 @@ func _add_quad(surface: SurfaceTool, side: Dictionary) -> void:
 	surface.set_normal(-frame.basis.z)
 	for corner: Vector2 in [Vector2.ZERO, Vector2.RIGHT, Vector2.ONE, Vector2.ZERO, Vector2.ONE, Vector2.DOWN]:
 		surface.set_uv(start + (Vector2.ONE - corner) * span)
-		surface.add_vertex(frame * Vector3(corner.x * size.x, corner.y * size.y, 0.0))
+		surface.add_vertex(frame * Vector3(corner.x * size.x, corner.y * size.y, 0.0) + Vector3.UP * floor_y)
 
 
 func _load_detail(block: CityBlock) -> void:
 	var layer := Node3D.new()
 	layer.position = Vector3(block.center.x, 0.0, block.center.y)
 	var batches := {}
-	for plan in block.facades:
+	for index in block.facades.size():
+		var plan := block.facades[index]
+		# Los planos se comparten entre manzanas; la altura de cada edificio se suma aquí
+		var lift := Vector3.UP * block.floors[index]
 		for sign_data in plan.signs:
-			_add_lettering(layer, sign_data)
+			_add_lettering(layer, sign_data, lift)
 		for key in plan.batches:
 			var part: Dictionary = plan.batches[key]
 			if not batches.has(key):
 				batches[key] = {"mesh": part.mesh, "material": part.material, "transforms": [], "colors": []}
-			batches[key].transforms.append_array(part.transforms)
+			for placement: Transform3D in part.transforms:
+				batches[key].transforms.append(placement.translated(lift))
 			batches[key].colors.append_array(part.colors)
 	for batch: Dictionary in batches.values():
 		var instance := MeshLod.batch(batch.mesh, batch.transforms, Transform3D.IDENTITY, batch.colors)
