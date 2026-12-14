@@ -16,6 +16,8 @@ enum Ground { PAVEMENT, GRASS, DIRT }
 
 static var _park_cells := {}
 static var _street_limit := 0.0
+## Suelo de lo que hay fuera de la cuadrícula (el parque y el cerro); devuelve -1 si no aplica
+static var outer_ground := Callable()
 
 
 static func register_ground(parks: Array[Vector2]) -> void:
@@ -31,6 +33,10 @@ static func near_loose_ground(point: Vector3) -> bool:
 
 
 static func ground_at(point: Vector3) -> Ground:
+	if outer_ground.is_valid():
+		var outer: int = outer_ground.call(point)
+		if outer >= 0:
+			return outer as Ground
 	var position := Vector2(point.x, point.z)
 	var cell := (position / PITCH).floor()
 	var local := (position - (cell + Vector2.ONE * 0.5) * PITCH).abs()

@@ -59,13 +59,18 @@ func _ready() -> void:
 	var ramps := preload("res://scripts/stunt_ramps.gd").new()
 	add_child(ramps)
 	ramps.build()
+	# La barda del poniente se abre en la avenida central hacia el parque y el cerro
+	var gate := 8.0
+	var piece := border - gate
 	for side in [-1.0, 1.0]:
-		_solid_box(Vector3(1.0, 1.5, border * 2.0), Vector3(side * border, 0.75, 0.0), Color("a6a090"))
+		_solid_box(Vector3(1.0, 1.5, piece), Vector3(-border, 0.75, side * (gate + piece * 0.5)), Color("a6a090"))
+		_solid_box(Vector3(1.0, 1.5, border * 2.0), Vector3(border, 0.75, 0.0), Color("a6a090"))
 		_solid_box(Vector3(border * 2.0, 1.5, 1.0), Vector3(0.0, 0.75, side * border), Color("a6a090"))
 	var palm_z := -border + 12.0
 	while palm_z < border - 10.0:
 		_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
-		_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
+		if absf(palm_z) > 10.0:
+			_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
 		palm_z += 20.0
 	palms.build(centers, _palm_bases)
 	_box(Vector3(280.0, 0.15, border * 2.0 + 320.0), Vector3(border + 142.0, -0.5, 0.0), Color("478e9a"))
@@ -75,6 +80,10 @@ func _ready() -> void:
 	var iconic := preload("res://scripts/iconic_places.gd").new()
 	add_child(iconic)
 	iconic.build(specials, border)
+	var hills := preload("res://scripts/west_hills.gd").new()
+	hills.name = "WestHills"
+	add_child(hills)
+	hills.build(border)
 	_mountains(border)
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"

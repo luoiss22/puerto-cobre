@@ -73,6 +73,17 @@ func _plans() -> Dictionary:
 			[0.0, "camat", "malecon:-6,9,-30,70,2,-70"], [1.0, "shot", "p_bahia"], [0.0, "camat", "malecon:-6,4,-16,8,0,-30"], [1.0, "shot", "p_muelle"],
 			[0.0, "camat", "norte:3,2,30,0,4,5"], [1.0, "shot", "p_letrero"], [0.5, "quit", ""],
 		],
+		"cerro": [
+			[2.0, "tap", "interact"], [2.0, "warp", "en:-200,0,-1,0"], [0.0, "hold", "accelerate"], [12.0, "release", "accelerate"], [2.0, "log", "parque"],
+			[0.0, "warp", "espiral:0.3"], [0.5, "log", "puesto"], [0.0, "hold", "accelerate"], [3.0, "log", "subiendo"], [0.0, "release", "accelerate"],
+			[1.0, "warp", "espiral:0.97"], [0.0, "hold", "accelerate"], [2.5, "release", "accelerate"], [2.0, "log", "mirador"], [0.0, "shot", "c_manejo"], [1.0, "quit", ""],
+		],
+		"cerroshot": [
+			[3.0, "camat", "oeste:15,4,8,-40,4,0"], [1.0, "shot", "c_entrada"], [0.0, "camat", "oeste:-25,6,-70,-60,1,-118"], [1.0, "shot", "c_lago"],
+			[0.0, "camat", "oeste:-12,14,40,-60,0,92"], [1.0, "shot", "c_cancha"], [0.0, "camat", "oeste:-70,14,-130,-215,14,0"], [1.0, "shot", "c_cerro"],
+			[0.0, "camat", "oeste:-205,34,4,0,8,0"], [1.0, "shot", "c_mirador"], [0.0, "camat", "oeste:-30,22,0,-150,16,0"], [1.0, "shot", "c_letras"],
+			[0.0, "camat", "oeste:140,150,280,-170,0,0"], [1.0, "shot", "c_aereo"], [0.5, "quit", ""],
+		],
 		"iconoshot": [
 			[3.0, "camat", "abs:6,10,30,-60,8,26"], [1.0, "shot", "i_zocalo"], [0.0, "camat", "abs:-14,3,34,-26,2.5,26"], [1.0, "shot", "i_kiosco"],
 			[0.0, "camat", "abs:-40,2.5,26,-66,9,26"], [1.0, "shot", "i_parroquia"], [0.0, "camat", "abs:-20,3,50,-26,4,66"], [1.0, "shot", "i_mercado"],
@@ -269,6 +280,18 @@ func _warp(where: String) -> void:
 		car.reset_physics_interpolation()
 		var rig = main.get("camera_rig")
 		if rig: rig.set("_yaw", atan2(-along.x, -along.z))
+		return
+	if where.begins_with("espiral:"):
+		var hills: Node = main.find_child("WestHills", true, false)
+		var t := float(where.substr(8))
+		var a: Vector3 = hills.call("_spiral_point", t)
+		var b: Vector3 = hills.call("_spiral_point", t + 0.01)
+		var fwd := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized()
+		car.global_transform = Transform3D(Basis.looking_at(fwd, Vector3.UP), a + Vector3.UP * 0.6)
+		car.velocity = Vector3.ZERO
+		car.reset_physics_interpolation()
+		var rig = main.get("camera_rig")
+		if rig: rig.set("_yaw", atan2(-fwd.x, -fwd.z))
 		return
 	if where.begins_with("en:"):
 		var v := where.substr(3).split_floats(",")
