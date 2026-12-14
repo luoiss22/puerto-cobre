@@ -376,6 +376,16 @@ static func draw_shop(canvas: CanvasItem, spot: Vector2) -> void:
 	canvas.draw_line(spot - Vector2(0.0, 5.0), spot + Vector2(0.0, 5.0), Color("f4ead6"), 1.2)
 
 
+## Círculo con H para el helicóptero pilotable en el radar y el mapa
+static func draw_helipad(canvas: CanvasItem, spot: Vector2) -> void:
+	canvas.draw_circle(spot, 7.5, Color("243136"))
+	canvas.draw_circle(spot, 5.8, Color("f2c230"))
+	var ink := Color("243136")
+	canvas.draw_line(spot + Vector2(-2.4, -3.4), spot + Vector2(-2.4, 3.4), ink, 1.6)
+	canvas.draw_line(spot + Vector2(2.4, -3.4), spot + Vector2(2.4, 3.4), ink, 1.6)
+	canvas.draw_line(spot + Vector2(-2.4, 0.0), spot + Vector2(2.4, 0.0), ink, 1.6)
+
+
 ## Bandera a cuadros para la salida de la carrera en el radar y el mapa
 static func draw_flag(canvas: CanvasItem, spot: Vector2) -> void:
 	canvas.draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
@@ -658,6 +668,8 @@ class Radar extends Control:
 					draw_circle(spot, 5.0, Color("ffd36c"))
 				"race":
 					GameHud.draw_flag(self, spot)
+				"helipad":
+					GameHud.draw_helipad(self, spot)
 				"shop":
 					GameHud.draw_shop(self, spot)
 				"suspect":
@@ -696,7 +708,7 @@ class Radar extends Control:
 class CityMap extends Control:
 	const LABELS := {"EL MALECÓN": Vector2(0.78, 0.5), "LA LOMA": Vector2(-0.78, 0.5), "LA ADUANA": Vector2(0.0, -0.72), "BARRIO COBRE": Vector2(0.0, 0.72), "CENTRO": Vector2(0.0, 0.0)}
 	const RAMPS := preload("res://scripts/stunt_ramps.gd")
-	const LEGEND := [["paint", "Taller de pintura"], ["shop", "Armería Cobre"], ["race", "Salida de carrera"], ["ramp", "Rampa de salto"], ["delivery", "Destino"], ["suspect", "Sospechoso"], ["me", "Tú"]]
+	const LEGEND := [["paint", "Taller de pintura"], ["shop", "Armería Cobre"], ["race", "Salida de carrera"], ["helipad", "Helicóptero"], ["ramp", "Rampa de salto"], ["delivery", "Destino"], ["suspect", "Sospechoso"], ["me", "Tú"]]
 	var player := Vector3.ZERO
 	var heading := Vector2(0.0, -1.0)
 	var blips: Array = []
@@ -716,6 +728,8 @@ class CityMap extends Control:
 				GameHud.draw_shop(self, spot)
 			"race":
 				GameHud.draw_flag(self, spot)
+			"helipad":
+				GameHud.draw_helipad(self, spot)
 			"ramp":
 				_draw_ramp(spot, Vector2(0.0, -1.0))
 			"delivery":
@@ -767,6 +781,8 @@ class CityMap extends Control:
 					draw_circle(spot, 5.0, Color("ffd36c"))
 				"race":
 					GameHud.draw_flag(self, spot)
+				"helipad":
+					GameHud.draw_helipad(self, spot)
 				"shop":
 					GameHud.draw_shop(self, spot)
 				"suspect":

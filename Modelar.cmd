@@ -8,6 +8,10 @@ if exist "%BLENDER_EXE%" (
         "%BLENDER_EXE%" --background --factory-startup --python "%~dp0tools\build_models.py" -- "%~dp0art\previews"
         exit /b
     )
+    if /I "%~1"=="/torre" (
+        "%BLENDER_EXE%" --background --factory-startup --python "%~dp0tools\build_tower.py"
+        exit /b
+    )
     if /I "%~1"=="/helicoptero" (
         "%BLENDER_EXE%" --background --factory-startup --python "%~dp0tools\build_helicopter.py"
         exit /b

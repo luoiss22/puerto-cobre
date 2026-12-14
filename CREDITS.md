@@ -24,6 +24,14 @@ El modelo procedural está en `scripts/police_heli_model.gd`
 El generador de Blender `tools/build_helicopter.py` prepara el editable `art/police_heli.blend` y la exportación `assets/models/police_heli.glb`
 Esta entrega utiliza el modelo procedural porque el sandbox denegó la ejecución de Blender
 Los letreros POLICÍA usan las tipografías del proyecto
+El Helicóptero Cobre que pilota el jugador reutiliza este modelo con pintura cobre y el letrero PUERTO COBRE (`scripts/flyable_heli.gd`)
+
+## Torre Cobre
+
+Rascacielos de unos 920 m modelado para Puerto Cobre en Blender mediante `tools/build_tower.py`
+La malla solo tiene la silueta, con podio, cuatro tramos escalonados, aletas de cobre y aguja, en 414 triángulos
+Pisos, ventanas, vestíbulo y la bruma que esconde la punta los dibuja `shaders/tower.gdshader`
+El archivo editable está en `art/torre_cobre.blend`. Se regenera con `Modelar.cmd /torre`
 
 ## Tipografías
 
