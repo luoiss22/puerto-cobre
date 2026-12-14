@@ -1,4 +1,4 @@
-"""Descarga de Poly Haven (CC0) los monumentos y piezas de puerto de assets/city/landmarks.
+"""Descarga de Poly Haven (CC0) el mobiliario de plaza y las piezas de puerto de assets/city/landmarks.
 
 Uso: python tools/fetch_landmarks.py
 Cada modelo queda en assets/city/landmarks/<id>/<id>.gltf con su .bin y texturas de 1K.
@@ -12,18 +12,18 @@ import urllib.request
 REPO = Path(__file__).resolve().parents[1]
 TARGET = REPO / 'assets/city/landmarks'
 MODELS = {
-    'modular_fort_01': 'Fuerte colonial en la bahía',
-    'dutch_ship_medium': 'Galeón anclado junto al fuerte',
     'modular_wooden_pier': 'Muelle de madera del malecón',
-    'cannon_01': 'Cañones del malecón',
     'lateral_sea_marker': 'Marca lateral en la bocana',
     'ocean_buoy': 'Boyas de la bahía',
-    'gothic_statue': 'Estatua de las plazas',
-    'bronze_whale_statue': 'Ballena de bronce del malecón',
     'lifebuoy': 'Salvavidas del muelle',
     'barrel_03': 'Barriles del muelle',
     'CoffeeCart_01': 'Carritos de café en las plazas',
     'plastic_monobloc_chair_01': 'Sillas de plástico junto a los carritos',
+    'outdoor_table_chair_set_01': 'Mesita con dos sillas junto a los carritos',
+    'modular_street_seating': 'Bancas de las plazas y del malecón',
+    'metal_trash_can': 'Botes de basura de las plazas y del malecón',
+    'planter_pot_clay': 'Macetas de barro alrededor de las fuentes',
+    'utility_box_02': 'Gabinete de luz en la esquina de cada plaza',
 }
 
 

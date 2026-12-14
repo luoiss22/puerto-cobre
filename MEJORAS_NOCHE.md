@@ -496,9 +496,49 @@ Qué revisar a mano: que al subir al coche la cabeza no se asome por el techo a 
 
 ## Monumentos y vida de puerto
 
+(Reemplazado por la sección 25: el fuerte, el galeón, los cañones, la ballena y las estatuas ya no
+están.)
+
 `scripts/landmarks.gd` coloca modelos CC0 de Poly Haven bajados con `tools/fetch_landmarks.py`:
 el Fuerte del Cobre en la bahía (armado con cuatro torres y ocho muros del kit modular, sobre
 una isla), un galeón anclado frente al muelle de madera, boyas y marcas, cinco cañones en el
 malecón apuntando al mar, la Ballena del Malecón en un pedestal y, en cada parque, una estatua
 sobre la fuente y un carrito de café con sillas Monobloc. Los objetos chicos tienen distancia de
 dibujo limitada. En la RTX 3050 la diferencia con y sin ellos quedó dentro del ruido (0.4–1 ms).
+
+### 25. Ciudad más realista: fuera el fuerte, los cañones y las estatuas
+
+Pediste quitar lo que no va en una ciudad real. Quité del juego y del repo:
+
+- el fuerte en la isla de la bahía y el galeón anclado
+- los cinco cañones del malecón
+- la ballena de bronce en su pedestal (lo más parecido a la "fuente de dinosaurio")
+- la estatua que había sobre la fuente de cada parque
+
+Lo que se quedó del puerto: el muelle de madera, las boyas, los salvavidas y los barriles.
+
+Lo nuevo, todo CC0 de Poly Haven (bajado de su espejo en GitHub porque polyhaven.com no abre desde
+aquí; las sumas sha256 coinciden con el manifiesto):
+
+- **Fuente de plaza**: redonda, de dos platos, con agua. Está hecha por código en `landmarks.gd`.
+- **Bancas de calle** (`modular_street_seating`): ocho por parque en los caminos, y siete en el
+  malecón mirando al mar.
+- **Botes de basura de metal** (`metal_trash_can`), uno junto a cada banca de un lado.
+- **Macetas de barro** con arbusto en las cuatro esquinas de la fuente.
+- **Gabinete de luz** (`utility_box_02`) en una esquina de cada parque.
+- **Mesa y sillas de café** (`outdoor_table_chair_set_01`) junto al carrito de café.
+
+Las piezas de cada kit se juntan en una sola malla por material para no subir las llamadas de
+dibujo. Las bancas, botes, macetas y la fuente tienen colisión.
+
+Objetos viejos revisados: el letrero "PUERTO COBRE / EL MALECÓN" flotaba en el aire a la entrada
+norte. Ahora está sobre un tablero azul con dos postes. Dejé las rampas de acrobacias en la arena
+(son parte del juego), las máquinas expendedoras de la banqueta y los botes, hidrantes y jardineras
+que pone `street_props`.
+
+Cómo probarlo: `--plan=paisajeshot` saca siete capturas (parque, carrito, bancas, malecón, bahía,
+muelle, letrero) con una cámara libre nueva en el bot (comando `camat`).
+
+Qué revisar a mano: que las bancas del parque no estorben al caminar por los senderos, y que el
+letrero de la entrada no tape la vista al llegar en coche.
+

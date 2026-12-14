@@ -82,8 +82,12 @@ func _ready() -> void:
 	welcome.modulate = Color("fff0d4")
 	welcome.outline_modulate = Color("203e49")
 	welcome.outline_size = 12
-	welcome.position = Vector3(0.0, 5.5, -border + 6.0)
+	welcome.position = Vector3(0.0, 5.5, -border + 5.95)
 	add_child(welcome)
+	# El letrero va pintado en un tablero sobre dos postes, no flotando en el aire
+	_box(Vector3(10.4, 3.0, 0.25), Vector3(0.0, 5.5, -border + 5.8), Color("2f5d68"))
+	for side in [-1.0, 1.0]:
+		_solid_box(Vector3(0.35, 7.0, 0.35), Vector3(side * 5.4, 3.5, -border + 5.8), Color("8d8676"))
 	_flush_geometry()
 	_solid_boxes.clear()
 	_populate_sidewalks()
@@ -155,17 +159,12 @@ func _park(center: Vector2) -> void:
 	_box(Vector3(lawn, 0.06, lawn), Vector3(center.x, 0.101, center.y), Color("6d8a55"))
 	_box(Vector3(path, 0.07, lawn), Vector3(center.x, 0.103, center.y), Color("c9b48f"))
 	_box(Vector3(lawn, 0.07, path), Vector3(center.x, 0.105, center.y), Color("c9b48f"))
-	_box(Vector3(5.0, 0.5, 5.0), Vector3(center.x, 0.3, center.y), Color("b9a585"))
-	_box_collider(Vector3(5.0, 0.57, 5.0), Vector3(center.x, 0.335, center.y))
-	_box(Vector3(4.0, 0.12, 4.0), Vector3(center.x, 0.56, center.y), Color("5ea3ad"))
+	# La fuente, las bancas y los botes los pone CityLandmarks
 	for index in range(8):
 		var spot := Vector3(center.x + _rng.randf_range(-13.0, 13.0), 0.15, center.y + _rng.randf_range(-13.0, 13.0))
 		if absf(spot.x - center.x) < 3.0 or absf(spot.z - center.y) < 3.0:
 			continue
 		_palm_bases.append(spot)
-	for side in [-1.0, 1.0]:
-		_solid_box(Vector3(2.2, 0.5, 0.6), Vector3(center.x + side * 6.0, 0.375, center.y + 2.4), Color("7a5c44"))
-		_solid_box(Vector3(0.6, 0.5, 2.2), Vector3(center.x + 2.4, 0.375, center.y + side * 6.0), Color("7a5c44"))
 
 
 func _populate_sidewalks() -> void:

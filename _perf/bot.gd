@@ -67,6 +67,12 @@ func _plans() -> Dictionary:
 		"robarshot": [
 			[2.0, "stop_traffic", ""], [2.5, "near_traffic", ""], [0.5, "tap", "interact"], [0.5, "shot", "robar_sentando"], [2.5, "shot", "robar_atras"], [0.0, "hold", "look_back"], [0.6, "shot", "robar_frente"], [1.0, "quit", ""],
 		],
+		"paisajeshot": [
+			[3.0, "camat", "park0:9,3.5,9,0,1.2,0"], [1.0, "shot", "p_parque"], [0.0, "camat", "park1:-7,2.2,12,0,0.8,6"], [1.0, "shot", "p_carrito"],
+			[0.0, "camat", "park1:5,1.8,-7,0,0.6,-11"], [1.0, "shot", "p_bancas"], [0.0, "camat", "malecon:-12,3,16,-2,0.6,26"], [1.0, "shot", "p_malecon"],
+			[0.0, "camat", "malecon:-6,9,-30,70,2,-70"], [1.0, "shot", "p_bahia"], [0.0, "camat", "malecon:-6,4,-16,8,0,-30"], [1.0, "shot", "p_muelle"],
+			[0.0, "camat", "norte:3,2,30,0,4,5"], [1.0, "shot", "p_letrero"], [0.5, "quit", ""],
+		],
 		"ualshot": [
 			[2.5, "cam", "3.1416"], [0.8, "shot", "ual_parado"], [0.0, "tap", "crouch"], [0.8, "shot", "ual_agachado"],
 			[0.0, "hold", "move_right"], [0.9, "shot", "ual_agachado_camina"], [0.0, "release", "move_right"], [0.0, "tap", "crouch"],
@@ -588,6 +594,7 @@ func _process(delta: float) -> void:
 				Eventos.crimen.emit(str(st[2]), ref.global_position)
 			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
+			"camat": _cam_at(str(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"race": deliver = float(st[2]); job = "_race"
@@ -645,3 +652,31 @@ func _process(delta: float) -> void:
 			"log": print("BOT [", st[2], "] ", _state())
 			"quit": get_tree().quit(); return
 		step += 1
+
+
+## Cámara libre para fotos de la ciudad: "base:dx,dy,dz,tx,ty,tz" con base park0..park3, malecon u origen
+func _cam_at(spec: String) -> void:
+	var parts := spec.split(":")
+	var base := Vector3.ZERO
+	if parts[0].begins_with("park"):
+		var world := main.find_child("World", true, false)
+		var parks: Array = world.get("_parks") if world else []
+		var index := int(parts[0].substr(4))
+		if index < parks.size():
+			base = Vector3(parks[index].x, 0.0, parks[index].y)
+	elif parts[0] == "malecon":
+		base = Vector3(CityGrid.border(), 0.0, 0.0)
+	elif parts[0] == "norte":
+		base = Vector3(0.0, 0.0, -CityGrid.border())
+	var v := parts[1].split_floats(",")
+	var cam := get_viewport().get_camera_3d()
+	var free_cam: Camera3D = get_node_or_null("FreeCam")
+	if free_cam == null:
+		free_cam = Camera3D.new()
+		free_cam.name = "FreeCam"
+		free_cam.fov = 60.0
+		add_child(free_cam)
+	free_cam.global_position = base + Vector3(v[0], v[1], v[2])
+	free_cam.look_at(base + Vector3(v[3], v[4], v[5]))
+	free_cam.make_current()
+	print("BOT camat ", spec, " base=", base, " previa=", cam)
