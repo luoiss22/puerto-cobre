@@ -557,3 +557,24 @@ Rama: ciudad-grande (sale de main a334152). La hice en rama aparte porque es un 
 Cómo probar: sal del inicio hacia el oeste por la avenida central (z = 0) hasta la barda; la portada del parque está ahí. El zócalo está a una cuadra al noroeste del inicio. Bot: `--plan=iconoshot`, `--plan=cerroshot` (capturas) y `--plan=cerro` (manejo en el parque y en la espiral).
 
 Qué revisar a mano: que la policía te siga bien al salir de la ciudad hacia el cerro (fuera de la cuadrícula va directo hacia ti), cómo se siente subir la espiral con cada coche, y los fps en tu laptop con 12 manzanas.
+
+### 28. Mobiliario de ciudad repartido y mapa de 16 manzanas
+Rama: ciudad-grande. Lo dejé en la misma rama que la sección 27 y no en main, porque todo depende de la ciudad grande y así main sigue estable hasta que lo pruebes.
+
+- **De dónde salen los modelos**: los 21 de Poly Haven y los de la segunda tanda (CC0) que estaban en mobiliario-opciones, ahora en assets/city/opciones. tools/bake_fixtures.gd los reduce con LOD, junta las piezas por material y los guarda en assets/city/fixtures/*.res (4.9 MB en total). Se corre con `godot --headless --path . -s tools/bake_fixtures.gd`.
+- **Dónde va cada cosa** (scripts/city_fixtures.gd, se llama desde world.gd después del mobiliario de antes):
+  - Locales: 30 % cerrados con cortina metálica sobre las vitrinas; los abiertos sacan cajas de fruta, tanques de gas, diablito y bancos a la banqueta. Caja de luz en la esquina de la fachada y cámara en algunos.
+  - Talleres y bodegas: ventanas con cortina, cámara junto al portón, llantas apiladas, barril, gas y un coche con lona en el carril de estacionamiento.
+  - Edificios de ladrillo: aires acondicionados en ventanas de pisos altos.
+  - Huecos entre edificios: zaguanes, callejones abiertos o bardas. Las bardas grandes tienen tiendita pintada con toldo (MISCELÁNEA SAN JUAN y otras) o anuncio pintado.
+  - Banquetas: registros, bolsas de basura, señal de ALTO, puestos de fruta con generador, teléfonos públicos, contenedores y barreras de obra.
+  - Calles: algunos topes con su señal. Placas con el nombre de la calle en las esquinas.
+  - Postes de concreto gris hechos por código, con cruceta, aisladores, transformador en algunos, acometida a la fachada y cables de luz y teléfono colgando entre postes (966 postes a 16 manzanas).
+  - Azoteas: tinacos negros.
+  - Malecón: mesas de picnic y bancas de madera cada 20 m.
+- **Mapa a 16 manzanas por lado**, el máximo que acepta CityGrid (era 12). Subí tráfico 24→28, estacionados 42→64, peatones extra 50→58, armas 15→20, botiquines 13→17 y chalecos 10→13.
+- **Rendimiento**: los objetos se dibujan como MultiMesh por manzana (cosas chicas, se ven hasta 55 m) o por zona de 2x2 manzanas (hasta 120 m), sin sombras. La escena de prueba marca 522 dibujos por cuadro con todo y a 16 manzanas, contra 504 de la ciudad de 12 sin mobiliario.
+
+Cómo probar: camina por las calles cerca del inicio y en el malecón del este; pausa y mira el mapa para ver el tamaño. Bot: `--plan=fixshot` y `--plan=fixshot2` (capturas de cada tipo).
+
+Qué revisar a mano: cuánto tarda en arrancar la partida a 16 manzanas en tu laptop, si algún coche estacionado queda encimado con un coche con lona o un contenedor, cómo esquivan los peatones los puestos, y los fps. Si pesa, manzanas_por_lado=12 en ajustes.cfg lo regresa.

@@ -84,6 +84,18 @@ func _plans() -> Dictionary:
 			[0.0, "camat", "oeste:-205,34,4,0,8,0"], [1.0, "shot", "c_mirador"], [0.0, "camat", "oeste:-30,22,0,-150,16,0"], [1.0, "shot", "c_letras"],
 			[0.0, "camat", "oeste:140,150,280,-170,0,0"], [1.0, "shot", "c_aereo"], [0.5, "quit", ""],
 		],
+		"fixshot": [
+			[4.0, "camat", "fxcerrado:-7,2.2,8,1,1.6,-1"], [1.0, "shot", "f_cerrado"], [0.0, "camat", "fxlocal:6,2.5,9,-1,2.5,-2"], [1.0, "shot", "f_local"],
+			[0.0, "camat", "fxtaller:-7,2.4,8,1,1.4,-1"], [1.0, "shot", "f_taller"], [0.0, "camat", "fxpuesto:-4,1.9,5,0,1.0,0"], [1.0, "shot", "f_puesto"],
+			[0.0, "camat", "fxbarda_local:-6,2.2,6,0,1.6,-3"], [1.0, "shot", "f_barda"], [0.0, "camat", "fxzaguan:5,2,6,0,1.4,-3"], [1.0, "shot", "f_zaguan"],
+			[0.0, "camat", "fxlocal:-24,6,13,6,7,0"], [1.0, "shot", "f_postes"], [0.0, "camat", "fxobra:-5,2,6,1,0.5,1.5"], [1.0, "shot", "f_obra"],
+			[0.0, "camat", "fxtelefono:-3,1.8,4,0,1.3,0"], [1.0, "shot", "f_telefono"], [0.0, "camat", "fxlocal:10,30,30,0,6,-10"], [1.0, "shot", "f_azoteas"],
+			[0.0, "camat", "fxpicnic:-4,2,6,0,0.4,0"], [1.0, "shot", "f_playa"], [0.0, "camat", "abs:120,330,620,0,0,-40"], [2.0, "shot", "f_ciudad"], [0.5, "quit", ""],
+		],
+		"fixshot2": [
+			[4.0, "camat", "fxlocal:10,30,30,0,6,-10"], [1.0, "shot", "f_azoteas"], [0.0, "camat", "fxpicnic:-4,2,6,0,0.4,0"], [1.0, "shot", "f_playa"],
+			[0.0, "camat", "abs:120,330,620,0,0,-40"], [2.0, "shot", "f_ciudad"], [0.5, "quit", ""],
+		],
 		"iconoshot": [
 			[3.0, "camat", "abs:6,10,30,-60,8,26"], [1.0, "shot", "i_zocalo"], [0.0, "camat", "abs:-14,3,34,-26,2.5,26"], [1.0, "shot", "i_kiosco"],
 			[0.0, "camat", "abs:-40,2.5,26,-66,9,26"], [1.0, "shot", "i_parroquia"], [0.0, "camat", "abs:-20,3,50,-26,4,66"], [1.0, "shot", "i_mercado"],
@@ -701,6 +713,14 @@ func _cam_at(spec: String) -> void:
 	elif parts[0] == "faro":
 		base = Vector3(CityGrid.border() + 34.0, 0.0, -CityGrid.border() + 46.0)
 	var v := parts[1].split_floats(",")
+	if parts[0].begins_with("fx"):
+		# Coordenadas en el marco de la fachada: x a lo largo, y arriba, z hacia la calle
+		var fx = main.find_child("CityFixtures", true, false)
+		var t: Transform3D = fx.showcase.get(parts[0].substr(2), Transform3D.IDENTITY) if fx else Transform3D.IDENTITY
+		var p := t * Vector3(v[0], v[1], v[2])
+		var q := t * Vector3(v[3], v[4], v[5])
+		v = PackedFloat64Array([p.x, p.y, p.z, q.x, q.y, q.z])
+		print("BOT fx ", parts[0], " en ", t.origin)
 	var cam := get_viewport().get_camera_3d()
 	var free_cam: Camera3D = get_node_or_null("FreeCam")
 	if free_cam == null:
