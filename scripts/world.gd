@@ -66,6 +66,9 @@ func _ready() -> void:
 		palm_z += 20.0
 	palms.build(centers, _palm_bases)
 	_box(Vector3(280.0, 0.15, border * 2.0 + 320.0), Vector3(border + 142.0, -0.5, 0.0), Color("478e9a"))
+	var landmarks := CityLandmarks.new()
+	add_child(landmarks)
+	landmarks.build(_parks)
 	_mountains(border)
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"

@@ -33,5 +33,93 @@
       "source": "https://mint.gg/free-3d-models/yellow-taxi-cab",
       "download": "https://cdn.mint.gg/owned-artifacts/6b6203883c279bfad13d080cf069b777eb0ae4cc70e04533f9e52360c744ad91"
     }
-  ]
+  ],
+  "textures": [
+    {
+      "id": "worn_asphalt",
+      "source": "https://polyhaven.com/a/worn_asphalt",
+      "api": "https://api.polyhaven.com/files/worn_asphalt",
+      "resolution": "4k color y normales, 2k rugosidad",
+      "folder": "assets/city/coast"
+    },
+    {
+      "id": "concrete_pavement_02",
+      "source": "https://polyhaven.com/a/concrete_pavement_02",
+      "api": "https://api.polyhaven.com/files/concrete_pavement_02",
+      "resolution": "4k color y normales, 2k rugosidad",
+      "folder": "assets/city/coast"
+    },
+    {
+      "id": "grass_ground",
+      "source": "https://polyhaven.com/a/grass_ground",
+      "api": "https://api.polyhaven.com/files/grass_ground",
+      "resolution": "1k",
+      "folder": "assets/city/coast"
+    },
+    {
+      "id": "sandy_gravel",
+      "source": "https://polyhaven.com/a/sandy_gravel",
+      "api": "https://api.polyhaven.com/files/sandy_gravel",
+      "resolution": "1k",
+      "folder": "assets/city/coast"
+    },
+    {
+      "id": "qwantani_late_afternoon_puresky",
+      "source": "https://polyhaven.com/a/qwantani_late_afternoon_puresky",
+      "api": "https://api.polyhaven.com/files/qwantani_late_afternoon_puresky",
+      "resolution": "4k HDR",
+      "folder": "assets/city/coast"
+    }
+  ],
+  "furniture": [
+    {
+      "id": "street_lamp_01",
+      "source": "https://polyhaven.com/a/street_lamp_01",
+      "api": "https://api.polyhaven.com/files/street_lamp_01",
+      "resolution": "1k",
+      "folder": "assets/city/furniture/street_lamp_01",
+      "license": "CC0-1.0"
+    }
+  ],
+  "palms": [
+    {
+      "id": "palm-tree",
+      "source": "https://mint.gg/free-3d-models/palm-tree",
+      "download": "https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f",
+      "license": "CC0-1.0",
+      "folder": "assets/city/palms"
+    }
+  ],
+  "vehicles_cc_by": {
+    "license": "CC-BY-4.0",
+    "credit": "vinish.dev",
+    "note": "Sin enlace directo de descarga: se bajan desde la página de la colección y se procesan con tools/import_touring.py",
+    "source": "https://vinish.dev/free-3d-models/realistic-cars",
+    "models": [
+      "grand-tourer",
+      "muscle-coupe",
+      "boxy-off-roader"
+    ],
+    "folder": "assets/vehicles"
+  },
+  "animations": [
+    {
+      "id": "universal-animation-library-standard",
+      "author": "Quaternius",
+      "license": "CC0-1.0",
+      "source": "https://quaternius.itch.io/universal-animation-library",
+      "mirror": "https://github.com/J-Ponzo/gltf-universal-animation-library",
+      "folder": "assets/anim_src/ual",
+      "converted": [
+        "assets/animations/ual_luis.res",
+        "assets/animations/ual_peaton.res"
+      ],
+      "tool": "_perf/bake_ual.gd"
+    }
+  ],
+  "landmarks": {
+    "manifest": "assets/city/landmarks/sources.json",
+    "tool": "tools/fetch_landmarks.py",
+    "license": "CC0-1.0"
+  }
 }

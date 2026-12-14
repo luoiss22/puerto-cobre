@@ -73,3 +73,21 @@ Se adaptaron la escala, orientación, colisión y separación de las ruedas para
 - [Yellow Taxi Cab](https://mint.gg/free-3d-models/yellow-taxi-cab) — Taxi Cobre
 
 Los enlaces de descarga originales están registrados en `assets/city/sources.json`
+
+## Animaciones
+
+[Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (versión Standard) de Quaternius, bajo CC0.
+`_perf/bake_ual.gd` pasa sus clips al esqueleto de Luis, de los peatones y de la policía (`assets/animations/ual_luis.res` y `ual_peaton.res`). El original está en `assets/anim_src/ual/`.
+
+## Monumentos y puerto
+
+Modelos de [Poly Haven](https://polyhaven.com/license) con licencia [CC0](https://creativecommons.org/publicdomain/zero/1.0/), con texturas de 1K. `tools/fetch_landmarks.py` los descarga en `assets/city/landmarks/` y `scripts/landmarks.gd` los coloca.
+
+- [Modular Fort 01](https://polyhaven.com/a/modular_fort_01): el Fuerte del Cobre en la bahía, armado con cuatro torres y ocho muros del kit.
+- [Dutch Ship Medium](https://polyhaven.com/a/dutch_ship_medium): galeón anclado frente al muelle.
+- [Modular Wooden Pier](https://polyhaven.com/a/modular_wooden_pier), [Lifebuoy](https://polyhaven.com/a/lifebuoy) y [Barrel 03](https://polyhaven.com/a/barrel_03): muelle del malecón.
+- [Cannon 01](https://polyhaven.com/a/cannon_01): cañones del malecón.
+- [Ocean Buoy](https://polyhaven.com/a/ocean_buoy) y [Lateral Sea Marker](https://polyhaven.com/a/lateral_sea_marker): boyas y marcas de la bahía.
+- [Bronze Whale Statue](https://polyhaven.com/a/bronze_whale_statue): Ballena del Malecón.
+- [Gothic Statue](https://polyhaven.com/a/gothic_statue): estatuas sobre las fuentes de los parques.
+- [Coffee Cart 01](https://polyhaven.com/a/CoffeeCart_01) y [Plastic Monobloc Chair 01](https://polyhaven.com/a/plastic_monobloc_chair_01): carritos de café en los parques.

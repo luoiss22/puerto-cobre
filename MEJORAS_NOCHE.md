@@ -493,3 +493,12 @@ Qué revisar a mano: que al subir al coche la cabeza no se asome por el techo a 
   suponían 2.81 y 7.17, y al moverse a 4.3 m/s los pies patinaban). Moverse normal ya trota; Shift
   limita el stick al 35 % para caminar de verdad. Mezclas de movimiento de 0.22 s.
 - **Golpes:** el impacto cae en la máxima extensión del jab (25 %) y del cross (37.5 %).
+
+## Monumentos y vida de puerto
+
+`scripts/landmarks.gd` coloca modelos CC0 de Poly Haven bajados con `tools/fetch_landmarks.py`:
+el Fuerte del Cobre en la bahía (armado con cuatro torres y ocho muros del kit modular, sobre
+una isla), un galeón anclado frente al muelle de madera, boyas y marcas, cinco cañones en el
+malecón apuntando al mar, la Ballena del Malecón en un pedestal y, en cada parque, una estatua
+sobre la fuente y un carrito de café con sillas Monobloc. Los objetos chicos tienen distancia de
+dibujo limitada. En la RTX 3050 la diferencia con y sin ellos quedó dentro del ruido (0.4–1 ms).

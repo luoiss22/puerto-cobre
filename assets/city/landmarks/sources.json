@@ -1,0 +1,91 @@
+{
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com",
+  "resolution": "1k",
+  "models": [
+    {
+      "id": "modular_fort_01",
+      "uso": "Fuerte colonial en la bahía",
+      "source": "https://polyhaven.com/a/modular_fort_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_fort_01/modular_fort_01_1k.gltf",
+      "model": "res://assets/city/landmarks/modular_fort_01/modular_fort_01.gltf"
+    },
+    {
+      "id": "dutch_ship_medium",
+      "uso": "Galeón anclado junto al fuerte",
+      "source": "https://polyhaven.com/a/dutch_ship_medium",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dutch_ship_medium/dutch_ship_medium_1k.gltf",
+      "model": "res://assets/city/landmarks/dutch_ship_medium/dutch_ship_medium.gltf"
+    },
+    {
+      "id": "modular_wooden_pier",
+      "uso": "Muelle de madera del malecón",
+      "source": "https://polyhaven.com/a/modular_wooden_pier",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_wooden_pier/modular_wooden_pier_1k.gltf",
+      "model": "res://assets/city/landmarks/modular_wooden_pier/modular_wooden_pier.gltf"
+    },
+    {
+      "id": "cannon_01",
+      "uso": "Cañones del malecón",
+      "source": "https://polyhaven.com/a/cannon_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cannon_01/cannon_01_1k.gltf",
+      "model": "res://assets/city/landmarks/cannon_01/cannon_01.gltf"
+    },
+    {
+      "id": "lateral_sea_marker",
+      "uso": "Marca lateral en la bocana",
+      "source": "https://polyhaven.com/a/lateral_sea_marker",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lateral_sea_marker/lateral_sea_marker_1k.gltf",
+      "model": "res://assets/city/landmarks/lateral_sea_marker/lateral_sea_marker.gltf"
+    },
+    {
+      "id": "ocean_buoy",
+      "uso": "Boyas de la bahía",
+      "source": "https://polyhaven.com/a/ocean_buoy",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ocean_buoy/ocean_buoy_1k.gltf",
+      "model": "res://assets/city/landmarks/ocean_buoy/ocean_buoy.gltf"
+    },
+    {
+      "id": "gothic_statue",
+      "uso": "Estatua de las plazas",
+      "source": "https://polyhaven.com/a/gothic_statue",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/gothic_statue/gothic_statue_1k.gltf",
+      "model": "res://assets/city/landmarks/gothic_statue/gothic_statue.gltf"
+    },
+    {
+      "id": "bronze_whale_statue",
+      "uso": "Ballena de bronce del malecón",
+      "source": "https://polyhaven.com/a/bronze_whale_statue",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/bronze_whale_statue/bronze_whale_statue_1k.gltf",
+      "model": "res://assets/city/landmarks/bronze_whale_statue/bronze_whale_statue.gltf"
+    },
+    {
+      "id": "lifebuoy",
+      "uso": "Salvavidas del muelle",
+      "source": "https://polyhaven.com/a/lifebuoy",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/lifebuoy/lifebuoy_1k.gltf",
+      "model": "res://assets/city/landmarks/lifebuoy/lifebuoy.gltf"
+    },
+    {
+      "id": "barrel_03",
+      "uso": "Barriles del muelle",
+      "source": "https://polyhaven.com/a/barrel_03",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/barrel_03/barrel_03_1k.gltf",
+      "model": "res://assets/city/landmarks/barrel_03/barrel_03.gltf"
+    },
+    {
+      "id": "CoffeeCart_01",
+      "uso": "Carritos de café en las plazas",
+      "source": "https://polyhaven.com/a/CoffeeCart_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/CoffeeCart_01/CoffeeCart_01_1k.gltf",
+      "model": "res://assets/city/landmarks/CoffeeCart_01/CoffeeCart_01.gltf"
+    },
+    {
+      "id": "plastic_monobloc_chair_01",
+      "uso": "Sillas de plástico junto a los carritos",
+      "source": "https://polyhaven.com/a/plastic_monobloc_chair_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf",
+      "model": "res://assets/city/landmarks/plastic_monobloc_chair_01/plastic_monobloc_chair_01.gltf"
+    }
+  ]
+}
