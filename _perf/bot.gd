@@ -78,7 +78,12 @@ func _plans() -> Dictionary:
 			[0.0, "camat", "muestra:-10,2.0,7,-12,1.2,0"], [1.0, "shot", "m_esquina"],
 			[0.0, "camat", "muestra:-3,1.8,12,-3,6,-1"], [1.0, "shot", "m_postes"],
 			[0.0, "camat", "muestra:6,1.9,8,8.5,1.2,0"], [1.0, "shot", "m_cochera"],
-			[0.0, "camat", "playa:7,2.6,-5,0.5,0.4,0.5"], [1.0, "shot", "m_playa"], [0.5, "quit", ""],
+			[0.0, "camat", "playa:7,2.6,-5,0.5,0.4,0.5"], [1.0, "shot", "m_playa"],
+			[0.0, "camat", "muestra2:-6,2.0,9,-6,1.6,-2"], [1.0, "shot", "m_tortilleria"],
+			[0.0, "camat", "muestra2:-2,1.7,5.5,-4,1.0,0"], [1.0, "shot", "m_puesto"],
+			[0.0, "camat", "muestra2:-14,1.6,9,-8,0.6,1"], [1.0, "shot", "m_tope"],
+			[0.0, "camat", "muestra2:7,1.8,7,5,1.0,1"], [1.0, "shot", "m_contenedor"],
+			[0.0, "camat", "muestra2:-2,11,10,-6,4,-5"], [1.0, "shot", "m_tinacos"], [0.5, "quit", ""],
 		],
 		"ualshot": [
 			[2.5, "cam", "3.1416"], [0.8, "shot", "ual_parado"], [0.0, "tap", "crouch"], [0.8, "shot", "ual_agachado"],
@@ -675,8 +680,7 @@ func _muestra() -> void:
 		if c.length() < best:
 			best = c.length()
 			pick = c
-	show.build(pick, Vector2(0, 1))
-	show.build_beach()
+	show.build_all(pick)
 	print("BOT muestra en ", pick)
 
 
@@ -693,9 +697,9 @@ func _cam_at(spec: String) -> void:
 		base = Vector3(CityGrid.border(), 0.0, 0.0)
 	elif parts[0] == "norte":
 		base = Vector3(0.0, 0.0, -CityGrid.border())
-	elif parts[0] == "muestra" or parts[0] == "playa":
+	elif parts[0] in ["muestra", "muestra2", "playa"]:
 		var show: Node3D = get_node_or_null("Muestra")
-		var f: Transform3D = show.get("frame") if parts[0] == "muestra" else show.get("beach")
+		var f: Transform3D = show.get("frame2") if parts[0] == "muestra2" else (show.get("frame") if parts[0] == "muestra" else show.get("beach"))
 		var w := parts[1].split_floats(",")
 		var cam_m := get_viewport().get_camera_3d()
 		var fc: Camera3D = get_node_or_null("FreeCam")

@@ -563,3 +563,15 @@ Qué revisar: los postes de Poly Haven son de madera; en México casi todos son 
 que conviene decidir si se quedan así o se hacen de concreto por código. Lo que elijas lo paso a main
 y lo reparto por la ciudad.
 
+Segunda tanda, en la banqueta de al lado de la misma manzana (capturas tortillería, puesto, tope,
+contenedor y tinacos del mismo plan):
+
+- **CC0 bajado:** fruta de ambientCG (mango, aguacate, limón, manzana y sandía) para el puesto, y de
+  Poly Haven un farol colonial de pared, una cortina de ventana, un tambo y un generador.
+- **Hecho por código** (no hay modelos libres que encajen): tope pintado amarillo y negro, señales
+  de ALTO y TOPE, placa azul con nombre de calle, toldo de rayas, letreros pintados en la pared
+  ("TORTILLERÍA LA PALMA", "REFRESCOS FRÍOS"), puesto callejero con lona rosa, teléfono público,
+  contenedor verde y tinacos negros en la azotea.
+
+Los letreros, el toldo y los tinacos se pegan solos a la pared y a la azotea con rayos contra las
+colisiones de los edificios.
