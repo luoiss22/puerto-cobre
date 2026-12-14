@@ -56,6 +56,10 @@ func _ready() -> void:
 	var props := preload("res://scripts/street_props.gd").new()
 	add_child(props)
 	props.build(centers)
+	var fixtures := preload("res://scripts/city_fixtures.gd").new()
+	fixtures.name = "CityFixtures"
+	add_child(fixtures)
+	fixtures.build(centers, buildings, border)
 	var ramps := preload("res://scripts/stunt_ramps.gd").new()
 	add_child(ramps)
 	ramps.build()
