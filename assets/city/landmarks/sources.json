@@ -4,32 +4,11 @@
   "resolution": "1k",
   "models": [
     {
-      "id": "modular_fort_01",
-      "uso": "Fuerte colonial en la bahía",
-      "source": "https://polyhaven.com/a/modular_fort_01",
-      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_fort_01/modular_fort_01_1k.gltf",
-      "model": "res://assets/city/landmarks/modular_fort_01/modular_fort_01.gltf"
-    },
-    {
-      "id": "dutch_ship_medium",
-      "uso": "Galeón anclado junto al fuerte",
-      "source": "https://polyhaven.com/a/dutch_ship_medium",
-      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dutch_ship_medium/dutch_ship_medium_1k.gltf",
-      "model": "res://assets/city/landmarks/dutch_ship_medium/dutch_ship_medium.gltf"
-    },
-    {
       "id": "modular_wooden_pier",
       "uso": "Muelle de madera del malecón",
       "source": "https://polyhaven.com/a/modular_wooden_pier",
       "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_wooden_pier/modular_wooden_pier_1k.gltf",
       "model": "res://assets/city/landmarks/modular_wooden_pier/modular_wooden_pier.gltf"
-    },
-    {
-      "id": "cannon_01",
-      "uso": "Cañones del malecón",
-      "source": "https://polyhaven.com/a/cannon_01",
-      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/cannon_01/cannon_01_1k.gltf",
-      "model": "res://assets/city/landmarks/cannon_01/cannon_01.gltf"
     },
     {
       "id": "lateral_sea_marker",
@@ -44,20 +23,6 @@
       "source": "https://polyhaven.com/a/ocean_buoy",
       "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/ocean_buoy/ocean_buoy_1k.gltf",
       "model": "res://assets/city/landmarks/ocean_buoy/ocean_buoy.gltf"
-    },
-    {
-      "id": "gothic_statue",
-      "uso": "Estatua de las plazas",
-      "source": "https://polyhaven.com/a/gothic_statue",
-      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/gothic_statue/gothic_statue_1k.gltf",
-      "model": "res://assets/city/landmarks/gothic_statue/gothic_statue.gltf"
-    },
-    {
-      "id": "bronze_whale_statue",
-      "uso": "Ballena de bronce del malecón",
-      "source": "https://polyhaven.com/a/bronze_whale_statue",
-      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/bronze_whale_statue/bronze_whale_statue_1k.gltf",
-      "model": "res://assets/city/landmarks/bronze_whale_statue/bronze_whale_statue.gltf"
     },
     {
       "id": "lifebuoy",
@@ -86,6 +51,41 @@
       "source": "https://polyhaven.com/a/plastic_monobloc_chair_01",
       "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/plastic_monobloc_chair_01/plastic_monobloc_chair_01_1k.gltf",
       "model": "res://assets/city/landmarks/plastic_monobloc_chair_01/plastic_monobloc_chair_01.gltf"
+    },
+    {
+      "id": "outdoor_table_chair_set_01",
+      "uso": "Mesita con dos sillas junto a los carritos",
+      "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/outdoor_table_chair_set_01/outdoor_table_chair_set_01_1k.gltf",
+      "model": "res://assets/city/landmarks/outdoor_table_chair_set_01/outdoor_table_chair_set_01.gltf"
+    },
+    {
+      "id": "modular_street_seating",
+      "uso": "Bancas de las plazas y del malecón",
+      "source": "https://polyhaven.com/a/modular_street_seating",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_street_seating/modular_street_seating_1k.gltf",
+      "model": "res://assets/city/landmarks/modular_street_seating/modular_street_seating.gltf"
+    },
+    {
+      "id": "metal_trash_can",
+      "uso": "Botes de basura de las plazas y del malecón",
+      "source": "https://polyhaven.com/a/metal_trash_can",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/metal_trash_can/metal_trash_can_1k.gltf",
+      "model": "res://assets/city/landmarks/metal_trash_can/metal_trash_can.gltf"
+    },
+    {
+      "id": "planter_pot_clay",
+      "uso": "Macetas de barro alrededor de las fuentes",
+      "source": "https://polyhaven.com/a/planter_pot_clay",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/planter_pot_clay/planter_pot_clay_1k.gltf",
+      "model": "res://assets/city/landmarks/planter_pot_clay/planter_pot_clay.gltf"
+    },
+    {
+      "id": "utility_box_02",
+      "uso": "Gabinete de luz en la esquina de cada plaza",
+      "source": "https://polyhaven.com/a/utility_box_02",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/utility_box_02/utility_box_02_1k.gltf",
+      "model": "res://assets/city/landmarks/utility_box_02/utility_box_02.gltf"
     }
   ]
 }
