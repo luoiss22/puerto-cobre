@@ -19,7 +19,8 @@ func build(specials: Array[Vector2], border: float) -> void:
 				_parroquia(center)
 			"mercado":
 				_mercado(center)
-	_g.commit(self, FAR)
+		# Cada lugar va en su propia malla para que se descarte solo cuando no se ve
+		_g.commit(self, FAR)
 	_faro(border)
 	_g.commit(self, 900.0)
 

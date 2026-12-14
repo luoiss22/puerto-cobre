@@ -39,11 +39,13 @@ func build(city_border: float) -> void:
 	_terrain()
 	_roads()
 	_park()
+	_g.commit(self, 420.0)
 	_hill_details()
 	_mirador()
-	_backdrop()
-	_g.commit(self, 0.0)
 	_letters()
+	_g.commit(self, 0.0)
+	_backdrop()
+	_g.commit(self, 0.0, false)
 
 
 # ---------------------------------------------------------------- relieve
@@ -555,14 +557,5 @@ func _letters() -> void:
 		var h := height_at(x, z)
 		var e := 1.0
 		var n := Vector3(height_at(x - e, z) - height_at(x + e, z), 2.0 * e, height_at(x, z - e) - height_at(x, z + e)).normalized()
-		var letter := Label3D.new()
-		letter.text = ch
-		letter.font_size = 192
-		letter.pixel_size = 0.05
-		letter.modulate = Color("f4f1e8")
-		letter.outline_size = 0
-		letter.shaded = true
-		letter.alpha_cut = Label3D.ALPHA_CUT_OPAQUE_PREPASS
-		letter.double_sided = false
-		letter.transform = Transform3D(Basis.looking_at(-n, Vector3.UP), Vector3(x, h + 0.35, z) + n * 0.15)
-		add_child(letter)
+		var where := Transform3D(Basis.looking_at(-n, Vector3.UP), Vector3(x, h + 0.2, z) + n * 0.1)
+		_g.text(ch, 9.0, 0.15, where, _g.material(Color("f4f1e8"), 0.9))
