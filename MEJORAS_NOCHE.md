@@ -542,3 +542,18 @@ muelle, letrero) con una cámara libre nueva en el bot (comando `camat`).
 Qué revisar a mano: que las bancas del parque no estorben al caminar por los senderos, y que el
 letrero de la entrada no tape la vista al llegar en coche.
 
+
+### 27. Ciudad más grande, lugares icónicos, parque grande y cerro
+Rama: ciudad-grande (sale de main a334152). La hice en rama aparte porque es un cambio grande y podía costar fps.
+
+- **Zócalo, parroquia y mercado** (scripts/iconic_places.gd): tres manzanas junto al punto de inicio. El zócalo tiene kiosco de hierro, laureles podados, bancas, faroles de tres globos y asta con bandera. La parroquia ve al zócalo, con dos campanarios, cúpula de azulejo, reloj y atrio. El mercado municipal tiene arcos, techos de lámina, toldos con puestos de fruta y papel picado. En el mapa de pausa salen en café. CityGrid.SPECIAL dice qué manzana es cuál.
+- **Faro** sobre un peñasco al norte del malecón, con escollera de rocas y una luz encendida.
+- **Parque del Cerro y el cerro** (scripts/west_hills.gd): la barda del poniente se abre en la avenida central (z = 0). Pasando la portada hay un parque plano de unos 110 m con andadores, jacarandas, laureles, lago con lanchitas, cancha de fútbol y juegos. Atrás sube un cerro de 30 m con camino en espiral (pendiente máxima cerca de 10 %) hasta un mirador con la cruz, bancas y binoculares, y letras PUERTO COBRE en la ladera que ve a la ciudad. Las orillas suben en lomas con bardas invisibles.
+- **Relieve**: la cuadrícula de calles se queda plana, como el centro de un puerto. Las lomas están fuera de ella porque el tráfico, la policía, las banquetas y la navegación de peatones dan por hecho piso plano en la ciudad.
+- **Ciudad de 8 a 12 manzanas por lado** (ajustes.cfg, [mapa]). Es 2.25 veces el área. Subí tráfico 18→24, estacionados 30→42, peatones extra 40→50, armas 12→15, botiquines 10→13 y chalecos 8→10. Se puede regresar con manzanas_por_lado=8; todo lo nuevo se acomoda solo.
+- **Rendimiento**: GeoBatch (scripts/geo_batch.gd) junta todas las piezas hechas por código en una malla por lugar, con el color en los vértices y dos o tres materiales. La escena de prueba marca 496 dibujos por cuadro a 12 manzanas contra 509 de main al mismo tamaño. El terreno es una sola malla y su colisión es un HeightMapShape3D.
+- **Suelo**: CityGrid.outer_ground hace que el camino del cerro cuente como pavimento para las llantas y el pasto como pasto.
+
+Cómo probar: sal del inicio hacia el oeste por la avenida central (z = 0) hasta la barda; la portada del parque está ahí. El zócalo está a una cuadra al noroeste del inicio. Bot: `--plan=iconoshot`, `--plan=cerroshot` (capturas) y `--plan=cerro` (manejo en el parque y en la espiral).
+
+Qué revisar a mano: que la policía te siga bien al salir de la ciudad hacia el cerro (fuera de la cuadrícula va directo hacia ti), cómo se siente subir la espiral con cada coche, y los fps en tu laptop con 12 manzanas.

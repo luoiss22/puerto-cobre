@@ -296,7 +296,7 @@ func _on_path(x: float, z: float) -> bool:
 	if u < 12.0 or u > 104.0 or absf(z) > 190.0:
 		return false
 	return absf(u - 14.0) < 1.6 or absf(u - 102.0) < 1.6 or absf(absf(z) - 188.0) < 1.6 \
-		or absf(absf(z) - 45.0) < 1.6 or absf(u - 58.0) < 1.6
+		or absf(absf(z) - 45.0) < 1.6
 
 
 # ---------------------------------------------------------------- parque
@@ -306,7 +306,7 @@ func _park() -> void:
 	var curb := _g.material(Color("b3a689"), 0.95)
 	var x0 := -border
 	# Andadores de tierra apisonada: un circuito grande y tres cruces
-	for u in [14.0, 102.0, 58.0]:
+	for u in [14.0, 102.0]:
 		_g.box(Vector3(3.2, 0.05, 376.0), Transform3D(Basis.IDENTITY, Vector3(x0 - u, 0.025, 0.0)), path)
 	for z in [-188.0, 188.0, -45.0, 45.0]:
 		_g.box(Vector3(91.2, 0.05, 3.2), Transform3D(Basis.IDENTITY, Vector3(x0 - 58.0, 0.025, z)), path)
@@ -365,8 +365,13 @@ func _park() -> void:
 			var face := 1.0 if u < 50.0 else -1.0
 			_bench(Transform3D(Basis(Vector3.UP, PI * 0.5 * face), Vector3(x0 - u + face * 2.4, 0.0, float(z))))
 			_lamp(Vector3(x0 - u - face * 2.2, 0.0, float(z) + 15.0))
-	for z in [-170.0, -95.0, 95.0, 170.0]:
-		_bench(Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(x0 - 58.0 - 2.4, 0.0, z)))
+	# Bancas a la orilla del lago y junto a la cancha
+	for k in range(5):
+		var a := PI * 0.15 + float(k) * PI * 0.17
+		var spot := Vector3(x0 - POND_U - cos(a) * (POND_R.x + 4.0), 0.0, POND_Z - sin(a) * (POND_R.y + 4.0))
+		_bench(Transform3D(Basis(Vector3.UP, PI * 0.5 - a), spot))
+	for u in [40.0, 60.0, 80.0]:
+		_bench(Transform3D(Basis.IDENTITY, Vector3(x0 - u, 0.0, FIELD_Z.x - 6.0)))
 
 
 func _in_field(u: float, z: float, margin: float) -> bool:
