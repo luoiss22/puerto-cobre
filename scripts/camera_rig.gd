@@ -26,6 +26,7 @@ var _impact_time := 0.0
 const Controles := preload("res://scripts/controles.gd")
 const FOOT_DISTANCES := [3.2, 4.8, 6.5]
 const CAR_DISTANCES := [6.5, 8.5, 11.0]
+const HELI_DISTANCES := [12.0, 15.0, 19.0]
 
 @onready var arm: Node3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -46,7 +47,7 @@ func _on_impact(intensity: float) -> void:
 func follow(target: Node3D, driving: bool) -> void:
 	_target = target
 	_driving = driving
-	_focus_height = maxf(1.7, target.definition.collision_size.y + 0.4) if target is DriveableCar else 1.3
+	_focus_height = maxf(1.7, target.definition.collision_size.y + 0.4) if target is DriveableCar else 1.6 if target is FlyableHelicopter else 1.3
 	var clearance_shape := SphereShape3D.new()
 	clearance_shape.radius = 0.22
 	_view_query.shape = clearance_shape
@@ -87,7 +88,7 @@ func snap_to_target() -> void:
 		_yaw = (_target as PlayerController).visual.global_rotation.y
 		_pitch = -0.15
 		_desired_shoulder = 0.0
-	_desired_distance = CAR_DISTANCES[_camera_mode] if _driving else FOOT_DISTANCES[_camera_mode]
+	_desired_distance = _vehicle_distances()[_camera_mode] if _driving else FOOT_DISTANCES[_camera_mode]
 	global_position = _target.global_position + Vector3.UP * _focus_height
 	_view_distance = _desired_distance
 	rotation = Vector3(_pitch, _yaw, 0.0)
@@ -144,7 +145,7 @@ func _process(delta: float) -> void:
 			var lock_pitch := clampf(atan2(to_target.y, Vector2(to_target.x, to_target.z).length()) - 0.15, -0.65, 0.55)
 			_pitch = lerpf(_pitch, lock_pitch, 1.0 - exp(-5.0 * delta))
 	elif not looking and not aiming:
-		if _centering or (_driving and _look_delay <= 0.0 and (_target as DriveableCar).signed_speed > 0.5):
+		if _centering or (_driving and _look_delay <= 0.0 and float(_target.get("signed_speed")) > 0.5):
 			var goal := heading if _driving else _center_heading
 			_yaw = lerp_angle(_yaw, goal, 1.0 - exp(-6.0 * delta))
 			_pitch = lerpf(_pitch, -0.24 if _driving else -0.15, 1.0 - exp(-4.0 * delta))
@@ -164,9 +165,9 @@ func _process(delta: float) -> void:
 		rotation.z = 0.025 * _impact * sin(_impact_time * 24.0)
 		_impact = move_toward(_impact, 0.0, delta * 3.4)
 	_desired_shoulder = lerpf(_desired_shoulder, 0.65 if aiming and not _driving else 0.0, 1.0 - exp(-12.0 * delta))
-	var distance: float = CAR_DISTANCES[_camera_mode] if _driving else 2.1 if aiming else FOOT_DISTANCES[_camera_mode]
+	var distance: float = _vehicle_distances()[_camera_mode] if _driving else 2.1 if aiming else FOOT_DISTANCES[_camera_mode]
 	if _driving:
-		distance += minf((_target as DriveableCar).ground_speed * 0.035, 1.2)
+		distance += minf(float(_target.get("ground_speed")) * 0.035, 1.2)
 	_desired_distance = lerpf(_desired_distance, distance, 1.0 - exp(-4.0 * delta))
 	var target_fov := 58.0 if aiming and not _driving else 68.0
 	if zoom_enabled and not _driving:
@@ -176,8 +177,14 @@ func _process(delta: float) -> void:
 		_zoom = 0.0
 	if _target is DriveableCar:
 		target_fov += minf(_target.ground_speed * 0.35, 11.0)
+	elif _target is FlyableHelicopter:
+		target_fov += minf(_target.ground_speed * 0.2, 8.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-3.0 * delta))
 	_update_clearance(delta)
+
+
+func _vehicle_distances() -> Array:
+	return HELI_DISTANCES if _target is FlyableHelicopter else CAR_DISTANCES
 
 
 func _update_clearance(delta: float) -> void:

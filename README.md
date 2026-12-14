@@ -45,6 +45,8 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 
 **Entregas**. Pulsa Num 8 en cualquier coche. La ruta 1 tiene tres paradas repartidas por la ciudad, junto a la banqueta a media cuadra. Empiezas con el tiempo para llegar a la primera y cada paquete entregado suma el tiempo del siguiente tramo. Entra a 7 km/h o menos para entregar cada paquete. Al terminar se repara tu coche y Num 8 empieza la ruta siguiente, con una parada más y algo menos de margen (hasta ocho paradas). Si se acaba el tiempo, cancelas o te bajas, vuelves a la ruta 1. El mejor nivel completado se guarda en `user://puerto_cobre_record.cfg`.
 
+**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o caer al mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
+
 Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS y F4 para gráficos
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
 

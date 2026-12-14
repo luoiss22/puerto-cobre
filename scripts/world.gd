@@ -35,8 +35,13 @@ func _ready() -> void:
 		_box(Vector3(border * 2.0, 0.04, road_width), Vector3(0.0, 0.025, road), ASPHALT)
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
+	var tower_block := MegaTower.block()
 	for center in centers:
-		if CityGrid.is_park(center):
+		if center.is_equal_approx(tower_block):
+			var tower := MegaTower.new()
+			add_child(tower)
+			tower.build(center)
+		elif CityGrid.is_park(center):
 			_parks.append(center)
 			_park(center)
 		else:
