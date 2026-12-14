@@ -542,3 +542,24 @@ muelle, letrero) con una cámara libre nueva en el bot (comando `camat`).
 Qué revisar a mano: que las bancas del parque no estorben al caminar por los senderos, y que el
 letrero de la entrada no tape la vista al llegar en coche.
 
+### 26. Opciones de mobiliario para un puerto mexicano (rama mobiliario-opciones)
+
+Pediste objetos que de verdad vayan en tu ciudad. Bajé 21 modelos CC0 de Poly Haven a
+`assets/city/opciones/` (fuentes en `sources.json`) y los puse de muestra en una banqueta real con
+`scripts/fixture_showcase.gd`. El juego no los carga todavía: solo el bot con `--plan=muestrashot`,
+que saca cinco capturas (tienda, esquina, postes, cochera y malecón).
+
+- **Calle:** postes de luz de madera con transformador y cables (los cables son por código, con
+  acometida a la fachada), tapa de registro, dos barreras de concreto, bolsas de basura y una llanta.
+- **Tiendita:** cortina metálica lisa y con grafiti, minisplit, cámara de seguridad, caja de
+  breakers, tanques de gas, rejas de plástico apiladas, caja de cartón, banquito y diablito.
+- **Cochera:** zaguán de herrería, coche tapado con lona y banca de madera pintada.
+- **Malecón:** mesas de picnic de madera.
+
+Descarté la malla ciclónica (sin transparencia en 1k se ve como pared negra) y los cables modulares
+del kit (son piezas de pared de centímetros).
+
+Qué revisar: los postes de Poly Haven son de madera; en México casi todos son de concreto gris, así
+que conviene decidir si se quedan así o se hacen de concreto por código. Lo que elijas lo paso a main
+y lo reparto por la ciudad.
+
