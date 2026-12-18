@@ -73,6 +73,18 @@ func _plans() -> Dictionary:
 			[0.0, "camat", "malecon:-6,9,-30,70,2,-70"], [1.0, "shot", "p_bahia"], [0.0, "camat", "malecon:-6,4,-16,8,0,-30"], [1.0, "shot", "p_muelle"],
 			[0.0, "camat", "norte:3,2,30,0,4,5"], [1.0, "shot", "p_letrero"], [0.5, "quit", ""],
 		],
+		"muestrashot": [
+			[3.0, "muestra", ""], [1.0, "camat", "muestra:-1,2.2,9,-1,1.5,-2"], [1.0, "shot", "m_tienda"],
+			[0.0, "camat", "muestra:-10,2.0,7,-12,1.2,0"], [1.0, "shot", "m_esquina"],
+			[0.0, "camat", "muestra:-3,1.8,12,-3,6,-1"], [1.0, "shot", "m_postes"],
+			[0.0, "camat", "muestra:6,1.9,8,8.5,1.2,0"], [1.0, "shot", "m_cochera"],
+			[0.0, "camat", "playa:7,2.6,-5,0.5,0.4,0.5"], [1.0, "shot", "m_playa"],
+			[0.0, "camat", "muestra2:-6,2.0,9,-6,1.6,-2"], [1.0, "shot", "m_tortilleria"],
+			[0.0, "camat", "muestra2:-2,1.7,5.5,-4,1.0,0"], [1.0, "shot", "m_puesto"],
+			[0.0, "camat", "muestra2:-14,1.6,9,-8,0.6,1"], [1.0, "shot", "m_tope"],
+			[0.0, "camat", "muestra2:7,1.8,7,5,1.0,1"], [1.0, "shot", "m_contenedor"],
+			[0.0, "camat", "muestra2:-2,11,10,-6,4,-5"], [1.0, "shot", "m_tinacos"], [0.5, "quit", ""],
+		],
 		"ualshot": [
 			[2.5, "cam", "3.1416"], [0.8, "shot", "ual_parado"], [0.0, "tap", "crouch"], [0.8, "shot", "ual_agachado"],
 			[0.0, "hold", "move_right"], [0.9, "shot", "ual_agachado_camina"], [0.0, "release", "move_right"], [0.0, "tap", "crouch"],
@@ -595,6 +607,7 @@ func _process(delta: float) -> void:
 			"shot": get_viewport().get_texture().get_image().save_png("/home/user/shots/bot_%s.png" % st[2])
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"camat": _cam_at(str(st[2]))
+			"muestra": _muestra()
 			"route": route = float(st[2]); route_nodes = 0
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"race": deliver = float(st[2]); job = "_race"
@@ -655,6 +668,22 @@ func _process(delta: float) -> void:
 
 
 ## Cámara libre para fotos de la ciudad: "base:dx,dy,dz,tx,ty,tz" con base park0..park3, malecon u origen
+func _muestra() -> void:
+	var show: Node3D = preload("res://scripts/fixture_showcase.gd").new()
+	show.name = "Muestra"
+	add_child(show)
+	var pick := Vector2.ZERO
+	var best := INF
+	for c in CityGrid.block_centers():
+		if CityGrid.is_park(c) or c.length() < 30.0:
+			continue
+		if c.length() < best:
+			best = c.length()
+			pick = c
+	show.build_all(pick)
+	print("BOT muestra en ", pick)
+
+
 func _cam_at(spec: String) -> void:
 	var parts := spec.split(":")
 	var base := Vector3.ZERO
@@ -668,6 +697,22 @@ func _cam_at(spec: String) -> void:
 		base = Vector3(CityGrid.border(), 0.0, 0.0)
 	elif parts[0] == "norte":
 		base = Vector3(0.0, 0.0, -CityGrid.border())
+	elif parts[0] in ["muestra", "muestra2", "playa"]:
+		var show: Node3D = get_node_or_null("Muestra")
+		var f: Transform3D = show.get("frame2") if parts[0] == "muestra2" else (show.get("frame") if parts[0] == "muestra" else show.get("beach"))
+		var w := parts[1].split_floats(",")
+		var cam_m := get_viewport().get_camera_3d()
+		var fc: Camera3D = get_node_or_null("FreeCam")
+		if fc == null:
+			fc = Camera3D.new()
+			fc.name = "FreeCam"
+			fc.fov = 60.0
+			add_child(fc)
+		fc.global_position = f * Vector3(w[0], w[1], w[2])
+		fc.look_at(f * Vector3(w[3], w[4], w[5]))
+		fc.make_current()
+		print("BOT camat ", spec, " previa=", cam_m)
+		return
 	var v := parts[1].split_floats(",")
 	var cam := get_viewport().get_camera_3d()
 	var free_cam: Camera3D = get_node_or_null("FreeCam")
