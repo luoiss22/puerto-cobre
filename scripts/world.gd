@@ -36,11 +36,14 @@ func _ready() -> void:
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
+	var specials: Array[Vector2] = []
 	for center in centers:
 		if center.is_equal_approx(tower_block):
 			var tower := MegaTower.new()
 			add_child(tower)
 			tower.build(center)
+		elif CityGrid.special_kind(center) != "":
+			specials.append(center)
 		elif CityGrid.is_park(center):
 			_parks.append(center)
 			_park(center)
@@ -58,6 +61,10 @@ func _ready() -> void:
 	var props := preload("res://scripts/street_props.gd").new()
 	add_child(props)
 	props.build(centers)
+	var fixtures := preload("res://scripts/city_fixtures.gd").new()
+	fixtures.name = "CityFixtures"
+	add_child(fixtures)
+	fixtures.build(centers, buildings, border)
 	var ramps := preload("res://scripts/stunt_ramps.gd").new()
 	add_child(ramps)
 	ramps.build()
@@ -65,12 +72,16 @@ func _ready() -> void:
 	var palm_z := -border + 12.0
 	while palm_z < border - 10.0:
 		_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
-		_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
+		if absf(palm_z) > 10.0:
+			_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
 		palm_z += 20.0
 	palms.build(centers, _palm_bases)
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)
 	landmarks.build(_parks)
+	var iconic := preload("res://scripts/iconic_places.gd").new()
+	add_child(iconic)
+	iconic.build(specials, border)
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"
 	welcome.font_size = 64

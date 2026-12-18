@@ -16,6 +16,8 @@ enum Ground { PAVEMENT, GRASS, DIRT }
 
 static var _park_cells := {}
 static var _street_limit := 0.0
+## Suelo de lo que hay fuera de la cuadrícula (el parque y el cerro); devuelve -1 si no aplica
+static var outer_ground := Callable()
 
 
 ## Altura del suelo de la ciudad. La Loma, al oeste, queda unos 18 m por encima del
@@ -77,6 +79,10 @@ static func near_loose_ground(point: Vector3) -> bool:
 
 
 static func ground_at(point: Vector3) -> Ground:
+	if outer_ground.is_valid():
+		var outer: int = outer_ground.call(point)
+		if outer >= 0:
+			return outer as Ground
 	var position := Vector2(point.x, point.z)
 	var cell := (position / PITCH).floor()
 	var local := (position - (cell + Vector2.ONE * 0.5) * PITCH).abs()
@@ -136,8 +142,21 @@ static func block_centers() -> Array[Vector2]:
 	return result
 
 
+## Manzanas que ocupa un lugar emblemático en vez de casas: el zócalo frente a la
+## parroquia, con el mercado municipal a un costado, como en el centro de cualquier puerto
+const SPECIAL := {
+	Vector2(-26.0, 26.0): "zocalo",
+	Vector2(-78.0, 26.0): "parroquia",
+	Vector2(-26.0, 78.0): "mercado",
+}
+
+
+static func special_kind(center: Vector2) -> String:
+	return SPECIAL.get(center.round(), "")
+
+
 static func is_park(center: Vector2) -> bool:
-	if center.length() < 40.0:
+	if center.length() < 40.0 or SPECIAL.has(center.round()):
 		return false
 	var settings := _settings()
 	var generator := RandomNumberGenerator.new()

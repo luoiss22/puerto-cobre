@@ -575,3 +575,42 @@ contenedor y tinacos del mismo plan):
 
 Los letreros, el toldo y los tinacos se pegan solos a la pared y a la azotea con rayos contra las
 colisiones de los edificios.
+
+
+### 27. Ciudad más grande, lugares icónicos, parque grande y cerro
+Rama: ciudad-grande (sale de main a334152). La hice en rama aparte porque es un cambio grande y podía costar fps.
+
+- **Zócalo, parroquia y mercado** (scripts/iconic_places.gd): tres manzanas junto al punto de inicio. El zócalo tiene kiosco de hierro, laureles podados, bancas, faroles de tres globos y asta con bandera. La parroquia ve al zócalo, con dos campanarios, cúpula de azulejo, reloj y atrio. El mercado municipal tiene arcos, techos de lámina, toldos con puestos de fruta y papel picado. En el mapa de pausa salen en café. CityGrid.SPECIAL dice qué manzana es cuál.
+- **Faro** sobre un peñasco al norte del malecón, con escollera de rocas y una luz encendida.
+- **Parque del Cerro y el cerro** (scripts/west_hills.gd): la barda del poniente se abre en la avenida central (z = 0). Pasando la portada hay un parque plano de unos 110 m con andadores, jacarandas, laureles, lago con lanchitas, cancha de fútbol y juegos. Atrás sube un cerro de 30 m con camino en espiral (pendiente máxima cerca de 10 %) hasta un mirador con la cruz, bancas y binoculares, y letras PUERTO COBRE en la ladera que ve a la ciudad. Las orillas suben en lomas con bardas invisibles.
+- **Relieve**: la cuadrícula de calles se queda plana, como el centro de un puerto. Las lomas están fuera de ella porque el tráfico, la policía, las banquetas y la navegación de peatones dan por hecho piso plano en la ciudad.
+- **Ciudad de 8 a 12 manzanas por lado** (ajustes.cfg, [mapa]). Es 2.25 veces el área. Subí tráfico 18→24, estacionados 30→42, peatones extra 40→50, armas 12→15, botiquines 10→13 y chalecos 8→10. Se puede regresar con manzanas_por_lado=8; todo lo nuevo se acomoda solo.
+- **Rendimiento**: GeoBatch (scripts/geo_batch.gd) junta todas las piezas hechas por código en una malla por lugar, con el color en los vértices y dos o tres materiales. La escena de prueba marca 496 dibujos por cuadro a 12 manzanas contra 509 de main al mismo tamaño. El terreno es una sola malla y su colisión es un HeightMapShape3D.
+- **Suelo**: CityGrid.outer_ground hace que el camino del cerro cuente como pavimento para las llantas y el pasto como pasto.
+
+Cómo probar: sal del inicio hacia el oeste por la avenida central (z = 0) hasta la barda; la portada del parque está ahí. El zócalo está a una cuadra al noroeste del inicio. Bot: `--plan=iconoshot`, `--plan=cerroshot` (capturas) y `--plan=cerro` (manejo en el parque y en la espiral).
+
+Qué revisar a mano: que la policía te siga bien al salir de la ciudad hacia el cerro (fuera de la cuadrícula va directo hacia ti), cómo se siente subir la espiral con cada coche, y los fps en tu laptop con 12 manzanas.
+
+### 28. Mobiliario de ciudad repartido y mapa de 16 manzanas
+Rama: ciudad-grande. Lo dejé en la misma rama que la sección 27 y no en main, porque todo depende de la ciudad grande y así main sigue estable hasta que lo pruebes.
+
+- **De dónde salen los modelos**: los 21 de Poly Haven y los de la segunda tanda (CC0) que estaban en mobiliario-opciones, ahora en assets/city/opciones. tools/bake_fixtures.gd los reduce con LOD, junta las piezas por material y los guarda en assets/city/fixtures/*.res (4.9 MB en total). Se corre con `godot --headless --path . -s tools/bake_fixtures.gd`.
+- **Dónde va cada cosa** (scripts/city_fixtures.gd, se llama desde world.gd después del mobiliario de antes):
+  - Locales: 30 % cerrados con cortina metálica sobre las vitrinas; los abiertos sacan cajas de fruta, tanques de gas, diablito y bancos a la banqueta. Caja de luz en la esquina de la fachada y cámara en algunos.
+  - Talleres y bodegas: ventanas con cortina, cámara junto al portón, llantas apiladas, barril, gas y un coche con lona en el carril de estacionamiento.
+  - Edificios de ladrillo: aires acondicionados en ventanas de pisos altos.
+  - Huecos entre edificios: zaguanes, callejones abiertos o bardas. Las bardas grandes tienen tiendita pintada con toldo (MISCELÁNEA SAN JUAN y otras) o anuncio pintado.
+  - Banquetas: registros, bolsas de basura, señal de ALTO, puestos de fruta con generador, teléfonos públicos, contenedores y barreras de obra.
+  - Calles: algunos topes con su señal. Placas con el nombre de la calle en las esquinas.
+  - Postes de concreto gris hechos por código, con cruceta, aisladores, transformador en algunos, acometida a la fachada y cables de luz y teléfono colgando entre postes (966 postes a 16 manzanas).
+  - Azoteas: tinacos negros.
+  - Malecón: mesas de picnic y bancas de madera cada 20 m.
+- **Mapa a 16 manzanas por lado**, el máximo que acepta CityGrid (era 12). Subí tráfico 24→28, estacionados 42→64, peatones extra 50→58, armas 15→20, botiquines 13→17 y chalecos 10→13.
+- **Rendimiento**: los objetos se dibujan como MultiMesh por manzana (cosas chicas, se ven hasta 55 m) o por zona de 2x2 manzanas (hasta 120 m), sin sombras. La escena de prueba marca 522 dibujos por cuadro con todo y a 16 manzanas, contra 504 de la ciudad de 12 sin mobiliario.
+
+Cómo probar: camina por las calles cerca del inicio y en el malecón del este; pausa y mira el mapa para ver el tamaño. Bot: `--plan=fixshot` y `--plan=fixshot2` (capturas de cada tipo).
+
+Qué revisar a mano: cuánto tarda en arrancar la partida a 16 manzanas en tu laptop, si algún coche estacionado queda encimado con un coche con lona o un contenedor, cómo esquivan los peatones los puestos, y los fps. Si pesa, manzanas_por_lado=12 en ajustes.cfg lo regresa.
+
+Nota al mergear a main: de la seccion 27 solo entraron las piezas de dentro de la barda (zocalo, parroquia, mercado, ciudad mas grande y mobiliario). El cerro, el parque del cerro, las montanas, la puerta poniente y el faro se dejaron fuera a proposito, porque nada de lo que queda fuera de la barda se puede visitar.
