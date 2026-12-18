@@ -1,6 +1,7 @@
 extends Node
 
 var _held_car = null
+var lineup: Lineup = null
 # Recorrido automático headless: aprieta acciones en orden y registra estado.
 var main: Node
 var t := 0.0
@@ -91,6 +92,11 @@ func _plans() -> Dictionary:
 			[0.6, "tap", "quick_punch"], [0.16, "shot", "ual_jab"], [1.0, "hurt", "12"], [0.15, "shot", "ual_golpe"],
 			[0.8, "hold", "move_right"], [1.0, "shot", "ual_camina"], [0.0, "hold", "sprint"], [1.2, "shot", "ual_trota"],
 			[0.0, "release", "sprint"], [0.0, "release", "move_right"], [0.0, "tap", "jump"], [0.25, "shot", "ual_salto"], [1.0, "quit", ""],
+		],
+		"personajes": [
+			[2.0, "lineup", ""], [0.5, "pose", "golpe"], [0.5, "shot", "pj_golpe"], [0.0, "pose", "agachado"], [0.5, "shot", "pj_agachado"],
+			[0.0, "pose", "conducir"], [0.5, "shot", "pj_conducir"], [0.0, "pose", "pistola"], [0.5, "shot", "pj_pistola"],
+			[0.0, "pose", "muerte"], [0.5, "shot", "pj_muerte"], [0.0, "pose", "correr"], [0.5, "shot", "pj_correr"], [1.0, "quit", ""],
 		],
 		"subirshot": [
 			[2.5, "tap", "interact"], [0.25, "shot", "subir_camina"], [0.3, "shot", "subir_sienta"], [2.0, "tap", "interact"], [0.25, "shot", "bajar_parado"], [1.0, "quit", ""],
@@ -608,6 +614,15 @@ func _process(delta: float) -> void:
 			"cam": main.get("camera_rig").set("_yaw", float(st[2]))
 			"camat": _cam_at(str(st[2]))
 			"muestra": _muestra()
+			"lineup":
+				var lu := Lineup.new()
+				main.add_child(lu)
+				var pl: Node3D = main.get("player")
+				lu.global_position = pl.global_position + Vector3(2.8, 0, -9)
+				for c in main.find_children("*", "CanvasLayer", true, false): c.visible = false
+				lu.build()
+				lineup = lu
+			"pose": lineup.pose(str(st[2]))
 			"route": route = float(st[2]); route_nodes = 0
 			"deliver": deliver = float(st[2]); job = "_delivery"
 			"race": deliver = float(st[2]); job = "_race"
