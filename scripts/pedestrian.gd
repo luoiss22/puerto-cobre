@@ -446,6 +446,16 @@ func _on_person_down(at: Vector3) -> void:
 		flee_from(at)
 
 
+func _car_approaching(car: DriveableCar, gap: Vector3, distance: float) -> bool:
+	if not car.is_player_driven:
+		return distance < 8.0 and car.velocity.length() > 6.0 and car.velocity.normalized().dot(gap.normalized()) > 0.85
+	var speed := car.ground_speed
+	if speed < 4.0 or distance > 6.0 + speed * 0.6:
+		return false
+	var heading := Vector3(car.velocity.x, 0.0, car.velocity.z) / speed
+	return gap.dot(heading) > 0.0 and absf(gap.dot(heading.cross(Vector3.UP))) < 3.2
+
+
 func _check_surroundings() -> bool:
 	_separation = Vector3.ZERO
 	var forward := (_rejoin_point if _rejoining else route[_target_index]) - global_position
@@ -480,9 +490,9 @@ func _check_surroundings() -> bool:
 		var gap := global_position - car.global_position
 		gap.y = 0.0
 		var distance := gap.length()
-		if distance < 8.0 and car.velocity.length() > 6.0 and car.velocity.normalized().dot(gap.normalized()) > 0.85:
+		if _car_approaching(car, gap, distance):
 			flee_from(car.global_position)
-			if _dodge_cooldown <= 0.0:
+			if distance < 8.0 and _dodge_cooldown <= 0.0:
 				_dodge_cooldown = 2.5
 				if randf() < 0.75:
 					var side := Vector3.UP.cross(car.velocity).normalized()

@@ -17,6 +17,7 @@ var _mode: Label
 var _speed_panel: VBoxContainer
 var _prompt: Label
 var _notice: Label
+var _notice_tween: Tween
 var _big: Label
 var _hurt: ColorRect
 var _stars: StarRow
@@ -440,9 +441,15 @@ func show_big_message(text: String) -> void:
 		_big.text = text
 
 
-func show_notice(text: String) -> void:
-	if _notice.text != text:
-		_notice.text = text
+func show_notice(text: String, duration: float) -> void:
+	if _notice_tween:
+		_notice_tween.kill()
+	_notice.text = text
+	_notice.modulate.a = 1.0
+	_notice_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+	var fade := minf(0.8, duration)
+	_notice_tween.tween_interval(duration - fade)
+	_notice_tween.tween_property(_notice, "modulate:a", 0.0, fade)
 
 
 func show_restart_error() -> void:

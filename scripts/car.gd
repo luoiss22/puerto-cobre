@@ -583,7 +583,7 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 			speed = move_toward(speed, signf(throttle) * limit, rate * delta)
 	var steer_response := 8.5 if is_zero_approx(steer) else 5.8
 	if _driver_active:
-		if _steering * steer < 0.0 or is_zero_approx(steer):
+		if _steering * steer < 0.0 or absf(steer) < absf(_steering):
 			steer_response = 11.0
 		else:
 			steer_response = lerpf(8.0, 4.2, smoothstep(6.0, 27.0, absf(speed)))
@@ -591,7 +591,9 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 	var turn := clampf(speed / 5.5, -1.0, 1.0)
 	var steering_rate := lerpf(1.8, 0.92, clampf(absf(speed) / definition.top_speed, 0.0, 1.0))
 	_curvature = _steering * steering_rate / maxf(absf(speed), 5.5)
-	var yaw := _steering * turn * steering_rate * (1.25 if handbrake else 1.0) if is_on_floor() else 0.0
+	if handbrake:
+		steering_rate *= lerpf(1.25, 1.45, smoothstep(6.0, 11.0, absf(speed)))
+	var yaw := _steering * turn * steering_rate if is_on_floor() else 0.0
 	var clearance_push := _turn_if_clear((yaw + _spin) * delta, speed)
 	_spin = move_toward(_spin, 0.0, 3.6 * delta)
 	# Proyectar después de girar conserva la energía al soltar el acelerador

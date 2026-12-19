@@ -19,6 +19,7 @@ var _tap_window := 0.0
 var _sprint_grace := 0.0
 var _stamina_delay := 0.0
 var _running_jump := false
+var _jump_ascent := false
 var _landing := 0.0
 var _landing_strength := 0.0
 var _sprint_seconds := 12.0
@@ -211,10 +212,15 @@ func _physics_process(delta: float) -> void:
 		velocity.y = jump_speed * (1.08 if _running_jump else 1.0)
 		_landing = 0.0
 		_clear_jump()
+		_jump_ascent = true
 	elif is_on_floor():
+		_jump_ascent = false
 		velocity.y = -0.5
 	else:
-		velocity.y = maxf(velocity.y - 18.0 * delta, -45.0)
+		_jump_ascent = _jump_ascent and velocity.y > 0.0
+		var short_jump := _jump_ascent and not Input.is_action_pressed("jump")
+		var gravity := 18.0 * (2.2 if short_jump else 1.0)
+		velocity.y = maxf(velocity.y - gravity * delta, -45.0)
 	var fall_speed := maxf(-velocity.y, 0.0)
 	move_and_slide()
 	if is_on_floor() and not was_grounded and _bailing and _clips.has("Roll"):
@@ -286,6 +292,7 @@ func _reset_motion() -> void:
 func _clear_jump() -> void:
 	_jump_pending = 0.0
 	_ground_grace = 0.0
+	_jump_ascent = false
 
 
 func _reset_footsteps() -> void:

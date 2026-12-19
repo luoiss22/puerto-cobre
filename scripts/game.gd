@@ -16,7 +16,6 @@ var _vehicle_prompt := ""
 var _prompt_remaining := 0.0
 var _blips: Array = []
 var _blips_remaining := 0.0
-var _notice_time: float = 0.0
 var _respawning: bool = false
 var _fire_warned := false
 var _wanted: WantedSystem
@@ -114,8 +113,7 @@ func _ready() -> void:
 	camera_rig.follow(player, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		_notice("Pausa y VER MAPA: taller, armería, carrera, rampas y helipuerto")
-		_notice_time = 6.0)
+		_notice("Pausa y VER MAPA: taller, armería, carrera, rampas y helipuerto", 6.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -164,7 +162,6 @@ func _notification(what: int) -> void:
 func _physics_process(delta: float) -> void:
 	if get_tree().paused:
 		return
-	_notice_time = maxf(0.0, _notice_time - delta)
 	if not _respawning:
 		if Input.is_action_just_pressed("wanted_up"):
 			_wanted.raise_star()
@@ -744,8 +741,6 @@ func _update_hud(delta: float) -> void:
 	hud.update_arrest(_wanted.arrest_progress / _wanted.arrest_duration(driving) if not _respawning else 0.0)
 	hud.update_weapon(player.weapons, camera_rig.camera)
 	hud.update_wanted(_wanted.stars, _wanted.stars > 0 and not _wanted.is_seen)
-	if _notice_time <= 0.0:
-		hud.show_notice("")
 	var focus: Node3D = _current_vehicle if driving else _heli if flying else player
 	var view := camera_rig.camera.global_basis
 	var right_axis := Vector2(view.x.x, view.x.z).normalized()
@@ -797,9 +792,8 @@ func _radar_blips(center: Vector3) -> Array:
 	return blips
 
 
-func _notice(text: String) -> void:
-	hud.show_notice(text)
-	_notice_time = 3.0
+func _notice(text: String, duration := 3.0) -> void:
+	hud.show_notice(text, duration)
 
 
 func _recover() -> void:

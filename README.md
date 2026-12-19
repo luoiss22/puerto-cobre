@@ -298,6 +298,7 @@ Mantén **V** para mirar hacia atrás y suéltala para recuperar la vista anteri
 Al retroceder o mirar atrás en parado, el tablero indica la distancia a obstáculos a menos de cuatro metros de la defensa trasera
 La lectura corresponde a la franja detrás del coche y cambia de color al acercarte
 Con **W** bloqueas las ruedas traseras para derrapar
+El freno de mano aumenta el giro de forma progresiva entre 22 y 40 km/h. Con mando, las ruedas se enderezan más rápido al aflojar la palanca.
 Al tomar una curva, la rueda delantera interior gira más que la exterior
 Al subir a la banqueta, la carrocería se inclina según la altura del suelo bajo cada llanta
 El agarre regresa poco a poco al soltar el freno de mano. Las marcas de las llantas se desvanecen en 15 segundos
@@ -313,6 +314,7 @@ En marcha, mantén **S** durante 0.38 segundos para saltar por un costado libre.
 Los peatones cercanos reaccionan al claxon y a los impactos fuertes. Un choque frontal a más de 25 km/h puede tumbar una farola.
 
 A pie puedes pulsar **A** justo antes de aterrizar o cuando acabas de dejar un borde
+Suelta **A** durante la subida para hacer un salto corto o mantenla presionada para alcanzar la altura completa.
 Al correr y saltar con impulso ganas un poco de altura. Al aterrizar, el personaje amortigua la caída.
 La barra bajo el blindaje aparece al gastar energía. Mantener **Z** en movimiento permite correr 12 segundos. Dale toques rápidos para mantener el ritmo y ahorrar energía. Al agotarte, recupera el 30 % para volver a correr. Puedes cambiar `segundos_carrera` y `segundos_recuperacion` en `[jugador]`. Usa `segundos_carrera=0` para resistencia ilimitada.
 Mantén **X** con los puños seleccionados o usa **F** para combinar tres golpes. El segundo cambia de brazo y el tercero empuja más. El contador aparece junto a PUÑOS.
@@ -440,6 +442,7 @@ Las patrullas apagan la sirena al perder las estrellas y salen por las calles ha
 Una patrulla desplegada vuelve a circular cuando sus agentes ya no están activos
 
 Los peatones corren por la banqueta ante disparos, explosiones, atropellos cercanos y coches que se aproximan rápido
+Cuanto más rápido conduces, antes empiezan a huir los peatones que están en tu trayectoria.
 Intentan esquivar, se separan de otros peatones y algunos se detienen a mirar las persecuciones
 Después de la huida retoman su ruta desde el tramo más cercano
 
