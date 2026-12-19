@@ -650,12 +650,16 @@ class Radar extends Control:
 		var scale_factor := radius / RANGE
 		draw_circle(middle, radius, Color(0.05, 0.12, 0.15, 0.82))
 		var center := Vector2(center_position.x, center_position.z)
-		for edge in StreetPlan.nearby(center, RANGE):
+		var edges := StreetPlan.nearby(center, RANGE)
+		var widths := StreetPlan.nearby_widths(center, RANGE)
+		for index in edges.size():
+			var edge := edges[index]
 			var a := Vector3(edge.x, 0.0, edge.y)
 			var b := Vector3(edge.z, 0.0, edge.w)
 			var clipped := _clip(_to_screen(a, scale_factor), _to_screen(b, scale_factor), radius - 3.0)
 			if clipped.size() == 2:
-				draw_line(middle + clipped[0], middle + clipped[1], Color(0.42, 0.5, 0.52), 14.0 * scale_factor, true)
+				# Callejones y calles angostas se ven más delgados que las avenidas
+				draw_line(middle + clipped[0], middle + clipped[1], Color(0.42, 0.5, 0.52), maxf(2.0, widths[index] * 2.0 * scale_factor), true)
 		for blip: Dictionary in blips:
 			var spot := _to_screen(blip["position"], scale_factor)
 			if spot.length() > radius - 7.0:
@@ -770,11 +774,20 @@ class CityMap extends Control:
 			var bounds: Rect2 = StreetPlan.AREAS[id]
 			var corner: Vector2 = to_map.call(bounds.position.x, bounds.position.y)
 			draw_rect(Rect2(corner, bounds.size * scale_factor), Color(StreetPlan.MAP_COLORS[id]))
-		for edge in StreetPlan.segments:
+		for index in StreetPlan.segments.size():
+			var edge := StreetPlan.segments[index]
 			var a: Vector2 = to_map.call(edge.x, edge.y)
 			var b: Vector2 = to_map.call(edge.z, edge.w)
-			draw_line(a, b, Color("76898b"), 14.0 * scale_factor, true)
-			draw_circle(a, 7.0 * scale_factor, Color("76898b"))
+			var half := StreetPlan.half_widths[index]
+			var tone := Color("5b6d70") if StreetPlan.flags[index] & StreetPlan.SUNKEN else Color("76898b")
+			if StreetPlan.flags[index] & StreetPlan.DECK:
+				tone = Color("a3b2a8")
+			draw_line(a, b, tone, maxf(1.5, half * 2.0 * scale_factor), true)
+			draw_circle(a, maxf(0.75, half * scale_factor), tone)
+		for flight: Array in StreetPlan.stairs:
+			var from: Vector2 = flight[0]
+			var to: Vector2 = flight[1]
+			draw_dashed_line(to_map.call(from.x, from.y), to_map.call(to.x, to.y), Color("c9b48f"), 1.5, 3.0)
 		var font: Font = GameHud.TITLE_FONT
 		for id in StreetPlan.active:
 			var bounds: Rect2 = StreetPlan.AREAS[id]
@@ -789,6 +802,10 @@ class CityMap extends Control:
 		if StreetPlan.active.size() == 5:
 			labels = {"LA LOMA": Vector2(-0.82, 0.6), "EL MALECÓN": Vector2(0.89, 0.65),
 				"LA ADUANA": Vector2(0,-1.1), "BARRIO COBRE": Vector2(0.62,0.9), "CENTRO": Vector2(0.16,0.15)}
+		elif StreetPlan.active.size() >= 10:
+			# Los barrios con trazo propio ya llevan su nombre; solo se rotula la cuadrícula que queda
+			labels = {"EL MALECÓN": Vector2(0.52, 0.86), "LA ADUANA": Vector2(-0.45, -1.12),
+				"CENTRO": Vector2(-0.02, 0.18)}
 		for name: String in labels:
 			var where: Vector2 = labels[name]
 			var at: Vector2 = origin + Vector2(side, side) * 0.5 + where * side * 0.36

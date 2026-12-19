@@ -130,6 +130,7 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var road_data := PackedVector2Array()
+	var concrete := PackedVector2Array()
 	var road_indices := PackedInt32Array()
 	var sand_indices := PackedInt32Array()
 	var width := cells.x + 1
@@ -146,6 +147,8 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 			normals.append(Vector3(-dx, 2.0, -dz).normalized())
 			var at := Vector2(x, z)
 			var area := StreetPlan.zone(at, -0.1)
+			# Los taludes del dren son de concreto: la máscara va en UV y no cambia el barrio
+			concrete.append(Vector2(clampf(StreetLayouts.dren_depth(at) / 1.5, 0.0, 1.0) if area == StreetPlan.FABRIL else 0.0, 0.0))
 			if area != StreetPlan.GRID:
 				road_data.append(Vector2(StreetPlan.street_distance(at), float(area)))
 			else:
@@ -170,6 +173,7 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
 	arrays[Mesh.ARRAY_TEX_UV2] = road_data
+	arrays[Mesh.ARRAY_TEX_UV] = concrete
 	for road in [true, false]:
 		var indices := road_indices if road else sand_indices
 		if indices.is_empty():
