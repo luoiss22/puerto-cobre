@@ -76,6 +76,9 @@ func _build_course() -> void:
 			var next := node + turn
 			if next.x < 0 or next.y < 0 or next.x > last or next.y > last or visited.has(next):
 				continue
+			var middle := Vector2(roads[node.x] + roads[next.x], roads[node.y] + roads[next.y]) * 0.5
+			if StreetPlan.zone(middle) != StreetPlan.GRID:
+				continue
 			options.append(turn)
 			# Ir derecho pesa más que dar vuelta, para tener rectas
 			if turn == heading:

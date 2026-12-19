@@ -142,7 +142,6 @@ func _ready() -> void:
 	_target_marker.hide()
 	_radar = Radar.new()
 	_radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_radar.roads = CityGrid.roads()
 	root.add_child(_radar)
 	_radar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	_radar.offset_left = 28.0
@@ -614,7 +613,6 @@ class Radar extends Control:
 	var forward_axis: Vector2 = Vector2(0.0, -1.0)
 	var heading: Vector2 = Vector2(0.0, -1.0)
 	var blips: Array = []
-	var roads: Array[float] = []
 	var _time: float = 0.0
 
 	func _process(delta: float) -> void:
@@ -651,17 +649,13 @@ class Radar extends Control:
 		var middle := size * 0.5
 		var scale_factor := radius / RANGE
 		draw_circle(middle, radius, Color(0.05, 0.12, 0.15, 0.82))
-		var span := RANGE * 1.6
-		for road in roads:
-			for vertical in [true, false]:
-				var coordinate := center_position.x if vertical else center_position.z
-				if absf(road - coordinate) > RANGE:
-					continue
-				var a := Vector3(road, 0.0, center_position.z - span) if vertical else Vector3(center_position.x - span, 0.0, road)
-				var b := Vector3(road, 0.0, center_position.z + span) if vertical else Vector3(center_position.x + span, 0.0, road)
-				var clipped := _clip(_to_screen(a, scale_factor), _to_screen(b, scale_factor), radius - 3.0)
-				if clipped.size() == 2:
-					draw_line(middle + clipped[0], middle + clipped[1], Color(0.42, 0.5, 0.52, 0.9), 14.0 * scale_factor, true)
+		var center := Vector2(center_position.x, center_position.z)
+		for edge in StreetPlan.nearby(center, RANGE):
+			var a := Vector3(edge.x, 0.0, edge.y)
+			var b := Vector3(edge.z, 0.0, edge.w)
+			var clipped := _clip(_to_screen(a, scale_factor), _to_screen(b, scale_factor), radius - 3.0)
+			if clipped.size() == 2:
+				draw_line(middle + clipped[0], middle + clipped[1], Color(0.42, 0.5, 0.52), 14.0 * scale_factor, true)
 		for blip: Dictionary in blips:
 			var spot := _to_screen(blip["position"], scale_factor)
 			if spot.length() > radius - 7.0:
@@ -772,9 +766,31 @@ class CityMap extends Control:
 			if CityGrid.special_kind(center) != "":
 				color = Color("6b5a3e")
 			draw_rect(Rect2(to_map.call(center.x, center.y) - Vector2(block, block) * 0.5, Vector2(block, block)), color)
+		for id in StreetPlan.active:
+			var bounds: Rect2 = StreetPlan.AREAS[id]
+			var corner: Vector2 = to_map.call(bounds.position.x, bounds.position.y)
+			draw_rect(Rect2(corner, bounds.size * scale_factor), Color(StreetPlan.MAP_COLORS[id]))
+		for edge in StreetPlan.segments:
+			var a: Vector2 = to_map.call(edge.x, edge.y)
+			var b: Vector2 = to_map.call(edge.z, edge.w)
+			draw_line(a, b, Color("76898b"), 14.0 * scale_factor, true)
+			draw_circle(a, 7.0 * scale_factor, Color("76898b"))
 		var font: Font = GameHud.TITLE_FONT
-		for name: String in LABELS:
-			var where: Vector2 = LABELS[name]
+		for id in StreetPlan.active:
+			var bounds: Rect2 = StreetPlan.AREAS[id]
+			var label: String = StreetPlan.NAMES[id]
+			var center := bounds.get_center()
+			var at: Vector2 = to_map.call(center.x, center.y)
+			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+			var pos := at + Vector2(-w * 0.5, 4.0)
+			draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color("182827"))
+			draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GameHud.CREAM)
+		var labels := LABELS
+		if StreetPlan.active.size() == 5:
+			labels = {"LA LOMA": Vector2(-0.82, 0.6), "EL MALECÓN": Vector2(0.89, 0.65),
+				"LA ADUANA": Vector2(0,-1.1), "BARRIO COBRE": Vector2(0.62,0.9), "CENTRO": Vector2(0.16,0.15)}
+		for name: String in labels:
+			var where: Vector2 = labels[name]
 			var at: Vector2 = origin + Vector2(side, side) * 0.5 + where * side * 0.36
 			var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 			draw_string_outline(font, at - Vector2(width * 0.5, -5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0.05, 0.1, 0.12, 0.9))

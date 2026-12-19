@@ -72,6 +72,8 @@ func _pick_stop(from: Vector3) -> Vector3:
 		var along := lines[block] + CityGrid.PITCH * 0.5
 		var lane := 3.6 * (-1.0 if _rng.randf() < 0.5 else 1.0)
 		var stop := CityGrid.lift(Vector3(road + lane, 0.12, along) if _rng.randf() < 0.5 else Vector3(along, 0.12, road + lane))
+		if StreetPlan.zone(Vector2(stop.x, stop.z), -5.0) != StreetPlan.GRID:
+			continue
 		var gap := absf(stop.x - from.x) + absf(stop.z - from.z)
 		best = stop
 		if gap > 90.0 and gap < 230.0:

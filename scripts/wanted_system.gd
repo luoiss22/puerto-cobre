@@ -287,6 +287,9 @@ func _update_roadblock(delta: float, target: Node3D) -> void:
 	var best := INF
 	for junction in CityGrid.roads():
 		var middle := junction + CityGrid.PITCH * 0.5
+		var plan_point := Vector2(road, middle) if along_z else Vector2(middle, road)
+		if StreetPlan.zone(plan_point, -2.0) != StreetPlan.GRID:
+			continue
 		var ahead := (middle - here) * heading_sign
 		if ahead < 95.0 or ahead > 150.0 or absf(middle) > limit:
 			continue

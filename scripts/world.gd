@@ -69,6 +69,9 @@ func _ready() -> void:
 		if absf(palm_z) > 10.0:
 			_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
 		palm_z += 20.0
+	var districts := preload("res://scripts/district_scene.gd").new()
+	add_child(districts)
+	districts.build(_palm_bases)
 	palms.build(centers, _palm_bases)
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)
@@ -180,10 +183,31 @@ func _populate_sidewalks() -> void:
 			outer.append(center)
 	_shuffle(outer)
 	var remaining := Ajustes.entero("mapa", "peatones_extra")
+	# Repartir parte de la población a lo largo de los paseos sin aumentar el total.
+	var walks: Array[PackedVector3Array] = []
+	if StreetPlan.ROTONDA in StreetPlan.active:
+		var inner := PackedVector3Array()
+		for i in 16:
+			var p := Vector2(-52,-52) + Vector2.from_angle(TAU*i/16.0) * 17.6
+			inner.append(Vector3(p.x,0.0,p.y))
+		walks.append(inner)
+	if StreetPlan.COAST in StreetPlan.active:
+		walks.append(PackedVector3Array([Vector3(327,0,-23),Vector3(328,0,42),Vector3(322,0,42),Vector3(322,0,-23)]))
+	if StreetPlan.ARENA in StreetPlan.active:
+		walks.append(PackedVector3Array([Vector3(-38,0,232),Vector3(38,0,232),Vector3(38,0,288),Vector3(-38,0,288)]))
+	for walk in walks:
+		for index in mini(4, remaining):
+			var person := Pedestrian.new()
+			person.route = _on_sidewalk(walk)
+			person.outfit = outfit
+			person.start_segment = floori(walk.size() * index * 0.25)
+			add_child(person)
+			remaining -= 1
+			outfit += 1
 	for center in outer:
 		if remaining <= 0:
 			break
-		for index in range(2):
+		for index in mini(2, remaining):
 			_add_pedestrian(center, index * 2 + (outfit % 2), outfit)
 			outfit += 1
 			remaining -= 1
@@ -239,7 +263,7 @@ func _add_pedestrian(center: Vector2, index: int, outfit: int) -> void:
 		var shift := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized() * CityGrid.PITCH
 		var neighbor := center + Vector2(shift.x, shift.z)
 		var limit := CityGrid.half_extent()
-		if absf(neighbor.x) < limit and absf(neighbor.y) < limit:
+		if absf(neighbor.x) < limit and absf(neighbor.y) < limit and StreetPlan.zone(neighbor) == StreetPlan.GRID:
 			pedestrian.route = _on_sidewalk(PackedVector3Array([a, b, a + shift, b + shift, c + shift, d + shift, c, d]))
 			pedestrian.crosswalk_segments = PackedInt32Array([1, 5])
 			pedestrian.start_segment = 0
@@ -257,6 +281,12 @@ func _spawn_traffic() -> void:
 	var count := mini(Ajustes.entero("mapa", "trafico_extra"), candidates.size())
 	for index in range(count):
 		var route := CityGrid.loop_route(candidates[index])
+		if index < StreetPlan.loops.size():
+			var ring := StreetPlan.loops[index]
+			route.clear()
+			for j in range(0, ring.size(), 2 if index == 0 else 1):
+				var at := ring[j]
+				route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
 		var start := _rng.randi_range(0, route.size() - 1)
 		var previous := route[(start - 1 + route.size()) % route.size()]
 		var direction := (route[start] - previous).normalized()
@@ -290,7 +320,7 @@ func _spawn_parked() -> void:
 		var side := -1.0 if _rng.randf() < 0.5 else 1.0
 		var vertical := _rng.randf() < 0.5
 		var spot := Vector3(road + side * 5.9, 0.05, along) if vertical else Vector3(along, 0.05, road + side * 5.9)
-		if spot.length() < 75.0:
+		if spot.length() < 75.0 or StreetPlan.zone(Vector2(spot.x, spot.z), -6.0) != StreetPlan.GRID:
 			continue
 		var crowded := false
 		for other in used:

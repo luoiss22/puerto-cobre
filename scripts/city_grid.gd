@@ -27,6 +27,7 @@ const MAX_GROUND_Y := CENTER_HEIGHT + 28.0
 
 
 static func prepare_terrain() -> void:
+	StreetPlan.build(roads())
 	var pad := helipad()
 	_pad = Vector2(pad.x, pad.z)
 	_pad_height = _natural_y(pad.x, pad.z)
@@ -42,7 +43,9 @@ static func ground_y(x: float, z: float) -> float:
 
 static func _natural_y(x: float, z: float) -> float:
 	var west := smoothstep(2.0 * PITCH, 6.0 * PITCH, -x)
-	var east := smoothstep(0.0, 3.0 * PITCH, x)
+	# Ensanchar la cumbre del sur para apoyar la cancha sobre una terraza.
+	var terrace := 1.0 - smoothstep(32.0, 130.0, absf(z - 260.0))
+	var east := smoothstep(48.0 * terrace, 3.0 * PITCH + 48.0 * terrace, x)
 	var height := CENTER_HEIGHT + 28.0 * west - CENTER_HEIGHT * east
 	height -= 8.0 * smoothstep(6.0 * PITCH, 8.0 * PITCH, -x)
 	# La cresta norte arranca justo delante del jugador. El sur sube tras el mercado.
@@ -50,7 +53,8 @@ static func _natural_y(x: float, z: float) -> float:
 	if z < 0.0:
 		ridge = 14.0 * (smoothstep(0.0, 2.0 * PITCH, -z) - smoothstep(2.0 * PITCH, 5.0 * PITCH, -z))
 	elif z > 2.0 * PITCH:
-		ridge = 20.0 * (smoothstep(2.0 * PITCH, 5.0 * PITCH, z) - smoothstep(5.0 * PITCH, 8.0 * PITCH, z))
+		var slope := maxf(0.0, absf(z - 260.0) - 30.0) / 126.0
+		ridge = 20.0 * (1.0 - smoothstep(0.0, 1.0, slope))
 	var coast := smoothstep(PITCH, 6.0 * PITCH, x)
 	return height + ridge * (1.0 - west) * (1.0 - coast)
 
@@ -80,11 +84,19 @@ static func register_ground(parks: Array[Vector2]) -> void:
 static func near_loose_ground(point: Vector3) -> bool:
 	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
 		return true
-	return _park_cells.has(Vector2(floorf(point.x / PITCH), floorf(point.z / PITCH)))
+	var p := Vector2(point.x, point.z)
+	return _park_cells.has((p / PITCH).floor()) or StreetPlan.zone(p) != StreetPlan.GRID
 
 
 static func ground_at(point: Vector3) -> Ground:
 	var position := Vector2(point.x, point.z)
+	var zone := StreetPlan.zone(position)
+	if zone != StreetPlan.GRID:
+		if StreetPlan.street_distance(position) <= 9.0:
+			return Ground.PAVEMENT
+		if zone == StreetPlan.HILLS or zone == StreetPlan.ARENA:
+			return Ground.GRASS
+		return Ground.DIRT if zone == StreetPlan.COAST else Ground.PAVEMENT
 	var cell := (position / PITCH).floor()
 	var local := (position - (cell + Vector2.ONE * 0.5) * PITCH).abs()
 	if _park_cells.has(cell) and maxf(local.x, local.y) <= LAWN_HALF:
@@ -101,6 +113,10 @@ static func ground_at(point: Vector3) -> Ground:
 
 
 static func on_sidewalk(point: Vector3) -> bool:
+	var p := Vector2(point.x, point.z)
+	if StreetPlan.zone(p) != StreetPlan.GRID:
+		var gap := StreetPlan.street_distance(p)
+		return gap > ROAD_HALF and gap <= 9.0
 	var limit := half_extent()
 	return absf(point.x) < limit and absf(point.z) < limit \
 		and absf(point.x - nearest_road(point.x)) >= ROAD_HALF + 0.5 \
@@ -139,7 +155,9 @@ static func block_centers() -> Array[Vector2]:
 	var lines := roads()
 	for ix in range(lines.size() - 1):
 		for iz in range(lines.size() - 1):
-			result.append(Vector2(lines[ix] + PITCH * 0.5, lines[iz] + PITCH * 0.5))
+			var center := Vector2(lines[ix] + PITCH * 0.5, lines[iz] + PITCH * 0.5)
+			if StreetPlan.zone(center) == StreetPlan.GRID:
+				result.append(center)
 	return result
 
 
@@ -172,31 +190,25 @@ static func nearest_road(value: float) -> float:
 
 ## Siguiente punto hacia el objetivo siguiendo las calles
 static func pursuit_waypoint(from: Vector3, to: Vector3) -> Vector3:
-	var rx := nearest_road(from.x)
-	var rz := nearest_road(from.z)
-	var tx := nearest_road(to.x)
-	var tz := nearest_road(to.z)
-	var on_vertical := absf(from.x - rx) < ROAD_HALF + 1.5
-	var on_horizontal := absf(from.z - rz) < ROAD_HALF + 1.5
-	if not on_vertical and not on_horizontal:
-		if absf(from.x - rx) < absf(from.z - rz):
-			return Vector3(rx, from.y, from.z)
-		return Vector3(from.x, from.y, rz)
-	var same_x := is_equal_approx(tx, rx)
-	var same_z := is_equal_approx(tz, rz)
-	if on_vertical and on_horizontal:
-		if same_x and same_z:
-			return to
-		if not same_x and (same_z or absf(to.x - from.x) > absf(to.z - from.z)):
-			return Vector3(tx, from.y, rz)
-		return Vector3(rx, from.y, tz)
-	if on_vertical:
-		return Vector3(rx, from.y, to.z if same_x else tz)
-	return Vector3(to.x if same_z else tx, from.y, rz)
+	var next := StreetPlan.waypoint(Vector2(from.x, from.z), Vector2(to.x, to.z))
+	return Vector3(next.x, from.y, next.y)
 
 
 ## Lleva un punto a la calle más cercana
 static func snap_to_road(point: Vector3) -> Dictionary:
+	var p := Vector2(point.x, point.z)
+	if StreetPlan.zone(p) != StreetPlan.GRID:
+		var best := INF
+		var result := {}
+		for edge in StreetPlan.segments:
+			var a := Vector2(edge.x, edge.y)
+			var b := Vector2(edge.z, edge.w)
+			var at := Geometry2D.get_closest_point_to_segment(p, a, b)
+			var distance := p.distance_squared_to(at)
+			if distance < best:
+				best = distance
+				result = {"position": lift(Vector3(at.x, 0.05, at.y)), "vertical": absf(a.y - b.y) > absf(a.x - b.x)}
+		return result
 	var rx := nearest_road(point.x)
 	var rz := nearest_road(point.z)
 	var limit := half_extent()
@@ -221,6 +233,9 @@ static func loop_route(center: Vector2) -> PackedVector3Array:
 
 # Nombre del barrio para el HUD. El mar queda al este y los cerros al oeste
 static func district(point: Vector3) -> String:
+	var area := StreetPlan.zone(Vector2(point.x, point.z), -1.0)
+	if area != StreetPlan.GRID:
+		return StreetPlan.NAMES[area]
 	var limit := half_extent()
 	var third := limit / 3.0
 	if point.x > third * 1.2:

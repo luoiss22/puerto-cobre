@@ -43,7 +43,25 @@ void fragment() {
 			tint *= vec3(0.81, 0.62, 0.30);
 		}
 	}
-	if (asphalt) {
+	if (asphalt && UV2.y > 0.01) {
+		// La distancia al eje de cada curva se calcula al construir la ciudad.
+		float d = UV2.x;
+		float aa = clamp(fwidth(d), 0.035, 0.38);
+		vec3 district = vec3(0.54, 0.25, 0.13);
+		if (UV2.y > 4.5) district = vec3(0.12, 0.30, 0.18);
+		else if (UV2.y > 3.5) district = vec3(0.82, 0.61, 0.32);
+		else if (UV2.y > 2.5) district = vec3(0.20, 0.32, 0.12);
+		else if (UV2.y > 1.5) district = vec3(0.35, 0.32, 0.29);
+		vec3 shoulder = mix(vec3(0.65, 0.56, 0.39), district, smoothstep(8.85, 9.15, d));
+		vec3 road = tint * vec3(0.68, 0.76, 0.82);
+		float outside = smoothstep(6.85, 7.15, d);
+		tint = mix(road, shoulder * (0.55 + 0.95 * tint.r), outside);
+		float edge = 1.0 - smoothstep(0.08, 0.08 + aa, abs(d - 6.3));
+		float center = 1.0 - smoothstep(0.11, 0.11 + aa, d);
+		float paint = 1.0 - smoothstep(45.0, 130.0, length(VERTEX));
+		tint = mix(tint, crossing_paint.rgb, edge * paint * 0.85);
+		tint = mix(tint, lane_paint.rgb, center * paint * 0.82);
+	} else if (asphalt) {
 		// Coordenadas de la calzada, comunes a calles horizontales y verticales
 		vec2 p = abs(world_position.xz);
 		vec2 grid = min(round(p / road_pitch) * road_pitch, vec2(city_limit));

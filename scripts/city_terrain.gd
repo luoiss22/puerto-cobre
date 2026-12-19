@@ -129,6 +129,7 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 		cells: Vector2i, street: PackedByteArray, limit: float, asphalt: Material, sand: Material) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
+	var road_data := PackedVector2Array()
 	var road_indices := PackedInt32Array()
 	var sand_indices := PackedInt32Array()
 	var width := cells.x + 1
@@ -143,9 +144,15 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 			var dz := heights[i + count] - heights[i - count] if rz > 0 and rz < count - 1 else 0.0
 			vertices.append(Vector3(x, heights[i] * COLLISION_CELL, z))
 			normals.append(Vector3(-dx, 2.0, -dz).normalized())
+			var at := Vector2(x, z)
+			var area := StreetPlan.zone(at, -0.1)
+			if area != StreetPlan.GRID:
+				road_data.append(Vector2(StreetPlan.street_distance(at), float(area)))
+			else:
+				road_data.append(Vector2(COLLISION_CELL, 0.0))
 			if row == cells.y or col == cells.x:
 				continue
-			var road := street[cx] != 0 or street[rz] != 0
+			var road := street[cx] != 0 or street[rz] != 0 or area != StreetPlan.GRID
 			# La losa de la banqueta ya cubre el interior de cada manzana.
 			if not road and x >= -limit and x < limit and z >= -limit and z < limit:
 				continue
@@ -162,6 +169,7 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
 	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV2] = road_data
 	for road in [true, false]:
 		var indices := road_indices if road else sand_indices
 		if indices.is_empty():

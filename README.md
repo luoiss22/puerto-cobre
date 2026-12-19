@@ -10,6 +10,19 @@ El archivo usa la copia portable de Godot ubicada en `.tools/godot/`
 
 En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
+## Para explorar la ciudad
+
+Al salir, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre. Desde ahí puedes orientarte con el mapa de pausa.
+
+| Rumbo | Qué buscar |
+| --- | --- |
+| Poniente | Las Curvas sube entre casas de teja y cipreses hasta la calle del observatorio. |
+| Norte | Dos diagonales cruzan los patios de la aduana entre grúas, chimeneas y contenedores. |
+| Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
+| Sur | El óvalo rodea el Estadio Cobre. Se entra a la cancha por las esquinas entre tribunas. |
+
+El mapa de 16 manzanas por lado incluye los cinco trazados. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales.
+
 ## Controles
 
 Empiezas con los **puños** seleccionados. Mantén **Z + una flecha** para correr y pulsa **X** sin soltar las otras dos teclas para golpear en carrera. Mantén X para encadenar golpes. Con **F** puedes golpear aunque lleves un arma y volver a usarla al terminar el movimiento.

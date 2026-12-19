@@ -1078,6 +1078,8 @@ func _pick_flee_target(chaser: Vector3) -> Vector3:
 	var best_score := -INF
 	for attempt in range(10):
 		var point := Vector3(roads[randi() % roads.size()], global_position.y, roads[randi() % roads.size()])
+		if StreetPlan.zone(Vector2(point.x, point.z)) != StreetPlan.GRID:
+			continue
 		var own := Vector2(point.x - global_position.x, point.z - global_position.z).length()
 		var theirs := Vector2(point.x - chaser.x, point.z - chaser.z).length()
 		if own < 60.0:

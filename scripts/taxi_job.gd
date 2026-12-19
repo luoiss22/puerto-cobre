@@ -107,6 +107,9 @@ func _find_passenger(from: Vector3) -> bool:
 
 
 func _toward_road(point: Vector3) -> Vector3:
+	if StreetPlan.zone(Vector2(point.x, point.z)) != StreetPlan.GRID:
+		var curb: Vector3 = CityGrid.snap_to_road(point)["position"]
+		return Vector3(curb.x - point.x, 0.0, curb.z - point.z).normalized()
 	var road_x := CityGrid.nearest_road(point.x)
 	var road_z := CityGrid.nearest_road(point.z)
 	if absf(road_x - point.x) < absf(road_z - point.z):
@@ -320,6 +323,8 @@ func _pick_destination(from: Vector3) -> Vector3:
 		var along := lines[block] + CityGrid.PITCH * 0.5
 		var lane := 3.6 * (-1.0 if _rng.randf() < 0.5 else 1.0)
 		var stop := CityGrid.lift(Vector3(road + lane, 0.12, along) if _rng.randf() < 0.5 else Vector3(along, 0.12, road + lane))
+		if StreetPlan.zone(Vector2(stop.x, stop.z), -5.0) != StreetPlan.GRID:
+			continue
 		var gap := absf(stop.x - from.x) + absf(stop.z - from.z)
 		best = stop
 		if gap > 120.0 and gap < 320.0:

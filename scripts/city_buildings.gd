@@ -39,8 +39,17 @@ func build(blocks: Array[Vector2]) -> void:
 	var generator := RandomNumberGenerator.new()
 	generator.seed = Ajustes.entero("mapa", "semilla") + 101
 	var plans: Dictionary[Vector2i, Facade] = {}
-	var index := 0
 	for center in blocks:
+		# Cada zona usa su propia mezcla de edificios de la biblioteca.
+		var styles := PackedInt32Array([0, 4, 6, 7, 7])
+		if center.x < -156.0:
+			styles = PackedInt32Array([0, 2, 6, 6, 7])
+		elif center.x > 208.0:
+			styles = PackedInt32Array([0, 0, 2, 2, 4])
+		elif center.y < -104.0:
+			styles = PackedInt32Array([1, 3, 3, 4, 5])
+		elif center.y > 156.0:
+			styles = PackedInt32Array([0, 1, 1, 6, 7])
 		var block := CityBlock.new()
 		block.center = center
 		_blocks.append(block)
@@ -48,7 +57,7 @@ func build(blocks: Array[Vector2]) -> void:
 		var colors: Array[Color] = []
 		for dx: float in [-8.0, 8.0]:
 			for dz: float in [-8.0, 8.0]:
-				var style_id := index % STYLES.size() if center.length() < 40.0 else generator.randi() % STYLES.size()
+				var style_id := styles[generator.randi() % styles.size()]
 				var style := STYLES[style_id]
 				var key := Vector2i(style_id, block.facades.size())
 				if not plans.has(key):
@@ -60,7 +69,6 @@ func build(blocks: Array[Vector2]) -> void:
 				var footing := _footing(style, location)
 				block.floors.append(footing.y)
 				_add_structure(style, location + Vector3.UP * footing.y, solids, colors, footing.x)
-				index += 1
 		_add_solids(solids, colors)
 	_plan = null
 	_modules.clear()
