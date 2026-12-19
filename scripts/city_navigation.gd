@@ -17,9 +17,9 @@ func _ready() -> void:
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_mesh.geometry_collision_mask = 1
 	var border := CityGrid.border()
-	# Con las lomas el suelo llega a unos 20 m. Los techos que caen dentro quedan como
-	# islas sin conexión con la calle, así que ningún camino pasa por ellos
-	_mesh.filter_baking_aabb = AABB(Vector3(-border, -1.0, -border), Vector3(border * 2.0, 26.0, border * 2.0))
+	# Incluir las cimas transitables y el espacio libre sobre la cabeza del agente.
+	var height := CityGrid.MAX_GROUND_Y + _mesh.agent_height + 2.0
+	_mesh.filter_baking_aabb = AABB(Vector3(-border, -1.0, -border), Vector3(border * 2.0, height, border * 2.0))
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, _mesh.cell_size)
 	call_deferred("_bake")
 

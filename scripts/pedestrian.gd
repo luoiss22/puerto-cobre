@@ -28,6 +28,8 @@ const SHADOW_RANGE := 25.0
 var _shadow_parts: Array[GeometryInstance3D] = []
 var _casts_shadow: bool = true
 var _shadow_check: float = 0.0
+var _visibility := VisibleOnScreenNotifier3D.new()
+const MODEL_RANGE := 150.0
 var _walk_clip: StringName
 var _death_clip: StringName
 var _run_clip: StringName
@@ -122,11 +124,10 @@ func _ready() -> void:
 	_speed = 1.1 + float(outfit % 4) * 0.16
 	_animator.speed_scale = _speed / _walk_ref
 	_animator.active = false
-	var visibility := VisibleOnScreenNotifier3D.new()
-	visibility.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.2, 1.2))
-	visibility.screen_entered.connect(func(): _animator.active = true)
-	visibility.screen_exited.connect(func(): _animator.active = false)
-	add_child(visibility)
+	_visibility.aabb = AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 2.2, 1.2))
+	_visibility.screen_entered.connect(func(): _animator.active = _model.visible)
+	_visibility.screen_exited.connect(func(): _animator.active = false)
+	add_child(_visibility)
 	for part: GeometryInstance3D in _model.find_children("*", "GeometryInstance3D", true, false):
 		_shadow_parts.append(part)
 	var contact := preload("res://scripts/contact_shadow.gd").new(Vector2(0.91, 0.66))
@@ -149,7 +150,8 @@ func _ready() -> void:
 func _place_on_route() -> void:
 	_route_segment = start_segment
 	_target_index = (start_segment + 1) % route.size()
-	global_position = route[start_segment].lerp(route[_target_index], start_fraction)
+	var start := route[start_segment].lerp(route[_target_index], start_fraction)
+	global_position = CityGrid.lift(Vector3(start.x, CityGrid.SIDEWALK_Y + 0.05, start.z))
 	reset_physics_interpolation()
 
 
@@ -577,7 +579,12 @@ func _update_shadow() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if not camera:
 		return
-	var near := camera.global_position.distance_squared_to(global_position) < SHADOW_RANGE * SHADOW_RANGE
+	var distance_sq := camera.global_position.distance_squared_to(global_position)
+	var in_range := distance_sq < MODEL_RANGE * MODEL_RANGE
+	if _model.visible != in_range:
+		_model.visible = in_range
+		_animator.active = in_range and _visibility.is_on_screen()
+	var near := distance_sq < SHADOW_RANGE * SHADOW_RANGE
 	if near == _casts_shadow:
 		return
 	_casts_shadow = near

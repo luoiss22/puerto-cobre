@@ -45,7 +45,9 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 
 **Entregas**. Pulsa Num 8 en cualquier coche. La ruta 1 tiene tres paradas repartidas por la ciudad, junto a la banqueta a media cuadra. Empiezas con el tiempo para llegar a la primera y cada paquete entregado suma el tiempo del siguiente tramo. Entra a 7 km/h o menos para entregar cada paquete. Al terminar se repara tu coche y Num 8 empieza la ruta siguiente, con una parada más y algo menos de margen (hasta ocho paradas). Si se acaba el tiempo, cancelas o te bajas, vuelves a la ruta 1. El mejor nivel completado se guarda en `user://puerto_cobre_record.cfg`.
 
-**Terreno**. La ciudad ya no es plana: La Loma, al oeste, queda unos 18 m por encima del Malecón, al este, y en Barrio Cobre hay una colina de 6 m. Las calles llegan a un 10 % de pendiente. Fuera del muro no hay nada. La altura sale de `CityGrid.ground_y` y `scripts/city_terrain.gd` arma el suelo, las calles y las banquetas; `res://_perf/terrain_check.tscn` revisa que nada quede bajo el suelo.
+**Terreno jugable**. Desde el inicio, toma la avenida central hacia el norte, en dirección a la Torre Cobre. En las primeras dos cuadras después del cruce subes 14 m. Tras la cima, la calle baja durante tres cuadras. Al sur, pasado el mercado, la subida a Barrio Cobre gana 20 m en tres cuadras. Hacia el poniente, La Loma alcanza 40 m sobre el nivel del Malecón. Todas estas calles quedan dentro del muro.
+
+La parroquia, el zócalo y el mercado comparten una explanada a 12 m sobre el Malecón. El asfalto y su colisión usan la misma cuadrícula de alturas de 2 m. El mobiliario se carga por sectores desde el centro hacia las orillas.
 
 **Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o bajar fuera del muro de la ciudad lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
 
@@ -326,7 +328,7 @@ La cámara sigue la posición interpolada en cada cuadro y responde al ratón si
 Las recuperaciones y cambios de posición reinician la interpolación
 
 Con **F3** puedes ver los FPS y el perfil activo debajo del nombre de la ciudad
-Con **F4** o desde la pausa puedes cambiar de perfil durante la partida
+El juego inicia en **Equilibrado** si todavía no has guardado una preferencia. Con **F4** o desde la pausa puedes cambiar de perfil durante la partida.
 El juego recuerda el último perfil en `user://puerto_cobre_video.cfg`
 
 - **Normal** usa MSAA 4x, resolución 3D nativa y sombras del sol hasta 70 metros

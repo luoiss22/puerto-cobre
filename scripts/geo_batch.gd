@@ -5,6 +5,7 @@ extends RefCounted
 ## superficie por color, y sus colisiones en un solo cuerpo. Así un edificio hecho por código
 ## cuesta unas cuantas llamadas de dibujo en vez de cientos.
 
+static var _lettering: Dictionary[String, TextMesh] = {}
 var _tools: Dictionary = {}
 var _materials: Dictionary = {}
 var _shapes: Array = []
@@ -38,15 +39,18 @@ func _finish_material(finish: String) -> StandardMaterial3D:
 	return _materials[finish]
 
 
-func _append(mesh: PrimitiveMesh, xform: Transform3D, key: String) -> void:
-	var parts := key.split("|")
-	var finish := parts[0]
-	var color := Color(parts[1])
+func _surface(finish: String) -> Array:
 	if not _tools.has(finish):
 		var st := SurfaceTool.new()
 		st.begin(Mesh.PRIMITIVE_TRIANGLES)
 		_tools[finish] = [st, 0]
-	var entry: Array = _tools[finish]
+	return _tools[finish]
+
+
+func _append(mesh: PrimitiveMesh, xform: Transform3D, key: String) -> void:
+	var parts := key.split("|")
+	var color := Color(parts[1])
+	var entry := _surface(parts[0])
 	var st: SurfaceTool = entry[0]
 	var offset: int = entry[1]
 	var arrays := mesh.get_mesh_arrays()
@@ -67,6 +71,37 @@ func _append(mesh: PrimitiveMesh, xform: Transform3D, key: String) -> void:
 	entry[1] = offset + vertices.size()
 
 
+## Cada tramo comparte su sección triangular con el siguiente, sin tapas interiores.
+func cable(a: Vector3, b: Vector3, sag: float, steps: int, key: String) -> void:
+	var parts := key.split("|")
+	var entry := _surface(parts[0])
+	var st: SurfaceTool = entry[0]
+	var offset: int = entry[1]
+	var direction := (b - a).normalized()
+	var side := direction.cross(Vector3.UP).normalized()
+	var up := direction.cross(side)
+	var ring := [side, -0.5 * side + 0.8660254 * up, -0.5 * side - 0.8660254 * up]
+	st.set_color(Color(parts[1]))
+	for i in steps + 1:
+		var f := float(i) / steps
+		var center := a.lerp(b, f) + Vector3.DOWN * sag * 4.0 * f * (1.0 - f)
+		for normal: Vector3 in ring:
+			st.set_normal(normal)
+			st.add_vertex(center + normal * 0.018)
+		if i > 0:
+			for j in 3:
+				var left := offset - 3 + j
+				var right := offset - 3 + (j + 1) % 3
+				st.add_index(left)
+				st.add_index(left + 3)
+				st.add_index(right)
+				st.add_index(right)
+				st.add_index(left + 3)
+				st.add_index(right + 3)
+		offset += 3
+	entry[1] = offset
+
+
 func box(size: Vector3, xform: Transform3D, key: String, solid: bool = false) -> void:
 	var m := BoxMesh.new()
 	m.size = size
@@ -81,7 +116,7 @@ func cyl(top: float, bottom: float, height: float, xform: Transform3D, key: Stri
 	m.bottom_radius = bottom
 	m.height = height
 	m.radial_segments = segments
-	m.rings = 1
+	m.rings = 0
 	m.cap_top = top > 0.0
 	_append(m, xform, key)
 	if solid:
@@ -134,13 +169,16 @@ func collider_box(size: Vector3, xform: Transform3D) -> void:
 
 
 func text(letters: String, size: float, depth: float, xform: Transform3D, key: String) -> void:
-	var m := TextMesh.new()
-	m.text = letters
-	m.font_size = 64
-	m.pixel_size = size / 64.0
-	m.depth = depth
-	m.curve_step = 2.0
-	_append(m, xform, key)
+	var id := "%s|%s|%s" % [letters, size, depth]
+	if not _lettering.has(id):
+		var m := TextMesh.new()
+		m.text = letters
+		m.font_size = 64
+		m.pixel_size = size / 64.0
+		m.depth = depth
+		m.curve_step = 2.0
+		_lettering[id] = m
+	_append(_lettering[id], xform, key)
 
 
 func commit(parent: Node3D, draw_range: float = 0.0, shadows: bool = true) -> MeshInstance3D:

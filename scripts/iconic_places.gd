@@ -4,7 +4,7 @@ extends Node3D
 ## la parroquia frente a este y el mercado municipal.
 ## Todo está hecho con piezas simples juntadas en pocas mallas para que pese poco.
 
-const TOP := CityGrid.SIDEWALK_Y
+const TOP := CityGrid.CENTER_HEIGHT + CityGrid.SIDEWALK_Y
 const FAR := 460.0
 
 var _g := GeoBatch.new()

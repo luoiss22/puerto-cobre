@@ -206,7 +206,7 @@ enum Profile { NORMAL, BALANCED, PERFORMANCE }
 const PROFILE_NAMES := ["Normal", "Equilibrado", "Rendimiento"]
 
 var _config := ConfigFile.new()
-var profile: int = Profile.NORMAL
+var profile: int = Profile.BALANCED
 
 
 func _init() -> void:

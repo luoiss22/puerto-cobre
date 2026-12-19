@@ -33,6 +33,9 @@ const STREETS := ["AV. DEL PUERTO", "CALLE HIDALGO", "CALLE MORELOS", "AV. JUÁR
 	"CALLE CUAUHTÉMOC", "CALLE LERDO", "CALLE ITURBIDE", "CALLE OBREGÓN"]
 
 var frame := Transform3D.IDENTITY
+var _facade_floor := 0.0
+const BUILD_BUDGET_US := 3500
+const WALL_FIXTURES := ["cortina", "cortina_grafiti", "ventana", "ventana_grafiti", "aire", "aire_oxido", "camara", "caja_luz"]
 var _meshes := {}
 var _instances := {}  # [zona, nombre] -> Array[Transform3D]
 var _batches := {}  # zona -> GeoBatch
@@ -62,27 +65,42 @@ func build(centers: Array[Vector2], buildings: Node, border: float) -> void:
 	var with_buildings := {}
 	for block in buildings.get("_blocks"):
 		with_buildings[block.center] = block
-	var done := 0
+	# Construir y publicar primero las cuadras del inicio. Las líneas entre zonas
+	# se conectan después, cuando ya se conoce la posición de todos los postes.
+	var zones := {}
 	for center in centers:
-		_zone = Vector2i(floori(center.x / ZONE), floori(center.y / ZONE))
-		var kind := CityGrid.special_kind(center)
-		var built: bool = with_buildings.has(center)
-		for outward: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
-			_set_frame(center, outward)
+		var key := Vector2i((center / ZONE).floor())
+		if not zones.has(key):
+			zones[key] = []
+		zones[key].append(center)
+	var order := zones.keys()
+	order.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
+		return (Vector2(a) + Vector2.ONE * 0.5).length_squared() < (Vector2(b) + Vector2.ONE * 0.5).length_squared())
+	for zone: Vector2i in order:
+		_zone = zone
+		var deadline := Time.get_ticks_usec() + BUILD_BUDGET_US
+		for center: Vector2 in zones[zone]:
+			var kind := CityGrid.special_kind(center)
+			var built: bool = with_buildings.has(center)
+			for outward: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
+				_set_frame(center, outward)
+				if built:
+					_facade(center, outward, with_buildings[center])
+				if outward.x > 0.0 or outward.y > 0.0:
+					_poles_side(center, outward, built)
+				if kind == "":
+					_street_side(center, outward, built)
 			if built:
-				_facade(center, outward, with_buildings[center])
-			if outward.x > 0.0 or outward.y > 0.0:
-				_poles_side(center, outward, built)
-			if kind == "":
-				_street_side(center, outward, built)
-		if built:
-			_roofs(center)
-		done += 1
-		if done % 10 == 0:
-			await get_tree().process_frame
-	_wires()
+				_roofs(center)
+			if Time.get_ticks_usec() >= deadline:
+				await get_tree().process_frame
+				deadline = Time.get_ticks_usec() + BUILD_BUDGET_US
+		await _commit()
+		await get_tree().process_frame
+	await _wires()
 	_beach(border)
-	_commit()
+	await _commit()
+	_poles.clear()
 	_meshes.clear()
 	print("Mobiliario: ", _counts)
 
@@ -94,7 +112,20 @@ func _set_frame(center: Vector2, outward: Vector2) -> void:
 
 
 func _at(local: Vector3, angle: float = 0.0, size: float = 1.0, tilt: Basis = Basis.IDENTITY) -> Transform3D:
-	return frame * Transform3D(Basis(Vector3.UP, angle) * tilt * Basis.from_scale(Vector3.ONE * size), local)
+	var placement := frame * Transform3D(Basis(Vector3.UP, angle) * tilt * Basis.from_scale(Vector3.ONE * size), local)
+	placement.origin = CityGrid.lift(placement.origin)
+	return placement
+
+
+func _fixture(name: String, local: Vector3, angle: float, scale: Vector3, tilt: Basis) -> void:
+	var placement := _at(local, angle, 1.0, tilt)
+	if _facade_floor > 0.0 and name in WALL_FIXTURES:
+		placement.origin.y = _facade_floor + local.y
+	elif name == "registro" or name == "coche_lona":
+		var normal := CityTerrain.normal_at(placement.origin.x, placement.origin.z)
+		placement.basis = Basis(Quaternion(Vector3.UP, normal)) * placement.basis
+	placement.basis = placement.basis * Basis.from_scale(scale)
+	_put(name, placement)
 
 
 func _put(name: String, xform: Transform3D) -> void:
@@ -108,17 +139,17 @@ func _put(name: String, xform: Transform3D) -> void:
 
 
 func _add(name: String, local: Vector3, angle: float = 0.0, size: float = 1.0, tilt: Basis = Basis.IDENTITY) -> void:
-	_put(name, _at(local, angle, size, tilt))
+	_fixture(name, local, angle, Vector3.ONE * size, tilt)
 
 
 func _show(kind: String, x: float) -> void:
-	var at := frame.translated_local(Vector3(x, 0.0, 0.0))
+	var at := _at(Vector3(x, 0.0, 0.0))
 	if not showcase.has(kind) or at.origin.length() < (showcase[kind] as Transform3D).origin.length():
 		showcase[kind] = at
 
 
 func _add_scaled(name: String, local: Vector3, scale: Vector3, angle: float = 0.0) -> void:
-	_put(name, frame * Transform3D(Basis(Vector3.UP, angle) * Basis.from_scale(scale), local))
+	_fixture(name, local, angle, scale, Basis.IDENTITY)
 
 
 func _geo() -> GeoBatch:
@@ -129,8 +160,8 @@ func _geo() -> GeoBatch:
 
 # Distancia de la fila de faroles a la pared del edificio, -1 si no hay edificio enfrente
 func _wall(x: float) -> float:
-	var from := frame * Vector3(x, 1.6, 1.0)
-	var to := frame * Vector3(x, 1.6, -9.0)
+	var from := CityGrid.lift(frame * Vector3(x, 1.6, 1.0))
+	var to := CityGrid.lift(frame * Vector3(x, 1.6, -9.0))
 	var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
 	if hit.is_empty():
 		return -1.0
@@ -144,7 +175,7 @@ func _roof_at(world: Vector3) -> float:
 
 # Hay lugar en la banqueta o el carril: nada con colisión cerca y lejos del inicio del jugador
 func _free(local: Vector3, radius: float = 0.6) -> bool:
-	var world := frame * local
+	var world := CityGrid.lift(frame * local)
 	for spot in KEEP_CLEAR:
 		if Vector2(world.x - spot.x, world.z - spot.z).length() < 2.6:
 			return false
@@ -162,7 +193,8 @@ func _walls(center: Vector2, outward: Vector2, block) -> Array:
 	var normal := Vector3(outward.x, 0.0, outward.y)
 	var to_side := frame.affine_inverse()
 	var walls := []
-	for plan in block.facades:
+	for index in block.facades.size():
+		var plan = block.facades[index]
 		for side: Dictionary in plan.sides:
 			var tile: Vector2 = side.tile
 			if tile.x >= 2.0:
@@ -175,7 +207,7 @@ func _walls(center: Vector2, outward: Vector2, block) -> Array:
 			var mid := to_side * (lift + f * Vector3(width * 0.5, 0.0, 0.0))
 			var start := to_side * (lift + f.origin)
 			var ahead := to_side * (lift + f * Vector3(1.0, 0.0, 0.0))
-			walls.append({"x": mid.x, "z": mid.z, "width": width, "style": Layout.STYLES[int(tile.y)],
+			walls.append({"floor_y": block.floors[index], "x": mid.x, "z": mid.z, "width": width, "style": Layout.STYLES[int(tile.y)],
 				"entrance": tile.x == 0.0, "step": signf(ahead.x - start.x)})
 	walls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.x < b.x)
 	return walls
@@ -190,6 +222,7 @@ func _column(wall: Dictionary, c: int) -> float:
 func _facade(center: Vector2, outward: Vector2, block) -> void:
 	var walls := _walls(center, outward, block)
 	for wall: Dictionary in walls:
+		_facade_floor = wall.floor_y
 		var style: BuildingStyle = wall.style
 		if style.door_module == &"BrickGarage":
 			_garage(wall)
@@ -197,6 +230,7 @@ func _facade(center: Vector2, outward: Vector2, block) -> void:
 			_shopfront(wall)
 		if String(style.window_module).begins_with("Brick"):
 			_window_units(wall)
+	_facade_floor = 0.0
 	for i in range(1, walls.size()):
 		_gap(walls[i - 1], walls[i])
 	# Placa con el nombre de la calle en la orilla del edificio de la esquina
@@ -364,8 +398,9 @@ func _roofs(center: Vector2) -> void:
 				continue
 			for i in (1 if _rng.randf() < 0.7 else 2):
 				var spot := Vector3(center.x + dx + _rng.randf_range(-3.0, 3.0), 0.0, center.y + dz + _rng.randf_range(-3.0, 3.0))
+				spot = CityGrid.lift(spot)
 				var roof := _roof_at(spot)
-				if roof > 3.0:
+				if roof > spot.y + 3.0:
 					_tinaco(g, Vector3(spot.x, roof, spot.z))
 
 
@@ -465,7 +500,7 @@ func _poles_side(center: Vector2, outward: Vector2, built: bool) -> void:
 			var gray := g.material(Color("7e8487"), 0.55, 0.3)
 			g.cyl(0.32, 0.32, 1.1, base.translated_local(Vector3(0, 8.3, -0.42)), gray, 10)
 			g.cyl(0.34, 0.34, 0.06, base.translated_local(Vector3(0, 8.88, -0.42)), gray, 10)
-		var world_top := frame * spot
+		var world_top := base.origin
 		var along_world := world_top.z if outward.x > 0.0 else world_top.x
 		if not _poles.has(line_key):
 			_poles[line_key] = []
@@ -473,11 +508,12 @@ func _poles_side(center: Vector2, outward: Vector2, built: bool) -> void:
 		# Acometida a la casa de enfrente
 		var w := _wall(spot.x) if built else -1.0
 		if w > 0.6 and _rng.randf() < 0.7:
-			_wire(g, frame * (spot + Vector3(0, 7.0, 0.1)), frame * Vector3(spot.x + 0.8, 4.3, -w + 0.05), 0.35)
+			_wire(g, base * Vector3(0, 7.0, 0.1), _at(Vector3(spot.x + 0.8, 4.3, -w + 0.05)).origin, 0.35)
 		_counts["poste"] = int(_counts.get("poste", 0)) + 1
 
 
 func _wires() -> void:
+	var deadline := Time.get_ticks_usec() + BUILD_BUDGET_US
 	for line_key: String in _poles:
 		var list: Array = _poles[line_key]
 		list.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
@@ -496,19 +532,15 @@ func _wires() -> void:
 				_wire(g, ta * Vector3(0, 9.88, dz), tb * Vector3(0, 9.88, dz), sag)
 			_wire(g, ta * Vector3(0, 7.0, 0.22), tb * Vector3(0, 7.0, 0.22), sag * 1.4)
 			_wire(g, ta * Vector3(0, 6.5, 0.22), tb * Vector3(0, 6.5, 0.22), sag * 1.6)
+			if Time.get_ticks_usec() >= deadline:
+				await get_tree().process_frame
+				deadline = Time.get_ticks_usec() + BUILD_BUDGET_US
 
 
 func _wire(g: GeoBatch, a: Vector3, b: Vector3, sag: float) -> void:
 	var key := g.material(Color("1b1b1b"), 0.7)
-	var steps := clampi(int(a.distance_to(b) / 3.0), 3, 12)
-	var prev := a
-	for i in range(1, steps + 1):
-		var f := float(i) / steps
-		var p := a.lerp(b, f) + Vector3.DOWN * sag * 4.0 * f * (1.0 - f)
-		var dir := (p - prev).normalized()
-		var side := dir.cross(Vector3.UP).normalized() if absf(dir.y) < 0.99 else Vector3.RIGHT
-		g.cyl(0.018, 0.018, prev.distance_to(p), Transform3D(Basis(side, dir, side.cross(dir)), (prev + p) * 0.5), key, 3)
-		prev = p
+	var steps := clampi(ceili(a.distance_to(b) / 5.0), 3, 8)
+	g.cable(a, b, sag, steps, key)
 
 
 # --- Piezas hechas por código ------------------------------------------------------------
@@ -517,7 +549,7 @@ func _paint_sign(text: String, local: Vector3, band: Color, width: float) -> voi
 	var g := _geo()
 	g.box(Vector3(width, 0.62, 0.03), _at(local), g.material(band, 0.9))
 	var ink := Color("f6efd8") if band.get_luminance() < 0.55 else Color("1e1e1e")
-	g.text(text, 0.34, 0.01, _at(local + Vector3(0, -0.02, 0.025)), g.material(ink, 0.9))
+	g.text(text, 0.34, 0.0, _at(local + Vector3(0, -0.02, 0.025)), g.material(ink, 0.9))
 
 
 func _street_plate(text: String, local: Vector3) -> void:
@@ -525,7 +557,7 @@ func _street_plate(text: String, local: Vector3) -> void:
 	var width := maxf(1.2, text.length() * 0.095 + 0.25)
 	g.box(Vector3(width, 0.36, 0.03), _at(local), g.material(Color("f4f4f0"), 0.6))
 	g.box(Vector3(width - 0.08, 0.28, 0.035), _at(local + Vector3(0, 0, 0.005)), g.material(Color("1f4f9c"), 0.6))
-	g.text(text, 0.15, 0.005, _at(local + Vector3(0, -0.01, 0.028)), g.material(Color.WHITE, 0.6))
+	g.text(text, 0.15, 0.0, _at(local + Vector3(0, -0.01, 0.028)), g.material(Color.WHITE, 0.6))
 
 
 func _toldo(g: GeoBatch, local: Vector3, width: float, depth: float, a: Color, b: Color) -> void:
@@ -585,10 +617,10 @@ func _sign_post(g: GeoBatch, local: Vector3, text: String, shape: String) -> voi
 	var top := local + Vector3(0, 2.35, 0.05)
 	if shape == "octagon":
 		g.cyl(0.38, 0.38, 0.02, _at(top, 0.0, 1.0, Basis(Vector3.RIGHT, PI * 0.5) * Basis(Vector3.UP, PI / 8.0)), g.material(Color("c8102e"), 0.6), 8)
-		g.text(text, 0.26, 0.004, _at(top + Vector3(0, -0.02, 0.013)), g.material(Color.WHITE, 0.6))
+		g.text(text, 0.26, 0.0, _at(top + Vector3(0, -0.02, 0.013)), g.material(Color.WHITE, 0.6))
 	else:
 		g.box(Vector3(0.55, 0.55, 0.02), _at(top, 0.0, 1.0, Basis(Vector3.BACK, PI * 0.25)), g.material(Color("f2c230"), 0.6))
-		g.text(text, 0.17, 0.004, _at(top + Vector3(0, -0.01, 0.013)), g.material(Color("111111"), 0.6))
+		g.text(text, 0.17, 0.0, _at(top + Vector3(0, -0.01, 0.013)), g.material(Color("111111"), 0.6))
 
 
 func _telefono(g: GeoBatch, local: Vector3) -> void:
@@ -654,6 +686,7 @@ func _mesh(name: String) -> Mesh:
 
 
 func _commit() -> void:
+	var deadline := Time.get_ticks_usec() + BUILD_BUDGET_US
 	for key: Array in _instances:
 		var name: String = key[1]
 		var list: Array = _instances[key]
@@ -670,8 +703,14 @@ func _commit() -> void:
 		node.visibility_range_end = NEAR if name in SMALL else FAR
 		node.visibility_range_end_margin = 8.0
 		add_child(node)
+		if Time.get_ticks_usec() >= deadline:
+			await get_tree().process_frame
+			deadline = Time.get_ticks_usec() + BUILD_BUDGET_US
 	for zone: Vector2i in _batches:
 		var batch: GeoBatch = _batches[zone]
 		batch.commit(self, FAR, false)
+		if Time.get_ticks_usec() >= deadline:
+			await get_tree().process_frame
+			deadline = Time.get_ticks_usec() + BUILD_BUDGET_US
 	_instances.clear()
 	_batches.clear()

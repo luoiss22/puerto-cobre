@@ -24,15 +24,9 @@ var _parks: Array[Vector2] = []
 func _ready() -> void:
 	_load_paving_detail(get_tree(), _material(ASPHALT), _material(SIDEWALK))
 	_rng.seed = Ajustes.entero("mapa", "semilla")
-	var lines := CityGrid.roads()
 	var border := CityGrid.border()
-	# Suelo con lomas: la Loma al oeste, el Malecón al este (CityGrid.ground_y)
-	CityTerrain.patch(_surface(Color("b6a38a")), Vector2.ZERO, Vector2.ONE * (border + 2.0), 0.0, 4.0)
-	add_child(CityTerrain.ground_body(border + 2.0))
-	# El asfalto llega hasta debajo del borde inclinado de la banqueta
-	for road in lines:
-		CityTerrain.patch(_surface(ASPHALT), Vector2(road, 0.0), Vector2(CityGrid.ASPHALT_HALF, border), 0.04, 2.0)
-		CityTerrain.patch(_surface(ASPHALT), Vector2(0.0, road), Vector2(border, CityGrid.ASPHALT_HALF), 0.045, 2.0)
+	CityGrid.prepare_terrain()
+	CityTerrain.build_ground(self, border + 2.0, _material(ASPHALT), _material(Color("b6a38a")))
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
@@ -144,17 +138,22 @@ func _border_wall(border: float) -> void:
 func _build_sidewalks(centers: Array[Vector2]) -> void:
 	# El dibujo y la colisión salen de la misma malla de cada manzana
 	var half := CityGrid.BLOCK_SIZE * 0.5
-	var all := SurfaceTool.new()
-	all.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var sectors: Dictionary[Vector2i, SurfaceTool] = {}
 	for center in centers:
+		var key := Vector2i((center / (CityGrid.PITCH * 2.0)).floor())
+		if not sectors.has(key):
+			var batch := SurfaceTool.new()
+			batch.begin(Mesh.PRIMITIVE_TRIANGLES)
+			sectors[key] = batch
 		var slab := CityTerrain.sidewalk(center, half, CityGrid.SIDEWALK_Y, 0.45, 4.7)
-		all.append_from(slab, 0, Transform3D.IDENTITY)
+		sectors[key].append_from(slab, 0, Transform3D.IDENTITY)
 		_static_shape(slab.create_trimesh_shape(), Vector3.ZERO)
-	var sidewalks := MeshInstance3D.new()
-	sidewalks.mesh = all.commit()
-	sidewalks.material_override = _material(SIDEWALK)
-	sidewalks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(sidewalks)
+	for key: Vector2i in sectors:
+		var sidewalks := MeshInstance3D.new()
+		sidewalks.mesh = sectors[key].commit()
+		sidewalks.material_override = _material(SIDEWALK)
+		sidewalks.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(sidewalks)
 
 
 func _park(center: Vector2) -> void:
@@ -237,7 +236,7 @@ func _add_pedestrian(center: Vector2, index: int, outfit: int) -> void:
 		var b := route[(first + 1) % 4]
 		var c := route[(first + 2) % 4]
 		var d := route[(first + 3) % 4]
-		var shift := (b - a).normalized() * CityGrid.PITCH
+		var shift := Vector3(b.x - a.x, 0.0, b.z - a.z).normalized() * CityGrid.PITCH
 		var neighbor := center + Vector2(shift.x, shift.z)
 		var limit := CityGrid.half_extent()
 		if absf(neighbor.x) < limit and absf(neighbor.y) < limit:

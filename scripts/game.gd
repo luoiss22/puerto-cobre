@@ -540,7 +540,9 @@ func _exit_spot(car: DriveableCar, lateral_only := false) -> Variant:
 	]:
 		if lateral_only and is_zero_approx(offset.x):
 			continue
-		var candidate: Variant = _standing_spot(car.to_global(offset))
+		var exit := car.to_global(offset)
+		exit.y = CityGrid.ground_y(exit.x, exit.z) + CityTerrain.COLLISION_LIFT
+		var candidate: Variant = _standing_spot(exit)
 		if candidate == null:
 			continue
 		var point: Vector3 = candidate
@@ -549,7 +551,7 @@ func _exit_spot(car: DriveableCar, lateral_only := false) -> Variant:
 		var start := car.global_position + Vector3.UP * 0.2
 		_exit_query.exclude = [player.get_rid(), car.get_rid()]
 		_exit_query.transform = Transform3D(Basis.IDENTITY, start + player.body_shape.position)
-		_exit_query.motion = Vector3(point.x - start.x, 0.0, point.z - start.z)
+		_exit_query.motion = point + Vector3.UP * 0.2 - start
 		var sweep := space.cast_motion(_exit_query)
 		_exit_query.motion = Vector3.ZERO
 		_exit_query.exclude = [player.get_rid()]

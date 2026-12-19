@@ -4,7 +4,7 @@ extends RefCounted
 ## Mallas y colisiones que siguen la altura de CityGrid.ground_y:
 ## el suelo, las calles, las banquetas, el pasto de las plazas y el muro del borde
 
-## La colisión del suelo queda a esta altura sobre la malla, como la antigua caja del piso
+## Altura compartida por el asfalto y la colisión sobre la cota de CityGrid.
 const COLLISION_LIFT := 0.04
 const COLLISION_CELL := 2.0
 
@@ -79,11 +79,13 @@ static func sidewalk(center: Vector2, half: float, top: float, curb: float, cell
 				Vector3(q1.x, CityGrid.ground_y(q1.x, q1.y) + 0.015, q1.y),
 				Vector3(q0.x, CityGrid.ground_y(q0.x, q0.y) + 0.015, q0.y),
 				outward + Vector3.UP, Vector2(1.0, 0.0))
+	st.index()
 	return st.commit()
 
 
-## Colisión del suelo: un mapa de alturas cada COLLISION_CELL metros, centrado en el origen
-static func ground_body(half: float) -> StaticBody3D:
+## Una sola cuadrícula alimenta tanto a Jolt como a las mallas visibles.
+## Cada sector se descarta por separado y los cruces comparten vértices.
+static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: Material) -> void:
 	var count := ceili(half / COLLISION_CELL) * 2 + 1
 	var origin := -float(count - 1) * 0.5 * COLLISION_CELL
 	var heights := PackedFloat32Array()
@@ -103,7 +105,71 @@ static func ground_body(half: float) -> StaticBody3D:
 	collider.scale = Vector3.ONE * COLLISION_CELL
 	var body := StaticBody3D.new()
 	body.add_child(collider)
-	return body
+	parent.add_child(body)
+	var sector := roundi(CityGrid.PITCH * 2.0 / COLLISION_CELL)
+	var limit := CityGrid.half_extent()
+	# La misma máscara para X y Z. Cada entrada describe el centro de una celda.
+	var street := PackedByteArray()
+	street.resize(count - 1)
+	for i in count - 1:
+		var at := origin + (i + 0.5) * COLLISION_CELL
+		var nearest := clampf(roundf(at / CityGrid.PITCH) * CityGrid.PITCH, -limit, limit)
+		street[i] = 1 if absf(at - nearest) <= CityGrid.ASPHALT_HALF else 0
+	for row in range(0, count - 1, sector):
+		for col in range(0, count - 1, sector):
+			var cells := Vector2i(mini(sector, count - 1 - col), mini(sector, count - 1 - row))
+			var mesh := _sector(heights, count, origin, Vector2i(col, row), cells, street, limit, asphalt, sand)
+			var tile := MeshInstance3D.new()
+			tile.mesh = mesh
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			parent.add_child(tile)
+
+
+static func _sector(heights: PackedFloat32Array, count: int, origin: float, start: Vector2i,
+		cells: Vector2i, street: PackedByteArray, limit: float, asphalt: Material, sand: Material) -> ArrayMesh:
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var road_indices := PackedInt32Array()
+	var sand_indices := PackedInt32Array()
+	var width := cells.x + 1
+	for row in cells.y + 1:
+		var rz := start.y + row
+		var z := origin + rz * COLLISION_CELL
+		for col in width:
+			var cx := start.x + col
+			var x := origin + cx * COLLISION_CELL
+			var i := rz * count + cx
+			var dx := heights[i + 1] - heights[i - 1] if cx > 0 and cx < count - 1 else 0.0
+			var dz := heights[i + count] - heights[i - count] if rz > 0 and rz < count - 1 else 0.0
+			vertices.append(Vector3(x, heights[i] * COLLISION_CELL, z))
+			normals.append(Vector3(-dx, 2.0, -dz).normalized())
+			if row == cells.y or col == cells.x:
+				continue
+			var road := street[cx] != 0 or street[rz] != 0
+			# La losa de la banqueta ya cubre el interior de cada manzana.
+			if not road and x >= -limit and x < limit and z >= -limit and z < limit:
+				continue
+			var indices := road_indices if road else sand_indices
+			var a := row * width + col
+			indices.append(a)
+			indices.append(a + 1)
+			indices.append(a + width + 1)
+			indices.append(a)
+			indices.append(a + width + 1)
+			indices.append(a + width)
+	var mesh := ArrayMesh.new()
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	for road in [true, false]:
+		var indices := road_indices if road else sand_indices
+		if indices.is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = indices
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, asphalt if road else sand)
+	return mesh
 
 
 ## Muro bajo que sigue el terreno entre dos puntos

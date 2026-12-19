@@ -183,8 +183,9 @@ func _ready() -> void:
 	_sight_query.collision_mask = 1
 	# Los coches de las escenas se colocaron cuando la ciudad era plana: se suben al terreno
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
-	if global_position.y < ground + 0.3:
-		global_position.y = ground + 0.3
+	var slope := CityTerrain.normal_at(global_position.x, global_position.z)
+	var clearance := (absf(slope.dot(global_basis.x)) * size.x + absf(slope.dot(global_basis.z)) * size.z) * 0.5 / slope.y
+	global_position.y = maxf(global_position.y, ground + maxf(0.3, clearance + 0.08))
 	for index in traffic_route.size():
 		var point := traffic_route[index]
 		traffic_route[index] = Vector3(point.x, CityGrid.ground_y(point.x, point.z) + 0.05, point.z)
@@ -393,12 +394,16 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	_handle_collisions(before)
 	signed_speed = Vector3(velocity.x, 0.0, velocity.z).dot(-global_basis.z)
-	_track_air(delta, falling)
+	var simplified := far_traffic and _has_merged_mesh and not CityGrid.near_loose_ground(global_position)
+	_track_air(delta, falling, simplified)
 	if _driver_active:
 		_update_tire_slip(delta, handbrake, throttle)
 		_update_engine_sound(delta, throttle, handbrake)
-	if far_traffic and _has_merged_mesh and not _on_raised_surface and not CityGrid.near_loose_ground(global_position):
+	if simplified:
 		_loose_ground = 0.0
+		_surface_pitch = 0.0
+		_surface_roll = 0.0
+		_body.position.y = 0.0
 	else:
 		_update_wheels(previous_basis, handbrake)
 	var lean := clampf(-_steering * absf(signed_speed) * 0.0018 + _impact_roll, -0.105, 0.105)
@@ -443,8 +448,14 @@ func _update_wheels(previous_basis: Basis, handbrake: bool) -> void:
 func _align_to_surface() -> void:
 	if _hubs.size() != 4:
 		return
-	# El asfalto plano no necesita consultas de suspensión
-	var raised := global_position.y - CityGrid.ground_y(global_position.x, global_position.z) > 0.055 and is_on_floor()
+	# La caja del chasis apoya primero la esquina cuesta arriba. Cada rueda
+	# sigue el pavimento bajo su eje. Solo se consulta la física cerca de un bordillo.
+	var pos := global_position
+	var grounded := is_on_floor() and _ramp_normal == Vector3.ZERO
+	var dx := absf(pos.x - roundf(pos.x / CityGrid.PITCH) * CityGrid.PITCH)
+	var dz := absf(pos.z - roundf(pos.z / CityGrid.PITCH) * CityGrid.PITCH)
+	var near_curb := grounded and minf(dx, dz) > CityGrid.ROAD_HALF - 3.0
+	var raised := grounded and (near_curb or get_floor_normal().y < 0.99999 or pos.y - CityGrid.ground_y(pos.x, pos.z) > 0.055)
 	if not raised and not _on_raised_surface:
 		return
 	_on_raised_surface = raised
@@ -456,11 +467,15 @@ func _align_to_surface() -> void:
 		var height := 0.0
 		if raised:
 			var base := to_global(Vector3(center.x, 0.0, center.z))
-			_wheel_ray.from = base + Vector3.UP * 0.12
-			_wheel_ray.to = base - Vector3.UP * 0.16
-			var hit := get_world_3d().direct_space_state.intersect_ray(_wheel_ray)
-			if not hit.is_empty() and hit.normal.y > 0.8:
-				height = clampf(hit.position.y - base.y, -0.12, 0.04)
+			var road_y := CityGrid.ground_y(base.x, base.z) + CityTerrain.COLLISION_LIFT
+			height = road_y - pos.y
+			if near_curb:
+				_wheel_ray.from = Vector3(base.x, road_y + 0.20, base.z)
+				_wheel_ray.to = Vector3(base.x, road_y - 0.08, base.z)
+				var hit := get_world_3d().direct_space_state.intersect_ray(_wheel_ray)
+				if not hit.is_empty() and hit.normal.y > 0.8:
+					height = hit.position.y - pos.y
+			height = clampf(height, -1.25, 0.15)
 		_hubs[i].position.y = center.y + height
 		if i < 2:
 			front += height
@@ -617,7 +632,7 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 
 
 # Rampas, tiempo en el aire y aterrizajes
-func _track_air(delta: float, falling: float) -> void:
+func _track_air(delta: float, falling: float, simplified: bool) -> void:
 	var ramp := Vector3.ZERO
 	if is_on_floor():
 		for index in get_slide_collision_count():
@@ -637,9 +652,10 @@ func _track_air(delta: float, falling: float) -> void:
 		_airborne_time = 0.0
 		_jump_from_ramp = false
 		_last_ramp = ramp != Vector3.ZERO
-		# La carrocería se inclina con la rampa o con la pendiente de la calle
-		var surface := ramp if _last_ramp else get_floor_normal()
-		target_pitch = atan2(-surface.dot(forward), surface.y)
+		# La suspensión ya da la inclinación de la calle a los coches cercanos.
+		if _last_ramp or _hubs.size() != 4 or simplified:
+			var surface := ramp if _last_ramp else get_floor_normal()
+			target_pitch = atan2(-surface.dot(forward), surface.y)
 	else:
 		if _airborne_time == 0.0:
 			_jump_from_ramp = _last_ramp
@@ -705,14 +721,16 @@ func rear_clearance() -> float:
 	var space := get_world_3d().direct_space_state
 	if not space.intersect_shape(_rear_query, 1).is_empty():
 		return 0.0
-	_rear_query.motion = global_basis.z * REACH
+	var end := origin + global_basis.z * REACH
+	end.y += CityGrid.ground_y(end.x, end.z) - CityGrid.ground_y(origin.x, origin.z)
+	_rear_query.motion = end - origin
 	var fraction := space.cast_motion(_rear_query)[0]
 	return REACH * fraction if fraction < 1.0 else INF
 
 
 func _is_resting() -> bool:
 	return is_on_floor() and ground_speed < 0.05 and is_zero_approx(_spin) \
-		and absf(_body.rotation.x - _surface_pitch) < 0.002 and absf(_body.rotation.z - _surface_roll) < 0.002
+		and absf(_body.rotation.x - _surface_pitch - _stunt_pitch) < 0.002 and absf(_body.rotation.z - _surface_roll) < 0.002
 
 
 func _traffic_controls(delta: float) -> Vector2:
@@ -893,7 +911,8 @@ func _crossing_gap(forward: Vector3, delta: float) -> float:
 		if not is_instance_valid(pedestrian) or not pedestrian.is_in_group("crossing_pedestrians"):
 			continue
 		var relative := pedestrian.global_position - global_position
-		if absf(relative.y) > 2.0:
+		var slope_rise := CityGrid.ground_y(pedestrian.global_position.x, pedestrian.global_position.z) - CityGrid.ground_y(global_position.x, global_position.z)
+		if absf(relative.y - slope_rise) > 2.0:
 			continue
 		var crossing := pedestrian.crossing_direction
 		if absf(crossing.dot(forward)) > 0.7:
@@ -935,8 +954,9 @@ func _lane_obstacle(origin: Vector3, direction: Vector3, distance: float) -> Dic
 
 
 func _traffic_ray(from: Vector3, to: Vector3) -> Dictionary:
-	_obstacle_query.from = from + Vector3.UP * 0.7
-	_obstacle_query.to = to + Vector3.UP * 0.7
+	# Un rayo horizontal confunde la subida con un obstáculo y pasa encima del tráfico al bajar.
+	_obstacle_query.from = Vector3(from.x, CityGrid.ground_y(from.x, from.z) + 0.75, from.z)
+	_obstacle_query.to = Vector3(to.x, CityGrid.ground_y(to.x, to.z) + 0.75, to.z)
 	return get_world_3d().direct_space_state.intersect_ray(_obstacle_query)
 
 
@@ -944,7 +964,9 @@ func _try_pass(obstacle: Node3D) -> void:
 	if not is_instance_valid(obstacle):
 		return
 	var previous := traffic_route[(_route_index - 1 + traffic_route.size()) % traffic_route.size()]
-	var direction := (traffic_route[_route_index] - previous).normalized()
+	var direction := traffic_route[_route_index] - previous
+	direction.y = 0.0
+	direction = direction.normalized()
 	if absf(direction.x) > 0.1 and absf(direction.z) > 0.1:
 		return
 	if (-global_basis.z).dot(direction) < 0.85:
@@ -1582,6 +1604,7 @@ func _reset_handling() -> void:
 	_impact_roll = 0.0
 	_impact_pitch = 0.0
 	_body_pitch = 0.0
+	_stunt_pitch = 0.0
 	_brake_hold = 0.0
 	_grip_recovery = 0.0
 	for hub in _hubs:
@@ -1596,6 +1619,8 @@ func recover() -> bool:
 	var space := get_world_3d().direct_space_state
 	for shift: float in [0.0, 6.0, -6.0, 12.0, -12.0]:
 		destination.origin = _spawn.origin + _spawn.basis.z * shift
+		var at := destination.origin
+		destination.origin.y = CityGrid.ground_y(at.x, at.z) + 0.65
 		_clearance.transform = Transform3D(_spawn.basis, destination.origin + Vector3.UP * (definition.collision_size.y * 0.5 + 0.11))
 		if space.intersect_shape(_clearance, 1).is_empty():
 			found = true

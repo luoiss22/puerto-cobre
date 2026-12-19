@@ -16,30 +16,43 @@ enum Ground { PAVEMENT, GRASS, DIRT }
 
 static var _park_cells := {}
 static var _street_limit := 0.0
-## Suelo de lo que hay fuera de la cuadrícula (el parque y el cerro); devuelve -1 si no aplica
-static var outer_ground := Callable()
+static var _pad := Vector2.INF
+static var _pad_height := 0.0
 
 
-## Altura del suelo de la ciudad. La Loma, al oeste, queda unos 18 m por encima del
-## Malecón, al este. Encima hay lomas suaves y una colina de 6 m en Barrio Cobre.
-## El helipuerto queda plano
+## El rectángulo entre la parroquia y el mercado comparte una cota plana.
+## Las cimas coinciden con cruces transitables y las pendientes se suavizan al llegar.
+const CENTER_HEIGHT := 12.0
+const MAX_GROUND_Y := CENTER_HEIGHT + 28.0
+
+
+static func prepare_terrain() -> void:
+	var pad := helipad()
+	_pad = Vector2(pad.x, pad.z)
+	_pad_height = _natural_y(pad.x, pad.z)
+
+
 static func ground_y(x: float, z: float) -> float:
 	var height := _natural_y(x, z)
-	for zone: Vector4 in _flat_zones():
-		var gap := Vector2(x - zone.x, z - zone.y).length()
-		if gap >= zone.w:
-			continue
-		var blend := 1.0 - smoothstep(zone.z, zone.w, gap)
-		height = lerpf(height, _natural_y(zone.x, zone.y), blend)
+	if absf(z - _pad.y) < 26.0 and absf(x - _pad.x) < 26.0:
+		var distance := Vector2(x, z).distance_to(_pad)
+		return lerpf(_pad_height, height, smoothstep(11.0, 26.0, distance))
 	return height
 
 
 static func _natural_y(x: float, z: float) -> float:
-	var t := clampf((130.0 - x) / 300.0, 0.0, 1.0)
-	var loma := 18.0 * t * t * (3.0 - 2.0 * t)
-	var rolling := 2.0 * (0.5 + 0.5 * sin(x / 68.0 + 0.6) * sin(z / 82.0 + 1.3))
-	var hill := 6.0 * exp(-(pow(x - 40.0, 2.0) + pow(z - 150.0, 2.0)) / 8450.0)
-	return loma + rolling + hill
+	var west := smoothstep(2.0 * PITCH, 6.0 * PITCH, -x)
+	var east := smoothstep(0.0, 3.0 * PITCH, x)
+	var height := CENTER_HEIGHT + 28.0 * west - CENTER_HEIGHT * east
+	height -= 8.0 * smoothstep(6.0 * PITCH, 8.0 * PITCH, -x)
+	# La cresta norte arranca justo delante del jugador. El sur sube tras el mercado.
+	var ridge := 0.0
+	if z < 0.0:
+		ridge = 14.0 * (smoothstep(0.0, 2.0 * PITCH, -z) - smoothstep(2.0 * PITCH, 5.0 * PITCH, -z))
+	elif z > 2.0 * PITCH:
+		ridge = 20.0 * (smoothstep(2.0 * PITCH, 5.0 * PITCH, z) - smoothstep(5.0 * PITCH, 8.0 * PITCH, z))
+	var coast := smoothstep(PITCH, 6.0 * PITCH, x)
+	return height + ridge * (1.0 - west) * (1.0 - coast)
 
 
 ## Devuelve el punto con su altura sumada a la del suelo en esa posición
@@ -57,15 +70,6 @@ static func paint_shop() -> Vector3:
 	return Vector3(-PITCH * 0.5, 0.0, half_extent() + 8.6)
 
 
-static var _zones: Array[Vector4] = []
-
-static func _flat_zones() -> Array[Vector4]:
-	if _zones.is_empty():
-		var pad := helipad()
-		_zones = [Vector4(pad.x, pad.z, 11.0, 26.0)]
-	return _zones
-
-
 static func register_ground(parks: Array[Vector2]) -> void:
 	_street_limit = half_extent()
 	_park_cells.clear()
@@ -74,15 +78,12 @@ static func register_ground(parks: Array[Vector2]) -> void:
 
 
 static func near_loose_ground(point: Vector3) -> bool:
-	# En una avenida interior plana las cuatro ruedas siempre pisan asfalto
-	return point.y - ground_y(point.x, point.z) > 0.055 or maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0
+	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
+		return true
+	return _park_cells.has(Vector2(floorf(point.x / PITCH), floorf(point.z / PITCH)))
 
 
 static func ground_at(point: Vector3) -> Ground:
-	if outer_ground.is_valid():
-		var outer: int = outer_ground.call(point)
-		if outer >= 0:
-			return outer as Ground
 	var position := Vector2(point.x, point.z)
 	var cell := (position / PITCH).floor()
 	var local := (position - (cell + Vector2.ONE * 0.5) * PITCH).abs()
