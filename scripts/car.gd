@@ -455,7 +455,7 @@ func _align_to_surface() -> void:
 	var dx := absf(pos.x - roundf(pos.x / CityGrid.PITCH) * CityGrid.PITCH)
 	var dz := absf(pos.z - roundf(pos.z / CityGrid.PITCH) * CityGrid.PITCH)
 	var near_curb := grounded and minf(dx, dz) > CityGrid.ROAD_HALF - 3.0
-	var raised := grounded and (near_curb or get_floor_normal().y < 0.99999 or pos.y - CityGrid.ground_y(pos.x, pos.z) > 0.055)
+	var raised := grounded and (near_curb or get_floor_normal().y < 0.99999 or pos.y - CityGrid.surface_y(pos.x, pos.z, pos.y) > 0.055)
 	if not raised and not _on_raised_surface:
 		return
 	_on_raised_surface = raised
@@ -467,7 +467,8 @@ func _align_to_surface() -> void:
 		var height := 0.0
 		if raised:
 			var base := to_global(Vector3(center.x, 0.0, center.z))
-			var road_y := CityGrid.ground_y(base.x, base.z) + CityTerrain.COLLISION_LIFT
+			# Sobre un puente la llanta apoya en la losa y no en el fondo del dren
+			var road_y := CityGrid.surface_y(base.x, base.z, pos.y) + CityTerrain.COLLISION_LIFT
 			height = road_y - pos.y
 			if near_curb:
 				_wheel_ray.from = Vector3(base.x, road_y + 0.20, base.z)
@@ -955,8 +956,8 @@ func _lane_obstacle(origin: Vector3, direction: Vector3, distance: float) -> Dic
 
 func _traffic_ray(from: Vector3, to: Vector3) -> Dictionary:
 	# Un rayo horizontal confunde la subida con un obstáculo y pasa encima del tráfico al bajar.
-	_obstacle_query.from = Vector3(from.x, CityGrid.ground_y(from.x, from.z) + 0.75, from.z)
-	_obstacle_query.to = Vector3(to.x, CityGrid.ground_y(to.x, to.z) + 0.75, to.z)
+	_obstacle_query.from = Vector3(from.x, CityGrid.surface_y(from.x, from.z, from.y) + 0.75, from.z)
+	_obstacle_query.to = Vector3(to.x, CityGrid.surface_y(to.x, to.z, from.y) + 0.75, to.z)
 	return get_world_3d().direct_space_state.intersect_ray(_obstacle_query)
 
 

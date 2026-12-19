@@ -73,6 +73,10 @@ func _ready() -> void:
 	var districts := preload("res://scripts/district_scene.gd").new()
 	add_child(districts)
 	districts.build(_palm_bases, neighborhoods)
+	var barrios := preload("res://scripts/barrios_nuevos.gd").new()
+	barrios.name = "BarriosNuevos"
+	add_child(barrios)
+	barrios.build(_palm_bases, neighborhoods)
 	neighborhoods.refresh_draw_distance()
 	palms.build(centers, _palm_bases)
 	var landmarks := CityLandmarks.new()
@@ -101,6 +105,7 @@ func _ready() -> void:
 	_populate_sidewalks()
 	_spawn_traffic()
 	_spawn_parked()
+	_spawn_parked_in_districts()
 	_spawn_pickups()
 	add_child(CityNavigation.new())
 	call_deferred("_mark_parking")
@@ -197,6 +202,12 @@ func _populate_sidewalks() -> void:
 		walks.append(PackedVector3Array([Vector3(327,0,-23),Vector3(328,0,42),Vector3(322,0,42),Vector3(322,0,-23)]))
 	if StreetPlan.ARENA in StreetPlan.active:
 		walks.append(PackedVector3Array([Vector3(-38,0,232),Vector3(38,0,232),Vector3(38,0,288),Vector3(-38,0,288)]))
+	# Plazas y paseos de los barrios con trazo propio
+	for walk in StreetPlan.walks:
+		var path := PackedVector3Array()
+		for at in walk:
+			path.append(Vector3(at.x, 0.0, at.y))
+		walks.append(path)
 	for walk in walks:
 		for index in mini(4, remaining):
 			var person := Pedestrian.new()
@@ -290,6 +301,12 @@ func _spawn_traffic() -> void:
 				var at := ring[j]
 				route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
 		var start := _rng.randi_range(0, route.size() - 1)
+		# No aparecer sobre un puente: el suelo de abajo es el fondo del dren
+		for attempt in route.size():
+			var before := route[(start - 1 + route.size()) % route.size()].lerp(route[start], 0.5)
+			if CityGrid.deck_y(before.x, before.z) == -INF and StreetLayouts.dren_depth(Vector2(before.x, before.z)) < 0.5:
+				break
+			start = (start + 1) % route.size()
 		var previous := route[(start - 1 + route.size()) % route.size()]
 		var direction := (route[start] - previous).normalized()
 		var car := CAR_SCENE.instantiate() as DriveableCar
@@ -341,6 +358,46 @@ func _spawn_parked() -> void:
 		car.transform = Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(spot + Vector3.UP * 0.25))
 		add_child(car)
 		used.append(spot)
+
+
+## Coches estacionados junto a la orilla de las calles de los barrios con trazo propio
+func _spawn_parked_in_districts() -> void:
+	var placed: Array[Vector3] = []
+	var wanted := mini(24, Ajustes.entero("mapa", "estacionados_extra") / 3)
+	var attempts := 0
+	while placed.size() < wanted and attempts < wanted * 40:
+		attempts += 1
+		var index := _rng.randi() % StreetPlan.segments.size()
+		if StreetPlan.flags[index] & StreetPlan.GRID_EDGE or not StreetPlan.is_lane(index):
+			continue
+		var edge := StreetPlan.segments[index]
+		var a := Vector2(edge.x, edge.y)
+		var b := Vector2(edge.z, edge.w)
+		var length := a.distance_to(b)
+		if length < 22.0:
+			continue
+		var along := (b - a) / length
+		var side := -1.0 if _rng.randf() < 0.5 else 1.0
+		var normal := Vector2(-along.y, along.x) * side
+		var at := a + along * _rng.randf_range(9.0, length - 9.0) + normal * (StreetPlan.half_widths[index] - 1.3)
+		var spot := Vector3(at.x, 0.05, at.y)
+		if spot.length() < 75.0 or StreetPlan.zone(at) == StreetPlan.GRID or StreetLayouts.dren_depth(at) > 0.2:
+			continue
+		# Lejos de los cruces y de otra calle que pase junto
+		if StreetPlan.street_distance(at + normal * 4.0) < StreetPlan.AVENIDA + 0.5:
+			continue
+		var crowded := false
+		for other in placed:
+			if other.distance_to(spot) < 9.0:
+				crowded = true
+				break
+		if crowded:
+			continue
+		var car := CAR_SCENE.instantiate() as DriveableCar
+		car.definition = CIVILIAN_CARS[_rng.randi() % CIVILIAN_CARS.size()]
+		car.transform = Transform3D(Basis(Vector3.UP, atan2(-along.x * side, -along.y * side)), CityGrid.lift(spot + Vector3.UP * 0.25))
+		add_child(car)
+		placed.append(spot)
 
 
 func _spawn_pickups() -> void:

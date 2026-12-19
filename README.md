@@ -21,7 +21,17 @@ Al salir, toma la diagonal a la izquierda en el primer cruce. La Glorieta del So
 | Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
 | Sur | El óvalo rodea el Estadio Cobre. Se entra a la cancha por las esquinas entre tribunas. |
 
-El mapa de 16 manzanas por lado incluye los cinco trazados. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales.
+Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
+
+| Barrio | Dónde | Qué buscar |
+| --- | --- | --- |
+| Centro Histórico | Al oriente del inicio, antes del malecón | Calles empedradas que llegan torcidas al Jardín de los Portales, con kiosco, fuentes y el templo de dos torres. La Calle Real entra en diagonal y se bifurca al noreste. El Callejón del Beso apenas deja pasar un coche. |
+| La Loma | Esquina noroeste | La Subida de la Cruz trepa el cerro en cuatro horquillas hasta el mirador. Tres escalinatas cortan las curvas a pie y dos callejones empinados sirven de atajo para escapar. |
+| Barrio Cobre | Esquina suroeste | La Calzada de los Mineros baja en diagonal hacia el estadio. Callejones entre casas de obra negra, talleres, el Mercado del Minero y la Calle del Tianguis con puestos a los dos lados. |
+| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto con una calzada en el fondo. Entra por las rampas de los extremos y pasa bajo los dos puentes de las avenidas. |
+| Lomas del Mar | Esquina sureste | Mansiones con alberca en la punta. El Camino del Faro sube en curvas hasta el mirador con la torre y los cañones. La costera bordea el mar. |
+
+En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris oscuro y las escalinatas en línea punteada. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales. El trazo de los barrios nuevos está en `scripts/street_layouts.gd`.
 
 ## Controles
 
@@ -194,6 +204,11 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/car.gd` | Conducción y animación de ruedas |
 | `scripts/world.gd` | Calles, parques, tráfico, peatones y objetos |
 | `scripts/city_grid.gd` | Cuadrícula de calles compartida por el mapa y la policía |
+| `scripts/street_layouts.gd` | Calles de los cinco barrios con trazo propio, el cerro, la punta y el dren |
+| `scripts/barrios_nuevos.gd` | Fachadas, plazas, mobiliario, puentes y mansiones de esos barrios |
+| `scripts/lot_planner.gd` | Reparto de lotes a lo largo de las calles |
+| `scripts/kit_batch.gd` | MultiMesh por sector, cajas de colisión y oclusores de los modelos de kit |
+| `tools/bake_kits.gd` | Horneado de los kits CC0 de `art/kits/` en `assets/city/kits/kits.res` |
 | `scripts/wanted_system.gd` | Estrellas, aparición de policía, vista, disparos y arresto |
 | `scripts/police_officer.gd` | Agentes a pie |
 | `scripts/police_heli.gd` | Helicópteros |
@@ -300,6 +315,22 @@ Si cambias las fachadas o la palmera, regenera la textura correspondiente desde 
 Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . res://tools/bake_facades.tscn' -Wait -WindowStyle Hidden
 Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --script res://tools/bake_palms.gd' -Wait -WindowStyle Hidden
 Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --headless --import' -Wait -WindowStyle Hidden
+```
+
+## Barrios con trazo propio
+
+Cada calle de `scripts/street_layouts.gd` es una polilínea con su media anchura: avenida (7 m), calle (5 m), angosta (4.2 m) o callejón (3.2 m). Las que llegan al borde de un barrio parten la avenida de la cuadrícula en ese punto, así la persecución y la navegación las encuentran conectadas. El tráfico solo recorre las calles de dos carriles y los coches no aparecen sobre los puentes.
+
+El relieve se calcula una vez al cargar en una cuadrícula de 2 m, la misma de la colisión. Sobre el relieve natural se suman el Cerro de la Cruz y la punta de las Lomas, se aplanan la plaza, la cima, el mercado y la punta, y cada calle de un barrio queda a nivel de lado a lado aunque cruce la ladera. El dren se excava al final; los puentes son losas aparte y `CityGrid.surface_y` decide si un coche va arriba o abajo.
+
+`scripts/barrios_nuevos.gd` coloca las fachadas con `scripts/lot_planner.gd`: cada lote mira a su calle, respeta la banqueta y no pisa otra calle ni otro lote. Las casas de La Loma se asientan en el punto más alto de su planta y un zócalo de piedra baja hasta el más bajo; en los demás barrios la casa se entierra un poco cuesta arriba.
+
+Los modelos de los barrios nuevos se dibujan con un MultiMesh por modelo y por sector de 104 m (`scripts/kit_batch.gd`), comparten un solo material (`shaders/kit.gdshader`) y tienen niveles de detalle generados al hornear. Las colisiones son cajas de la planta de cada edificio y los edificios grandes llevan un volumen de oclusión. Las arcadas de los portales quedan libres para caminar.
+
+Para volver a hornear los modelos después de cambiar `tools/bake_kits.gd` o los archivos de `art/kits/`:
+
+```powershell
+& .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_kits.gd
 ```
 
 ## Movimiento y rendimiento
