@@ -140,6 +140,7 @@ Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cua
 Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
 Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
 La cámara a pie permite mirar hasta 0.6 radianes hacia arriba y comprueba el espacio disponible con un barrido esférico
+A pie la cámara se va acomodando detrás de hacia donde avanzas, más rápido al correr. Si caminas hacia la cámara no gira, y después de mover el ratón espera 1.4 segundos antes de volver a seguirte
 
 ## Ajustes
 

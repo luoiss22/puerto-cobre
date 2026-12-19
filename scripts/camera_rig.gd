@@ -27,6 +27,10 @@ const Controles := preload("res://scripts/controles.gd")
 const FOOT_DISTANCES := [3.2, 4.8, 6.5]
 const CAR_DISTANCES := [6.5, 8.5, 11.0]
 const HELI_DISTANCES := [12.0, 15.0, 19.0]
+## Más allá de este ángulo entre la cámara y el avance (caminar hacia la cámara) no se sigue
+const FOLLOW_MAX_ANGLE := 2.3
+## Segundos que la cámara respeta lo que moviste con el ratón antes de volver a seguir
+const MOUSE_HOLD_FOOT := 1.4
 
 @onready var arm: Node3D = $SpringArm3D
 @onready var camera: Camera3D = $SpringArm3D/Camera3D
@@ -105,7 +109,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		_yaw -= event.relative.x * 0.003
 		_pitch = clampf(_pitch - event.relative.y * 0.003, -0.95, -0.08 if _driving else 0.6)
-		_look_delay = 2.5
+		_look_delay = 2.5 if _driving else MOUSE_HOLD_FOOT
 		_centering = false
 
 
@@ -151,9 +155,8 @@ func _process(delta: float) -> void:
 			_pitch = lerpf(_pitch, -0.24 if _driving else -0.15, 1.0 - exp(-4.0 * delta))
 			if absf(angle_difference(_yaw, goal)) < 0.02 and absf(_pitch - (-0.24 if _driving else -0.15)) < 0.02:
 				_centering = false
-		elif not _driving and _look_delay <= 0.0 and stick.y < -0.1 and absf(stick.x) < 0.2:
-			_yaw = lerp_angle(_yaw, heading, 1.0 - exp(-2.5 * delta))
-			_pitch = lerpf(_pitch, -0.15, 1.0 - exp(-2.0 * delta))
+		elif not _driving and _look_delay <= 0.0:
+			_follow_travel(delta)
 	var focus := target_transform.origin + Vector3.UP * _focus_height
 	focus.y = lerpf(global_position.y, focus.y, 1.0 - exp(-12.0 * delta))
 	global_position = focus
@@ -181,6 +184,26 @@ func _process(delta: float) -> void:
 		target_fov += minf(_target.ground_speed * 0.2, 8.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-3.0 * delta))
 	_update_clearance(delta)
+
+
+## A pie la cámara se acomoda detrás de hacia donde avanza el personaje, más
+## rápido al correr. Si caminas hacia la cámara no gira, para no dar vueltas.
+func _follow_travel(delta: float) -> void:
+	var body := _target as CharacterBody3D
+	if body == null:
+		return
+	var flat := Vector2(body.velocity.x, body.velocity.z)
+	var speed := flat.length()
+	if speed < 0.8:
+		return
+	var travel := atan2(-flat.x, -flat.y)
+	var off := absf(angle_difference(_yaw, travel))
+	if off > FOLLOW_MAX_ANGLE:
+		return
+	# De frente sigue firme; de lado gira más suave y se va cerrando en curva
+	var rate := clampf(speed / 4.3, 0.5, 2.2) * (2.4 if off < 0.7 else 1.4)
+	_yaw = lerp_angle(_yaw, travel, 1.0 - exp(-rate * delta))
+	_pitch = lerpf(_pitch, -0.15, 1.0 - exp(-1.5 * delta))
 
 
 func _vehicle_distances() -> Array:
