@@ -19,7 +19,7 @@ Al salir, toma la diagonal a la izquierda en el primer cruce. La Glorieta del So
 | Poniente | Las Curvas sube entre casas de teja y cipreses hasta la calle del observatorio. |
 | Norte | Dos diagonales cruzan los patios de la aduana entre grúas, chimeneas y contenedores. |
 | Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
-| Sur | El óvalo rodea el Estadio Cobre. Se entra a la cancha por las esquinas entre tribunas. |
+| Sur | El óvalo rodea el Estadio Cobre: la Tribuna Cobre de dos pisos al norte, la Tribuna del Puerto al sur, dos cabeceras y el marcador. Se entra a la cancha por los cuatro accesos de las esquinas, junto a las taquillas y los puestos. |
 
 Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
 
@@ -204,6 +204,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/weapon_arm_pose.gd` | Modificador de brazo y modelos de armas con cajas |
 | `scripts/car.gd` | Conducción y animación de ruedas |
 | `scripts/world.gd` | Calles, parques, tráfico, peatones y objetos |
+| `scripts/stadium.gd` | Estadio Cobre: gradas barridas por perfil, techos, accesos, marcador y cancha |
 | `scripts/city_grid.gd` | Cuadrícula de calles compartida por el mapa y la policía |
 | `scripts/street_layouts.gd` | Calles de los cinco barrios con trazo propio, el cerro, la punta y el dren |
 | `scripts/barrios_nuevos.gd` | Fachadas, plazas, mobiliario, puentes y mansiones de esos barrios |
@@ -264,7 +265,7 @@ La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git
 ## Barrio y variedad
 
 La ciudad se genera como una cuadrícula de manzanas. El tamaño, la cantidad de parques y la semilla están en `[mapa]` de `ajustes.cfg`
-Las cuatro manzanas del centro conservan el barrio original y el resto mezcla estilos de edificio y parques con palmeras, árboles y fuente
+Las cuatro manzanas del centro conservan el barrio original y el resto mezcla estilos de edificio y parques. Cada parque tiene su fuente, fresnos y tabachines de sombra, setos en la orilla, flores alrededor de la fuente y, según el parque, juegos infantiles, una media cancha de básquet o una pérgola con mesas (`scripts/landmarks.gd`)
 Los edificios se dibujan por manzana y dejan de dibujarse a la distancia de `distancia_dibujo`
 
 El barrio original contiene cuatro manzanas con 16 edificios exteriores y ocho estilos

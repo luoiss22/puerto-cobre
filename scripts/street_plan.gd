@@ -130,7 +130,7 @@ static func build(lines: Array[float]) -> void:
 				_link([Vector2(364, -156), Vector2(364, -58)])
 				_link([Vector2(359, 111), Vector2(416, 104)])
 			ARENA:
-				var oval := _ellipse(Vector2(0, 260), Vector2(78, 62))
+				var oval := _ellipse(Vector2(0, 260), Vector2(86, 72))
 				_link([Vector2(-104, 260), oval[16]])
 				_link([Vector2(104, 260), oval[0]])
 				_link([Vector2(0, 156), oval[24]])
