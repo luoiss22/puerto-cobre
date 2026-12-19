@@ -31,6 +31,10 @@ func _ready() -> void:
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
 	var specials: Array[Vector2] = []
+	var modular: Array[Vector2] = []
+	var neighborhoods := preload("res://scripts/neighborhoods.gd").new()
+	add_child(neighborhoods)
+	neighborhoods.load_catalog(centers, tower_block)
 	for center in centers:
 		if center.is_equal_approx(tower_block):
 			var tower := MegaTower.new()
@@ -43,10 +47,12 @@ func _ready() -> void:
 			_park(center)
 		else:
 			_blocks.append(center)
+			if not neighborhoods.build_block(center):
+				modular.append(center)
 	CityGrid.register_ground(_parks)
 	var buildings := CityBuildings.new()
 	add_child(buildings)
-	buildings.build(_blocks)
+	buildings.build(modular)
 	var palms := preload("res://scripts/coastal_palms.gd").new()
 	add_child(palms)
 	var furniture := preload("res://scripts/street_furniture.gd").new()
@@ -71,7 +77,8 @@ func _ready() -> void:
 		palm_z += 20.0
 	var districts := preload("res://scripts/district_scene.gd").new()
 	add_child(districts)
-	districts.build(_palm_bases)
+	districts.build(_palm_bases, neighborhoods)
+	neighborhoods.refresh_draw_distance()
 	palms.build(centers, _palm_bases)
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)

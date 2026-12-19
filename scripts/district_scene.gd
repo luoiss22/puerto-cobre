@@ -2,12 +2,15 @@ extends Node3D
 
 ## Construcción por barrio. La geometría estática comparte materiales y los
 ## volúmenes de colisión se reservan para las piezas que se pueden alcanzar.
+const Neighborhoods := preload("res://scripts/neighborhoods.gd")
 var g: GeoBatch
+var _buildings: Neighborhoods
 var _palms: Array[Vector3]
 var _rng := RandomNumberGenerator.new()
 
 
-func build(palms: Array[Vector3]) -> void:
+func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
+	_buildings = buildings
 	_palms = palms
 	_rng.seed = 705
 	for zone in StreetPlan.active:
@@ -99,6 +102,15 @@ func _kiosk(p: Vector2, color: String, yaw: float) -> void:
 func _yard() -> void:
 	for p: Vector2 in [Vector2(-75,-244), Vector2(71,-178), Vector2(-25,-283)]:
 		_crane(p)
+	var depots := {
+		Vector2(-78,-182): ["galpao_chapa", 0.0, "FLETES DEL MAR"],
+		Vector2(80,-232): ["oficina", PI, "TALLER DIÉSEL"],
+		Vector2(40,-286): ["galpao_chapa", 0.0, "BODEGA 04"],
+		Vector2(66,-132): ["oficina", PI, "GRÚAS COBRE"],
+	}
+	for p: Vector2 in depots:
+		var lot: Array = depots[p]
+		_buildings.place_lot(lot[0], p, lot[1], 9.8, lot[2])
 	var paints := ["a6402c", "dc912d", "25576a", "288885", "d6ceac"]
 	for x in range(-84, 90, 14):
 		for z in range(-291, -119, 10):
@@ -106,6 +118,13 @@ func _yard() -> void:
 			if StreetPlan.street_distance(p) < 15.0 or _rng.randf() < 0.24:
 				continue
 			if p.distance_to(Vector2(-82,-280)) < 11 or p.distance_to(Vector2(-65,-280)) < 11 or p.distance_to(Vector2(-75,-244)) < 12 or p.distance_to(Vector2(71,-178)) < 12 or p.distance_to(Vector2(-25,-283)) < 12:
+				continue
+			var reserved := false
+			for depot: Vector2 in depots:
+				if absf(p.x - depot.x) < 16.0 and absf(p.y - depot.y) < 12.0:
+					reserved = true
+					break
+			if reserved:
 				continue
 			var base := _at(p)
 			var count := _rng.randi_range(1, 3)
@@ -145,21 +164,6 @@ func _crane(p: Vector2) -> void:
 	_label(_part(base,0,18,2.54), "ADUANA", 1.65, "273541")
 
 
-func _villa(p: Vector2) -> void:
-	var base := _at(p,0.0,PI*0.5)
-	var palette := ["ebb65f","e58569","81b3af","f5e7c1","c28289"]
-	var wall: String = palette[_rng.randi() % palette.size()]
-	_box(base,Vector3(0,1.7,0),Vector3(13,9.4,10),wall,true)
-	_box(base,Vector3(0,2.5,5.7),Vector3(13.4,0.32,2.0),"f6e5bc",true)
-	for x in [-4,0,4]:
-		_box(base,Vector3(x,4.2,5.04),Vector3(2.0,3.0,0.16),"23464e")
-		_box(base,Vector3(x,0.5,5.04),Vector3(1.7,3.0,0.16),"543831")
-	for x in range(-6,7,2):
-		_box(base,Vector3(x,3.1,6.6),Vector3(0.09,1.05,0.1),"2b3c41")
-	_box(base,Vector3(0,3.6,6.6),Vector3(13,0.12,0.1),"2b3c41")
-	g.prism(Vector3(14.5,2.6,11.8),_part(base,0,7.6,0),g.material(Color("ab462c")))
-
-
 func _mirador() -> void:
 	var homes: Array[Vector2] = []
 	for x in [-332, -283, -230, -185]:
@@ -168,7 +172,9 @@ func _mirador() -> void:
 			if StreetPlan.street_distance(p) < 15.5 or p.distance_to(Vector2(-334,-73)) < 26.0:
 				continue
 			homes.append(p)
-			_villa(p)
+			var home: String = Neighborhoods.HOMES[(homes.size() - 1) % Neighborhoods.HOMES.size()]
+			var yaw := PI * 0.5 if x == -332 or x == -230 else -PI * 0.5
+			_buildings.place_lot(home, p, yaw, 6.0)
 	var base := _at(Vector2(-334,-73), 0.04, PI * 0.5)
 	var cream := g.material(Color("f2d69f"))
 	var teal := g.material(Color("337873"), 0.45, 0.5)
@@ -253,18 +259,20 @@ func _marina() -> void:
 			if x == 325 and z < -33:
 				continue
 			_palm(Vector2(x,z))
-	var hotels := {-128: "HOTEL MAR", -78: "LAS PALMAS", -40: "BAHÍA", 31: "LA BRISA", 71: "SOL", 125: "EL CORAL"}
+	var hotels := {
+		-128: ["hotel", "HOTEL MAR"],
+		-78: ["predio_alto", "LAS PALMAS"],
+		-40: ["predio_apartamentos", "BAHÍA"],
+		31: ["predio_alto", "LA BRISA"],
+		71: ["predio_apartamentos", "SOL"],
+		125: ["hotel", "EL CORAL"],
+	}
 	for z: int in hotels:
-		var hotel := _at(Vector2(236,z),0.04,PI*0.5)
-		if StreetPlan.street_distance(Vector2(236,z)) < 15.0:
+		var p := Vector2(236, z)
+		if StreetPlan.street_distance(p) < 15.0:
 			continue
-		var stories := 5 if z < 0 else 8
-		_box(hotel,Vector3(0,stories*1.55-2,0),Vector3(20,stories*3.1+4,13),"f3d7ad",true)
-		for level in stories:
-			_box(hotel,Vector3(0,level*3.1+1.6,6.55),Vector3(18,2.1,0.25),"387485")
-			_box(hotel,Vector3(0,level*3.1+0.38,7.05),Vector3(21,0.43,2.9),"f7e9c7")
-		_box(hotel,Vector3(0,stories*3.1+1.25,6.4),Vector3(19.0,2.65,0.55),"fff3d6")
-		_label(_part(hotel,0,stories*3.1+1.25,6.71), hotels[z], 2.55, "c6533b")
+		var hotel: Array = hotels[z]
+		_buildings.place_lot(hotel[0], p, PI * 0.5, 9.3, hotel[1])
 	for z in [-22,1,24,45]:
 		_kiosk(Vector2(314,z),"198b9b",PI*0.5)
 

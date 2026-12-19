@@ -98,3 +98,9 @@ Modelos de [Poly Haven](https://polyhaven.com/license) con licencia [CC0](https:
 - [Planter Pot Clay](https://polyhaven.com/a/planter_pot_clay): macetas alrededor de las fuentes.
 - [Utility Box 02](https://polyhaven.com/a/utility_box_02): gabinete de luz en la esquina de las plazas.
 - [Coffee Cart 01](https://polyhaven.com/a/CoffeeCart_01), [Plastic Monobloc Chair 01](https://polyhaven.com/a/plastic_monobloc_chair_01) y [Outdoor Table Chair Set 01](https://polyhaven.com/a/outdoor_table_chair_set_01): carritos de café en las plazas.
+
+## Edificios de los barrios
+
+Los 28 modelos de `assets/city/barrios/barrios.glb` proceden de [Low Poly City Kit](https://kkyqr.itch.io/low-poly-city-kit) de Kayque Rotondo. Se usó [esta revisión del catálogo original](https://github.com/kayquer/kit-cidade-lowpoly/tree/4545073dfe82620e6ebaf4173121d79f39f48e3f) con licencia [CC0 1.0](assets/city/barrios/LICENSE.txt).
+
+Se conservaron los nombres de las piezas, se orientaron los frentes hacia +Z y se centró la altura en la superficie de cada lote. Se horneó la oclusión ambiental en los colores de vértice y se combinaron los materiales en una superficie por modelo. El acabado de los muros reutiliza la textura de aplanado de Poly Haven que ya usa la ciudad. Los rótulos, cimientos y colisiones se colocan al construir cada barrio.
