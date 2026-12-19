@@ -91,20 +91,26 @@ func load_catalog(centers: Array[Vector2], tower: Vector2) -> void:
 	# Los conjuntos grandes se colocan una sola vez. Buscar primero sobre
 	# terreno llano y conservar parques, plazas y las dos cuadras de inicio.
 	var sites := {
-		"hospital": Vector2(182, 26), "fabrica": Vector2(130, -390),
+		"fabrica": Vector2(130, -390),
 		"torrefacao_cafe": Vector2(26, -338), "casa_alto_padrao": Vector2(286, 182),
 		"condominio_guarita": Vector2(390, 286), "conjunto_habitacional": Vector2(130, 234),
-		"prefeitura": Vector2(-78, 78), "escola": Vector2(-130, 234),
+		"escola": Vector2(-130, 234),
 		"universidade": Vector2(182, 338), "museu": Vector2(130, 26),
 		"shopping": Vector2(286, -234), "feira_livre": Vector2(130, 390),
 		"alambique": Vector2(-130, -390), "marmoraria": Vector2(-130, -338),
 		"olaria": Vector2(-78, -338), "pavilhao_arco": Vector2(130, -338),
 		"pavilhao_vidro": Vector2(338, -182), "serraria": Vector2(78, -338),
-		"centro_pesquisa": Vector2(338, -338), "rodoviaria": Vector2(26, 390),
+		"centro_pesquisa": Vector2(338, -338),
 		"clube": Vector2(234, 286), "silos_graos": Vector2(-78, -390),
 		"sede_sitio": Vector2(-338, 234),
 	}
 	var available: Dictionary[Vector2, float] = {}
+	if not centers.has(StreetLayouts.HOSPITAL):
+		sites["hospital"] = Vector2(182, 26)
+	if not centers.has(StreetLayouts.PALACE):
+		sites["prefeitura"] = Vector2(-78, 78)
+	if not centers.has(StreetLayouts.TERMINAL):
+		sites["rodoviaria"] = Vector2(26, 390)
 	for p in centers:
 		if p == tower or p.length() < 40.0 or CityGrid.is_park(p) or CityGrid.special_kind(p) != "":
 			continue

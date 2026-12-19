@@ -234,6 +234,9 @@ func _street_name(center: Vector2, outward: Vector2) -> String:
 # --- Postes de concreto ------------------------------------------------------------------
 
 func _poles_side(center: Vector2, outward: Vector2, built: bool) -> void:
+	# El puente de Galerías pasa a la altura de los cables de este costado.
+	if center == StreetLayouts.MALL and outward.x > 0.0 and CityGrid.half_extent() > StreetLayouts.GARAGE.x:
+		return
 	var line_key := "x%d" % roundi(center.x) if outward.x > 0.0 else "z%d" % roundi(center.y)
 	for along: float in [-16.8, 3.0]:
 		var spot := Vector3(along, 0.0, 0.75)

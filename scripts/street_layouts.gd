@@ -18,6 +18,31 @@ const POINT_RISE := 26.0
 const POINT_RADIUS := 104.0
 ## Barrio Cobre: plaza del mercado
 const MARKET := Vector2(-190, 262)
+const MALL := Vector2(130, 78)
+const GARAGE := Vector2(182, 78)
+const WHEEL := Vector2(342, -105)
+const CASINO := Vector2(293, 11)
+const CABLE_LOW := Vector2(-181, -184)
+const CABLE_HIGH := PEAK + Vector2(21, -10)
+const CHRIST := Vector2(-325, -261)
+const REFINERY := Vector2(258, -335)
+const CRUISE := Vector2(365, 40)
+const BRIDGE_X := 312.0
+const ARENA_LOT := Vector2(-130, -26)
+const TERMINAL := Vector2(26, 390)
+const DRIVE_IN := Vector2(-182, 390)
+const CEMETERY := Vector2(-338, -390)
+const MOTEL := Vector2(182, 390)
+const PALACE := Vector2(-78, 78)
+const HOSPITAL := Vector2(130, 182)
+const FAIR := Vector2(130, 286)
+const MINE := Vector2(-390, 234)
+const DRIVEWAYS := [GARAGE, MINE, TERMINAL, DRIVE_IN, MOTEL, HOSPITAL]
+const SIGHTS := {
+	ARENA_LOT: "Arena Cobre", TERMINAL: "Central camionera", DRIVE_IN: "Autocinema",
+	CEMETERY: "Panteón municipal", MOTEL: "Motel Sirena", PALACE: "Palacio de Gobierno",
+	HOSPITAL: "Hospital General", FAIR: "Feria del Puerto", MINE: "Mina La Esperanza",
+}
 ## Zona Fabril: eje del dren. La calzada del fondo baja DREN_DEPTH metros
 const DREN := [Vector2(118, -290), Vector2(180, -292), Vector2(260, -286), Vector2(340, -292), Vector2(410, -290)]
 const DREN_DEPTH := 7.0
@@ -31,6 +56,20 @@ const PADS := [
 	[PEAK, Vector2(16, 16), 18.0],
 	[POINT, Vector2(15, 15), 20.0],
 	[MARKET, Vector2(20, 16), 22.0],
+	[MALL, Vector2(18.5, 18.5), 15.0],
+	[GARAGE, Vector2(18.5, 18.5), 15.0],
+	[WHEEL, Vector2(8, 17), 10.0],
+	[CASINO, Vector2(11, 17), 9.0],
+	[CHRIST, Vector2(9, 9), 14.0],
+	[REFINERY, Vector2(33, 17), 10.0],
+	[ARENA_LOT, Vector2(17, 17), 16.0],
+	[TERMINAL, Vector2(17, 17), 12.0],
+	[DRIVE_IN, Vector2(17, 17), 14.0],
+	[CEMETERY, Vector2(17, 17), 14.0],
+	[MOTEL, Vector2(17, 17), 12.0],
+	[HOSPITAL, Vector2(17, 17), 14.0],
+	[FAIR, Vector2(17, 17), 14.0],
+	[MINE, Vector2(17, 17), 12.0],
 	# Explanada del estadio, dentro del anillo vial
 	[Vector2(0, 260), Vector2(80, 66), 22.0],
 ]

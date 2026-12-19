@@ -41,16 +41,27 @@ const SHOULDER := 0.8
 const SHAPE_BIN := 20.0
 static var _shapers: Array[Array] = []
 static var _shape_bins := {}
+static var _pads_by_row := {}
 ## Tramos de escalinata entre dos calles: [desde, hasta, media anchura, Vector2(nivel desde, nivel hasta)]
 static var flights: Array[Array] = []
 
 
 static func prepare_terrain() -> void:
 	_cache = PackedFloat32Array()
+	# Al hornear el relieve solo interesan las explanadas que alcanzan esta fila.
+	_pads_by_row.clear()
+	for pad: Array in StreetLayouts.PADS:
+		var center: Vector2 = pad[0]
+		var half: Vector2 = pad[1]
+		var reach := half.y + float(pad[2])
+		for row in range(floori((center.y - reach) / PITCH), floori((center.y + reach) / PITCH) + 1):
+			if not _pads_by_row.has(row):
+				_pads_by_row[row] = []
+			_pads_by_row[row].append(pad)
 	StreetPlan.build(roads())
-	var pad := helipad()
-	_pad = Vector2(pad.x, pad.z)
-	_pad_height = _natural_y(pad.x, pad.z)
+	var landing := helipad()
+	_pad = Vector2(landing.x, landing.z)
+	_pad_height = _natural_y(landing.x, landing.z)
 	_prepare_shapers()
 	_bake_heights(border() + 6.0)
 
@@ -327,7 +338,8 @@ static func _road_surface(p: Vector2, count: int) -> float:
 ## Relieve natural con las explanadas de los barrios ya aplanadas
 static func _flat_y(x: float, z: float) -> float:
 	var height := _natural_y(x, z)
-	for pad: Array in StreetLayouts.PADS:
+	var pads: Array = StreetLayouts.PADS if _pads_by_row.is_empty() else _pads_by_row.get(floori(z / PITCH), [])
+	for pad: Array in pads:
 		var center: Vector2 = pad[0]
 		var half: Vector2 = pad[1]
 		var margin: float = pad[2]
@@ -480,6 +492,8 @@ static func block_centers() -> Array[Vector2]:
 ## Manzanas que ocupa un lugar emblemático en vez de casas: el zócalo frente a la
 ## parroquia, con el mercado municipal a un costado, como en el centro de cualquier puerto
 const SPECIAL := {
+	StreetLayouts.MALL: "galerias",
+	StreetLayouts.GARAGE: "estacionamiento",
 	Vector2(-26.0, 26.0): "zocalo",
 	Vector2(-78.0, 26.0): "parroquia",
 	Vector2(-26.0, 78.0): "mercado",
@@ -487,11 +501,13 @@ const SPECIAL := {
 
 
 static func special_kind(center: Vector2) -> String:
+	if StreetLayouts.SIGHTS.has(center.round()):
+		return "landmark"
 	return SPECIAL.get(center.round(), "")
 
 
 static func is_park(center: Vector2) -> bool:
-	if center.length() < 40.0 or SPECIAL.has(center.round()):
+	if center.length() < 40.0 or special_kind(center) != "":
 		return false
 	var settings := _settings()
 	var generator := RandomNumberGenerator.new()

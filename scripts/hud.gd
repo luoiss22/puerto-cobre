@@ -232,7 +232,7 @@ func _build_pause(root: Control) -> void:
 	menu.add_child(help)
 	_help = help
 	_city_map = CityMap.new()
-	_city_map.custom_minimum_size = Vector2(560.0, 300.0)
+	_city_map.custom_minimum_size = Vector2(690.0, 300.0)
 	_city_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_city_map.hide()
 	menu.add_child(_city_map)
@@ -745,7 +745,53 @@ class CityMap extends Control:
 			"me":
 				draw_colored_polygon(PackedVector2Array([spot + Vector2(0.0, -11.0), spot + Vector2(7.0, 7.0), spot + Vector2(0.0, 3.0), spot + Vector2(-7.0, 7.0)]), GameHud.CREAM)
 
-	## Leyenda en la franja libre a la izquierda del mapa
+	## Los números siguen el orden de la guía. La clave ocupa ambos márgenes.
+	func _places(to_map: Callable, origin: Vector2, font: Font) -> void:
+		var places := {}
+		var tower := get_tree().get_first_node_in_group("torre_cobre") as Node3D
+		if tower != null:
+			var pad := tower.global_position + MegaTower.PAD_OFFSET
+			places["Torre Cobre · H"] = Vector2(pad.x, pad.z)
+		if StreetPlan.COAST in StreetPlan.active:
+			places["Gran Noria"] = StreetLayouts.WHEEL
+			places["Casino Imperial"] = StreetLayouts.CASINO
+		if StreetPlan.CERRO in StreetPlan.active:
+			var low := StreetLayouts.CABLE_LOW
+			var high := StreetLayouts.CABLE_HIGH
+			places["Teleférico"] = low
+			draw_line(to_map.call(low.x, low.y), to_map.call(high.x, high.y), Color("ffbc66"), 2.0, true)
+			draw_circle(to_map.call(high.x, high.y), 3.4, Color("ffbc66"))
+		if CityGrid.half_extent() > StreetLayouts.MALL.x:
+			places["Galerías Cobre"] = StreetLayouts.MALL
+		if StreetPlan.FABRIL in StreetPlan.active:
+			places["Puente del Pacífico"] = StreetLayouts.dren_axis(Vector2(StreetLayouts.BRIDGE_X, -290))
+		if StreetPlan.CERRO in StreetPlan.active:
+			places["Cristo del Puerto"] = StreetLayouts.CHRIST
+		if StreetPlan.FABRIL in StreetPlan.active:
+			places["Refinería Norte"] = StreetLayouts.REFINERY
+		if StreetPlan.COAST in StreetPlan.active:
+			places["Crucero Reina del Cobre"] = StreetLayouts.CRUISE
+		for site: Vector2 in StreetLayouts.SIGHTS:
+			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
+				places[StreetLayouts.SIGHTS[site]] = site
+		var number := 0
+		for title: String in places:
+			number += 1
+			var p: Vector2 = places[title]
+			var spot: Vector2 = to_map.call(p.x, p.y)
+			if origin.x >= 120.0:
+				var row := Vector2(14, origin.y + 16 + LEGEND.size() * 22 + (number - 1) * 22)
+				if number > 5:
+					row = Vector2(size.x - origin.x + 19, origin.y + 16 + (number - 6) * 22)
+				_place_number(row, number, font)
+				draw_string(font, row + Vector2(14, 5), title, HORIZONTAL_ALIGNMENT_LEFT, origin.x - 30.0, 14, GameHud.CREAM)
+			_place_number(spot, number, font)
+
+	func _place_number(spot: Vector2, number: int, font: Font) -> void:
+		draw_circle(spot, 8.5, Color("142c35"))
+		draw_circle(spot, 7.0, Color("ffbc66"))
+		draw_string(font, spot + Vector2(-7, 4), str(number), HORIZONTAL_ALIGNMENT_CENTER, 14, 11 if number >= 10 else 12, Color("142c35"))
+
 	func _draw_legend(origin: Vector2, font: Font) -> void:
 		if origin.x < 120.0:
 			return
@@ -836,6 +882,7 @@ class CityMap extends Control:
 				var out: Vector3 = spot[1]
 				_draw_ramp(to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5), Vector2(out.x, out.z))
 		_draw_legend(origin, font)
+		_places(to_map, origin, font)
 		var direction := heading.normalized() if heading.length_squared() > 0.01 else Vector2(0.0, -1.0)
 		var normal := Vector2(-direction.y, direction.x)
 		var me: Vector2 = to_map.call(player.x, player.z)
