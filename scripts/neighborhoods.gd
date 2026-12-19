@@ -38,6 +38,9 @@ const PAINT := {
 	"LA ADUANA": ["ce855a", "bac6cc", "283746"],
 	"PATIOS DE ADUANA": ["ce855a", "bac6cc", "283746"],
 	"BARRIO COBRE": ["fd957b", "ffd561", "87253d"],
+	"CENTRO HISTÓRICO": ["f1c27d", "f7e3c0", "6d2a1f"],
+	"ZONA FABRIL": ["b9a48c", "9fb0b8", "2b3b48"],
+	"LOMAS DEL MAR": ["fbf1df", "e6efe8", "1f5a57"],
 }
 const SIGNS := {
 	# Centro y ancho del rótulo en las coordenadas de la fachada de origen.
@@ -239,6 +242,16 @@ func place_lot(model: String, p: Vector2, yaw: float, meters: float, title := ""
 	_visible.append(batch.commit(self, 0.0, false))
 
 
+## Planta en metros de un modelo del catálogo con la escala dada: (frente, fondo)
+func footprint(model: String, meters: float) -> Vector2:
+	var size := _models[model].get_aabb().size * meters
+	return Vector2(size.x, size.z)
+
+
+func has_model(model: String) -> bool:
+	return _models.has(model)
+
+
 func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: float, sidewalk: float, title := "") -> void:
 	var mesh := _models[model]
 	var size := mesh.get_aabb().size * meters
@@ -246,12 +259,11 @@ func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: floa
 	if not _placed.has(model):
 		_placed[model] = []
 	_placed[model].append(p)
-	# Los giros de lotes son múltiplos de 90 grados. En una nave larga
-	# importa muestrear los cimientos en el eje correcto.
+	# En una nave larga importa muestrear los cimientos en el eje correcto.
+	# Los lotes de los barrios nuevos siguen calles en cualquier ángulo.
 	var footprint := Vector2(size.x, size.z)
 	var half := footprint * 0.5
-	if absf(sin(yaw)) > 0.5:
-		half = Vector2(half.y, half.x)
+	half = Vector2(absf(cos(yaw)) * half.x + absf(sin(yaw)) * half.y, absf(sin(yaw)) * half.x + absf(cos(yaw)) * half.y)
 	var heights := _ground_bounds(p, half)
 	var base := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, heights.y + sidewalk + 0.045, p.y))
 	var building := MeshInstance3D.new()

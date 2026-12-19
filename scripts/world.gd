@@ -73,6 +73,10 @@ func _ready() -> void:
 	var districts := preload("res://scripts/district_scene.gd").new()
 	add_child(districts)
 	districts.build(_palm_bases, neighborhoods)
+	var barrios := preload("res://scripts/barrios_nuevos.gd").new()
+	barrios.name = "BarriosNuevos"
+	add_child(barrios)
+	barrios.build(_palm_bases, neighborhoods)
 	neighborhoods.refresh_draw_distance()
 	palms.build(centers, _palm_bases)
 	var landmarks := CityLandmarks.new()
