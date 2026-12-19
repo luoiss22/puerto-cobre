@@ -1,0 +1,9 @@
+Ultimate Stylized Nature Pack - Quaternius (May 2022)
+https://quaternius.com/packs/ultimatestylizednature.html
+
+License: CC0 1.0 Universal (public domain dedication)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+The FBX files were copied from the public mirror
+https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature
+whose own MIT license (for the Godot project around the assets) is kept in LICENSE-mirror.txt.

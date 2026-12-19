@@ -27,10 +27,10 @@ const DREN_RAMP := 58.0
 ## Explanadas planas: centro, media anchura, margen de transición
 ## El cuarto valor es el punto cuyo relieve fija el nivel; sin él se usa el centro
 const PADS := [
-	[PLAZA, Vector2(30, 30), 14.0, PLAZA + Vector2(0, -24)],
+	[PLAZA, Vector2(30, 30), 28.0, PLAZA + Vector2(0, -24)],
 	[PEAK, Vector2(16, 16), 18.0],
-	[POINT, Vector2(15, 15), 16.0],
-	[MARKET, Vector2(20, 16), 14.0],
+	[POINT, Vector2(15, 15), 20.0],
+	[MARKET, Vector2(20, 16), 22.0],
 ]
 
 
@@ -127,15 +127,16 @@ static func _historico() -> void:
 
 static func _cerro() -> void:
 	var p := PEAK
-	# Subida de la Cruz: cuatro tramos con horquillas que suben la falda sur
+	# Subida de la Cruz: tres tramos con dos horquillas por la falda sur y un
+	# remate a la explanada. Entre tramo y tramo quedan unos 20 m de ladera,
+	# suficiente para que el talud no pase de 30 grados.
 	var climb := []
-	climb += traverse(p, 116, 62, 90, 148, 7)
-	climb += hairpin(p, 90, 66, 152, 9.0)
-	climb += traverse(p, 66, 150, 60, 40, 7)
-	climb += hairpin(p, 60, 40, 36, -8.0)
-	climb += traverse(p, 40, 38, 38, 148, 6)
-	climb += hairpin(p, 38, 22, 152, 7.0)
-	climb += traverse(p, 22, 150, 14, 75, 4)
+	climb += traverse(p, 118, 62, 96, 148, 7)
+	climb += hairpin(p, 96, 70, 152, 9.0)
+	climb += traverse(p, 70, 150, 64, 40, 7)
+	climb += hairpin(p, 64, 40, 36, -8.0)
+	climb += traverse(p, 40, 40, 34, 150, 7)
+	climb += [polar(p, 26, 153), polar(p, 19, 150)]
 	_climb(climb, StreetPlan.CALLE)
 	var foot: Vector2 = climb[0]
 	_road([Vector2(-208, -104), Vector2(-214, -122), foot], StreetPlan.CALLE)
@@ -146,10 +147,7 @@ static func _cerro() -> void:
 	_road([Vector2(-416, -268)] + north + [Vector2(-176, -228), Vector2(-156, -208)], StreetPlan.CALLE)
 	_road([north[5], Vector2(-262, -350), Vector2(-260, -364)], StreetPlan.CALLE)
 	_climb([west, polar(p, 98, 170), north[0]], StreetPlan.ANGOSTA)
-	# Callejón del Aire: atajo empinado de la segunda horquilla a la falda este
-	var second: Vector2 = climb[20]
-	_climb([second, polar(p, 64, 24), polar(p, 86, 14), polar(p, 112, 22), Vector2(-156, -190)], StreetPlan.CALLEJON)
-	_climb([climb[32], polar(p, 46, -10), polar(p, 62, -30), polar(p, 84, -44), north[7]], StreetPlan.CALLEJON)
+	_climb([climb[26], polar(p, 46, 8), polar(p, 62, -24), polar(p, 84, -44), north[7]], StreetPlan.CALLEJON)
 	var tour: Array = [foot, Vector2(-192, -150), Vector2(-156, -156), Vector2(-156, -208), Vector2(-176, -228)]
 	var back := north.duplicate()
 	back.reverse()

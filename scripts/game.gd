@@ -537,6 +537,11 @@ func _exit_spot(car: DriveableCar, lateral_only := false) -> Variant:
 		Vector3.LEFT * (half.x + 1.55), Vector3.RIGHT * (half.x + 1.55),
 		Vector3.LEFT * (half.x + 0.65), Vector3.RIGHT * (half.x + 0.65),
 		Vector3.BACK * (half.z + 0.85), Vector3.FORWARD * (half.z + 0.85),
+		# En ladera o junto a una barda los lados cercanos pueden fallar: se prueba más lejos
+		Vector3.LEFT * (half.x + 2.6), Vector3.RIGHT * (half.x + 2.6),
+		Vector3(-(half.x + 1.2), 0, half.z * 0.7), Vector3(half.x + 1.2, 0, half.z * 0.7),
+		Vector3(-(half.x + 1.2), 0, -half.z * 0.7), Vector3(half.x + 1.2, 0, -half.z * 0.7),
+		Vector3.BACK * (half.z + 2.0), Vector3.FORWARD * (half.z + 2.0),
 	]:
 		if lateral_only and is_zero_approx(offset.x):
 			continue
@@ -580,13 +585,12 @@ func _in_traffic_path(spot: Vector3, cars: Array[DriveableCar]) -> bool:
 
 func _standing_spot(point: Vector3) -> Variant:
 	var space := get_world_3d().direct_space_state
-	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 0.65, point + Vector3.DOWN * 0.8, 1)
+	# La ladera puede quedar un poco por encima o por debajo de la altura calculada
+	var ray := PhysicsRayQueryParameters3D.create(point + Vector3.UP * 1.3, point + Vector3.DOWN * 1.4, 1)
 	var floor_hit := space.intersect_ray(ray)
-	if floor_hit.is_empty() or floor_hit["normal"].y < 0.8:
+	if floor_hit.is_empty() or floor_hit["normal"].y < 0.72:
 		return null
 	var floor_point: Vector3 = floor_hit["position"]
-	if absf(floor_point.y - point.y) > 0.32:
-		return null
 	var spot := floor_point + Vector3.UP * 0.035
 	_exit_query.transform = Transform3D(Basis.IDENTITY, spot + player.body_shape.position)
 	if not space.intersect_shape(_exit_query, 1).is_empty():

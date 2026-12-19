@@ -17,6 +17,8 @@ var _g: GeoBatch
 var _buildings: Neighborhoods
 var _rng := RandomNumberGenerator.new()
 var _drawn: Array[GeometryInstance3D] = []
+## Árboles de Quaternius para laderas y jardines
+const TREES := ["fresno_3", "fresno_4", "fresno_5", "fresno_5", "tabachin_1", "tabachin_3", "tabachin_4", "tabachin_5"]
 var _palms: Array[Vector3]
 var _lawn_material: ShaderMaterial
 
@@ -234,13 +236,13 @@ func _historico() -> void:
 		_house(id, p, yaw, size, paint.call(id), Color("c4a586"))
 	planner.fill_frontage(homes, _kit_size, build_home, 0.25, 0.2)
 	planner.fill_interior(["casona_b", "casona_d", "loma_b", "loma_c", "loma_a"], _kit_size, build_home, 6.0)
-	_scatter(planner, area, 160, ["arbol_detailed", "arbol_oak", "arbol_plateau", "maceta_grande", "planta_bushDetailed"])
+	_scatter(planner, area, 160, ["fresno_5", "tabachin_2", "fresno_3", "maceta_grande", "arbusto_flores"])
 	# Jardín de los Portales: prado, andadores en cruz, kiosco, fuentes y laureles
 	var h := StreetLayouts.PLAZA_HALF
 	for sx: float in [-1.0, 1.0]:
 		for sz: float in [-1.0, 1.0]:
 			_lawn(c + Vector2(sx, sz) * (h * 0.5 + 1.6), Vector2.ONE * (h * 0.5 - 2.4), 0.1)
-			_prop("arbol_detailed", c + Vector2(sx, sz) * (h * 0.5 + 2.0), _rng.randf() * TAU, 1.1)
+			_prop("tabachin_1" if (sx + sz) == 0 else "fresno_2", c + Vector2(sx, sz) * (h * 0.5 + 2.0), _rng.randf() * TAU, 1.1)
 			_prop("fuente_cuadrada", c + Vector2(sx, sz) * (h - 6.0), 0.0, 0.7, true)
 			_prop("farol_colonial", c + Vector2(sx, sz) * 4.6)
 	_kiosco(c)
@@ -302,8 +304,8 @@ func _cerro() -> void:
 			_house(id, p, yaw, size, _paint(LOMA), Color("8f7d66"), true)
 	planner.fill_frontage(homes, _kit_size, build_home, 0.3, 0.1)
 	planner.fill_interior(homes, _kit_size, build_home, 9.0)
-	for flight: Array in StreetPlan.stairs:
-		_stairs(flight[0], flight[1], flight[2])
+	for flight: Array in CityGrid.flights:
+		_stairs(flight)
 	_mirador(peak)
 	# Laderas con huizaches, nopales y rocas donde no hay casas
 	for i in 220:
@@ -314,58 +316,82 @@ func _cerro() -> void:
 			continue
 		var roll := _rng.randf()
 		if roll < 0.45:
-			_prop(["arbol_plateau", "arbol_fat", "arbol_simple", "arbol_oak"][_rng.randi() % 4], p, _rng.randf() * TAU, _rng.randf_range(0.8, 1.2))
+			_prop(TREES[_rng.randi() % TREES.size()], p, _rng.randf() * TAU, _rng.randf_range(0.75, 1.1))
 		elif roll < 0.7:
 			_prop("nopal_alto" if _rng.randf() < 0.5 else "nopal", p, _rng.randf() * TAU, _rng.randf_range(0.8, 1.3))
 		elif roll < 0.85:
 			_prop(["roca_rock_largeA", "roca_rock_tallE", "roca_stone_largeA"][_rng.randi() % 3], p, _rng.randf() * TAU, _rng.randf_range(0.6, 1.0))
 		else:
-			_prop("planta_bushDetailed", p, _rng.randf() * TAU)
+			_prop(["arbusto", "arbusto_grande", "arbusto_flores"][_rng.randi() % 3], p, _rng.randf() * TAU)
 	_along_streets(area, 18.0, 0.9, func(p: Vector2, yaw: float) -> void:
 		_prop("farol_colonial", p, yaw), StreetPlan.CALLE)
 	_sign(StreetLayouts.polar(peak, 118, 62), 0.4, "SUBIDA DE LA CRUZ", "395333")
 
 
-## Escalinata que sube recta por la ladera: peldaños, muretes y barandal
-func _stairs(from: Vector2, to: Vector2, width: float) -> void:
+## Escalinata entre dos calles. El relieve debajo ya es una rampa recta
+## (CityGrid.flights); los peldaños se apoyan en ella y una rampa invisible
+## a media altura de cada peldaño es lo que pisa el jugador.
+func _stairs(flight: Array) -> void:
+	var from: Vector2 = flight[0]
+	var to: Vector2 = flight[1]
+	var half: float = flight[2]
+	var ends: Vector2 = flight[3]
+	if ends.y < ends.x:
+		var swap := from
+		from = to
+		to = swap
+		ends = Vector2(ends.y, ends.x)
 	var length := from.distance_to(to)
 	var along := (to - from) / length
+	var climb := ends.y - ends.x
+	var count := maxi(1, ceili(climb / 0.17))
+	var rise := climb / count
+	var tread := length / count
 	var yaw := atan2(along.x, along.y)
-	var steps := int(length / 0.62)
+	var flat := Basis(Vector3.UP, yaw)
 	var stone := _g.material(Color("b9a68a"))
+	var nose := _g.material(Color("cbb998"))
 	var wall := _g.material(Color("a2917a"))
 	var rail := _g.material(Color("33302c"), 0.4, 0.6)
-	var last_rail := Vector3.INF
-	for i in steps:
-		var p := from + along * (i + 0.5) * 0.62
-		if StreetPlan.street_distance(p) < StreetPlan.AVENIDA + 1.2:
-			last_rail = Vector3.INF
-			continue
-		var y := CityGrid.ground_y(p.x, p.y)
-		var step := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y, p.y))
-		_g.box(Vector3(width, 0.5, 0.66), step.translated_local(Vector3(0, -0.12, 0)), stone)
-		if i % 2 == 0:
-			for side: float in [-0.5, 0.5]:
-				_g.box(Vector3(0.35, 0.9, 1.3), step.translated_local(Vector3(side * (width + 0.35), 0.2, 0)), wall)
-		var top := Vector3(p.x, y + 1.0, p.y) + Vector3(along.y, 0, -along.x) * (width * 0.5 + 0.2)
-		if last_rail != Vector3.INF and i % 3 == 0:
-			_g.cable(last_rail, top, 0.0, 1, rail)
-			last_rail = top
-		elif last_rail == Vector3.INF:
-			last_rail = top
+	for k in count:
+		var p := from + along * (k + 0.5) * tread
+		var top := ends.x + rise * (k + 1)
+		var bottom := ends.x + rise * k - 0.5
+		var step := Transform3D(flat, Vector3(p.x, (top + bottom) * 0.5, p.y))
+		_g.box(Vector3(half * 2.0, top - bottom, tread + 0.02), step, stone)
+		# Canto de cantera más claro al frente de cada peldaño
+		_g.box(Vector3(half * 2.0 + 0.02, 0.06, 0.12), Transform3D(flat, Vector3(p.x, top - 0.02, p.y) - Vector3(along.x, 0, along.y) * (tread * 0.5 - 0.06)), nose)
+	var pitch := atan2(climb, length)
+	var slope := flat * Basis(Vector3.RIGHT, -pitch)
+	var middle := from.lerp(to, 0.5)
+	var line := Vector3(middle.x, (ends.x + ends.y) * 0.5 + rise * 0.5, middle.y)
+	var span := sqrt(length * length + climb * climb)
+	_g.collider_box(Vector3(half * 2.0, 0.6, span), Transform3D(slope, line).translated_local(Vector3(0, -0.3, 0)))
+	var side := Vector3(along.y, 0, -along.x)
+	for sign: float in [-1.0, 1.0]:
+		var offset := side * sign * (half + 0.2)
+		_g.box(Vector3(0.4, 1.7, span), Transform3D(slope, line + offset).translated_local(Vector3(0, 0.05, 0)), wall, true)
+		var low := Vector3(from.x, ends.x + 1.0, from.y) + offset
+		var high := Vector3(to.x, ends.y + 1.0, to.y) + offset
+		_g.cable(low + Vector3.UP * 0.2, high + Vector3.UP * 0.2, 0.0, 1, rail)
+		var posts := maxi(2, ceili(length / 3.0) + 1)
+		for i in posts:
+			var at := low.lerp(high, float(i) / (posts - 1))
+			_g.box(Vector3(0.06, 0.5, 0.06), Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.0), rail)
 
 
 ## Mirador del Cerro de la Cruz: explanada, pretil, la cruz y bancas mirando a la ciudad
 func _mirador(peak: Vector2) -> void:
 	var base := _at(peak, 0.0)
 	var cantera := _g.material(Color("cdbb9b"))
-	_g.box(Vector3(30, 0.3, 30), base.translated_local(Vector3(0, 0.1, 0)), cantera, true)
+	# Losa con faldón: si la ladera baja un poco en una orilla no se ve el hueco
+	_g.box(Vector3(26, 1.5, 26), base.translated_local(Vector3(0, -0.7, 0)), cantera, true)
 	for i in 4:
 		var side := base.rotated_local(Vector3.UP, TAU * i / 4.0)
-		for k in range(-3, 4):
+		for k in range(-2, 3):
 			if i == 1 and absi(k) < 2:
 				continue
-			_g.box(Vector3(3.8, 0.9, 0.5), side.translated_local(Vector3(k * 4.0, 0.7, 15.2)), _g.material(Color("b9a68a")), true)
+			_g.box(Vector3(3.8, 0.9, 0.5), side.translated_local(Vector3(k * 4.0, 0.7, 13.2)), _g.material(Color("b9a68a")), true)
 	var cross := base.translated_local(Vector3(0, 0, -6))
 	_g.box(Vector3(2.4, 1.2, 2.4), cross.translated_local(Vector3(0, 0.8, 0)), cantera, true)
 	_g.box(Vector3(0.9, 14.0, 0.9), cross.translated_local(Vector3(0, 8.0, 0)), _g.material(Color("f4efe4")), true)
@@ -403,7 +429,7 @@ func _popular() -> void:
 		if _rng.randf() < 0.25:
 			_prop("contenedor_basura" if _rng.randf() < 0.5 else "caja_carton", p + Vector2(sin(yaw), cos(yaw)) * (size.y * 0.5 + 1.3), yaw), 0.2, 2.8)
 	planner.fill_interior(["popular_a", "popular_b", "popular_d", "loma_b", "loma_c"], _kit_size, build_home, 6.0)
-	_scatter(planner, area, 140, ["arbol_fat", "arbol_default", "nopal_alto", "planta_bushDetailed", "contenedor_basura", "caja_carton", "lena"])
+	_scatter(planner, area, 140, ["tabachin_3", "fresno_4", "nopal_alto", "arbusto_grande", "contenedor_basura", "caja_carton", "lena"])
 	_mercado(market)
 	# Puestos a los dos lados de la Calle del Tianguis
 	var colors := ["puesto_rosa", "puesto_azul", "puesto_naranja", "puesto_verde"]
@@ -413,7 +439,7 @@ func _popular() -> void:
 	for i in 60:
 		var p := Vector2(_rng.randf_range(area.position.x + 8, area.end.x - 8), _rng.randf_range(area.position.y + 8, area.end.y - 8))
 		if _free_ground(p, 2.0) and planner.fits(LotPlanner.rect_polygon(p, Vector2(4, 4), 0.0), 2.0, 2.0):
-			_prop(["arbol_fat", "arbol_default", "nopal_alto", "planta_bushDetailed"][_rng.randi() % 4], p, _rng.randf() * TAU)
+			_prop(["tabachin_4", "fresno_5", "nopal_alto", "arbusto"][_rng.randi() % 4], p, _rng.randf() * TAU)
 
 
 ## Plaza del mercado: lonas en hileras, la fuente al centro y carretas de frutas
@@ -564,12 +590,12 @@ func _lomas() -> void:
 			_mansion(id, p, yaw, size), 4.0, 0.5)
 	# Mirador del Faro con la torre vieja y sus cañones
 	var tower := _at(point, 0.0)
-	_g.box(Vector3(26, 0.3, 26), tower.translated_local(Vector3(0, 0.1, 0)), _g.material(Color("cdbb9b")), true)
-	_kits.add("torre_vigia", tower.translated_local(Vector3(0, 0.25, 0)), Color(0, 0, 0), true)
+	_g.box(Vector3(18, 1.5, 18), tower.translated_local(Vector3(0, -0.7, 0)), _g.material(Color("cdbb9b")), true)
+	_kits.add("torre_vigia", tower.translated_local(Vector3(0, 0.05, 0)), Color(0, 0, 0), true)
 	for i in 4:
-		var at := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0 + PI / 4.0) * 10.5
-		_kits.add("canon_grande", tower.translated_local(at + Vector3(0, 0.25, 0)).rotated_local(Vector3.UP, TAU * i / 4.0 + PI / 4.0 + PI), Color(0, 0, 0), true)
-	_sign(point + Vector2(-13, 0), -PI * 0.5, "MIRADOR DEL FARO", "1f5a57")
+		var at := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0 + PI / 4.0) * 9.0
+		_kits.add("canon_grande", tower.translated_local(at + Vector3(0, 0.05, 0)).rotated_local(Vector3.UP, TAU * i / 4.0 + PI / 4.0 + PI), Color(0, 0, 0), true)
+	_sign(point + Vector2(-9.5, 0), -PI * 0.5, "MIRADOR DEL FARO", "1f5a57")
 	# Palmeras y rocas por la costera
 	_along_streets(area, 12.0, 1.4, func(p: Vector2, _yaw: float) -> void:
 		_palm(p), StreetPlan.CALLE)
@@ -616,7 +642,7 @@ func _mansion(id: String, center: Vector2, yaw: float, lot: Vector2) -> void:
 		if _free_ground(back, 1.0):
 			_prop("seto", back, yaw + PI * 0.5, 1.0)
 	_palm(center - front * (lot.y * 0.5 - 2.0) - right * (lot.x * 0.5 - 2.5))
-	_prop(["arbol_detailed", "arbol_oak", "arbol_plateau"][_rng.randi() % 3], center + front * (lot.y * 0.5 - 2.0) - right * (lot.x * 0.5 - 2.5), _rng.randf() * TAU)
+	_prop(["tabachin_5", "fresno_4", "tabachin_2"][_rng.randi() % 3], center + front * (lot.y * 0.5 - 2.0) - right * (lot.x * 0.5 - 2.5), _rng.randf() * TAU)
 
 
 func _palm(p: Vector2) -> void:

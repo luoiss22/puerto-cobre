@@ -176,7 +176,7 @@ func _physics_process(delta: float) -> void:
 	if crouching and (not can_move or Input.is_action_just_pressed("sprint")):
 		crouching = false
 	var sprinting := _sprint(delta, can_move and not crouching and input_axis.length_squared() > 0.04)
-	var speed := run_speed if sprinting else walk_speed
+	var speed := Ajustes.num("jugador", "velocidad_correr") if sprinting else walk_speed
 	if crouching:
 		speed = walk_speed * Ajustes.num("jugador", "velocidad_agachado")
 	if weapons.zoom_enabled():
@@ -359,7 +359,7 @@ func _update_animation(speed: float) -> void:
 		animator.speed_scale = 1.4
 	elif speed > (1.9 if _active_animation == _clips.get("Run") else 2.4):
 		_play_animation("Run", LOCOMOTION_BLEND)
-		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.5, 1.3)
+		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.5, 1.45)
 	elif speed > 0.2:
 		_play_animation("Walk", LOCOMOTION_BLEND)
 		animator.speed_scale = clampf(speed / maxf(_clip_speed["Walk"], 0.01), 0.5, 1.7)

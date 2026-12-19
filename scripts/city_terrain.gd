@@ -161,10 +161,12 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 				continue
 			var indices := road_indices if road else sand_indices
 			var a := row * width + col
+			# Misma diagonal que el HeightMapShape3D de Jolt: si no, en laderas
+			# empinadas lo que se ve y lo que se pisa difieren medio metro.
 			indices.append(a)
 			indices.append(a + 1)
-			indices.append(a + width + 1)
-			indices.append(a)
+			indices.append(a + width)
+			indices.append(a + 1)
 			indices.append(a + width + 1)
 			indices.append(a + width)
 	var mesh := ArrayMesh.new()

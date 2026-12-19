@@ -2,7 +2,8 @@ class_name KitCatalog
 extends RefCounted
 
 ## Modelos CC0 horneados en assets/city/kits/kits.res por tools/bake_kits.gd.
-## Todos comparten un solo material; cada lote solo cambia la pintura del muro.
+## Casi todos comparten un solo material; cada lote solo cambia la pintura del muro.
+## Los árboles de Quaternius usan corteza y follaje con textura.
 
 const LIBRARY := "res://assets/city/kits/kits.res"
 const SHADER: Shader = preload("res://shaders/kit.gdshader")
@@ -28,7 +29,7 @@ static func mesh(id: String) -> Mesh:
 
 
 static func has(id: String) -> bool:
-	mesh("arbol_oak")
+	mesh("zocalo")
 	return _meshes.has(id)
 
 
@@ -37,7 +38,11 @@ static func size(id: String) -> Vector3:
 	return m.get_aabb().size if m != null else Vector3.ONE
 
 
-static func material(id := "") -> ShaderMaterial:
+## Los árboles texturizados traen su propio material en la malla: no llevan el del kit
+static func material(id := "") -> Material:
+	var own := mesh(id) if id != "" else null
+	if own != null and own.surface_get_material(0) != null:
+		return null
 	if _material == null:
 		_material = ShaderMaterial.new()
 		_material.shader = SHADER
