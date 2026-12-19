@@ -31,6 +31,18 @@ const CACHE_CELL := 2.0
 static var _cache := PackedFloat32Array()
 static var _cache_count := 0
 static var _cache_origin := 0.0
+## Barrios donde el relieve se ajusta a las calles
+const SHAPED := [StreetPlan.HILLS, StreetPlan.HISTORICO, StreetPlan.CERRO, StreetPlan.POPULAR, StreetPlan.FABRIL, StreetPlan.LOMAS]
+## Pendiente máxima de los taludes junto a las calles (unos 30 grados): se puede caminar y bajar del coche
+const BANK := 0.58
+const BANK_REACH := 34.0
+## Metros planos más allá de la orilla antes de que empiece el talud
+const SHOULDER := 0.8
+const SHAPE_BIN := 20.0
+static var _shapers: Array[Array] = []
+static var _shape_bins := {}
+## Tramos de escalinata entre dos calles: [desde, hasta, media anchura, Vector2(nivel desde, nivel hasta)]
+static var flights: Array[Array] = []
 
 
 static func prepare_terrain() -> void:
@@ -39,6 +51,7 @@ static func prepare_terrain() -> void:
 	var pad := helipad()
 	_pad = Vector2(pad.x, pad.z)
 	_pad_height = _natural_y(pad.x, pad.z)
+	_prepare_shapers()
 	_bake_heights(border() + 6.0)
 
 
@@ -108,22 +121,207 @@ static func _road_level(p: Vector2) -> float:
 static func _shaped_y(x: float, z: float) -> float:
 	var height := _flat_y(x, z)
 	var p := Vector2(x, z)
-	var area := StreetPlan.zone(p, -12.0)
-	if area >= StreetPlan.HILLS and area != StreetPlan.COAST and area != StreetPlan.ARENA:
-		var road := StreetPlan.nearest_street(p, 7.0, StreetPlan.GRID_EDGE | StreetPlan.DECK | StreetPlan.SUNKEN)
-		if int(road[0]) >= 0:
-			var at: Vector2 = road[2]
-			var index: int = road[0]
-			var level := _flat_y(at.x, at.y)
-			if not is_nan(StreetPlan.levels[index].x):
-				level = StreetPlan.graded_level(index, at)
-			height = lerpf(height, level, 1.0 - smoothstep(1.0, 6.5, float(road[1])))
+	var weight := _shape_weight(p)
+	if weight > 0.0:
+		height = lerpf(height, _banked(p, height), weight)
 	if StreetPlan.FABRIL in StreetPlan.active:
 		height -= StreetLayouts.dren_depth(p)
 	if absf(z - _pad.y) < 26.0 and absf(x - _pad.x) < 26.0:
 		var distance := p.distance_to(_pad)
 		return lerpf(_pad_height, height, smoothstep(11.0, 26.0, distance))
 	return height
+
+
+## Cuánto se ajusta el relieve a las calles: entero dentro de los barrios con
+## cerro y se desvanece a unos metros de su borde, sin tocar playa ni estadio.
+static func _shape_weight(p: Vector2) -> float:
+	var weight := 0.0
+	for id: int in SHAPED:
+		if id not in StreetPlan.active:
+			continue
+		var outside := _outside(StreetPlan.AREAS[id], p)
+		weight = maxf(weight, 1.0 - smoothstep(4.0, 24.0, outside))
+	if weight > 0.0:
+		for id: int in [StreetPlan.COAST, StreetPlan.ARENA]:
+			if id in StreetPlan.active:
+				weight *= smoothstep(0.0, 16.0, _outside(StreetPlan.AREAS[id], p))
+	return weight
+
+
+static func _outside(rect: Rect2, p: Vector2) -> float:
+	var dx := maxf(rect.position.x - p.x, p.x - rect.end.x)
+	var dz := maxf(rect.position.y - p.y, p.y - rect.end.y)
+	return maxf(maxf(dx, dz), 0.0)
+
+
+## Las calles quedan a nivel de un lado al otro y el cerro baja hasta ellas en
+## taludes de pendiente fija. Cuando dos calles a distinta altura quedan tan
+## cerca que los taludes no caben, la ladera entre ellas es una rampa recta.
+static func _banked(p: Vector2, natural: float) -> float:
+	var key := Vector2i((p / SHAPE_BIN).floor())
+	if not _shape_bins.has(key):
+		return natural
+	var low := -INF
+	var high := INF
+	var low_level := 0.0
+	var low_run := 0.0
+	var high_level := 0.0
+	var high_run := 0.0
+	# Donde dos calzadas se enciman (un cruce, una bifurcación) se mezclan sus
+	# niveles según qué tan adentro de cada una queda el punto, sin escalones.
+	var inside_sum := 0.0
+	var inside_weight := 0.0
+	for index: int in _shape_bins[key]:
+		var shaper: Array = _shapers[index]
+		var a: Vector2 = shaper[0]
+		var b: Vector2 = shaper[1]
+		var closest := Geometry2D.get_closest_point_to_segment(p, a, b)
+		var beyond := closest.distance_to(p) - float(shaper[2])
+		if shaper.size() > 4:
+			var half: Vector2 = shaper[4]
+			beyond = maxf(absf(p.x - a.x) - half.x, absf(p.y - a.y) - half.y)
+		if beyond > BANK_REACH:
+			continue
+		var level := _shaper_level(shaper, closest)
+		if beyond < SHOULDER:
+			var depth := SHOULDER - beyond
+			inside_sum += level * depth
+			inside_weight += depth
+			continue
+		var run := _bank_run(beyond)
+		if level - BANK * run > low:
+			low = level - BANK * run
+			low_level = level
+			low_run = run
+		if level + BANK * run < high:
+			high = level + BANK * run
+			high_level = level
+			high_run = run
+	if inside_weight > 0.0:
+		return inside_sum / inside_weight
+	if low <= high:
+		return clampf(natural, low, high)
+	return lerpf(low_level, high_level, low_run / maxf(0.001, low_run + high_run))
+
+
+## Distancia horizontal que cuenta para el talud: un hombro plano junto a la
+## orilla y una curva suave antes de la pendiente
+static func _bank_run(beyond: float) -> float:
+	var e := beyond - SHOULDER
+	if e <= 0.0:
+		return 0.0
+	if e < 1.5:
+		return e * e / 3.0
+	# Lejos de la calle el talud se abre rápido para no dejar un escalón donde deja de contar
+	var far := maxf(0.0, beyond - 22.0) / 10.0
+	return e - 0.75 + far * far * 18.0
+
+
+static func _shaper_level(shaper: Array, at: Vector2) -> float:
+	var ends: Vector2 = shaper[3]
+	if is_nan(ends.x):
+		return _flat_y(at.x, at.y)
+	var a: Vector2 = shaper[0]
+	var b: Vector2 = shaper[1]
+	return lerpf(ends.x, ends.y, clampf(a.distance_to(at) / maxf(0.001, a.distance_to(b)), 0.0, 1.0))
+
+
+## Junta las calles que dan forma al relieve y parte las escalinatas en tramos
+## entre calle y calle, cada uno con su propia rampa.
+static func _prepare_shapers() -> void:
+	_shapers.clear()
+	_shape_bins.clear()
+	flights.clear()
+	for index in StreetPlan.segments.size():
+		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN):
+			continue
+		var edge := StreetPlan.segments[index]
+		var a := Vector2(edge.x, edge.y)
+		var b := Vector2(edge.z, edge.w)
+		var mid := (a + b) * 0.5
+		var area := StreetPlan.zone(mid)
+		if area not in SHAPED and _shape_weight(mid) <= 0.0:
+			continue
+		_add_shaper([a, b, StreetPlan.half_widths[index], StreetPlan.levels[index]])
+	var roads := _shapers.size()
+	for stair: Array in StreetPlan.stairs:
+		var from: Vector2 = stair[0]
+		var to: Vector2 = stair[1]
+		var half: float = float(stair[2]) * 0.5
+		var length := from.distance_to(to)
+		var samples := maxi(2, ceili(length / 0.5))
+		var start := -1.0
+		for i in samples + 1:
+			var t := float(i) / samples
+			var p := from.lerp(to, t)
+			var on_road := _road_beyond(p, roads) < 0.6
+			if not on_road and start < 0.0:
+				start = t
+			if start >= 0.0 and (on_road or i == samples):
+				var a := from.lerp(to, start)
+				var b := p
+				if a.distance_to(b) > 3.0:
+					var levels := Vector2(_road_surface(a, roads), _road_surface(b, roads))
+					flights.append([a, b, half, levels])
+				start = -1.0
+	for flight: Array in flights:
+		_add_shaper([flight[0], flight[1], float(flight[2]) + 0.6, flight[3]])
+	# Las explanadas también cuentan: así ninguna calle cercana les come la orilla
+	for pad: Array in StreetLayouts.PADS:
+		var center: Vector2 = pad[0]
+		if StreetPlan.zone(center) not in SHAPED:
+			continue
+		var half: Vector2 = pad[1]
+		var reference: Vector2 = pad[3] if pad.size() > 3 else center
+		var level := _natural_y(reference.x, reference.y)
+		# Quinto elemento: media planta del rectángulo, para que las esquinas también queden planas
+		_add_shaper([center, center, maxf(half.x, half.y) * 1.42 + 1.0, Vector2(level, level), half + Vector2.ONE])
+
+
+static func _add_shaper(shaper: Array) -> void:
+	var index := _shapers.size()
+	_shapers.append(shaper)
+	var a: Vector2 = shaper[0]
+	var b: Vector2 = shaper[1]
+	var reach := Vector2.ONE * (float(shaper[2]) + BANK_REACH)
+	var lo := Vector2i(((a.min(b) - reach) / SHAPE_BIN).floor())
+	var hi := Vector2i(((a.max(b) + reach) / SHAPE_BIN).floor())
+	for x in range(lo.x, hi.x + 1):
+		for y in range(lo.y, hi.y + 1):
+			var key := Vector2i(x, y)
+			if not _shape_bins.has(key):
+				_shape_bins[key] = []
+			_shape_bins[key].append(index)
+
+
+## Distancia más allá de la orilla de la calle más cercana, solo entre las primeras `count` formas
+static func _road_beyond(p: Vector2, count: int) -> float:
+	var best := INF
+	var key := Vector2i((p / SHAPE_BIN).floor())
+	for index: int in _shape_bins.get(key, []):
+		if index >= count:
+			continue
+		var shaper: Array = _shapers[index]
+		var closest := Geometry2D.get_closest_point_to_segment(p, shaper[0], shaper[1])
+		best = minf(best, closest.distance_to(p) - float(shaper[2]))
+	return best
+
+
+## Nivel de la calle más cercana a p; si no hay ninguna cerca, el relieve
+static func _road_surface(p: Vector2, count: int) -> float:
+	var best := 3.0
+	var level := _flat_y(p.x, p.y)
+	var key := Vector2i((p / SHAPE_BIN).floor())
+	for index: int in _shape_bins.get(key, []):
+		if index >= count:
+			continue
+		var shaper: Array = _shapers[index]
+		var closest := Geometry2D.get_closest_point_to_segment(p, shaper[0], shaper[1])
+		var beyond := closest.distance_to(p) - float(shaper[2])
+		if beyond < best:
+			best = beyond
+			level = _shaper_level(shaper, closest)
+	return level
 
 
 ## Relieve natural con las explanadas de los barrios ya aplanadas

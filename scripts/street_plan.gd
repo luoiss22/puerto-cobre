@@ -29,6 +29,8 @@ const CALLEJON := 3.2
 const GRID_EDGE := 1
 const DECK := 2
 const SUNKEN := 4
+## Pendiente máxima de las calles con rasante propia
+const GRADE := 0.15
 static var active: Array[int] = []
 static var segments: Array[Vector4] = []
 static var half_widths := PackedFloat32Array()
@@ -195,28 +197,46 @@ static func link(points: Array, half_width := CALLE, flag := 0) -> void:
 ## va en terraplén en vez de copiar las subidas y bajadas del cerro. Los extremos
 ## toman el nivel de una calle graduada que ya pase por ahí, o el del relieve.
 static func link_graded(points: Array, half_width: float, natural: Callable, flag := 0) -> void:
-	var total := 0.0
-	for i in range(1, points.size()):
-		total += (points[i - 1] as Vector2).distance_to(points[i])
 	var first: Vector2 = points[0]
 	var last: Vector2 = points[-1]
+	var count := points.size()
+	# Distancia recorrida hasta cada vértice
+	var walked := PackedFloat32Array([0.0])
+	for i in range(1, count):
+		walked.append(walked[i - 1] + (points[i - 1] as Vector2).distance_to(points[i]))
+	var total := walked[count - 1]
 	var h0: float = node_levels.get(first, natural.call(first))
 	var h1: float = node_levels.get(last, natural.call(last))
-	var walked := 0.0
-	var previous := h0
+	# La rasante sigue al relieve suavizado y nunca pasa de GRADE; si los
+	# extremos piden más que eso, queda una pendiente uniforme entre ellos.
+	var level := PackedFloat32Array()
+	for i in count:
+		level.append(node_levels.get(points[i], natural.call(points[i])))
+	level[0] = h0
+	level[count - 1] = h1
+	if absf(h1 - h0) <= GRADE * total:
+		for _pass in 3:
+			for i in range(1, count - 1):
+				if node_levels.has(points[i]):
+					continue
+				level[i] = (level[i - 1] + level[i] * 2.0 + level[i + 1]) * 0.25
+		for i in range(1, count - 1):
+			level[i] = clampf(level[i], level[i - 1] - GRADE * (walked[i] - walked[i - 1]), level[i - 1] + GRADE * (walked[i] - walked[i - 1]))
+		for i in range(count - 2, 0, -1):
+			level[i] = clampf(level[i], level[i + 1] - GRADE * (walked[i + 1] - walked[i]), level[i + 1] + GRADE * (walked[i + 1] - walked[i]))
+	else:
+		for i in range(1, count - 1):
+			level[i] = lerpf(h0, h1, walked[i] / total)
 	node_levels[first] = h0
-	for i in range(1, points.size()):
+	for i in range(1, count):
 		var a: Vector2 = points[i - 1]
 		var b: Vector2 = points[i]
-		walked += a.distance_to(b)
-		var level := lerpf(h0, h1, walked / total)
 		var before := segments.size()
 		_edge(a, b, half_width, flag)
 		if segments.size() > before:
-			levels[before] = Vector2(previous, level)
+			levels[before] = Vector2(level[i - 1], level[i])
 		if not node_levels.has(b):
-			node_levels[b] = level
-		previous = level
+			node_levels[b] = level[i]
 
 
 ## Nivel de la calzada en un punto de un tramo graduado

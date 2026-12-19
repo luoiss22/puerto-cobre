@@ -42,6 +42,7 @@ var _stats := []
 func _init() -> void:
 	_kaykit_atlas = Image.load_from_file(ProjectSettings.globalize_path(SRC + "kaykit_city/citybits_texture.png"))
 	_props()
+	_trees()
 	_buildings()
 	var err := ResourceSaver.save(_lib, OUT, ResourceSaver.FLAG_COMPRESS)
 	print("Guardado ", OUT, " (", err, ") con ", _lib.get_item_list().size(), " modelos")
@@ -228,6 +229,124 @@ func _single(name: String, kit: String, file: String, scale: float, recolor := {
 	_save(name, assembly, true, scale)
 
 
+# --- Árboles texturizados ----------------------------------------------------------------
+
+## Ultimate Stylized Nature de Quaternius: corteza y follaje con textura propia.
+## Estos modelos guardan sus materiales en la malla; el juego no les pone el del kit.
+const TEX := "res://assets/city/kits/textures/"
+var _tree_materials := {}
+
+
+func _tree_material(texture: String, leaves: bool) -> StandardMaterial3D:
+	if _tree_materials.has(texture):
+		return _tree_materials[texture]
+	var material := StandardMaterial3D.new()
+	material.resource_name = texture
+	material.albedo_texture = load(TEX + texture + ".png")
+	material.roughness = 1.0
+	material.metallic_specular = 0.2
+	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if leaves:
+		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		material.alpha_scissor_threshold = 0.45
+		material.cull_mode = BaseMaterial3D.CULL_DISABLED
+		# Las hojas de una sola cara se iluminan igual por los dos lados
+		material.diffuse_mode = BaseMaterial3D.DIFFUSE_LAMBERT_WRAP
+		# El verde original es muy chillón para la luz de la costa
+		if texture in ["normaltree_leaves", "bush_leaves"]:
+			material.albedo_color = Color(0.74, 0.84, 0.66)
+	_tree_materials[texture] = material
+	return material
+
+
+## `height` en metros: el modelo se escala para que mida eso de alto
+func _textured(name: String, file: String, height: float) -> void:
+	var doc := FBXDocument.new()
+	var state := FBXState.new()
+	state.handle_binary_image = GLTFState.HANDLE_BINARY_DISCARD_TEXTURES
+	var path := ProjectSettings.globalize_path(SRC + "quaternius_nature/FBX/" + file + ".fbx")
+	if doc.append_from_file(path, state) != OK:
+		push_error("No se pudo leer " + path)
+		return
+	var root := doc.generate_scene(state)
+	var parts := []
+	var box := AABB()
+	var first := true
+	var nodes: Array = root.find_children("*", "ImporterMeshInstance3D", true, false)
+	nodes.append_array(root.find_children("*", "MeshInstance3D", true, false))
+	for node: Node3D in nodes:
+		var xform := Transform3D.IDENTITY
+		var walk: Node = node
+		while walk != null:
+			xform = (walk as Node3D).transform * xform
+			walk = walk.get_parent()
+		var mesh: Resource = node.get("mesh")
+		for s in mesh.get_surface_count():
+			var arrays: Array = mesh.get_surface_arrays(s) if mesh is ImporterMesh else (mesh as ArrayMesh).surface_get_arrays(s)
+			var source: Material = mesh.get_surface_material(s) if mesh is ImporterMesh else (mesh as ArrayMesh).surface_get_material(s)
+			parts.append([xform, arrays, source.resource_name if source else ""])
+			for v: Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+				var w := xform * v
+				box = AABB(w, Vector3.ZERO) if first else box.expand(w)
+				first = false
+	root.free()
+	# Algunos modelos vienen con Z hacia arriba: su base queda en z = 0 y no en y = 0
+	var turn := Basis.IDENTITY
+	if absf(box.position.z) < absf(box.position.y):
+		turn = Basis(Vector3.RIGHT, -PI * 0.5)
+	var turned := AABB()
+	first = true
+	for part: Array in parts:
+		for v: Vector3 in part[1][Mesh.ARRAY_VERTEX]:
+			var w: Vector3 = turn * ((part[0] as Transform3D) * v)
+			turned = AABB(w, Vector3.ZERO) if first else turned.expand(w)
+			first = false
+	var scale := height / turned.size.y
+	var shift := Vector3(-turned.get_center().x, -turned.position.y, -turned.get_center().z)
+	var importer := ImporterMesh.new()
+	var total := 0
+	for part: Array in parts:
+		var xform: Transform3D = Transform3D(turn, Vector3.ZERO) * (part[0] as Transform3D)
+		var normal_basis := xform.basis.inverse().transposed()
+		var arrays: Array = part[1]
+		var vertices := PackedVector3Array()
+		var normals := PackedVector3Array()
+		for i in (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+			vertices.append((xform * arrays[Mesh.ARRAY_VERTEX][i] + shift) * scale)
+			normals.append((normal_basis * arrays[Mesh.ARRAY_NORMAL][i]).normalized())
+		var out := []
+		out.resize(Mesh.ARRAY_MAX)
+		out[Mesh.ARRAY_VERTEX] = vertices
+		out[Mesh.ARRAY_NORMAL] = normals
+		out[Mesh.ARRAY_TEX_UV] = arrays[Mesh.ARRAY_TEX_UV]
+		out[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX]
+		var material_name: String = part[2]
+		var leaves := material_name.contains("Leaves")
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, _tree_material(material_name.to_lower(), leaves))
+		total += vertices.size()
+	importer.generate_lods(25.0, 60.0, [])
+	var mesh := importer.get_mesh()
+	mesh.resource_name = name
+	_lib.create_item(_next)
+	_lib.set_item_name(_next, name)
+	_lib.set_item_mesh(_next, mesh)
+	_next += 1
+	_stats.append(name + ": " + str(total) + " vértices, " + str(snappedf(height, 0.1)) + " m")
+
+
+func _trees() -> void:
+	# Árboles de hoja ancha para plazas, jardines y laderas
+	for i in 5:
+		_textured("fresno_%d" % (i + 1), "NormalTree_%d" % (i + 1), [7.5, 6.8, 7.2, 6.4, 5.6][i])
+		# Tabachines: el árbol de flor roja de las calles de la costa
+		_textured("tabachin_%d" % (i + 1), "MapleTree_%d" % (i + 1), [6.8, 7.4, 6.2, 5.4, 6.6][i])
+		_textured("palma_%d" % (i + 1), "PalmTree_%d" % (i + 1), [8.5, 9.5, 7.8, 10.0, 8.8][i])
+	_textured("arbusto", "Bush", 1.3)
+	_textured("arbusto_grande", "Bush_Large", 1.7)
+	_textured("arbusto_flores", "Bush_Flowers", 1.3)
+	_textured("arbusto_grande_flores", "Bush_Large_Flowers", 1.7)
+
+
 # --- Objetos sueltos ----------------------------------------------------------------------
 
 func _props() -> void:
@@ -258,9 +377,7 @@ func _props() -> void:
 	_single("estandarte_rojo", ft, "bannerRed.glb", 3.0)
 	_single("estandarte_verde", ft, "bannerGreen.glb", 3.0)
 	var nk := "nature"
-	for tree: String in ["tree_oak", "tree_fat", "tree_default", "tree_detailed", "tree_plateau", "tree_cone",
-			"tree_simple", "tree_palmTall", "tree_palmDetailedTall", "tree_palmBend"]:
-		_single(tree.replace("tree_", "arbol_"), nk, tree + ".glb", 6.5)
+	# Los árboles salen de Quaternius (_trees); de este kit quedan arbustos, flores y rocas
 	for bush: String in ["plant_bushLarge", "plant_bushDetailed", "plant_bush", "plant_flatTall", "grass_large"]:
 		_single(bush.replace("plant_", "planta_"), nk, bush + ".glb", 4.0)
 	for flower: String in ["flower_redA", "flower_yellowA", "flower_purpleA"]:

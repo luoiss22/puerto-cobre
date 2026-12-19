@@ -69,7 +69,9 @@ func commit(parent: Node3D, near_range := 90.0, far_range := 190.0) -> Array[Geo
 		instance.material_override = KitCatalog.material(id)
 		var tall := mesh.get_aabb().size.y * (placements[0][0] as Transform3D).basis.get_scale().y
 		# Los zócalos se apagan junto con las casas que sostienen
-		instance.visibility_range_end = far_range if tall > 4.5 or id == "zocalo" else near_range
+		# Los árboles con textura pesan más que un edificio del kit: se dibujan solo de cerca
+		var textured := instance.material_override == null
+		instance.visibility_range_end = far_range if (tall > 4.5 and not textured) or id == "zocalo" else near_range
 		instance.visibility_range_end_margin = 10.0
 		instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
 		if tall < 2.0 and id != "zocalo":
