@@ -20,6 +20,8 @@ var _camera_mode := 1
 var _look_used := false
 var _centering := false
 var _center_heading := 0.0
+var _move_axis := Vector2.ZERO
+var _move_yaw := 0.0
 var _impact := 0.0
 var _impact_time := 0.0
 
@@ -78,6 +80,7 @@ func _refresh_exclude() -> void:
 
 
 func snap_to_target() -> void:
+	_move_axis = Vector2.ZERO
 	_rear_view = false
 	_look_delay = 0.0
 	lock_target = null
@@ -186,11 +189,25 @@ func _process(delta: float) -> void:
 	_update_clearance(delta)
 
 
+## El giro automático sigue el avance sin girar también el rumbo de la
+## misma pulsación. El margen angular absorbe pequeñas oscilaciones del stick.
+func movement_direction(axis: Vector2) -> Vector3:
+	if axis.is_zero_approx():
+		_move_axis = Vector2.ZERO
+		return Vector3.ZERO
+	var manual := aiming or is_instance_valid(lock_target) or _centering or _look_delay > 0.0
+	var unit := axis.normalized()
+	if manual or _move_axis.dot(unit) < 0.99:
+		_move_axis = unit
+		_move_yaw = _yaw
+	return Vector3(axis.x, 0.0, axis.y).rotated(Vector3.UP, _move_yaw)
+
+
 ## A pie la cámara se acomoda detrás de hacia donde avanza el personaje, más
 ## rápido al correr. Si caminas hacia la cámara no gira, para no dar vueltas.
 func _follow_travel(delta: float) -> void:
 	var body := _target as CharacterBody3D
-	if body == null:
+	if body == null or _move_axis.is_zero_approx():
 		return
 	var flat := Vector2(body.velocity.x, body.velocity.z)
 	var speed := flat.length()

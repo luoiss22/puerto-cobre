@@ -79,7 +79,7 @@ func _ready() -> void:
 	_paint_shop.finished.connect(_notice)
 	_radio.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_radio)
-	player.view_camera = camera_rig.camera
+	player.camera_rig = camera_rig
 	_exit_query.shape = player.body_shape.shape
 	_exit_query.collision_mask = 7
 	_exit_query.exclude = [player.get_rid()]
