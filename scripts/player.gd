@@ -37,7 +37,7 @@ var _land_time := 0.0
 ## Saltó de un coche en marcha: rueda por el suelo al caer
 var _bailing := false
 var _roll_time := 0.0
-var view_camera: Camera3D
+var camera_rig: FollowCameraRig
 var health: float = 100.0
 var armor: float = 0.0
 var max_health: float = 100.0
@@ -166,11 +166,7 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_pressed("walk_slow"):
 		# Con Shift se camina de verdad (~1.5 m/s); sin él se trota
 		input_axis = input_axis.limit_length(0.35)
-	var forward := -view_camera.global_basis.z
-	var right := view_camera.global_basis.x
-	forward.y = 0.0
-	right.y = 0.0
-	var direction := (right.normalized() * input_axis.x - forward.normalized() * input_axis.y)
+	var direction := camera_rig.movement_direction(input_axis)
 	if can_move and _clips.has("Crouch") and is_on_floor() and Input.is_action_just_pressed("crouch"):
 		crouching = not crouching
 	if crouching and (not can_move or Input.is_action_just_pressed("sprint")):
