@@ -24,8 +24,10 @@ func build(parks: Array[Vector2]) -> void:
 			armory_park = index
 	for index in parks.size():
 		_park(parks[index], index, index == armory_park)
+		# Godot mide la distancia al centro de la malla. Cada parque necesita
+		# su propio centro para que los juegos cercanos sigan visibles.
+		_geo.commit(self, 140.0)
 	_kits.commit(self, 95.0, 160.0)
-	_geo.commit(self, 140.0)
 
 
 ## Fuera del muro ya no hay nada: el mar, el muelle y las boyas se quitaron
