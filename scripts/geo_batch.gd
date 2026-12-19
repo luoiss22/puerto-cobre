@@ -71,6 +71,54 @@ func _append(mesh: PrimitiveMesh, xform: Transform3D, key: String) -> void:
 	entry[1] = offset + vertices.size()
 
 
+## Cuadrilátero suelto con la cara hacia `facing`, para mallas barridas como las gradas
+func quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, facing: Vector3, key: String) -> void:
+	var parts := key.split("|")
+	var entry := _surface(parts[0])
+	var st: SurfaceTool = entry[0]
+	var offset: int = entry[1]
+	st.set_color(Color(parts[1]))
+	var normal := (c - a).cross(b - a)
+	var order: Array[int] = [0, 1, 2, 0, 2, 3]
+	if normal.dot(facing) < 0.0:
+		order = [0, 2, 1, 0, 3, 2]
+		normal = -normal
+	st.set_normal(normal.normalized())
+	for point: Vector3 in [a, b, c, d]:
+		st.add_vertex(point)
+	for i in order:
+		st.add_index(offset + i)
+	entry[1] = offset + 4
+
+
+## Polígono plano y convexo o en escalera, triangulado en el plano de `facing`
+func polygon(points: PackedVector3Array, flat: PackedVector2Array, facing: Vector3, key: String) -> void:
+	var triangles := Geometry2D.triangulate_polygon(flat)
+	if triangles.is_empty():
+		return
+	var parts := key.split("|")
+	var entry := _surface(parts[0])
+	var st: SurfaceTool = entry[0]
+	var offset: int = entry[1]
+	st.set_color(Color(parts[1]))
+	st.set_normal(facing.normalized())
+	for point in points:
+		st.add_vertex(point)
+	for i in range(0, triangles.size(), 3):
+		var a := points[triangles[i]]
+		var b := points[triangles[i + 1]]
+		var c := points[triangles[i + 2]]
+		if (c - a).cross(b - a).dot(facing) >= 0.0:
+			st.add_index(offset + triangles[i])
+			st.add_index(offset + triangles[i + 1])
+			st.add_index(offset + triangles[i + 2])
+		else:
+			st.add_index(offset + triangles[i])
+			st.add_index(offset + triangles[i + 2])
+			st.add_index(offset + triangles[i + 1])
+	entry[1] = offset + points.size()
+
+
 ## Cada tramo comparte su sección triangular con el siguiente, sin tapas interiores.
 func cable(a: Vector3, b: Vector3, sag: float, steps: int, key: String) -> void:
 	var parts := key.split("|")

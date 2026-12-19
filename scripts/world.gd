@@ -170,12 +170,10 @@ func _park(center: Vector2) -> void:
 	CityTerrain.patch(_surface(Color("6d8a55")), center, Vector2.ONE * CityGrid.LAWN_HALF, 0.131, 4.0)
 	CityTerrain.patch(_surface(Color("c9b48f")), center, Vector2(CityGrid.PATH_HALF, CityGrid.LAWN_HALF), 0.138, 4.0)
 	CityTerrain.patch(_surface(Color("c9b48f")), center, Vector2(CityGrid.LAWN_HALF, CityGrid.PATH_HALF), 0.14, 4.0)
-	# La fuente, las bancas y los botes los pone CityLandmarks
-	for index in range(8):
-		var spot := Vector3(center.x + _rng.randf_range(-13.0, 13.0), 0.15, center.y + _rng.randf_range(-13.0, 13.0))
-		if absf(spot.x - center.x) < 3.0 or absf(spot.z - center.y) < 3.0:
-			continue
-		_palm_bases.append(spot)
+	# La fuente, las bancas, los árboles y los juegos los pone CityLandmarks.
+	# Dos palmeras altas enmarcan la entrada norte del andador.
+	for x: float in [-3.4, 3.4]:
+		_palm_bases.append(Vector3(center.x + x, 0.15, center.y - 13.6))
 
 
 func _populate_sidewalks() -> void:

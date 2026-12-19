@@ -31,6 +31,8 @@ const PADS := [
 	[PEAK, Vector2(16, 16), 18.0],
 	[POINT, Vector2(15, 15), 20.0],
 	[MARKET, Vector2(20, 16), 22.0],
+	# Explanada del estadio, dentro del anillo vial
+	[Vector2(0, 260), Vector2(80, 66), 22.0],
 ]
 
 

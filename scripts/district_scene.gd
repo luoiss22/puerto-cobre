@@ -280,42 +280,16 @@ func _marina() -> void:
 
 
 func _stadium() -> void:
-	# El terreno de juego queda entre cuatro tribunas con accesos en las esquinas.
-	var white := g.material(Color("f9eecc"))
+	# La cancha con su pasto; las tribunas, accesos y la explanada los arma EstadioCobre
 	var field := SurfaceTool.new()
 	field.begin(Mesh.PRIMITIVE_TRIANGLES)
-	CityTerrain.patch(field,Vector2(0,260),Vector2(46,28),0.065,2.0)
+	CityTerrain.patch(field, EstadioCobre.CENTER, EstadioCobre.PITCH + Vector2(4, 4), 0.065, 2.0)
 	var grass := MeshInstance3D.new()
 	grass.mesh = field.commit()
 	grass.material_override = _grass_material()
 	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(grass)
-	for side: float in [-1.0,1.0]:
-		for y in 6:
-			var color := "cb5837" if y%3 == 0 else "205865"
-			for i in range(-4,5):
-				var seat := _at(Vector2(i*10,260+side*(32+y*2)))
-				_box(seat,Vector3(0,y*0.83-1.0,0),Vector3(9.98,4.0,2.0),color,true)
-			for j in range(-2,3):
-				var seat := _at(Vector2(side*(51+y*2),260+j*9))
-				_box(seat,Vector3(0,y*0.83-1.0,0),Vector3(2.0,4.0,8.98),color,true)
-		var goal := _at(Vector2(42*side,260))
-		for post in [-1,1]:
-			_box(goal,Vector3(0,1.2,post*3.66),Vector3(0.15,2.5,0.15),"fcf7dc",true)
-		_box(goal,Vector3(0,2.5,0),Vector3(0.15,0.15,7.44),"fcf7dc",true)
-		for end in [-1,1]:
-			var tower := _at(Vector2(side*47,260+end*29),0.04,PI if end > 0 else 0.0)
-			g.cyl(0.32,0.72,25,_part(tower,0,12,0),g.material(Color("74817a")),8,true)
-			_box(tower,Vector3(0,24.5,0),Vector3(7,4,0.55),"263e49")
-			for row in 3:
-				for col in 6:
-					g.box(Vector3(0.92,0.95,0.22),_part(tower,col*1.1-2.75,23.35+row*1.13,0.32),white)
-		var stand := _at(Vector2(0,260+side*43),0.04,PI if side < 0 else 0.0)
-		_box(stand,Vector3(0,8,0),Vector3(34,4.5,0.8),"1a3941")
-		_label(_part(stand,0,8,0.44),"ESTADIO COBRE",3.45)
-		for x in [-43,-31,-19,19,31,43]:
-			_box(_at(Vector2(x,260+side*41)),Vector3(0,8.8,0),Vector3(0.4,17.6,0.4),"e5dec1")
-			_box(_at(Vector2(x+1.7,260+side*41)),Vector3(0,16.6,0),Vector3(3.5,2.0,0.12),"d84732" if x > 0 else "169b81")
+	EstadioCobre.new().build(self, g, _palms)
 
 
 func _grass_material() -> ShaderMaterial:
