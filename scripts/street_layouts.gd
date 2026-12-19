@@ -25,8 +25,9 @@ const DREN_FLOOR := 9.0
 const DREN_TOP := 17.0
 const DREN_RAMP := 58.0
 ## Explanadas planas: centro, media anchura, margen de transición
+## El cuarto valor es el punto cuyo relieve fija el nivel; sin él se usa el centro
 const PADS := [
-	[PLAZA, Vector2(30, 30), 14.0],
+	[PLAZA, Vector2(30, 30), 14.0, PLAZA + Vector2(0, -24)],
 	[PEAK, Vector2(16, 16), 18.0],
 	[POINT, Vector2(15, 15), 16.0],
 	[MARKET, Vector2(20, 16), 14.0],
@@ -50,6 +51,19 @@ static func _road(points: Array, half_width: float, flag := 0) -> void:
 	for p: Vector2 in [points[0], points[-1]]:
 		StreetPlan.tap(p)
 	StreetPlan.link(points, half_width, flag)
+
+
+## Calle de pendiente pareja (ver StreetPlan.link_graded)
+static func _climb(points: Array, half_width: float) -> void:
+	for p: Vector2 in [points[0], points[-1]]:
+		if p.x <= -415.0 or p.x >= 415.0 or p.y <= -415.0 or p.y >= 415.0 or _on_grid_line(p):
+			StreetPlan.tap(p)
+	StreetPlan.link_graded(points, half_width, func(at: Vector2) -> float: return CityGrid.level_y(at.x, at.y))
+
+
+static func _on_grid_line(p: Vector2) -> bool:
+	var pitch := CityGrid.PITCH
+	return is_zero_approx(fposmod(p.x, pitch)) or is_zero_approx(fposmod(p.y, pitch))
 
 
 static func polar(center: Vector2, radius: float, degrees: float) -> Vector2:
@@ -103,8 +117,8 @@ static func _historico() -> void:
 	_road([ring[5], Vector2(134, 26), Vector2(130, 52)], StreetPlan.CALLE)
 	_road([Vector2(104, 52), Vector2(97, 34), ring[6]], StreetPlan.ANGOSTA)
 	# Callejón del Beso, tan angosto que los balcones casi se tocan
-	_road([Vector2(52, -78), Vector2(66, -74), Vector2(74, -84), Vector2(88, -77), ring[0]], StreetPlan.CALLEJON)
-	_road([ring[4], Vector2(172, 14), Vector2(190, 11), Vector2(208, 26)], StreetPlan.CALLEJON)
+	_climb([Vector2(52, -78), Vector2(66, -74), Vector2(74, -84), Vector2(88, -77), ring[0]], StreetPlan.CALLEJON)
+	_climb([ring[4], Vector2(172, 14), Vector2(190, 11), Vector2(208, 26)], StreetPlan.CALLEJON)
 	StreetPlan.loops.append(PackedVector2Array([Vector2(52, 52), Vector2(78, 26), ring[6], ring[7],
 		Vector2(78, -23), Vector2(52, -26)]))
 
@@ -122,22 +136,20 @@ static func _cerro() -> void:
 	climb += traverse(p, 40, 38, 38, 148, 6)
 	climb += hairpin(p, 38, 22, 152, 7.0)
 	climb += traverse(p, 22, 150, 14, 75, 4)
-	StreetPlan.link(climb, StreetPlan.CALLE)
+	_climb(climb, StreetPlan.CALLE)
 	var foot: Vector2 = climb[0]
 	_road([Vector2(-208, -104), Vector2(-214, -122), foot], StreetPlan.CALLE)
 	_road([foot, Vector2(-192, -150), Vector2(-156, -156)], StreetPlan.CALLE)
-	# La primera horquilla baja al poniente hacia la avenida del borde
 	var west: Vector2 = climb[7]
-	_road([west, Vector2(-392, -184), Vector2(-416, -182)], StreetPlan.CALLE)
 	# Camino del Panteón: rodea la falda norte y baja a la avenida de la aduana
 	var north := traverse(p, 104, -172, 104, -8, 10)
 	_road([Vector2(-416, -268)] + north + [Vector2(-176, -228), Vector2(-156, -208)], StreetPlan.CALLE)
 	_road([north[5], Vector2(-262, -350), Vector2(-260, -364)], StreetPlan.CALLE)
-	_road([west, polar(p, 98, 170), north[0]], StreetPlan.ANGOSTA)
+	_climb([west, polar(p, 98, 170), north[0]], StreetPlan.ANGOSTA)
 	# Callejón del Aire: atajo empinado de la segunda horquilla a la falda este
 	var second: Vector2 = climb[20]
-	_road([second, polar(p, 82, 30), polar(p, 112, 22), Vector2(-156, -190)], StreetPlan.CALLEJON)
-	_road([climb[32], polar(p, 52, -20), polar(p, 80, -40), north[7]], StreetPlan.CALLEJON)
+	_climb([second, polar(p, 64, 24), polar(p, 86, 14), polar(p, 112, 22), Vector2(-156, -190)], StreetPlan.CALLEJON)
+	_climb([climb[32], polar(p, 46, -10), polar(p, 62, -30), polar(p, 84, -44), north[7]], StreetPlan.CALLEJON)
 	var tour: Array = [foot, Vector2(-192, -150), Vector2(-156, -156), Vector2(-156, -208), Vector2(-176, -228)]
 	var back := north.duplicate()
 	back.reverse()
@@ -277,7 +289,7 @@ static func _lomas() -> void:
 	climb += traverse(p, 54, -200, 40, -90, 6)
 	climb += hairpin(p, 40, 24, -86, 7.0)
 	climb += traverse(p, 24, -90, 15, -170, 3)
-	StreetPlan.link(climb, StreetPlan.CALLE)
+	_climb(climb, StreetPlan.CALLE)
 	var foot: Vector2 = climb[0]
 	_road([Vector2(260, 156), Vector2(262, 192), foot], StreetPlan.CALLE)
 	# Costera: bordea el mar por la orilla este y vuelve a la bahía
@@ -290,7 +302,7 @@ static func _lomas() -> void:
 	_road(paseo, StreetPlan.CALLE)
 	_road([Vector2(208, 364), Vector2(240, 360), paseo[4]], StreetPlan.CALLE)
 	_road([foot, polar(p, 104, -100), polar(p, 100, -60), coast[1]], StreetPlan.CALLE)
-	StreetPlan.link([climb[8], polar(p, 70, -150), polar(p, 66, -176)], StreetPlan.ANGOSTA)
+	_climb([climb[8], polar(p, 70, -150), polar(p, 66, -176)], StreetPlan.ANGOSTA)
 	StreetPlan.link([paseo[3], polar(p, 74, 130), polar(p, 70, 100)], StreetPlan.ANGOSTA)
 	StreetPlan.link([coast[3], polar(p, 66, 10), polar(p, 58, 40)], StreetPlan.ANGOSTA)
 	StreetPlan.loops.append(PackedVector2Array([Vector2(260, 156), Vector2(262, 192), foot,

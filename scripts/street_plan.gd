@@ -33,6 +33,10 @@ static var active: Array[int] = []
 static var segments: Array[Vector4] = []
 static var half_widths := PackedFloat32Array()
 static var flags := PackedByteArray()
+## Nivel de la calzada en cada extremo de los tramos con pendiente fija; NAN si sigue el relieve
+static var levels := PackedVector2Array()
+## Nivel de los nodos de las calles con pendiente fija, para que las que salen de ahí empalmen
+static var node_levels := {}
 ## Recorridos cerrados del tráfico. Solo usan calles con dos carriles.
 static var loops: Array[PackedVector2Array] = []
 ## Recorridos de peatones a lo largo de las banquetas de cada barrio
@@ -55,6 +59,8 @@ static func build(lines: Array[float]) -> void:
 	segments.clear()
 	half_widths.clear()
 	flags.clear()
+	levels.clear()
+	node_levels.clear()
 	loops.clear()
 	walks.clear()
 	stairs.clear()
@@ -185,6 +191,44 @@ static func link(points: Array, half_width := CALLE, flag := 0) -> void:
 	_link(points, half_width, flag)
 
 
+## Calle con pendiente pareja de un extremo al otro: la calzada corta la ladera o
+## va en terraplén en vez de copiar las subidas y bajadas del cerro. Los extremos
+## toman el nivel de una calle graduada que ya pase por ahí, o el del relieve.
+static func link_graded(points: Array, half_width: float, natural: Callable, flag := 0) -> void:
+	var total := 0.0
+	for i in range(1, points.size()):
+		total += (points[i - 1] as Vector2).distance_to(points[i])
+	var first: Vector2 = points[0]
+	var last: Vector2 = points[-1]
+	var h0: float = node_levels.get(first, natural.call(first))
+	var h1: float = node_levels.get(last, natural.call(last))
+	var walked := 0.0
+	var previous := h0
+	node_levels[first] = h0
+	for i in range(1, points.size()):
+		var a: Vector2 = points[i - 1]
+		var b: Vector2 = points[i]
+		walked += a.distance_to(b)
+		var level := lerpf(h0, h1, walked / total)
+		var before := segments.size()
+		_edge(a, b, half_width, flag)
+		if segments.size() > before:
+			levels[before] = Vector2(previous, level)
+		if not node_levels.has(b):
+			node_levels[b] = level
+		previous = level
+
+
+## Nivel de la calzada en un punto de un tramo graduado
+static func graded_level(index: int, at: Vector2) -> float:
+	var ends := levels[index]
+	var edge := segments[index]
+	var a := Vector2(edge.x, edge.y)
+	var b := Vector2(edge.z, edge.w)
+	var t := clampf(a.distance_to(at) / maxf(0.001, a.distance_to(b)), 0.0, 1.0)
+	return lerpf(ends.x, ends.y, t)
+
+
 static func _node(p: Vector2) -> int:
 	if not _ids.has(p):
 		var id := _ids.size()
@@ -201,6 +245,7 @@ static func _edge(a: Vector2, b: Vector2, half_width := AVENIDA, flag := 0) -> v
 	segments.append(Vector4(a.x, a.y, b.x, b.y))
 	half_widths.append(half_width)
 	flags.append(flag)
+	levels.append(Vector2(NAN, NAN))
 	var reach := Vector2.ONE * (half_width + 9.0)
 	var lo := Vector2i(((a.min(b) - reach) / BIN).floor())
 	var hi := Vector2i(((a.max(b) + reach) / BIN).floor())

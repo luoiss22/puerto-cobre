@@ -104,6 +104,7 @@ static func _road_level(p: Vector2) -> float:
 	return _flat_y(p.x, p.y)
 
 
+
 static func _shaped_y(x: float, z: float) -> float:
 	var height := _flat_y(x, z)
 	var p := Vector2(x, z)
@@ -112,7 +113,10 @@ static func _shaped_y(x: float, z: float) -> float:
 		var road := StreetPlan.nearest_street(p, 7.0, StreetPlan.GRID_EDGE | StreetPlan.DECK | StreetPlan.SUNKEN)
 		if int(road[0]) >= 0:
 			var at: Vector2 = road[2]
+			var index: int = road[0]
 			var level := _flat_y(at.x, at.y)
+			if not is_nan(StreetPlan.levels[index].x):
+				level = StreetPlan.graded_level(index, at)
 			height = lerpf(height, level, 1.0 - smoothstep(1.0, 6.5, float(road[1])))
 	if StreetPlan.FABRIL in StreetPlan.active:
 		height -= StreetLayouts.dren_depth(p)
@@ -131,8 +135,14 @@ static func _flat_y(x: float, z: float) -> float:
 		var margin: float = pad[2]
 		var gap := maxf(absf(x - center.x) - half.x, absf(z - center.y) - half.y)
 		if gap < margin:
-			height = lerpf(_natural_y(center.x, center.y), height, smoothstep(0.0, margin, gap))
+			var reference: Vector2 = pad[3] if pad.size() > 3 else center
+			height = lerpf(_natural_y(reference.x, reference.y), height, smoothstep(0.0, margin, gap))
 	return height
+
+
+## Nivel del relieve con las explanadas, antes de cortar calles y el dren
+static func level_y(x: float, z: float) -> float:
+	return _flat_y(x, z)
 
 
 static func _natural_y(x: float, z: float) -> float:

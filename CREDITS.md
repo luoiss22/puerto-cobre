@@ -110,3 +110,17 @@ Los otros 60 edificios de `distritos.glb` son de Kenney y se distribuyen bajo CC
 - [City Kit Suburban 2.0](https://kenney.nl/assets/city-kit-suburban) aporta 21 viviendas. [Licencia](assets/city/barrios/Kenney_suburban.txt).
 
 Se adaptaron las paletas de Kenney a cada barrio y se conservaron las letras del catálogo con los prefijos `local_`, `torre_`, `nave_` y `villa_`. Se orientaron los frentes hacia +Z y se centró la altura en la superficie de cada lote. Se horneó la oclusión ambiental en los colores de vértice y se combinaron los materiales en una superficie por modelo. El acabado de los muros reutiliza la textura de aplanado de Poly Haven que ya usa la ciudad. Los rótulos, cimientos y colisiones se colocan al construir cada barrio.
+
+## Barrios con trazo propio
+
+Los modelos nuevos de los cinco barrios se hornearon en `assets/city/kits/kits.res` con `tools/bake_kits.gd`. Los archivos originales están en `art/kits/` junto con la licencia de cada paquete. Todos se publicaron bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+
+- [Fantasy Town Kit 1.0](https://kenney.nl/assets/fantasy-town-kit) de Kenney. Sus muros, arcos, columnas, techos y escalones se armaron en casonas, portales, el templo, las casas de La Loma, las viviendas populares y los talleres. También aportó los puestos del tianguis, carretas, faroles, fuentes, setos y estandartes. [Licencia](art/kits/fantasy_town/License.txt).
+- [Nature Kit 2.1](https://kenney.nl/assets/nature-kit) de Kenney: árboles, palmeras, arbustos, flores, rocas, nopales, obelisco, columna, macetas y leña. [Licencia](art/kits/nature/License.txt).
+- [Pirate Kit 1.1](https://kenney.nl/assets/pirate-kit) de Kenney: el galeón de la marina, la torre del Mirador del Faro, los cañones, la lancha de remos y las rocas de la costa. [Licencia](art/kits/pirate/License.txt).
+- [Watercraft Pack](https://kenney.nl/assets/watercraft-pack) de Kenney: lanchas y barcos amarrados en la marina. [Licencia](art/kits/watercraft/License.txt).
+- [KayKit City Builder Bits 1.0](https://kaylousberg.itch.io/city-builder-bits) de Kay Lousberg: edificios de departamentos de Barrio Cobre, torre de agua, contenedores de basura, luminarias, hidrantes, semáforos y cajas. Se tomó del [repositorio oficial](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0). [Licencia](art/kits/kaykit_city/LICENSE.txt).
+
+Los paquetes de Kenney se descargaron de la copia pública [ETdoFresh/kenney.nl](https://github.com/ETdoFresh/kenney.nl), que reproduce los zip originales sin cambios y conserva el archivo de licencia de cada uno.
+
+El horneado cambia los colores de los materiales por una paleta común (cantera, teja, madera, follaje), pinta los muros con el color de cada lote, quita los postes de madera de estilo europeo de los muros del Fantasy Town Kit y genera los niveles de detalle. Las texturas de KayKit se convirtieron en color de vértice muestreando su paleta.
