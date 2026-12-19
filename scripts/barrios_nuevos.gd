@@ -293,6 +293,10 @@ func _cerro() -> void:
 	var planner := LotPlanner.new(area, 201)
 	var peak := StreetLayouts.PEAK
 	planner.reserve_circle(peak, 22.0)
+	planner.reserve_circle(StreetLayouts.CHRIST, 13.0)
+	var cable := preload("res://scripts/teleferico.gd").new()
+	add_child(cable)
+	cable.build(planner)
 	for flight: Array in StreetPlan.stairs:
 		var a: Vector2 = flight[0]
 		var b: Vector2 = flight[1]
@@ -461,6 +465,7 @@ func _mercado(m: Vector2) -> void:
 func _fabril() -> void:
 	var area: Rect2 = StreetPlan.AREAS[StreetPlan.FABRIL]
 	var planner := LotPlanner.new(area, 401)
+	planner.claim(LotPlanner.rect_polygon(StreetLayouts.REFINERY, Vector2(68, 36), 0.0))
 	for i in 30:
 		planner.reserve_circle(StreetLayouts.dren_axis(Vector2(lerpf(110, 420, i / 29.0), -290)), StreetLayouts.DREN_TOP + 4.0)
 	_dren()
@@ -666,7 +671,7 @@ func _malecon() -> void:
 			if i == 2 and j > 0:
 				continue
 			_kits.add(boats[(i * 3 + j) % boats.size()], Transform3D(Basis(Vector3.UP, PI * (0.5 if j % 2 else -0.5) + _rng.randf_range(-0.1, 0.1)), at))
-	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x - 8.0, water_y - 0.6, lagoon.y + 30.0)))
+	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x - 8.0, water_y - 0.6, lagoon.y + 5.0)))
 	# Sombrillas de los restaurantes del paseo
 	for z in range(-110, 130, 26):
 		var p := Vector2(326, z)

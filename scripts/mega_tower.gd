@@ -13,6 +13,7 @@ const PODIUM_HALF := 15.0
 const PODIUM_TOP := 16.0
 const SHAFT_HALF := 12.0
 const SHAFT_TOP := 760.0
+const PAD_OFFSET := Vector3(0, 0, 26)
 
 var _materials: Array[ShaderMaterial] = []
 
@@ -20,7 +21,7 @@ var _materials: Array[ShaderMaterial] = []
 static func block() -> Vector2:
 	var best := Vector2.INF
 	for center in CityGrid.block_centers():
-		if CityGrid.is_park(center):
+		if CityGrid.is_park(center) or CityGrid.special_kind(center) != "":
 			continue
 		if center.distance_squared_to(TARGET) < best.distance_squared_to(TARGET):
 			best = center
@@ -29,6 +30,7 @@ static func block() -> Vector2:
 
 func build(center: Vector2) -> void:
 	name = "TorreCobre"
+	add_to_group("torre_cobre")
 	# Se apoya en el punto más alto bajo el podio; un zócalo cubre la pendiente
 	var lowest := INF
 	var highest := -INF
@@ -60,6 +62,40 @@ func build(center: Vector2) -> void:
 	_solid(Vector3(SHAFT_HALF * 2.0, SHAFT_TOP - PODIUM_TOP, SHAFT_HALF * 2.0), (SHAFT_TOP + PODIUM_TOP) * 0.5)
 	for side in 4:
 		_sign(side)
+	_skydeck()
+
+
+## Plataforma sur. La altura del helicóptero se limita en coordenadas de mundo.
+func _skydeck() -> void:
+	var g := GeoBatch.new()
+	var base := Transform3D(Basis.IDENTITY, PAD_OFFSET + Vector3.UP * (112.0 - position.y))
+	var steel := g.material(Color("253944"), 0.45, 0.55)
+	var copper := g.material(Color("d77a43"), 0.4, 0.55)
+	var light := g.material(Color("ffd485"), 0.3, 0.0, 1.0)
+	var paint := g.material(Color("fff4d6"))
+	# Cinturón de cobre y luz a la altura de la plataforma.
+	for i in 4:
+		var side := Transform3D(Basis(Vector3.UP, i * PI / 2.0), Vector3(0, base.origin.y, 0))
+		g.box(Vector3(21.2, 2.4, 0.7), side.translated_local(Vector3(0, -1.3, 12.9)), copper)
+		g.box(Vector3(21.3, 0.22, 0.8), side.translated_local(Vector3(0, -0.28, 12.95)), light)
+		var corner := side.rotated_local(Vector3.UP, PI / 4.0)
+		g.box(Vector3(4, 2.4, 0.7), corner.translated_local(Vector3(0, -1.3, 16.55)), copper)
+		g.box(Vector3(4, 0.22, 0.8), corner.translated_local(Vector3(0, -0.28, 16.6)), light)
+	g.box(Vector3(9, 1, 10), base.translated_local(Vector3(0, -0.5, -9)), steel, true)
+	g.cyl(10.3, 9.5, 1.3, base.translated_local(Vector3(0, -0.65, 0)), copper, 36, true)
+	g.cyl(10.35, 10.35, 0.12, base.translated_local(Vector3(0, 0.06, 0)), steel, 36, true)
+	g.torus(7.4, 7.78, base.translated_local(Vector3(0, 0.12, 0)), paint, 40)
+	for x: float in [-1.65, 1.65]:
+		g.box(Vector3(0.88, 0.04, 6.1), base.translated_local(Vector3(x, 0.15, 0)), paint)
+	g.box(Vector3(3.3, 0.04, 0.86), base.translated_local(Vector3(0, 0.15, 0)), paint)
+	for i in 20:
+		var edge := base.rotated_local(Vector3.UP, i * TAU / 20.0)
+		g.box(Vector3(0.72, 0.17, 0.38), edge.translated_local(Vector3(0, 0.18, 9.9)), light)
+	for x: float in [-4, 4]:
+		var brace := base.translated_local(Vector3(x, -6.6, -4.5)).rotated_local(Vector3.RIGHT, -atan2(11.0, 18.0))
+		g.box(Vector3(0.88, 1.0, 21.1), brace, steel, true)
+		g.box(Vector3(0.22, 1.25, 5.0), base.translated_local(Vector3(x, 0.625, -10.7)), copper, true)
+	g.commit(self, 0.0, false)
 
 
 ## El shader hace su propia niebla para que la bruma alta no se aclare de más.

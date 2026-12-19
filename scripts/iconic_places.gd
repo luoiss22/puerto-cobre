@@ -11,8 +11,20 @@ var _g := GeoBatch.new()
 
 
 func build(specials: Array[Vector2], _border: float) -> void:
+	var landmarks := preload("res://scripts/monumentos.gd").new()
+	add_child(landmarks)
+	landmarks.build(specials)
+	var galleries := preload("res://scripts/galerias.gd").new()
 	for center in specials:
 		match CityGrid.special_kind(center):
+			"landmark":
+				continue
+			"galerias":
+				galleries.mall(self, specials.has(StreetLayouts.GARAGE))
+				continue
+			"estacionamiento":
+				galleries.garage(self)
+				continue
 			"zocalo":
 				_zocalo(center)
 			"parroquia":

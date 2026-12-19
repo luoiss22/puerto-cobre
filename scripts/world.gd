@@ -48,18 +48,22 @@ func _ready() -> void:
 			_blocks.append(center)
 			neighborhoods.build_block(center)
 	CityGrid.register_ground(_parks)
+	# Dejar libres las entradas de vehículos y los dos túneles.
+	var street_lots := centers.duplicate()
+	for site: Vector2 in StreetLayouts.DRIVEWAYS:
+		street_lots.erase(site)
 	var palms := preload("res://scripts/coastal_palms.gd").new()
 	add_child(palms)
 	var furniture := preload("res://scripts/street_furniture.gd").new()
 	add_child(furniture)
-	furniture.build(centers)
+	furniture.build(street_lots)
 	var props := preload("res://scripts/street_props.gd").new()
 	add_child(props)
-	props.build(centers)
+	props.build(street_lots)
 	var fixtures := preload("res://scripts/city_fixtures.gd").new()
 	fixtures.name = "CityFixtures"
 	add_child(fixtures)
-	fixtures.build(centers, _blocks, border)
+	fixtures.build(street_lots, _blocks, border)
 	var ramps := preload("res://scripts/stunt_ramps.gd").new()
 	add_child(ramps)
 	ramps.build()
@@ -78,7 +82,7 @@ func _ready() -> void:
 	add_child(barrios)
 	barrios.build(_palm_bases, neighborhoods)
 	neighborhoods.refresh_draw_distance()
-	palms.build(centers, _palm_bases)
+	palms.build(street_lots, _palm_bases)
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)
 	landmarks.build(_parks)
@@ -340,6 +344,11 @@ func _spawn_parked() -> void:
 		if spot.length() < 75.0 or StreetPlan.zone(Vector2(spot.x, spot.z), -6.0) != StreetPlan.GRID:
 			continue
 		var crowded := false
+		for site: Vector2 in StreetLayouts.DRIVEWAYS:
+			var delta := (Vector2(spot.x, spot.z) - site).abs()
+			if delta.x < 17.0 and delta.y < 24.0:
+				crowded = true
+				break
 		for other in used:
 			if other.distance_to(spot) < 9.0:
 				crowded = true

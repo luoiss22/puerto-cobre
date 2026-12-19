@@ -19,7 +19,32 @@ Al salir, toma la diagonal a la izquierda en el primer cruce. La Glorieta del So
 | Poniente | Las Curvas sube entre casas de teja y cipreses hasta la calle del observatorio. |
 | Norte | Dos diagonales cruzan los patios de la aduana entre grúas, chimeneas y contenedores. |
 | Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
-| Sur | El óvalo rodea el Estadio Cobre: la Tribuna Cobre de dos pisos al norte, la Tribuna del Puerto al sur, dos cabeceras y el marcador. Se entra a la cancha por los cuatro accesos de las esquinas, junto a las taquillas y los puestos. |
+| Sur | El óvalo rodea el Estadio Cobre, con fachada de cobre y cristal, puertas cerradas y una cubierta ondulada. Al acercarte en helicóptero se cargan la cancha, los dos niveles de gradas y los marcadores. |
+
+El mapa de pausa marca los lugares con círculos numerados. En la ciudad de 16 manzanas por lado aparecen en este orden.
+
+| Número | Lugar | Qué hacer |
+|---|---|---|
+| 1 | Torre Cobre | Acércate desde el sur en helicóptero y aterriza en la plataforma con la H rodeada de luces, a la cota de 112 m. La torre conserva sus 760 m. |
+| 2 | Gran Noria | Al norte de la marina, busca las dos coronas de luz y las veinte cabinas que giran frente a la costera. |
+| 3 | Casino Imperial | Frente a la marina verás la marquesina rosa, el abanico dorado y la fuente de tres niveles. |
+| 4 | Teleférico | Sigue las cabinas rojas y amarillas desde la falda de La Loma hasta el Cerro de la Cruz. |
+| 5 | Galerías Cobre | Al sur del Centro Histórico, entra por la cara norte del estacionamiento de la manzana oriente. Toma la rampa del lado poniente, cruza al extremo opuesto y sube por la segunda rampa. Desde la azotea puedes cruzar a pie hasta la fachada de la plaza. |
+| 6 | Puente del Pacífico | Cruza por la avenida oriental de la Zona Fabril o pasa por debajo siguiendo el dren. |
+| 7 | Cristo del Puerto | Busca el halo en la ladera al noroeste del Mirador de la Cruz. |
+| 8 | Refinería Norte | Al norte del canal se ven los tanques, las torres y la llama de la chimenea. |
+| 9 | Crucero Reina del Cobre | Desde la orilla sur de la marina se ven los botes salvavidas y la alberca de popa. |
+| 10 | Arena Cobre | Al poniente de la glorieta, dos máscaras flanquean la entrada de lucha libre. |
+| 11 | Central camionera | Al sur del estadio, la terminal tiene cinco andenes. El central queda libre. |
+| 12 | Autocinema Bahía | Entra por el sur y estaciona el coche mirando hacia la pantalla. |
+| 13 | Panteón municipal | Desde el acceso sur, sigue el andador entre cipreses y mausoleos. |
+| 14 | Motel La Sirena | Busca el letrero rosa al sureste del estadio y los cajones frente a las habitaciones. |
+| 15 | Palacio de Gobierno | En el centro, busca el pórtico, la cúpula verde y la bandera. |
+| 16 | Hospital General | La entrada de urgencias da al sur. Se puede aterrizar en la azotea. |
+| 17 | Feria del Puerto | Frente al lado oriente del estadio se ven el carrusel, las sillas voladoras y los puestos. |
+| 18 | Mina La Esperanza | Al oeste de Barrio Cobre, dos túneles atraviesan la manzana de norte a sur y se conectan a mitad del recorrido. |
+
+La noria, el teleférico y los juegos de feria son animaciones ambientales. Los vehículos de exhibición están fijos. El casino, el centro comercial y los edificios públicos tienen fachadas cerradas.
 
 Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
 
@@ -204,7 +229,14 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/weapon_arm_pose.gd` | Modificador de brazo y modelos de armas con cajas |
 | `scripts/car.gd` | Conducción y animación de ruedas |
 | `scripts/world.gd` | Calles, parques, tráfico, peatones y objetos |
-| `scripts/stadium.gd` | Estadio Cobre: gradas barridas por perfil, techos, accesos, marcador y cancha |
+| `scripts/stadium.gd` | Estadio Cobre, fachada y cubierta permanentes en el barrio, interior por sectores durante el vuelo |
+| `scripts/monumentos.gd` | Ubicación de los monumentos y animación de la feria y la refinería |
+| `scripts/escenario.gd` | Piezas de construcción y vehículos de exhibición compartidos |
+| `scripts/puerto_industrial.gd` | Puente, Cristo, refinería, crucero y mina |
+| `scripts/edificios_publicos.gd` | Palacio, hospital, terminal y panteón |
+| `scripts/paseos.gd` | Feria, arena de lucha libre, motel y autocinema |
+| `scripts/bahia.gd`, `scripts/teleferico.gd`, `scripts/cabinas.gd` | Casino, noria y teleférico con cabinas instanciadas |
+| `scripts/galerias.gd` | Plaza comercial y estacionamiento de tres niveles |
 | `scripts/city_grid.gd` | Cuadrícula de calles compartida por el mapa y la policía |
 | `scripts/street_layouts.gd` | Calles de los cinco barrios con trazo propio, el cerro, la punta y el dren |
 | `scripts/barrios_nuevos.gd` | Fachadas, plazas, mobiliario, puentes y mansiones de esos barrios |

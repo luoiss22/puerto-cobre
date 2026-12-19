@@ -26,7 +26,8 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 				_marina()
 			StreetPlan.ARENA:
 				_stadium()
-		g.commit(self, 335.0, false)
+		# En vuelo la distancia de dibujo también incluye la altura de la cámara.
+		g.commit(self, 435.0 if zone == StreetPlan.ARENA else 335.0, false)
 
 
 func _at(p: Vector2, y := 0.04, yaw := 0.0) -> Transform3D:
@@ -216,6 +217,9 @@ func _mirador() -> void:
 
 
 func _marina() -> void:
+	var attractions := preload("res://scripts/bahia.gd").new()
+	add_child(attractions)
+	attractions.build()
 	# El estanque queda en la terraza plana del este, dentro del muro.
 	var lagoon := _at(Vector2(365,11))
 	var water := MeshInstance3D.new()
@@ -280,20 +284,8 @@ func _marina() -> void:
 
 
 func _stadium() -> void:
-	# La cancha con su pasto; las tribunas, accesos y la explanada los arma EstadioCobre
-	var field := SurfaceTool.new()
-	field.begin(Mesh.PRIMITIVE_TRIANGLES)
-	CityTerrain.patch(field, EstadioCobre.CENTER, EstadioCobre.PITCH + Vector2(4, 4), 0.065, 2.0)
-	var grass := MeshInstance3D.new()
-	grass.mesh = field.commit()
-	grass.material_override = _grass_material()
-	grass.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(grass)
-	EstadioCobre.new().build(self, g, _palms)
-
-
-func _grass_material() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://shaders/pitch.gdshader")
-	return material
+	var stadium := EstadioCobre.new()
+	stadium.name = "EstadioCobre"
+	add_child(stadium)
+	stadium.build(g, _palms)
 
