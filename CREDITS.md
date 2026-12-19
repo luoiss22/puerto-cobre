@@ -101,6 +101,12 @@ Modelos de [Poly Haven](https://polyhaven.com/license) con licencia [CC0](https:
 
 ## Edificios de los barrios
 
-Los 28 modelos de `assets/city/barrios/barrios.glb` proceden de [Low Poly City Kit](https://kkyqr.itch.io/low-poly-city-kit) de Kayque Rotondo. Se usó [esta revisión del catálogo original](https://github.com/kayquer/kit-cidade-lowpoly/tree/4545073dfe82620e6ebaf4173121d79f39f48e3f) con licencia [CC0 1.0](assets/city/barrios/LICENSE.txt).
+Los 28 modelos de `assets/city/barrios/barrios.glb` y otros 33 de `assets/city/barrios/distritos.glb` proceden de [Low Poly City Kit](https://kkyqr.itch.io/low-poly-city-kit) de Kayque Rotondo. Se usó [esta revisión del catálogo original](https://github.com/kayquer/kit-cidade-lowpoly/tree/4545073dfe82620e6ebaf4173121d79f39f48e3f) con licencia [CC0 1.0](assets/city/barrios/LICENSE.txt).
 
-Se conservaron los nombres de las piezas, se orientaron los frentes hacia +Z y se centró la altura en la superficie de cada lote. Se horneó la oclusión ambiental en los colores de vértice y se combinaron los materiales en una superficie por modelo. El acabado de los muros reutiliza la textura de aplanado de Poly Haven que ya usa la ciudad. Los rótulos, cimientos y colisiones se colocan al construir cada barrio.
+Los otros 60 edificios de `distritos.glb` son de Kenney y se distribuyen bajo CC0 1.0.
+
+- [City Kit Commercial 2.1](https://kenney.nl/assets/city-kit-commercial) aporta 14 locales y 5 torres. [Licencia](assets/city/barrios/Kenney_commercial.txt).
+- [City Kit Industrial 2.0](https://kenney.nl/assets/city-kit-industrial) aporta 20 naves y talleres. [Licencia](assets/city/barrios/Kenney_industrial.txt).
+- [City Kit Suburban 2.0](https://kenney.nl/assets/city-kit-suburban) aporta 21 viviendas. [Licencia](assets/city/barrios/Kenney_suburban.txt).
+
+Se adaptaron las paletas de Kenney a cada barrio y se conservaron las letras del catálogo con los prefijos `local_`, `torre_`, `nave_` y `villa_`. Se orientaron los frentes hacia +Z y se centró la altura en la superficie de cada lote. Se horneó la oclusión ambiental en los colores de vértice y se combinaron los materiales en una superficie por modelo. El acabado de los muros reutiliza la textura de aplanado de Poly Haven que ya usa la ciudad. Los rótulos, cimientos y colisiones se colocan al construir cada barrio.

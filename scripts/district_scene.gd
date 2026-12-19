@@ -105,12 +105,13 @@ func _yard() -> void:
 	var depots := {
 		Vector2(-78,-182): ["galpao_chapa", 0.0, "FLETES DEL MAR"],
 		Vector2(80,-232): ["oficina", PI, "TALLER DIÉSEL"],
-		Vector2(40,-286): ["galpao_chapa", 0.0, "BODEGA 04"],
-		Vector2(66,-132): ["oficina", PI, "GRÚAS COBRE"],
+		Vector2(40,-286): ["nave_a", 0.0, "BODEGA 04"],
+		Vector2(66,-132): ["nave_r", PI, "GRÚAS COBRE"],
 	}
 	for p: Vector2 in depots:
 		var lot: Array = depots[p]
-		_buildings.place_lot(lot[0], p, lot[1], 9.8, lot[2])
+		var meters := 8.0 if lot[0] == "nave_r" else 9.0 if lot[0] == "nave_a" else 9.8
+		_buildings.place_lot(lot[0], p, lot[1], meters, lot[2])
 	var paints := ["a6402c", "dc912d", "25576a", "288885", "d6ceac"]
 	for x in range(-84, 90, 14):
 		for z in range(-291, -119, 10):
@@ -174,7 +175,7 @@ func _mirador() -> void:
 			homes.append(p)
 			var home: String = Neighborhoods.HOMES[(homes.size() - 1) % Neighborhoods.HOMES.size()]
 			var yaw := PI * 0.5 if x == -332 or x == -230 else -PI * 0.5
-			_buildings.place_lot(home, p, yaw, 6.0)
+			_buildings.place_lot(home, p, yaw, 7.8 if home.begins_with("villa_") else 6.0)
 	var base := _at(Vector2(-334,-73), 0.04, PI * 0.5)
 	var cream := g.material(Color("f2d69f"))
 	var teal := g.material(Color("337873"), 0.45, 0.5)
@@ -263,16 +264,17 @@ func _marina() -> void:
 		-128: ["hotel", "HOTEL MAR"],
 		-78: ["predio_alto", "LAS PALMAS"],
 		-40: ["predio_apartamentos", "BAHÍA"],
-		31: ["predio_alto", "LA BRISA"],
-		71: ["predio_apartamentos", "SOL"],
-		125: ["hotel", "EL CORAL"],
+		31: ["torre_c", "LA BRISA"],
+		71: ["centro_tecnologia", "SOL"],
+		125: ["torre_a", "EL CORAL"],
 	}
 	for z: int in hotels:
 		var p := Vector2(236, z)
 		if StreetPlan.street_distance(p) < 15.0:
 			continue
 		var hotel: Array = hotels[z]
-		_buildings.place_lot(hotel[0], p, PI * 0.5, 9.3, hotel[1])
+		var meters := 11.6 if String(hotel[0]).begins_with("torre_") else 9.3
+		_buildings.place_lot(hotel[0], p, PI * 0.5, meters, hotel[1])
 	for z in [-22,1,24,45]:
 		_kiosk(Vector2(314,z),"198b9b",PI*0.5)
 

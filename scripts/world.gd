@@ -31,7 +31,6 @@ func _ready() -> void:
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
 	var specials: Array[Vector2] = []
-	var modular: Array[Vector2] = []
 	var neighborhoods := preload("res://scripts/neighborhoods.gd").new()
 	add_child(neighborhoods)
 	neighborhoods.load_catalog(centers, tower_block)
@@ -47,12 +46,8 @@ func _ready() -> void:
 			_park(center)
 		else:
 			_blocks.append(center)
-			if not neighborhoods.build_block(center):
-				modular.append(center)
+			neighborhoods.build_block(center)
 	CityGrid.register_ground(_parks)
-	var buildings := CityBuildings.new()
-	add_child(buildings)
-	buildings.build(modular)
 	var palms := preload("res://scripts/coastal_palms.gd").new()
 	add_child(palms)
 	var furniture := preload("res://scripts/street_furniture.gd").new()
@@ -64,7 +59,7 @@ func _ready() -> void:
 	var fixtures := preload("res://scripts/city_fixtures.gd").new()
 	fixtures.name = "CityFixtures"
 	add_child(fixtures)
-	fixtures.build(centers, buildings, border)
+	fixtures.build(centers, _blocks, border)
 	var ramps := preload("res://scripts/stunt_ramps.gd").new()
 	add_child(ramps)
 	ramps.build()

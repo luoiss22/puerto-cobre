@@ -2,6 +2,8 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
+uniform vec3 paint_a : source_color;
+uniform vec3 paint_b : source_color;
 varying vec2 surface_m;
 varying float tint;
 
@@ -37,8 +39,8 @@ void fragment() {
 		vec3 grain = texture(plaster, surface_m * 0.27).rgb;
 		base *= clamp(0.62 + dot(grain, vec3(0.28)), 0.68, 1.20);
 		if (UV.x < 0.1) {
-			vec3 paint = mix(vec3(0.67, 0.91, 0.94), vec3(1.04, 0.80, 0.63), tint);
-			base *= mix(vec3(1.0), paint, smoothstep(0.22, 0.62, base.r));
+			vec3 paint = mix(paint_a, paint_b, tint);
+			base *= mix(vec3(1.0), paint, smoothstep(0.18, 0.56, min(base.r, base.g)) * 0.8);
 		} else if (UV.x < 0.3) {
 			base *= 1.0 - 0.42 * joint(surface_m.x * 5.5, 0.016);
 		} else if (UV.x < 0.5) {

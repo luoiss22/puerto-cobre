@@ -1,16 +1,11 @@
 extends Node3D
 
-# Lo que tiene una calle de puerto mexicano: cortinas de tienda, zaguanes, aires en la fachada,
-# tanques de gas, puestos con lona, tinacos en la azotea, topes, señales, teléfonos públicos
-# y postes de concreto con sus cables.
-#
 # Los modelos son de Poly Haven y ambientCG (CC0), horneados a mallas ligeras por
 # tools/bake_fixtures.gd. Cada modelo se dibuja con un MultiMesh por zona de 2x2 manzanas,
 # y lo hecho por código va junto en un GeoBatch por zona, así un tramo de calle lleno de
 # cosas cuesta pocas llamadas de dibujo.
 
 const FIX := "res://assets/city/fixtures/%s.res"
-const Layout := preload("res://scripts/facade_layout.gd")
 const ZONE := 104.0
 const NEAR := 55.0
 const FAR := 120.0
@@ -18,14 +13,6 @@ const SMALL := ["caja", "bolsa", "banco", "reja2", "llanta", "gas", "gas_chico",
 	"camara", "generador", "registro", "fruta_apple", "fruta_avocado", "fruta_lemon", "fruta_mango", "fruta_melon"]
 # Inicio del jugador y subfusil de arranque (como en street_props.gd)
 const KEEP_CLEAR: Array[Vector3] = [Vector3(8.7, 0.0, 18.9), Vector3(10.6, 0.0, 14.3)]
-const SHOPS := ["ABARROTES LA GÜERA", "TORTILLERÍA LA PALMA", "FARMACIA DEL PUERTO", "PAPELERÍA EL LÁPIZ",
-	"CARNICERÍA HERMANOS RUIZ", "LAVANDERÍA EL ANCLA", "PURIFICADORA AGUA AZUL", "ESTÉTICA LUPITA",
-	"MISCELÁNEA SAN JUAN", "POLLERÍA EL GALLO", "FERRETERÍA EL CLAVO", "PANADERÍA LA ESPIGA",
-	"MARISCOS EL CAMARÓN", "TACOS DON CHUY", "CREMERÍA LA VAQUITA", "REGALOS Y NOVEDADES"]
-const ADS := [["REFRESCOS FRÍOS", Color("2c4fa3")], ["SE RENTA  TEL. 55 1234", Color("a3262c")],
-	["NO TIRAR BASURA", Color("1d6b45")], ["BAILE EL SÁBADO EN EL MALECÓN", Color("6b2c7a")],
-	["CERVEZA BIEN FRÍA", Color("d9a21b")], ["SE VENDE", Color("c4552b")], ["PROHIBIDO ESTACIONARSE", Color("a3262c")]]
-const PAINT := [Color("1d6b45"), Color("2c4fa3"), Color("a3262c"), Color("d9a21b"), Color("6b2c7a"), Color("1e7f86"), Color("c4552b")]
 const STREETS := ["AV. DEL PUERTO", "CALLE HIDALGO", "CALLE MORELOS", "AV. JUÁREZ", "CALLE ALLENDE",
 	"CALLE ZARAGOZA", "CALLE MATAMOROS", "CALLE GUERRERO", "CALLE ALDAMA", "CALLE ABASOLO", "CALLE MINA",
 	"CALLE 5 DE MAYO", "CALLE REFORMA", "CALLE GALEANA", "CALLE OCAMPO", "CALLE MADERO", "CALLE VICTORIA",
@@ -33,9 +20,7 @@ const STREETS := ["AV. DEL PUERTO", "CALLE HIDALGO", "CALLE MORELOS", "AV. JUÁR
 	"CALLE CUAUHTÉMOC", "CALLE LERDO", "CALLE ITURBIDE", "CALLE OBREGÓN"]
 
 var frame := Transform3D.IDENTITY
-var _facade_floor := 0.0
 const BUILD_BUDGET_US := 3500
-const WALL_FIXTURES := ["cortina", "cortina_grafiti", "ventana", "ventana_grafiti", "aire", "aire_oxido", "camara", "caja_luz"]
 var _meshes := {}
 var _instances := {}  # [zona, nombre] -> Array[Transform3D]
 var _batches := {}  # zona -> GeoBatch
@@ -49,7 +34,7 @@ var _counts := {}
 var showcase := {}
 
 
-func build(centers: Array[Vector2], buildings: Node, border: float) -> void:
+func build(centers: Array[Vector2], blocks: Array[Vector2], border: float) -> void:
 	if not Ajustes.valor("mapa", "mobiliario_calles"):
 		return
 	# Las fachadas y lo que ya está en la banqueta se leen con rayos, así que hay que esperar
@@ -62,9 +47,6 @@ func build(centers: Array[Vector2], buildings: Node, border: float) -> void:
 	_probe.shape = sphere
 	_probe.collision_mask = 0xFFFFFFFF
 	_rng.seed = Ajustes.entero("mapa", "semilla") + 727
-	var with_buildings := {}
-	for block in buildings.get("_blocks"):
-		with_buildings[block.center] = block
 	# Construir y publicar primero las cuadras del inicio. Las líneas entre zonas
 	# se conectan después, cuando ya se conoce la posición de todos los postes.
 	var zones := {}
@@ -81,17 +63,13 @@ func build(centers: Array[Vector2], buildings: Node, border: float) -> void:
 		var deadline := Time.get_ticks_usec() + BUILD_BUDGET_US
 		for center: Vector2 in zones[zone]:
 			var kind := CityGrid.special_kind(center)
-			var built: bool = with_buildings.has(center)
+			var built := blocks.has(center)
 			for outward: Vector2 in [Vector2(1, 0), Vector2(-1, 0), Vector2(0, 1), Vector2(0, -1)]:
 				_set_frame(center, outward)
-				if built:
-					_facade(center, outward, with_buildings[center])
 				if outward.x > 0.0 or outward.y > 0.0:
 					_poles_side(center, outward, built)
 				if kind == "":
 					_street_side(center, outward, built)
-			if built:
-				_roofs(center)
 			if Time.get_ticks_usec() >= deadline:
 				await get_tree().process_frame
 				deadline = Time.get_ticks_usec() + BUILD_BUDGET_US
@@ -119,9 +97,7 @@ func _at(local: Vector3, angle: float = 0.0, size: float = 1.0, tilt: Basis = Ba
 
 func _fixture(name: String, local: Vector3, angle: float, scale: Vector3, tilt: Basis) -> void:
 	var placement := _at(local, angle, 1.0, tilt)
-	if _facade_floor > 0.0 and name in WALL_FIXTURES:
-		placement.origin.y = _facade_floor + local.y
-	elif name == "registro" or name == "coche_lona":
+	if name == "registro" or name == "coche_lona":
 		var normal := CityTerrain.normal_at(placement.origin.x, placement.origin.z)
 		placement.basis = Basis(Quaternion(Vector3.UP, normal)) * placement.basis
 	placement.basis = placement.basis * Basis.from_scale(scale)
@@ -148,10 +124,6 @@ func _show(kind: String, x: float) -> void:
 		showcase[kind] = at
 
 
-func _add_scaled(name: String, local: Vector3, scale: Vector3, angle: float = 0.0) -> void:
-	_fixture(name, local, angle, scale, Basis.IDENTITY)
-
-
 func _geo() -> GeoBatch:
 	if not _batches.has(_zone):
 		_batches[_zone] = GeoBatch.new()
@@ -168,11 +140,6 @@ func _wall(x: float) -> float:
 	return -(frame.affine_inverse() * hit.position).z - 0.03
 
 
-func _roof_at(world: Vector3) -> float:
-	var hit := _space.intersect_ray(PhysicsRayQueryParameters3D.create(world + Vector3.UP * 70.0, world + Vector3.DOWN * 2.0, 1))
-	return -1.0 if hit.is_empty() else hit.position.y - 0.1
-
-
 # Hay lugar en la banqueta o el carril: nada con colisión cerca y lejos del inicio del jugador
 func _free(local: Vector3, radius: float = 0.6) -> bool:
 	var world := CityGrid.lift(frame * local)
@@ -184,230 +151,23 @@ func _free(local: Vector3, radius: float = 0.6) -> bool:
 	return _space.intersect_shape(_probe, 1).is_empty()
 
 
-# --- Fachadas -----------------------------------------------------------------------------
-# Los edificios ya traen su local con vitrina, toldo y letrero, así que aquí se viste lo que
-# les falta: cortinas bajadas en los locales cerrados, aires en las ventanas, cajas de luz,
-# mercancía en la banqueta, y bardas y zaguanes en los huecos entre edificio y edificio.
-
-func _walls(center: Vector2, outward: Vector2, block) -> Array:
-	var normal := Vector3(outward.x, 0.0, outward.y)
-	var to_side := frame.affine_inverse()
-	var walls := []
-	for index in block.facades.size():
-		var plan = block.facades[index]
-		for side: Dictionary in plan.sides:
-			var tile: Vector2 = side.tile
-			if tile.x >= 2.0:
-				continue
-			var f: Transform3D = side.frame
-			if (-f.basis.z).dot(normal) < 0.9:
-				continue
-			var width: float = side.width
-			var lift := Vector3(center.x, CityGrid.SIDEWALK_Y, center.y)
-			var mid := to_side * (lift + f * Vector3(width * 0.5, 0.0, 0.0))
-			var start := to_side * (lift + f.origin)
-			var ahead := to_side * (lift + f * Vector3(1.0, 0.0, 0.0))
-			walls.append({"floor_y": block.floors[index], "x": mid.x, "z": mid.z, "width": width, "style": Layout.STYLES[int(tile.y)],
-				"entrance": tile.x == 0.0, "step": signf(ahead.x - start.x)})
-	walls.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.x < b.x)
-	return walls
-
-
-# Centro de la columna c (de 3 m) contando desde donde empezó el edificio
-func _column(wall: Dictionary, c: int) -> float:
-	var width: float = wall.width
-	return wall.x + wall.step * (-width * 0.5 + 1.5 + 3.0 * c)
-
-
-func _facade(center: Vector2, outward: Vector2, block) -> void:
-	var walls := _walls(center, outward, block)
-	for wall: Dictionary in walls:
-		_facade_floor = wall.floor_y
-		var style: BuildingStyle = wall.style
-		if style.door_module == &"BrickGarage":
-			_garage(wall)
-		else:
-			_shopfront(wall)
-		if String(style.window_module).begins_with("Brick"):
-			_window_units(wall)
-	_facade_floor = 0.0
-	for i in range(1, walls.size()):
-		_gap(walls[i - 1], walls[i])
-	# Placa con el nombre de la calle en la orilla del edificio de la esquina
-	if not walls.is_empty() and _rng.randf() < 0.6:
-		var corner: Dictionary = walls[-1] if _rng.randf() < 0.5 else walls[0]
-		var end := 1.0 if corner == walls[-1] else -1.0
-		_street_plate(_street_name(center, outward), Vector3(corner.x + end * (corner.width * 0.5 - 0.7), 3.45, corner.z + 0.24))
-
-
-func _shopfront(wall: Dictionary) -> void:
-	var span: float = wall.width
-	var bays := roundi(span / 1.5)
-	var x: float = wall.x
-	var z: float = wall.z
-	_show("local", x)
-	if _rng.randf() < 0.3:
-		# Local cerrado: cortinas bajadas en parte o todo el frente
-		var count := clampi(2 + _rng.randi() % bays, 2, bays)
-		var first := _rng.randi() % (bays - count + 1)
-		for i in range(first, first + count):
-			var name := "cortina_grafiti" if _rng.randf() < 0.3 else "cortina"
-			_add_scaled(name, Vector3(x - span * 0.5 + 0.75 + 1.5 * i, 0.0, z + 0.2), Vector3(1.39, 0.9, 1.0))
-		_show("cerrado", x)
-	elif _room(z) and _rng.randf() < 0.7:
-		# Abierto: lo que sacan a la banqueta
-		var bx := x - span * 0.5 + 0.75 + 1.5 * (_rng.randi() % bays)
-		var roll := _rng.randf()
-		if roll < 0.4:
-			for i in 2 + _rng.randi() % 3:
-				_add("reja2", Vector3(bx, 0.255 * i, z + 0.5), 0.05 * i)
-			if _rng.randf() < 0.5:
-				_add("reja2", Vector3(bx + 0.62, 0.0, z + 0.55), 0.2)
-		elif roll < 0.65:
-			_add("gas" if _rng.randf() < 0.5 else "gas_chico", Vector3(bx, 0.0, z + 0.45), _rng.randf() * TAU, 1.35)
-			_add("gas_chico", Vector3(bx + 0.55, 0.0, z + 0.4), _rng.randf() * TAU, 1.35)
-		elif roll < 0.85:
-			_add("caja", Vector3(bx, 0.0, z + 0.5), _rng.randf_range(-0.4, 0.4))
-			_add("caja", Vector3(bx + 0.05, 0.342, z + 0.5), _rng.randf_range(-0.4, 0.4))
-			_add("diablito", Vector3(bx + 0.7, 0.0, z + 0.55), 0.3)
-		else:
-			_add("banco", Vector3(bx, 0.0, z + 0.7), _rng.randf() * TAU)
-			_add("banco", Vector3(bx + 0.8, 0.0, z + 0.8), _rng.randf() * TAU)
-	if _rng.randf() < 0.4:
-		var end := -1.0 if _rng.randf() < 0.5 else 1.0
-		_add("caja_luz", Vector3(x + end * span * 0.5, 1.0, z + 0.2))
-	if _rng.randf() < 0.25:
-		_add("camara", Vector3(x + span * 0.5 - 0.35, 3.35, z + 0.32), PI, 1.5)
-
-
-func _garage(wall: Dictionary) -> void:
-	var x: float = wall.x
-	var z: float = wall.z
-	var style: BuildingStyle = wall.style
-	var columns := roundi(float(wall.width) / 3.0)
-	_show("taller", x)
-	for c in columns:
-		if wall.entrance and (c == 1 or c == 2):
-			continue
-		if _rng.randf() < 0.5:
-			var name := "ventana_grafiti" if _rng.randf() < 0.3 else "ventana"
-			_add_scaled(name, Vector3(_column(wall, c), 0.7, z + 0.04), Vector3(0.82, 1.0, 1.0))
-	if not wall.entrance:
-		return
-	var door := (_column(wall, 1) + _column(wall, 2)) * 0.5
-	_add("camara", Vector3(door + 3.4 * signf(_column(wall, 3) - door), 2.6, z + 0.32), PI, 1.5)
-	if not _room(z):
-		return
-	var flat := Basis(Vector3.RIGHT, PI * 0.5)
-	var tyres := _column(wall, 0)
-	for i in 3 + _rng.randi() % 3:
-		_add("llanta", Vector3(tyres, 0.0825 + 0.165 * i, z + 0.25), _rng.randf_range(-0.3, 0.3), 1.0, flat)
-	_add("llanta", Vector3(tyres + 0.7, 0.0, z + 0.35), 0.0, 1.0, Basis(Vector3.RIGHT, -0.3))
-	if _rng.randf() < 0.6:
-		_add("diablito", Vector3(_column(wall, 3), 0.0, z + 0.45), 0.4)
-	if _rng.randf() < 0.6:
-		_add("barril", Vector3(_column(wall, 3) + 0.7, 0.0, z + 0.4), _rng.randf() * TAU, 0.95)
-	if _rng.randf() < 0.5:
-		_add("gas_chico", Vector3(tyres - 0.8, 0.0, z + 0.3), _rng.randf() * TAU, 1.3)
-	# El coche tapado con lona, estacionado enfrente del taller
-	var car := Vector3(door, -CityGrid.SIDEWALK_Y, 2.55)
-	if _rng.randf() < 0.6 and _free(car, 1.6) and _free(car + Vector3(1.6, 0, 0), 1.2) and _free(car - Vector3(1.6, 0, 0), 1.2):
-		_add("coche_lona", car, PI * 0.5)
-		_geo().collider_box(Vector3(4.3, 1.4, 1.75), _at(car + Vector3.UP * 0.7))
-
-
-# Aires de ventana en los pisos de arriba de los edificios de tabique
-func _window_units(wall: Dictionary) -> void:
-	var style: BuildingStyle = wall.style
-	var columns := roundi(float(wall.width) / 3.0)
-	for level in range(1, style.floors):
-		for c in columns:
-			if _rng.randf() < 0.22:
-				_add("aire_oxido" if _rng.randf() < 0.4 else "aire", Vector3(_column(wall, c), 3.0 * level + 0.42, float(wall.z) + 0.03))
-
-
-# Hueco entre dos edificios: zaguán si es angosto, barda pintada si es ancho
-func _gap(left: Dictionary, right: Dictionary) -> void:
-	var a: float = left.x + float(left.width) * 0.5
-	var b: float = right.x - float(right.width) * 0.5
-	var gap := b - a
-	if gap < 1.2:
-		return
-	var g := _geo()
-	var line: float = maxf(left.z, right.z)
-	var mid := (a + b) * 0.5
-	# El edificio más metido se une a la línea de la barda con un muro de lado
-	for side: Dictionary in [left, right]:
-		var back: float = side.z
-		if line - back > 0.2:
-			var edge := a if side == left else b
-			g.box(Vector3(0.2, 2.5, line - back), _at(Vector3(edge, 1.25, (line + back) * 0.5)), g.material(Color("cfc6b4")), true)
-	var narrow_roll := _rng.randf()
-	if gap <= 6.5 and narrow_roll > 0.8:
-		return
-	if gap <= 6.5 and narrow_roll < 0.55:
-		var count := 1 if gap <= 3.6 else 2
-		for i in count:
-			var gx := a + gap * (i + 0.5) / count
-			_add_scaled("zaguan", Vector3(gx, 0.0, line + 0.05), Vector3(gap / count / 2.95, 1.0, 1.0))
-		g.collider_box(Vector3(gap, 2.9, 0.15), _at(Vector3(mid, 1.45, line + 0.05)))
-		_show("zaguan", mid)
-		return
-	# Barda de block pintada, con un local chiquito, un anuncio o un portón
-	var paint: Color = [Color("e7dcc4"), Color("d9b98c"), Color("c9d6c3"), Color("e3c0b5"), Color("bfcad6")][_rng.randi() % 5]
-	var roll := _rng.randf() if gap > 6.5 else 0.7
-	var shop := roll < 0.55
-	var tall := 3.4 if shop else 2.6
-	var gate := 3.0 if (gap > 9.0 and _rng.randf() < 0.6) or (not shop and gap > 4.0 and gap <= 6.5) else 0.0
-	var wall_end := b - gate
-	var wall_mid := (a + wall_end) * 0.5
-	var span := wall_end - a
-	g.box(Vector3(span, tall, 0.2), _at(Vector3(wall_mid, tall * 0.5, line + 0.1)), g.material(paint), true)
-	g.box(Vector3(span + 0.02, 0.5, 0.22), _at(Vector3(wall_mid, 0.25, line + 0.1)), g.material(paint.darkened(0.35)))
-	g.box(Vector3(span + 0.1, 0.08, 0.3), _at(Vector3(wall_mid, tall + 0.04, line + 0.1)), g.material(Color("9d9a92")))
-	if gate > 0.0:
-		_add_scaled("zaguan", Vector3(b - gate * 0.5, 0.0, line + 0.1), Vector3(gate / 2.95, 1.0, 1.0))
-		g.collider_box(Vector3(gate, 2.9, 0.15), _at(Vector3(b - gate * 0.5, 1.45, line + 0.1)))
-		g.box(Vector3(0.3, tall + 0.1, 0.3), _at(Vector3(wall_end, (tall + 0.1) * 0.5, line + 0.1)), g.material(paint.darkened(0.1)))
-	_show("barda", wall_mid)
-	if shop:
-		var name: String = SHOPS[_rng.randi() % SHOPS.size()]
-		var band: Color = PAINT[_rng.randi() % PAINT.size()]
-		_add("cortina", Vector3(wall_mid - 0.54, 0.0, line + 0.2))
-		_add("cortina_grafiti" if _rng.randf() < 0.3 else "cortina", Vector3(wall_mid + 0.54, 0.0, line + 0.2))
-		_paint_sign(name, Vector3(wall_mid, 3.0, line + 0.22), band, minf(span - 0.3, maxf(3.0, name.length() * 0.24)))
-		if _rng.randf() < 0.6:
-			var stripe: Color = [Color("d8452f"), Color("2f8a4c"), Color("2b5fae"), Color("e0a21f")][_rng.randi() % 4]
-			_toldo(g, Vector3(wall_mid, 2.62, line + 0.2), 2.8, 1.0, stripe, Color("f2efe6"))
-		_show("barda_local", wall_mid)
-	elif roll < 0.85 and span > 3.2:
-		var ad: Array = ADS[_rng.randi() % ADS.size()]
-		_paint_sign(ad[0], Vector3(wall_mid, 1.55, line + 0.22), ad[1], minf(span - 0.4, maxf(3.0, String(ad[0]).length() * 0.24)))
-
-
-func _room(z: float) -> bool:
-	# Cabe algo en el piso junto a la pared sin estorbar la fila de faroles y botes
-	return z < -1.6
-
-
-func _roofs(center: Vector2) -> void:
-	var g := _geo()
-	for dx: float in [-8.0, 8.0]:
-		for dz: float in [-8.0, 8.0]:
-			if _rng.randf() < 0.25:
-				continue
-			for i in (1 if _rng.randf() < 0.7 else 2):
-				var spot := Vector3(center.x + dx + _rng.randf_range(-3.0, 3.0), 0.0, center.y + dz + _rng.randf_range(-3.0, 3.0))
-				spot = CityGrid.lift(spot)
-				var roof := _roof_at(spot)
-				if roof > spot.y + 3.0:
-					_tinaco(g, Vector3(spot.x, roof, spot.z))
-
-
 # --- Calle ---------------------------------------------------------------------------------
 
 func _street_side(center: Vector2, outward: Vector2, built: bool) -> void:
 	var g := _geo()
+	var area := CityGrid.district(Vector3(center.x, 0.0, center.y))
+	if built and _rng.randf() < 0.42:
+		var point := Vector3(_rng.randf_range(-11.0, 11.0), 0, -1.4)
+		if _free(point, 0.85):
+			match area:
+				"LA ADUANA":
+					_add("barril", point)
+					_add("diablito", point + Vector3(0.65, 0, 0), 0.35)
+				"EL MALECÓN", "LA LOMA":
+					_add("banca_madera", point)
+				"BARRIO COBRE":
+					_add("reja2", point)
+					_add("caja", point + Vector3(0.62, 0, 0))
 	# Registro de agua en la banqueta
 	if _rng.randf() < 0.5:
 		var rx := _rng.randf_range(-12.0, 12.0)
@@ -426,7 +186,7 @@ func _street_side(center: Vector2, outward: Vector2, built: bool) -> void:
 		if _free(Vector3(sx, 0, 0.7), 0.5):
 			_sign_post(g, Vector3(sx, 0.0, 0.7), "ALTO", "octagon")
 	# Puesto de fruta con lona rosa
-	if built and _rng.randf() < 0.1:
+	if built and area in ["CENTRO", "BARRIO COBRE"] and _rng.randf() < 0.22:
 		var px := _rng.randf_range(-9.0, 9.0)
 		if _free(Vector3(px, 0, 0.3), 1.7):
 			_puesto(g, Vector3(px, 0.0, 0.2))
@@ -438,7 +198,7 @@ func _street_side(center: Vector2, outward: Vector2, built: bool) -> void:
 			_telefono(g, Vector3(tx, 0.0, 0.55))
 			_show("telefono", tx)
 	# Contenedor de escombro en el carril de estacionamiento
-	if built and _rng.randf() < 0.08:
+	if built and area == "LA ADUANA" and _rng.randf() < 0.22:
 		var cx := _rng.randf_range(-10.0, 10.0)
 		var spot := Vector3(cx, -CityGrid.SIDEWALK_Y, 2.1)
 		if _free(spot, 1.3):
@@ -486,6 +246,8 @@ func _poles_side(center: Vector2, outward: Vector2, built: bool) -> void:
 		var base := _at(spot)
 		g.cyl(0.1, 0.17, 10.6, base.translated_local(Vector3(0, 5.3, 0)), key, 8)
 		g.collider_box(Vector3(0.34, 2.4, 0.34), base.translated_local(Vector3(0, 1.2, 0)))
+		if along < 0.0:
+			_street_plate(_street_name(center, outward), spot + Vector3(0, 3.1, 0.19))
 		# Cruceta con tres aisladores, perpendicular a la calle
 		var steel := g.material(Color("5b5f62"), 0.5, 0.6)
 		g.box(Vector3(0.1, 0.1, 2.0), base.translated_local(Vector3(0, 9.6, 0.0)), steel)
@@ -545,31 +307,12 @@ func _wire(g: GeoBatch, a: Vector3, b: Vector3, sag: float) -> void:
 
 # --- Piezas hechas por código ------------------------------------------------------------
 
-func _paint_sign(text: String, local: Vector3, band: Color, width: float) -> void:
-	var g := _geo()
-	g.box(Vector3(width, 0.62, 0.03), _at(local), g.material(band, 0.9))
-	var ink := Color("f6efd8") if band.get_luminance() < 0.55 else Color("1e1e1e")
-	g.text(text, 0.34, 0.0, _at(local + Vector3(0, -0.02, 0.025)), g.material(ink, 0.9))
-
-
 func _street_plate(text: String, local: Vector3) -> void:
 	var g := _geo()
 	var width := maxf(1.2, text.length() * 0.095 + 0.25)
 	g.box(Vector3(width, 0.36, 0.03), _at(local), g.material(Color("f4f4f0"), 0.6))
 	g.box(Vector3(width - 0.08, 0.28, 0.035), _at(local + Vector3(0, 0, 0.005)), g.material(Color("1f4f9c"), 0.6))
 	g.text(text, 0.15, 0.0, _at(local + Vector3(0, -0.01, 0.028)), g.material(Color.WHITE, 0.6))
-
-
-func _toldo(g: GeoBatch, local: Vector3, width: float, depth: float, a: Color, b: Color) -> void:
-	var stripes := 7
-	var slope := Basis(Vector3.RIGHT, deg_to_rad(-24.0))
-	for i in stripes:
-		var x := -width * 0.5 + width * (i + 0.5) / stripes
-		g.box(Vector3(width / stripes + 0.005, 0.03, depth), _at(local + Vector3(x, -depth * 0.2, depth * 0.46), 0.0, 1.0, slope), g.material(a if i % 2 == 0 else b, 0.9))
-	g.box(Vector3(width, 0.2, 0.03), _at(local + Vector3(0, -depth * 0.42 - 0.1, depth * 0.92)), g.material(a, 0.9))
-	var steel := g.material(Color("444444"), 0.5, 0.8)
-	for side: float in [-1.0, 1.0]:
-		g.box(Vector3(0.03, 0.03, depth), _at(local + Vector3(side * width * 0.5, -depth * 0.2, depth * 0.46), 0.0, 1.0, slope), steel)
 
 
 func _puesto(g: GeoBatch, local: Vector3) -> void:
@@ -641,18 +384,6 @@ func _contenedor(g: GeoBatch, local: Vector3) -> void:
 			g.cyl(0.08, 0.08, 0.17, _at(local + Vector3(x, 0.085, z), 0.0, 1.0, Basis(Vector3.BACK, PI * 0.5)), g.material(Color("1a1a1a")), 8)
 	g.text("NO TIRAR ESCOMBRO", 0.11, 0.003, _at(local + Vector3(0, 0.85, 0.528)), g.material(Color("f0f0f0")))
 	g.collider_box(Vector3(1.9, 1.3, 1.05), _at(local + Vector3(0, 0.75, 0)))
-
-
-func _tinaco(g: GeoBatch, world: Vector3) -> void:
-	var black := g.material(Color("161616"), 0.55)
-	var spin := Basis(Vector3.UP, _rng.randf() * TAU)
-	g.box(Vector3(1.5, 0.12, 1.5), Transform3D(spin, world + Vector3(0, 0.06, 0)), g.material(Color("9a958c")))
-	g.cyl(0.58, 0.58, 1.3, Transform3D(Basis.IDENTITY, world + Vector3(0, 0.77, 0)), black, 12)
-	g.cyl(0.6, 0.6, 0.06, Transform3D(Basis.IDENTITY, world + Vector3(0, 0.6, 0)), black, 12)
-	g.cyl(0.6, 0.6, 0.06, Transform3D(Basis.IDENTITY, world + Vector3(0, 1.05, 0)), black, 12)
-	g.dome(0.58, 0.18, Transform3D(Basis.IDENTITY, world + Vector3(0, 1.42, 0)), black, 12)
-	g.cyl(0.2, 0.2, 0.08, Transform3D(Basis.IDENTITY, world + Vector3(0, 1.64, 0)), black, 10)
-	_counts["tinaco"] = int(_counts.get("tinaco", 0)) + 1
 
 
 # --- Malecón ------------------------------------------------------------------------------

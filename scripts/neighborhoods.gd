@@ -3,12 +3,42 @@ extends Node3D
 ## Un solo catálogo de mallas compartidas. El frente de cada lote mira a +Z.
 const KIT: PackedScene = preload("res://assets/city/barrios/barrios.glb")
 const PLASTER := preload("res://assets/city/urban_modules_modular_urban_apartments_facade_plaster_diff_1k.jpg")
-const HOMES := ["casa_terraco", "casas_geminadas_regular", "casa_sobrado", "casas_comunidade",
-	"casa_sotao", "casa_medio_alta", "casa_madeira_sul"]
-const SHOPS := ["loja_esquina", "predio_misto", "restaurante", "loja_simples", "galeria_salas", "mercado"]
-const CENTER := ["banco", "galeria_salas", "escritorio", "predio_misto", "predio_apartamentos", "biblioteca"]
-const PORT := ["oficina", "galpao_chapa", "predio_economico", "bombeiros", "loja_simples"]
-const COAST := ["predio_alto", "restaurante", "hotel", "predio_apartamentos", "centro_tecnologia"]
+const EXPANSION: PackedScene = preload("res://assets/city/barrios/distritos.glb")
+
+# Mismos límites que el indicador de barrio. Las Curvas y la bahía tienen
+# lotes propios que se colocan siguiendo las calles en district_scene.gd.
+const HOMES := ["casa_terraco", "villa_o", "casa_sobrado", "villa_s", "casa_sotao",
+	"villa_t", "casa_madeira_sul", "villa_f", "casa_media", "villa_c"]
+const BLOCKS := {
+	"CENTRO": ["loja_esquina", "restaurante", "predio_misto", "galeria_salas", "escritorio",
+		"banco", "loja_simples", "biblioteca", "local_a", "local_b", "local_c", "local_d",
+		"local_e", "local_f", "local_g", "local_h", "local_i", "local_k", "policia"],
+	"LA LOMA": ["casa_medio_alta", "casa_sobrado", "casa_media", "casa_terraco", "casa_sotao",
+		"casa_madeira_sul", "viveiro_mudas", "villa_a", "villa_b", "villa_c", "villa_d", "villa_e",
+		"villa_f", "villa_g", "villa_h", "villa_i", "villa_j", "villa_k", "villa_l", "villa_m",
+		"villa_n", "villa_o", "villa_r", "villa_s", "villa_t", "villa_u"],
+	"EL MALECÓN": ["predio_alto", "hotel", "predio_apartamentos", "centro_tecnologia",
+		"torre_a", "torre_b", "torre_c", "torre_d", "torre_e", "local_j", "local_l", "local_m",
+		"local_n", "villa_p", "villa_q", "posto_recarga", "restaurante", "estacao_monitoramento"],
+	"LA ADUANA": ["oficina", "galpao_chapa", "galpao", "bombeiros", "canteiro_obras", "posto_combustivel",
+		"nave_a", "nave_b", "nave_c", "nave_d", "nave_e", "nave_f", "nave_g", "nave_h", "nave_i",
+		"nave_j", "nave_k", "nave_l", "nave_m", "nave_n", "nave_o", "nave_p", "nave_q", "nave_r",
+		"nave_s", "nave_t"],
+	"BARRIO COBRE": ["casas_geminadas_regular", "casas_geminadas", "casa_economica", "casa_simples",
+		"casa_simples_precario", "casas_comunidade", "predio_economico", "predio_apartamentos_regular",
+		"mercado", "loja_simples", "posto_saude", "loja_esquina", "oficina", "galeria_salas", "predio_misto"],
+}
+# Colores de muro y de los letreros de cada zona.
+const PAINT := {
+	"CENTRO": ["edb973", "fff1ce", "743025"],
+	"LA LOMA": ["ffdaa7", "e1edc8", "395333"],
+	"LAS CURVAS": ["f5b787", "ffedba", "743d29"],
+	"EL MALECÓN": ["a8e1e3", "fafff6", "155269"],
+	"BAHÍA ESMERALDA": ["7edfc5", "fff9dd", "11645c"],
+	"LA ADUANA": ["ce855a", "bac6cc", "283746"],
+	"PATIOS DE ADUANA": ["ce855a", "bac6cc", "283746"],
+	"BARRIO COBRE": ["fd957b", "ffd561", "87253d"],
+}
 const SIGNS := {
 	# Centro y ancho del rótulo en las coordenadas de la fachada de origen.
 	"loja_esquina": [Vector3(-0.15, 0.66, 0.53), 0.70, ["LA PERLA", "EL MANGO", "LA PALMA"]],
@@ -22,12 +52,18 @@ const SIGNS := {
 	"predio_apartamentos": [Vector3(-0.20, 0.36, 0.82), 0.65, ["COSTA", "DEL SOL"]],
 	"oficina": [Vector3(-0.15, 0.77, 0.15), 1.50, ["MOTORES", "SERVICIO", "REFACCIONES"]],
 	"galpao_chapa": [Vector3(-0.2, 0.49, 0.29), 1.28, ["ALMACÉN", "CARGA"]],
+	"torre_a": [Vector3(0, 0.50, 0.608), 1.16, ["MAR ABIERTO", "ARENA BLANCA"]],
+	"torre_c": [Vector3(0, 0.57, 0.555), 1.12, ["MIRAMAR", "LAS OLAS"]],
+	"centro_tecnologia": [Vector3(-0.42, 0.61, 0.76), 0.94, ["FARO DIGITAL", "NÁUTICA"]],
+	"nave_a": [Vector3(0.18, 0.35, 0.61), 0.78, ["CARGA", "BÁSCULA"]],
+	"nave_r": [Vector3(-0.42, 0.35, 0.6), 0.78, ["ACEROS", "LOGÍSTICA"]],
 	"bombeiros": [Vector3(-0.25, 0.64, 0.34), 1.38, ["BOMBEROS"]],
 }
 
 var _models: Dictionary[String, Mesh] = {}
 var _shapes: Dictionary[String, ConcavePolygonShape3D] = {}
-var _finish := ShaderMaterial.new()
+var _finishes: Dictionary[String, ShaderMaterial] = {}
+var _placed: Dictionary[String, Array] = {}
 var _visible: Array[MeshInstance3D] = []
 var _seed: int
 var _complexes: Dictionary[Vector2, String] = {}
@@ -36,36 +72,57 @@ var _complexes: Dictionary[Vector2, String] = {}
 func load_catalog(centers: Array[Vector2], tower: Vector2) -> void:
 	add_to_group("city_buildings")
 	_seed = Ajustes.entero("mapa", "semilla")
-	_finish.shader = preload("res://shaders/barrios.gdshader")
-	_finish.set_shader_parameter("plaster", PLASTER)
-	var catalog := KIT.instantiate()
-	for node: MeshInstance3D in catalog.find_children("*", "MeshInstance3D", true, false):
-		_models[String(node.name)] = node.mesh
-	catalog.free()
-	# Un solo hospital y una sola planta de cada tipo. Buscar un lote llano
-	# cercano aunque la semilla haya reservado su primera opción como parque.
+	for source: PackedScene in [KIT, EXPANSION]:
+		var catalog := source.instantiate()
+		for node: MeshInstance3D in catalog.find_children("*", "MeshInstance3D", true, false):
+			_models[String(node.name)] = node.mesh
+		catalog.free()
+	for area: String in PAINT:
+		var finish := ShaderMaterial.new()
+		finish.shader = preload("res://shaders/barrios.gdshader")
+		finish.set_shader_parameter("plaster", PLASTER)
+		finish.set_shader_parameter("paint_a", Color(PAINT[area][0]))
+		finish.set_shader_parameter("paint_b", Color(PAINT[area][1]))
+		_finishes[area] = finish
+
+	# Los conjuntos grandes se colocan una sola vez. Buscar primero sobre
+	# terreno llano y conservar parques, plazas y las dos cuadras de inicio.
 	var sites := {
-		"hospital": Vector2(182, 26),
-		"fabrica": Vector2(234, -338),
-		"torrefacao_cafe": Vector2(26, -338),
-		"casa_alto_padrao": Vector2(286, 182),
+		"hospital": Vector2(182, 26), "fabrica": Vector2(130, -390),
+		"torrefacao_cafe": Vector2(26, -338), "casa_alto_padrao": Vector2(286, 182),
+		"condominio_guarita": Vector2(390, 286), "conjunto_habitacional": Vector2(130, 234),
+		"prefeitura": Vector2(-78, 78), "escola": Vector2(-130, 234),
+		"universidade": Vector2(182, 338), "museu": Vector2(130, 26),
+		"shopping": Vector2(286, -234), "feira_livre": Vector2(130, 390),
+		"alambique": Vector2(-130, -390), "marmoraria": Vector2(-130, -338),
+		"olaria": Vector2(-78, -338), "pavilhao_arco": Vector2(130, -338),
+		"pavilhao_vidro": Vector2(338, -182), "serraria": Vector2(78, -338),
+		"centro_pesquisa": Vector2(338, -338), "rodoviaria": Vector2(26, 390),
+		"clube": Vector2(234, 286), "silos_graos": Vector2(-78, -390),
+		"sede_sitio": Vector2(-338, 234),
 	}
+	var available: Dictionary[Vector2, float] = {}
+	for p in centers:
+		if p == tower or p.length() < 40.0 or CityGrid.is_park(p) or CityGrid.special_kind(p) != "":
+			continue
+		var levels := _ground_bounds(p, Vector2(15, 15))
+		if levels.y - levels.x < 2.5:
+			available[p] = levels.y - levels.x
 	for model: String in sites:
 		var target: Vector2 = sites[model]
-		var best := 110.0
+		var best := 135.0
 		var chosen := Vector2.INF
-		for center in centers:
-			var distance := center.distance_to(target)
-			if distance >= best or _complexes.has(center) or center == tower:
+		var district := CityGrid.district(Vector3(target.x, 0.0, target.y))
+		for p: Vector2 in available:
+			if CityGrid.district(Vector3(p.x, 0.0, p.y)) != district:
 				continue
-			if CityGrid.is_park(center) or CityGrid.special_kind(center) != "" or center.length() < 40.0:
-				continue
-			var limits := _heights(center, 15.0)
-			if limits.y - limits.x < 1.25:
-				best = distance
-				chosen = center
+			var cost: float = p.distance_to(target) + available[p] * 18.0
+			if cost < best:
+				best = cost
+				chosen = p
 		if chosen != Vector2.INF:
 			_complexes[chosen] = model
+			available.erase(chosen)
 
 
 func refresh_draw_distance() -> void:
@@ -77,55 +134,97 @@ func refresh_draw_distance() -> void:
 		item.visibility_range_end_margin = 10.0
 
 
-func build_block(center: Vector2) -> bool:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([_seed, Vector2i(center), "barrios"])
-	var lots: Array = []
+# Premiar los modelos más alejados de sus copias anteriores. Un modelo
+# sale como máximo una vez por manzana, incluso entre dos tipos de calle.
+func _pick(pool: Array, p: Vector2, used: Array, rng: RandomNumberGenerator) -> String:
+	var choice := ""
+	var best := -INF
+	for model: String in pool:
+		if model in used:
+			continue
+		var gap := 180.0
+		for previous: Vector2 in _placed.get(model, []):
+			gap = minf(gap, p.distance_to(previous))
+		var score := gap + rng.randf_range(0.0, 14.0)
+		if score > best:
+			choice = model
+			best = score
+	return choice
+
+
+func _span(model: String) -> float:
+	var size := _models[model].get_aabb().size
+	return maxf(size.x, size.z)
+
+
+func build_block(center: Vector2) -> void:
 	var batch := GeoBatch.new()
 	if _complexes.has(center):
+		var model := _complexes[center]
 		var yaw := PI if center.y > 0.0 else 0.0
-		_place(batch, _complexes[center], center, yaw, 7.4, CityGrid.SIDEWALK_Y)
-		_visible.append(batch.commit(self, 0.0, false))
-		return true
-	if center == Vector2(26, 26):
-		lots = ["loja_esquina", "restaurante", "predio_misto", "galeria_salas"]
-	elif center == Vector2(26, -26):
-		lots = ["escritorio", "predio_misto", "banco", "loja_simples"]
+		_place(batch, model, center, yaw, 29.6 / _span(model), CityGrid.SIDEWALK_Y)
 	else:
-		if rng.randf() > 0.54:
-			return false
-		var mix: Array = CENTER
-		if center.x < -156.0:
-			mix = HOMES
-		elif center.x > 208.0:
-			mix = COAST
-		elif center.y < -104.0:
-			mix = PORT
-		elif center.y > 156.0:
-			mix = HOMES if rng.randf() < 0.5 else SHOPS
-		var pool := mix.duplicate()
-		for i in 4:
-			lots.append(pool.pop_at(rng.randi_range(0, pool.size() - 1)))
-		if not lots.has("loja_esquina") and rng.randf() < 0.45:
-			lots[1] = "loja_esquina"
-	# El frente oeste del primer par da al jugador y al zócalo.
+		_build_lots(batch, center)
+	_visible.append(batch.commit(self, 0.0, false))
+
+
+func _build_lots(batch: GeoBatch, center: Vector2) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_seed, Vector2i(center), "barrios"])
+	var area := CityGrid.district(Vector3(center.x, 0.0, center.y))
+	var pool: Array = BLOCKS[area]
+	var fixed: Array = []
+	if center == Vector2(26, 26):
+		fixed = ["loja_esquina", "restaurante", "local_i", "predio_misto"]
+	elif center == Vector2(26, -26):
+		fixed = ["escritorio", "local_h", "banco", "loja_simples"]
+
+	# Los talleres y las tiendas largas ocupan el frente de dos solares.
+	# En la loma, las casas pequeñas se retranquean para formar patios.
 	var corners := [Vector2(-1,-1), Vector2(-1,1), Vector2(1,-1), Vector2(1,1)]
 	var angles := [-PI * 0.5, -PI * 0.5, PI, 0.0]
 	if center == Vector2(26,-26):
 		angles[1] = 0.0
-	elif center.length() > 40.0 and rng.randf() < 0.5:
+	elif fixed.is_empty() and rng.randf() < 0.5:
 		angles = [PI, 0.0, PI * 0.5, PI * 0.5]
-	for i in 4:
+	var used: Array = []
+	var wide: Array = []
+	if fixed.is_empty():
+		match area:
+			"LA ADUANA": wide = ["nave_a", "nave_b", "nave_l", "nave_q", "nave_r", "nave_s"]
+			"EL MALECÓN": wide = ["local_j", "local_n"]
+			"CENTRO": wide = ["local_e", "local_k"]
+	var first := 0
+	if not wide.is_empty() and rng.randf() < (0.68 if area == "LA ADUANA" else 0.24):
+		var p := center + Vector2(-7.65, 0)
+		var model := _pick(wide, p, used, rng)
+		var size := _models[model].get_aabb().size
+		var scale_m := minf(14.1 / size.z, minf(28.8 / size.x, 12.5))
+		_place(batch, model, p, -PI * 0.5, scale_m, CityGrid.SIDEWALK_Y)
+		used.append(model)
+		first = 2
+	for i in range(first, 4):
 		var p: Vector2 = center + corners[i] * 7.65
-		_place(batch, lots[i], p, angles[i], 7.15, CityGrid.SIDEWALK_Y)
-	_visible.append(batch.commit(self, 0.0, false))
-	return true
+		var model: String = fixed[i] if not fixed.is_empty() else _pick(pool, p, used, rng)
+		used.append(model)
+		var meters := 7.15
+		if _standalone(model):
+			var limit := 9.5 if model.begins_with("villa_") else 11.0
+			meters = minf(14.1 / _span(model), limit * (0.9 if rng.randf() < 0.5 else 1.0))
+			meters = snappedf(meters, 0.05)
+			if area == "LA LOMA":
+				p -= Vector2(sin(angles[i]), cos(angles[i])) * minf(1.5, (14.5 - meters * _span(model)) * 0.5)
+		_place(batch, model, p, angles[i], meters, CityGrid.SIDEWALK_Y)
 
 
-func _heights(p: Vector2, radius: float) -> Vector2:
+func _standalone(model: String) -> bool:
+	return model.begins_with("villa_") or model.begins_with("nave_") or model.begins_with("local_") or model.begins_with("torre_")
+
+
+func _ground_bounds(p: Vector2, half: Vector2) -> Vector2:
 	var bounds := Vector2(INF, -INF)
-	for dx: float in [-radius, 0.0, radius]:
-		for dz: float in [-radius, 0.0, radius]:
+	for dx: float in [-half.x, 0.0, half.x]:
+		for dz: float in [-half.y, 0.0, half.y]:
 			var h := CityGrid.ground_y(p.x + dx, p.y + dz)
 			bounds.x = minf(h, bounds.x)
 			bounds.y = maxf(h, bounds.y)
@@ -142,22 +241,35 @@ func place_lot(model: String, p: Vector2, yaw: float, meters: float, title := ""
 
 func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: float, sidewalk: float, title := "") -> void:
 	var mesh := _models[model]
-	var bounds := mesh.get_aabb()
-	var width := maxf(bounds.size.x, bounds.size.z) * meters
-	var heights := _heights(p, width * 0.5)
+	var size := mesh.get_aabb().size * meters
+	var area := CityGrid.district(Vector3(p.x, 0.0, p.y))
+	if not _placed.has(model):
+		_placed[model] = []
+	_placed[model].append(p)
+	# Los giros de lotes son múltiplos de 90 grados. En una nave larga
+	# importa muestrear los cimientos en el eje correcto.
+	var footprint := Vector2(size.x, size.z)
+	var half := footprint * 0.5
+	if absf(sin(yaw)) > 0.5:
+		half = Vector2(half.y, half.x)
+	var heights := _ground_bounds(p, half)
 	var base := Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, heights.y + sidewalk + 0.045, p.y))
 	var building := MeshInstance3D.new()
 	building.mesh = mesh
-	building.material_override = _finish
+	building.material_override = _finishes[area]
 	building.transform = base.scaled_local(Vector3.ONE * meters)
 	add_child(building)
 	_visible.append(building)
 
-	# La losa del modelo baja al menos 0.06 unidades. El muro de contención
-	# entra en esa losa para que en las curvas no se vea un hueco bajo el patio.
+	# Las piezas de Kenney vienen sin losa. En las de Rotondo el cimiento
+	# queda oculto dentro del piso del patio.
+	var standalone := _standalone(model)
+	var inset := 0.0 if standalone else 0.18
+	var edge := 0.20 if standalone else -0.2
 	var depth := heights.y - heights.x + 0.38
-	var footing := base.translated_local(Vector3.DOWN * (0.18 + depth * 0.5))
-	batch.box(Vector3(width - 0.2, depth, width - 0.2), footing, batch.material(Color("928676")), true)
+	var footing := base.translated_local(Vector3.DOWN * (inset + depth * 0.5))
+	var stone := Color("a59379") if area == "LA LOMA" else Color("928676")
+	batch.box(Vector3(size.x + edge, depth, size.z + edge), footing, batch.material(stone), true)
 	# Compartir la colisión por modelo y escala, sin cerrar porches ni cocheras.
 	var key := "%s_%.2f" % [model, meters]
 	if not _shapes.has(key):
@@ -176,6 +288,6 @@ func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: floa
 		var caption: String = names[posmod(hash(p), names.size())] if title.is_empty() else title
 		var mount := base.translated_local(sign_info[0] * meters)
 		var length: float = sign_info[1] * meters
-		var size := minf(0.098 * meters, length / (caption.length() * 0.81))
-		batch.box(Vector3(length, size * 1.36, 0.12), mount, batch.material(Color("19434b")))
-		batch.text(caption, size, 0.025, mount.translated_local(Vector3.BACK * 0.085), batch.material(Color("ffe8b8")))
+		var font_size := minf(0.098 * meters, length / (caption.length() * 0.81))
+		batch.box(Vector3(length, font_size * 1.36, 0.12), mount, batch.material(Color(PAINT[area][2])))
+		batch.text(caption, font_size, 0.025, mount.translated_local(Vector3.BACK * 0.085), batch.material(Color("ffe8b8")))
