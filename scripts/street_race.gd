@@ -40,6 +40,7 @@ func _ready() -> void:
 	_start_ring.mesh = _ring_mesh(START_RADIUS, Color("f4ead6"))
 	_start_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_start_ring)
+	_start_ring.global_basis = _road_tilt(global_position, START_RADIUS)
 	_setup_label(_start_label, "CARRERA", Color("f4ead6"))
 	add_child(_start_label)
 	_gate_ring.mesh = _ring_mesh(GATE_RADIUS, Color("7fe0ff"))
@@ -181,6 +182,7 @@ func _begin(car: DriveableCar) -> void:
 func _show_gate() -> void:
 	var spot := _gates[_gate]
 	_gate_ring.global_position = spot
+	_gate_ring.global_basis = _road_tilt(spot, GATE_RADIUS)
 	_gate_label.global_position = spot + Vector3.UP * 3.6
 	_gate_label.text = "META" if _gate == _gates.size() - 1 else "%d / %d" % [_gate + 1, _gates.size()]
 	_gate_ring.reset_physics_interpolation()
@@ -247,3 +249,13 @@ func _save_record() -> void:
 	record.set_value("carrera", "mejor_tiempo", snappedf(best_time, 0.1))
 	if record.save(RECORD_PATH) != OK:
 		push_warning("No se pudo guardar el récord de la carrera en " + RECORD_PATH)
+
+
+## El aro va pegado a la calle: en una cuesta, plano, una orilla quedaba en el aire
+func _road_tilt(at: Vector3, radius: float) -> Basis:
+	var h := func(dx: float, dz: float) -> float:
+		return CityGrid.lift(Vector3(at.x + dx, 0.0, at.z + dz)).y
+	var sx: float = (h.call(radius, 0.0) - h.call(-radius, 0.0)) / (2.0 * radius)
+	var sz: float = (h.call(0.0, radius) - h.call(0.0, -radius)) / (2.0 * radius)
+	var normal := Vector3(-sx, 1.0, -sz).normalized()
+	return Basis(Quaternion(Vector3.UP, normal))

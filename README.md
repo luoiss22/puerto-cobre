@@ -89,6 +89,14 @@ Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de
 
 `_perf/isla_barrido.tscn` revisa sin ventana todo lo que se colocó en la isla: cuenta los edificios, objetos, árboles o escalinatas que pisan una calzada, los puntos del perímetro de cada edificio donde la geometría queda más de 15 cm arriba del terreno y cuántas copias hay de cada modelo.
 
+`_perf/barrido.tscn` revisa las dos islas con lo que quedó en la escena, sin importar qué script lo puso. Lanza rayos sobre cada carril de cada calle cada 2 m y anota lo sólido a más de 30 cm del asfalto. Busca piezas de MultiMesh cuya planta cae en el arroyo y vértices de cualquier malla entre 35 cm y 2 m sobre él. Mide el hueco bajo el pie de cada pieza y anota los de más de 35 cm. Al final cuenta las copias de cada modelo en cada isla y su distancia mínima. Necesita el renderizador de verdad, porque sin ventana las posiciones de los MultiMesh salen vacías:
+
+```
+xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 640x360 res://_perf/barrido.tscn
+```
+
+`KitBatch.settle` baja un arbusto, seto, roca o puesto en una ladera hasta que ninguna orilla de su pie quede en el aire, y los letreros, puestos, carretas y pretiles se recorren o se quitan cuando pisarían el arroyo.
+
 ## Controles
 
 Empiezas con los **puños** seleccionados. Mantén **Z + una flecha** para correr y pulsa **X** sin soltar las otras dos teclas para golpear en carrera. Mantén X para encadenar golpes. Con **F** puedes golpear aunque lleves un arma y volver a usarla al terminar el movimiento.
@@ -196,6 +204,8 @@ Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cua
 Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
 Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
 La cámara a pie permite mirar hasta 0.6 radianes hacia arriba y comprueba el espacio disponible con un barrido esférico
+A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse.
+
 A pie la cámara se acomoda detrás del personaje al avanzar y gira más rápido al correr. Mantener una dirección lateral o diagonal conserva el rumbo mientras gira la cámara. Si caminas hacia la cámara no gira, y después de mover el ratón espera 1.4 segundos antes de volver a seguirte
 
 ## Ajustes

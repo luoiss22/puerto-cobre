@@ -1498,6 +1498,9 @@ func _summit() -> void:
 	for k in 48:
 		var angle := TAU * k / 48.0
 		var p := Isla.SUMMIT + Vector2.from_angle(angle) * 39.0
+		# La Calzada del Mirador cruza el barandal: ahí no lleva postes
+		if StreetPlan.street_distance(p) < 8.0:
+			continue
 		var y := CityGrid.ground_y(p.x, p.y)
 		rail.box(Vector3(0.08, 1.1, 0.08), Transform3D(Basis.IDENTITY, Vector3(p.x, y + 0.55, p.y)), iron)
 	rail.commit(self, 140.0)
@@ -1638,15 +1641,15 @@ func _beach() -> void:
 # --- Árboles, rocas y faroles -------------------------------------------------------------
 
 ## Especies propias de la isla, que la ciudad no usa: abedules de corteza blanca (verdes y dorados
-## de otoño), abetos de follaje azul oscuro y árboles secos en el acantilado. Los arbustos sí son
-## los mismos de los jardines de la ciudad.
+## de otoño), abetos de follaje azul oscuro, árboles secos en el acantilado y, en lugar de los
+## arbustos de los jardines de la ciudad, matas y pasto de costa de follaje plateado.
 var _kits := KitBatch.new()
 
 
 func _kit_tree(model: String) -> String:
 	var n := absi(hash(model)) + _rng.randi()
 	if model.begins_with("Bush") or model.begins_with("Fern"):
-		return ["arbusto", "arbusto_grande", "arbusto_chico", "arbusto_grande"][n % 4]
+		return ["isla_mata_1", "isla_mata_2", "isla_mata_flor", "isla_pasto", "isla_mata_1"][n % 5]
 	if model.contains("Pine"):
 		return ["isla_abeto_1", "isla_abeto_2", "isla_abeto_3", "isla_abeto_5"][n % 4]
 	if model.begins_with("Dead"):
@@ -1661,7 +1664,14 @@ func _tree(model: String, p: Vector2, scale := 1.0, _draw := 130.0) -> void:
 	if not KitCatalog.has(id) or StreetPlan.street_distance(p) < 8.0:
 		return
 	var s := clampf(scale, 0.7, 1.2) * _rng.randf_range(0.85, 1.15)
-	_kits.add(id, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), _on_ground(p, 0.1)))
+	# Las matas son más bajas que los arbustos que reemplazan
+	if id.begins_with("isla_mata") or id == "isla_pasto":
+		s *= 1.35
+	var planted := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), _on_ground(p, 0.1))
+	# En una pendiente tan fuerte que el pie quedaría colgado más de 2 m no se planta
+	if KitBatch.footing_drop(id, planted) > 2.0:
+		return
+	_kits.add(id, KitBatch.settle(id, planted, 2.0))
 	registry.append({"tipo": "arbol", "nombre": id, "p": p, "r": 0.6})
 	_take(p, 1.5)
 

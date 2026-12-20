@@ -323,7 +323,7 @@ func _textured(name: String, file: String, height: float, swap := {}) -> void:
 		out[Mesh.ARRAY_TEX_UV] = arrays[Mesh.ARRAY_TEX_UV]
 		out[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX]
 		var material_name: String = part[2]
-		var leaves := material_name.contains("Leaves")
+		var leaves := material_name.contains("Leaves") or material_name == "Grass" or material_name == "Flowers"
 		var texture: String = swap.get(material_name.to_lower(), material_name.to_lower())
 		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, _tree_material(texture, leaves))
 		total += vertices.size()
@@ -356,6 +356,11 @@ func _trees() -> void:
 		_textured("isla_abeto_%d" % (i + 1), "PineTree_%d" % (i + 1), [12.5, 14.0, 11.0, 0.0, 10.0][i], {"pinetree_leaves": "pinetree_leaves_abeto"})
 	for i in [1, 2, 3, 5, 7]:
 		_textured("isla_seco_%d" % i, "DeadTree_%d" % i, [6.5, 7.5, 5.5, 0.0, 6.8, 0.0, 6.0][i - 1])
+	# Matas y pasto de la costa para Isla Plata: otras especies que los arbustos de la ciudad
+	_textured("isla_mata_1", "Plant_1", 1.2)
+	_textured("isla_mata_2", "Plant_2", 1.0)
+	_textured("isla_mata_flor", "Plant_Flowers", 0.9)
+	_textured("isla_pasto", "Grass_Large", 0.9, {"grass": "grass_isla"})
 	_textured("arbusto", "Bush", 1.3)
 	_textured("arbusto_chico", "Bush_Small", 0.9)
 	_textured("arbusto_chico_flores", "Bush_Small_Flowers", 0.9)

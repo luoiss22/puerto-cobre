@@ -101,3 +101,48 @@ func commit(parent: Node3D, near_range := 90.0, far_range := 190.0) -> Array[Geo
 	_bodies.clear()
 	_occluders.clear()
 	return made
+
+
+static var _feet := {}
+
+
+## Baja un objeto suelto hasta que su pie toque el punto más bajo del terreno bajo él. En una
+## ladera un seto, una roca o un puesto de planta plana quedaba con una orilla en el aire; así
+## se entierra un poco del lado de arriba. No baja más de `limit` metros: lo que pide más es un
+## edificio y lleva su zócalo.
+static func settle(id: String, xform: Transform3D, limit := 1.2) -> Transform3D:
+	var mesh := KitCatalog.mesh(id)
+	if mesh == null:
+		return xform
+	if not _feet.has(id):
+		var low := INF
+		var verts := PackedVector3Array()
+		for s in mesh.get_surface_count():
+			verts.append_array(mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX])
+		for v in verts:
+			low = minf(low, v.y)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for v in verts:
+			if v.y < low + 0.3:
+				lo = lo.min(Vector2(v.x, v.z))
+				hi = hi.max(Vector2(v.x, v.z))
+		var points: Array[Vector3] = [Vector3((lo.x + hi.x) * 0.5, low, (lo.y + hi.y) * 0.5)]
+		for c: Vector2 in [Vector2(0.1, 0.1), Vector2(0.9, 0.1), Vector2(0.9, 0.9), Vector2(0.1, 0.9), Vector2(0.5, 0.1), Vector2(0.5, 0.9), Vector2(0.1, 0.5), Vector2(0.9, 0.5)]:
+			points.append(Vector3(lerpf(lo.x, hi.x, c.x), low, lerpf(lo.y, hi.y, c.y)))
+		_feet[id] = points
+	var drop := footing_drop(id, xform)
+	if drop <= 0.0 or drop > limit:
+		return xform
+	return xform.translated(Vector3.DOWN * drop)
+
+
+## Cuánto hay que bajar el objeto para que ninguna orilla de su pie quede en el aire
+static func footing_drop(id: String, xform: Transform3D) -> float:
+	if not _feet.has(id):
+		settle(id, Transform3D(Basis.IDENTITY, Vector3(0, -1000, 0)))
+	var drop := 0.0
+	for f: Vector3 in _feet.get(id, []):
+		var q := xform * f
+		drop = maxf(drop, q.y - CityGrid.ground_y(q.x, q.z) + 0.04)
+	return drop

@@ -93,6 +93,15 @@ func _place(placements: Dictionary, kind: String, center: Vector2, outward: Vect
 	var normal := Vector3(outward.x, 0.0, outward.y)
 	var tangent := Vector3.UP.cross(normal)
 	var spot := CityGrid.lift(Vector3(center.x, CityGrid.SIDEWALK_Y, center.y) + normal * ROW + tangent * along)
+	# En una banqueta en pendiente la pieza se asienta en la orilla más baja: la parada mide
+	# 3.6 m y con el punto de en medio un extremo quedaba en el aire
+	var reach := 1.8 if kind == "parada" else 0.5
+	var floor_y := spot.y
+	for t: float in [-reach, reach]:
+		for n: float in [-0.7, 0.7]:
+			var q := spot + tangent * t + normal * n
+			floor_y = minf(floor_y, CityGrid.lift(Vector3(q.x, CityGrid.SIDEWALK_Y, q.z)).y)
+	spot.y = floor_y
 	# Eje local +Z hacia la calle
 	var basis := Basis(tangent, Vector3.UP, normal)
 	for clear in KEEP_CLEAR:

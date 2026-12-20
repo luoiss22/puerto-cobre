@@ -217,7 +217,17 @@ func _mirador() -> void:
 		pines.collider(Vector3(0.5, 3.0, 0.5), tree.translated_local(Vector3(0, 1.5, 0)).orthonormalized())
 	pines.commit(self, 260.0, 260.0)
 	# Marcas de curva en las dos horquillas.
-	for p: Vector2 in [Vector2(-234,-80),Vector2(-246,-80),Vector2(-258,-76),Vector2(-256,71),Vector2(-268,72),Vector2(-280,70)]:
+	for spot: Vector2 in [Vector2(-234,-80),Vector2(-246,-80),Vector2(-258,-76),Vector2(-256,71),Vector2(-268,72),Vector2(-280,70)]:
+		# El poste y el tablero van fuera del arroyo, en la orilla de afuera de la curva
+		var p := spot
+		for step in 24:
+			if StreetPlan.street_distance(p) >= StreetPlan.AVENIDA + 1.6:
+				break
+			var near := StreetPlan.nearest_street(p, 20.0, 0)
+			if int(near[0]) < 0:
+				break
+			var away := p - (near[2] as Vector2)
+			p += (away.normalized() if away.length() > 0.01 else Vector2.DOWN) * 0.5
 		var sign_at := _at(p,0.04,PI if p.y > 0 else 0.0)
 		_box(sign_at, Vector3(0,1.3,0), Vector3(0.12,2.6,0.15), "777774")
 		_box(sign_at, Vector3(0,2.25,0), Vector3(2.2,1.5,0.15), "ffba27")

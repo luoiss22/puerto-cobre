@@ -390,10 +390,21 @@ func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: floa
 	_visible.append(building)
 	for spot: Array in _yard_trees.get(model, []):
 		var foot: Vector3 = building.transform * (spot[0] as Vector3)
+		# En algunos modelos el tronco original arrancaba en el aire: el árbol nuevo va al piso
+		# del patio, que es la base del modelo
+		if (spot[0] as Vector3).y * meters > 0.25:
+			foot.y = base.origin.y
 		var pick := posmod(hash(Vector2i(foot.x * 4.0, foot.z * 4.0)), YARD_TREES.size())
 		var tree: String = YARD_TREES[pick]
 		var grow := clampf(float(spot[1]) * meters * 1.15 / KitCatalog.size(tree).y, 0.45, 1.3)
-		_trees.add(tree, Transform3D(Basis(Vector3.UP, foot.x * 1.7 + foot.z).scaled(Vector3.ONE * grow), foot))
+		var planted := Transform3D(Basis(Vector3.UP, foot.x * 1.7 + foot.z).scaled(Vector3.ONE * grow), foot)
+		# Dentro de la planta el árbol pisa el cimiento; fuera de él, en un patio en pendiente,
+		# baja hasta que el tronco toque tierra
+		var local := base.affine_inverse() * foot
+		if absf(local.x) > size.x * 0.5 + 0.1 or absf(local.z) > size.z * 0.5 + 0.1:
+			planted = KitBatch.settle(tree, planted)
+			foot = planted.origin
+		_trees.add(tree, planted)
 		_trees.collider(Vector3(0.45, 2.4, 0.45) * grow, Transform3D(Basis.IDENTITY, foot + Vector3.UP * 1.2 * grow))
 
 	# Las piezas de Kenney vienen sin losa. En las de Rotondo el cimiento

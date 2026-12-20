@@ -9,17 +9,34 @@ var cam: Camera3D
 var shots := []
 var out := "/home/user/shots"
 var set_name := "puente"
+## "x,z;x,z": una vista por punto, a la altura de la cámara del coche, desde 12 m atrás por la
+## calle más cercana
+var puntos := ""
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--set="): set_name = a.substr(6)
 		if a.begins_with("--out="): out = a.substr(6)
+		if a.begins_with("--puntos="): puntos = a.substr(9)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 
 func _views() -> Array:
 	var b := CityGrid.border()
 	var views := []
+	if puntos != "":
+		for item: String in puntos.split(";"):
+			var xy := item.split(",")
+			var p := Vector2(float(xy[0]), float(xy[1]))
+			var near := StreetPlan.nearest_street(p, 30.0, 0)
+			var dir := Vector2(1, 0)
+			if int(near[0]) >= 0:
+				var e: Vector4 = StreetPlan.segments[int(near[0])]
+				dir = Vector2(e.z - e.x, e.w - e.y).normalized()
+			var from := p - dir * 12.0
+			var gy := CityGrid.ground_y(from.x, from.y)
+			views.append(["punto_%d_%d" % [roundi(p.x), roundi(p.y)], Vector3(from.x, gy + 3.6, from.y), Vector3(p.x, CityGrid.ground_y(p.x, p.y) + 1.0, p.y)])
+		return views
 	match set_name:
 		"mapa":
 			views = [["mapa", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
