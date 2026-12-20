@@ -62,17 +62,19 @@ const PADS := [
 	[CASINO, Vector2(11, 17), 9.0],
 	[CHRIST, Vector2(9, 9), 14.0],
 	[REFINERY, Vector2(33, 17), 10.0],
-	[ARENA_LOT, Vector2(17, 17), 16.0],
+	# Arena Cobre y el Autocinema van más arriba que el promedio de su manzana para
+	# que las calles que suben al cerro no pasen de 20 %; el lado bajo queda en talud.
+	[ARENA_LOT, Vector2(17, 17), 16.0, 21.0],
 	[TERMINAL, Vector2(17, 17), 12.0],
-	[DRIVE_IN, Vector2(17, 17), 14.0],
+	[DRIVE_IN, Vector2(17, 17), 14.0, 27.4],
 	[CEMETERY, Vector2(17, 17), 14.0],
 	[MOTEL, Vector2(17, 17), 12.0],
 	[HOSPITAL, Vector2(17, 17), 14.0],
 	[FAIR, Vector2(17, 17), 14.0],
 	[MINE, Vector2(17, 17), 12.0],
 	# Explanada del estadio, dentro del anillo vial. Va hundida en la cresta a
-	# 23 m para que sus entradas desde la cuadrícula queden cerca de 20 %.
-	[Vector2(0, 260), Vector2(80, 66), 22.0, 23.0],
+	# 23.5 m para que sus entradas desde la cuadrícula no pasen de 20 %.
+	[Vector2(0, 260), Vector2(80, 66), 22.0, 23.5],
 ]
 
 

@@ -45,6 +45,10 @@ static var _shape_bins := {}
 ## extremo (si ahí llega una calle de rasante fija) y el relieve, que se reparte
 ## a lo largo del tramo para no dejar un escalón en el cruce.
 static var _shaper_offsets := PackedVector2Array()
+## Entradas del estadio con rasante propia: el relieve toma su nivel en la
+## calzada y vuelve al de la explanada a ARENA_BANK metros de la orilla
+static var _arena_ramps: Array[Array] = []
+const ARENA_BANK := 10.0
 ## Relieve a lo largo de esas mismas calles, muestreado cada PROFILE_STEP metros
 static var _shaper_profiles: Array[PackedFloat32Array] = []
 const PROFILE_STEP := 2.0
@@ -230,12 +234,35 @@ static func _shaped_y(x: float, z: float) -> float:
 	var weight := _shape_weight(p)
 	if weight > 0.0:
 		height = lerpf(height, _banked(p, height), weight)
+	if not _arena_ramps.is_empty() and _outside(StreetPlan.AREAS[StreetPlan.ARENA], p) < ARENA_BANK + StreetPlan.AVENIDA + 1.0:
+		height = _arena_ramp_y(p, height)
 	if StreetPlan.FABRIL in StreetPlan.active:
 		height -= StreetLayouts.dren_depth(p)
 	if absf(z - _pad.y) < 26.0 and absf(x - _pad.x) < 26.0:
 		var distance := p.distance_to(_pad)
 		return lerpf(_pad_height, height, smoothstep(11.0, 26.0, distance))
 	return height
+
+
+static func _arena_ramp_y(p: Vector2, height: float) -> float:
+	var best := INF
+	var level := height
+	for ramp: Array in _arena_ramps:
+		var a: Vector2 = ramp[0]
+		var b: Vector2 = ramp[1]
+		var closest := Geometry2D.get_closest_point_to_segment(p, a, b)
+		# Detrás del cruce con la cuadrícula manda la calle de la cuadrícula
+		var inner := (StreetPlan.AREAS[StreetPlan.ARENA] as Rect2).grow(-1.0)
+		if (closest == a and not inner.has_point(a)) or (closest == b and not inner.has_point(b)):
+			continue
+		var beyond := closest.distance_to(p) - float(ramp[2])
+		if beyond < best:
+			best = beyond
+			var ends: Vector2 = ramp[3]
+			level = lerpf(ends.x, ends.y, clampf(a.distance_to(closest) / maxf(0.001, a.distance_to(b)), 0.0, 1.0))
+	if best >= ARENA_BANK:
+		return height
+	return lerpf(level, height, smoothstep(SHOULDER, ARENA_BANK, best))
 
 
 ## Cuánto se ajusta el relieve a las calles: entero dentro de los barrios con
@@ -348,6 +375,7 @@ static func _prepare_shapers() -> void:
 	_shapers.clear()
 	_shaper_offsets.clear()
 	_shaper_profiles.clear()
+	_arena_ramps.clear()
 	_shape_bins.clear()
 	flights.clear()
 	for index in StreetPlan.segments.size():
@@ -358,6 +386,9 @@ static func _prepare_shapers() -> void:
 		var b := Vector2(edge.z, edge.w)
 		var mid := (a + b) * 0.5
 		var area := StreetPlan.zone(mid)
+		if area == StreetPlan.ARENA and not is_nan(StreetPlan.levels[index].x):
+			_arena_ramps.append([a, b, StreetPlan.half_widths[index], StreetPlan.levels[index]])
+			continue
 		# Una calle que sale de un barrio con cerro cruza su talud: también cuenta
 		if area not in SHAPED and maxf(_shape_weight(mid), maxf(_shape_weight(a), _shape_weight(b))) <= 0.0:
 			continue
