@@ -20,6 +20,8 @@ func _views() -> Array:
 	var b := CityGrid.border()
 	var views := []
 	match set_name:
+		"mapa":
+			views = [["mapa", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
 		"borde":
 			views = [
 				["borde_este", Vector3(b - 60.0, 25.0, -52.0), Vector3(b + 300.0, 0.0, -52.0)],
@@ -30,7 +32,10 @@ func _views() -> Array:
 				views = main.isla_views(set_name)
 			var isla := main.find_child("Isla", true, false)
 			if isla != null and isla.has_method("views"):
-				views = isla.views(set_name)
+				if set_name == "todo":
+					views = isla.views("puente") + isla.views("barrios")
+				else:
+					views = isla.views(set_name)
 	return views
 
 func _process(_d: float) -> void:
@@ -41,7 +46,14 @@ func _process(_d: float) -> void:
 			print("SIN VISTAS PARA ", set_name)
 			get_tree().quit()
 			return
-		main.get_node("HUD").visible = false
+		if set_name == "mapa":
+			# El mapa de pausa abierto, sin pausar el árbol
+			var hud := main.get_node("HUD")
+			var overlay: ColorRect = hud.get("_pause_overlay")
+			overlay.show()
+			hud.call("_toggle_map")
+		else:
+			main.get_node("HUD").visible = false
 	if frames < 40:
 		return
 	var view := (frames - 40) / 25
@@ -62,4 +74,7 @@ func _process(_d: float) -> void:
 	if step == 24:
 		var path := "%s/%s.png" % [out, s[0]]
 		get_viewport().get_texture().get_image().save_png(path)
-		print("SHOT ", path)
+		var vp := get_viewport()
+		print("SHOT ", path, " llamadas ", vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME),
+			" triangulos ", vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME),
+			" sombra ", vp.get_render_info(Viewport.RENDER_INFO_TYPE_SHADOW, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME))

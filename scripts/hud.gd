@@ -829,6 +829,15 @@ class CityMap extends Control:
 		for id in StreetPlan.active:
 			var bounds: Rect2 = StreetPlan.area(id)
 			var corner: Vector2 = to_map.call(bounds.position.x, bounds.position.y)
+			if id >= Isla.DISTRITO:
+				# Los barrios de la isla se recortan con la costa
+				var rect := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end, Vector2(bounds.position.x, bounds.end.y)])
+				for piece in Geometry2D.intersect_polygons(rect, Isla.outline()):
+					var shape := PackedVector2Array()
+					for at in piece:
+						shape.append(to_map.call(at.x, at.y))
+					draw_colored_polygon(shape, StreetPlan.area_color(id))
+				continue
 			draw_rect(Rect2(corner, bounds.size * scale_factor), StreetPlan.area_color(id))
 		for index in StreetPlan.segments.size():
 			var edge := StreetPlan.segments[index]

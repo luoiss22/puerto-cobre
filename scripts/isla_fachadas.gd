@@ -48,6 +48,10 @@ static func material(source: Material, tint: Color) -> Material:
 		var copy := (source as BaseMaterial3D).duplicate() as BaseMaterial3D
 		copy.vertex_color_use_as_albedo = false
 		copy.albedo_color = copy.albedo_color * tint
+		# Las piezas sueltas traen el interior falso sin imagen: se le pone el cuarto iluminado
+		if name.begins_with("MI_FakeInterior") and copy.albedo_texture == null:
+			copy.albedo_texture = load("res://assets/isla/edificios/T_lit_interior_%d.png" % (1 + name.length() % 2))
+			copy.albedo_color = Color(0.85, 0.82, 0.78)
 		result = copy
 	_materials[key] = result
 	return result

@@ -52,6 +52,7 @@ func build() -> void:
 	_terraces()
 	_summit()
 	_lighthouse()
+	_beach()
 	_nature()
 	_lamps()
 	_signs()
@@ -887,6 +888,57 @@ func _lighthouse() -> void:
 	add_child(beam)
 
 
+## Playa Bruma: muelle de paseo, casetas de salvavidas y bancas frente al mar
+func _beach() -> void:
+	var g := GeoBatch.new()
+	var concrete := g.material(Color(0.86, 0.85, 0.82))
+	var rail := g.material(Color(0.93, 0.94, 0.95), 0.4, 0.4)
+	var lamp := g.material(Color(1.0, 0.88, 0.6), 0.3, 0.0, 1.0)
+	# El muelle arranca donde la arena llega a la altura de la losa
+	var deck_y := 2.0
+	var start := Vector2(1100, 286)
+	for z in range(272, 330):
+		if CityGrid.ground_y(1100.0, float(z)) >= deck_y - 0.2:
+			start.y = z
+	var length := 66.0
+	var base := Vector3(start.x, deck_y, start.y)
+	g.box(Vector3(6.0, 0.5, length), Transform3D(Basis.IDENTITY, base + Vector3(0, 0, length * 0.5)), concrete, true)
+	g.box(Vector3(16.0, 0.5, 12.0), Transform3D(Basis.IDENTITY, base + Vector3(0, 0, length + 5.0)), concrete, true)
+	for t in range(0, int(length) + 12, 8):
+		var floor_y := CityGrid.ground_y(start.x, start.y + t)
+		for side: float in [-1.0, 1.0]:
+			var x := side * (2.6 if t <= length else 7.2)
+			g.cyl(0.35, 0.4, deck_y - floor_y + 1.0, Transform3D(Basis.IDENTITY, Vector3(start.x + x, (deck_y + floor_y) * 0.5 - 0.5, start.y + t)), concrete, 8, true)
+	for side: float in [-1.0, 1.0]:
+		g.box(Vector3(0.12, 1.0, length), Transform3D(Basis.IDENTITY, base + Vector3(side * 2.9, 0.75, length * 0.5)), rail, true)
+		for t in range(6, int(length), 18):
+			g.box(Vector3(0.16, 4.6, 0.16), Transform3D(Basis.IDENTITY, base + Vector3(side * 2.9, 2.55, t)), rail)
+			g.box(Vector3(0.6, 0.2, 0.6), Transform3D(Basis.IDENTITY, base + Vector3(side * 2.9, 4.9, t)), lamp)
+	var pier := g.commit(self, 260.0)
+	pier.material_override = _triplanar(EDIFICIOS + "T_Concrete_BaseColor.png", 2.5)
+	_take(start + Vector2(0, length * 0.5), 10.0)
+	# Casetas de salvavidas sobre patas, de madera pintada
+	var huts := GeoBatch.new()
+	var wood := huts.material(Color(0.95, 0.93, 0.88))
+	var red := huts.material(Color(0.78, 0.2, 0.17))
+	for x: float in [990.0, 1215.0]:
+		var p := Vector2(x, 0.0)
+		# Sobre la arena, entre el circuito y el agua
+		var best := 0.0
+		for z in range(250, 340, 2):
+			if Isla.shore(Vector2(x, z)) > 6.0:
+				best = z
+		p.y = best - 2.0
+		var floor := _on_ground(p)
+		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			huts.box(Vector3(0.2, 2.6, 0.2), Transform3D(Basis.IDENTITY, floor + Vector3(c.x * 1.2, 1.3, c.y * 1.2)), wood, true)
+		huts.box(Vector3(2.8, 2.0, 2.8), Transform3D(Basis.IDENTITY, floor + Vector3(0, 3.6, 0)), wood, true)
+		huts.prism(Vector3(3.4, 1.0, 3.4), Transform3D(Basis.IDENTITY, floor + Vector3(0, 5.1, 0)), red)
+		huts.box(Vector3(2.0, 0.5, 0.1), Transform3D(Basis.IDENTITY, floor + Vector3(0, 3.9, 1.42)), red)
+		_take(p, 3.0)
+	huts.commit(self, 200.0)
+
+
 # --- Árboles, rocas y faroles -------------------------------------------------------------
 
 func _tree(model: String, p: Vector2, scale := 1.0, draw := 130.0) -> void:
@@ -1039,5 +1091,8 @@ func views(set_name: String) -> Array:
 				["cumbre", _on_ground(Isla.polar(60, 200)) + Vector3(0, 3, 0), _on_ground(Isla.SUMMIT) + Vector3(0, 8, 0)],
 				["faro", _on_ground(Vector2(1380, -20)) + Vector3(0, 3, 0), _on_ground(Isla.LIGHTHOUSE) + Vector3(0, 10, 0)],
 				["playa", Vector3(1000, 6, 330), Vector3(1150, 4, 260)],
+				["inicio_ciudad", CityGrid.lift(Vector3(0, 1.7, 26)) + Vector3(0, 1.0, 0), CityGrid.lift(Vector3(0, 1.7, -60))],
+				["bodegas", _on_ground(Vector2(1120, -238)) + Vector3(0, 2.0, 6), _on_ground(Vector2(1180, -250)) + Vector3(0, 6, 0)],
+				["distrito_esquina", _on_ground(Vector2(940, 8)) + Vector3(0, 2.0, 0), _on_ground(Vector2(990, -60)) + Vector3(0, 12, 0)],
 			]
 	return []
