@@ -57,6 +57,21 @@ static func material(source: Material, tint: Color) -> Material:
 	return result
 
 
+## Niveles de detalle para que de lejos un edificio cueste menos triángulos
+static func with_lods(mesh: ArrayMesh) -> ArrayMesh:
+	var importer := ImporterMesh.new()
+	for s in mesh.get_surface_count():
+		# Solo posición, normal, tangente, UV e índices: los huesos y los canales extra no hacen falta
+		var source := mesh.surface_get_arrays(s)
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+			arrays[channel] = source[channel]
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mesh.surface_get_material(s))
+	importer.generate_lods(25.0, 60.0, [])
+	return importer.get_mesh()
+
+
 class Builder:
 	var tools := {}
 	var order: Array[String] = []
@@ -87,6 +102,7 @@ class Builder:
 		var mesh := ArrayMesh.new()
 		for key in order:
 			var st: SurfaceTool = tools[key]
+			st.index()
 			st.commit(mesh)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, IslaFachadas.material(sources[key], tints.get(key, Color.WHITE)))
 		return mesh

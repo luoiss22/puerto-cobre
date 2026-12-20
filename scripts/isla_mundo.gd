@@ -205,9 +205,12 @@ func _mesh(path: String) -> ArrayMesh:
 	var merged := ArrayMesh.new()
 	for material: Material in order:
 		var st: SurfaceTool = tools[material]
+		st.index()
 		st.commit(merged)
 		merged.surface_set_material(merged.get_surface_count() - 1, material)
 	root.free()
+	if path.begins_with(EDIFICIOS):
+		merged = IslaFachadas.with_lods(merged)
 	_meshes[path] = merged
 	return merged
 
@@ -509,6 +512,8 @@ func _bridge() -> void:
 	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var road := SurfaceTool.new()
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var shell := SurfaceTool.new()
+	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var prev_l := Vector3.ZERO
 	var prev_r := Vector3.ZERO
 	for i in steps + 1:
@@ -527,12 +532,15 @@ func _bridge() -> void:
 					road.set_normal(Vector3.UP)
 					road.set_uv2(Vector2(ds[index], 11.0))
 					road.add_vertex(corners[index])
-			# Losa con su canto y su cara inferior
-			CityTerrain.quad(deck, prev_l + Vector3.DOWN * 1.6, prev_r + Vector3.DOWN * 1.6, r + Vector3.DOWN * 1.6, l + Vector3.DOWN * 1.6, Vector3.DOWN)
-			for side: float in [-1.0, 1.0]:
-				var p0 := prev_l if side < 0.0 else prev_r
-				var p1 := l if side < 0.0 else r
-				CityTerrain.quad(deck, p0 + Vector3.DOWN * 1.6, p1 + Vector3.DOWN * 1.6, p1, p0, Vector3(0, 0, side))
+			# Losa con su canto y su cara inferior. La cara de arriba solo va en la colisión:
+			# lo que se ve encima es la calzada pintada
+			CityTerrain.quad(deck, prev_l, l, r, prev_r, Vector3.UP)
+			for st: SurfaceTool in [deck, shell]:
+				CityTerrain.quad(st, prev_l + Vector3.DOWN * 1.6, prev_r + Vector3.DOWN * 1.6, r + Vector3.DOWN * 1.6, l + Vector3.DOWN * 1.6, Vector3.DOWN)
+				for side: float in [-1.0, 1.0]:
+					var p0 := prev_l if side < 0.0 else prev_r
+					var p1 := l if side < 0.0 else r
+					CityTerrain.quad(st, p0 + Vector3.DOWN * 1.6, p1 + Vector3.DOWN * 1.6, p1, p0, Vector3(0, 0, side))
 			# Parapeto de concreto a cada lado
 			var mid := Vector3((x + prev_l.x) * 0.5, (y + prev_l.y) * 0.5, a.y)
 			var run := Vector3(x - prev_l.x, y - prev_l.y, 0.0)
@@ -548,12 +556,12 @@ func _bridge() -> void:
 	var road_instance := MeshInstance3D.new()
 	road_instance.mesh = road_mesh
 	road_instance.material_override = _terrain_material()
-	road_instance.position.y = 0.02
+	road_instance.position.y = CityTerrain.COLLISION_LIFT
 	road_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road_instance)
 	var deck_mesh := deck.commit()
 	var deck_instance := MeshInstance3D.new()
-	deck_instance.mesh = deck_mesh
+	deck_instance.mesh = shell.commit()
 	deck_instance.material_override = _triplanar(EDIFICIOS + "T_Concrete_BaseColor.png", 4.0)
 	add_child(deck_instance)
 	var deck_body := StaticBody3D.new()
@@ -622,7 +630,8 @@ func _beam(g: GeoBatch, from: Vector3, to: Vector3, width: float, key: String, s
 func _district() -> void:
 	var xs: Array = Isla.DISTRICT_X
 	var zs: Array = Isla.DISTRICT_Z
-	var draw := maxf(260.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
+	# Las torres del distrito se ven desde el malecón de Puerto Cobre, al otro lado del estrecho
+	var draw := maxf(420.0, Ajustes.num("mapa", "distancia_dibujo") * 2.8)
 	var last := -1
 	var used := 0
 	for i in xs.size() - 1:
@@ -1010,6 +1019,21 @@ func _lamps() -> void:
 			for side: float in [-1.0, 1.0]:
 				var p := Vector2(x + side * 8.0, z)
 				_place("farol_doble", mesh, Transform3D(Basis(Vector3.UP, PI * 0.5 * side), _on_ground(p)), 150.0)
+	# Semáforos en las esquinas del distrito y jardineras con arbustos
+	var signal_mesh := _mesh("res://assets/isla/calle/TrafficLight.glb")
+	var planter := _mesh("res://assets/isla/piezas/Prop_Planter_Single.gltf")
+	for i in Isla.DISTRICT_X.size():
+		for j in Isla.DISTRICT_Z.size():
+			var c := Vector2(Isla.DISTRICT_X[i], Isla.DISTRICT_Z[j])
+			for k in 2:
+				var corner := c + Vector2(8.4 if k == 0 else -8.4, 7.4 if k == 0 else -7.4)
+				if signal_mesh != null and Isla.zone(corner) == Isla.DISTRITO:
+					_place("semaforo", signal_mesh, Transform3D(Basis(Vector3.UP, PI * 0.5 * (k * 2 + 1)), _on_ground(corner)), 140.0)
+			for k in 4:
+				var spot := c + Vector2(11.5 if k % 2 == 0 else -11.5, 9.6 if k < 2 else -9.6)
+				if planter != null and Isla.zone(spot) == Isla.DISTRITO and _free(spot, 0.8):
+					_place("jardinera", planter, Transform3D(Basis.IDENTITY, _on_ground(spot)), 110.0, false)
+					_tree(BUSHES[(i + j + k) % BUSHES.size()], spot + Vector2(0, 0), 0.7, 100.0)
 	if single == null:
 		return
 	for ring: PackedVector2Array in Isla.rings:

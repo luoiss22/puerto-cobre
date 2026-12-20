@@ -58,6 +58,26 @@ Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
 
 En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris oscuro y las escalinatas en línea punteada. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales. El trazo de los barrios nuevos está en `scripts/street_layouts.gd`.
 
+## Isla Plata
+
+Al oriente de la ciudad, pasando el estrecho, está Isla Plata. Se llega por el Puente del Estrecho, que sale de la avenida del borde oriente a la altura de la costera (z = -52), cruza el muro por un paso abierto y sube hasta 13 m sobre el agua entre dos pilones atirantados. Mide unos 390 m y baja al malecón del distrito.
+
+La isla es lo contrario del puerto. Es de ladrillo rojo, cantera clara y pizarra, con árboles de clima frío y cerezos. Las calles llevan doble raya amarilla y pasos de cebra.
+
+| Barrio | Dónde | Qué buscar |
+| --- | --- | --- |
+| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con torres de ladrillo y oficinas con locales abajo. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de cerezos. |
+| Los Almacenes | Orilla norte | Bodegas de ladrillo con ventanas de arco a los dos lados de la calle de los muelles y cuatro muelles de pilotes hacia el agua. |
+| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Las casas de vecindad tienen escalinata, mansarda de pizarra y banqueta con cerezos y abedules. Seis escalinatas de piedra suben a pie de una terraza a otra. |
+| Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio y la antena de radio, entre pinos y fresnos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
+| Playa Bruma | Costa sur | Arena, el muelle de paseo con faroles y dos casetas de salvavidas. |
+
+Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 18.8 % donde dos calles se juntan. El tráfico tiene ocho recorridos propios, entre ellos el cruce del puente en los dos sentidos, el circuito costero y la subida a la cumbre. También hay coches estacionados en el distrito y peatones en las banquetas.
+
+Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
+
+La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, el puente y el mar en `scripts/isla_mundo.gd`. Las casas, oficinas y bodegas se arman con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
+
 ## Controles
 
 Empiezas con los **puños** seleccionados. Mantén **Z + una flecha** para correr y pulsa **X** sin soltar las otras dos teclas para golpear en carrera. Mantén X para encadenar golpes. Con **F** puedes golpear aunque lleves un arma y volver a usarla al terminar el movimiento.
@@ -97,7 +117,7 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 
 La parroquia, el zócalo y el mercado comparten una explanada a 12 m sobre el Malecón. El asfalto y su colisión usan la misma cuadrícula de alturas de 2 m. El mobiliario se carga por sectores desde el centro hacia las orillas.
 
-**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o bajar fuera del muro de la ciudad lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
+**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
 
 Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS y F4 para gráficos
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
@@ -105,7 +125,7 @@ Esc y P también abren la pausa; Z o Enter confirman los botones del menú
 R queda bloqueada mientras tengas estrellas, una entrega o un turno de taxi activo
 
 **R** recupera al personaje o al coche dentro de la partida actual
-**Ver mapa** en el menú de pausa muestra la ciudad completa con los barrios, tu posición y los puntos del radar; el mismo botón regresa a los controles.
+**Ver mapa** en el menú de pausa muestra la ciudad completa, el estrecho e Isla Plata con los barrios, tu posición y los puntos del radar; el mismo botón regresa a los controles.
 
 **Reiniciar partida** en el menú de pausa vuelve a cargar la ciudad con la misma semilla
 Esta opción restaura los vehículos retirados, los peatones y los objetos recogidos, y cancela cualquier reaparición pendiente
