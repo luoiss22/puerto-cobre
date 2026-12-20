@@ -7,6 +7,10 @@ extends RefCounted
 
 const SECTOR := 64.0
 
+## Lado del sector de este lote; los árboles sueltos de una ladera usan sectores
+## más grandes para gastar menos llamadas de dibujo
+var sector_size := SECTOR
+
 var _items := {}  # [sector, modelo] -> Array de [Transform3D, Color]
 var _bodies := {}  # sector -> Array de [Shape3D, Transform3D]
 var _occluders := []
@@ -15,7 +19,7 @@ var _shapes := {}
 
 ## `paint` en negro deja el color horneado. `solid` agrega la caja de colisión.
 func add(id: String, xform: Transform3D, paint := Color(0, 0, 0), solid := false) -> void:
-	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
+	var sector := Vector2i(floori(xform.origin.x / sector_size), floori(xform.origin.z / sector_size))
 	var key := [sector, id]
 	if not _items.has(key):
 		_items[key] = []
@@ -27,7 +31,7 @@ func add(id: String, xform: Transform3D, paint := Color(0, 0, 0), solid := false
 
 
 func collider(size: Vector3, xform: Transform3D) -> void:
-	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
+	var sector := Vector2i(floori(xform.origin.x / sector_size), floori(xform.origin.z / sector_size))
 	var key := size.snapped(Vector3.ONE * 0.05)
 	if not _shapes.has(key):
 		var shape := BoxShape3D.new()

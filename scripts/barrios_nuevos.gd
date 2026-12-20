@@ -95,9 +95,13 @@ func _house(id: String, center: Vector2, yaw: float, size: Vector2, paint: Color
 	var heights := _bounds(center, size, yaw)
 	if not stepped:
 		heights.y = maxf(heights.y - 1.1, lerpf(heights.x, heights.y, 0.45))
+	# Cada casa sale un poco más angosta o más alta que su modelo; nunca más ancha que el lote
+	var stretch := Vector3(_rng.randf_range(0.93, 1.0), _rng.randf_range(0.94, 1.12), _rng.randf_range(0.95, 1.0))
+	if id.begins_with("portal_") or id == "templo":
+		stretch = Vector3.ONE
 	var base := Transform3D(Basis(Vector3.UP, yaw), Vector3(center.x, heights.y + 0.06, center.y))
-	_kits.add(id, base, paint)
-	var full := KitCatalog.size(id)
+	_kits.add(id, Transform3D(base.basis.scaled_local(stretch), base.origin), paint)
+	var full := KitCatalog.size(id) * stretch
 	var depth := full.z
 	var offset := 0.0
 	if id.begins_with("portal_"):
@@ -114,6 +118,34 @@ func _house(id: String, center: Vector2, yaw: float, size: Vector2, paint: Color
 		var footing := Transform3D(base.basis * Basis.from_scale(block), base.origin - Vector3(0, drop + 0.4, 0))
 		_kits.add("zocalo", footing, stone)
 		_kits.collider(block, base.translated_local(Vector3(0, -block.y * 0.5, 0)))
+
+
+## Si el mismo modelo ya quedó a menos de REPEAT_GAP metros, cambia a otro del
+## mismo grupo que quepa en el lote, para que la calle no repita fachadas
+const REPEAT_GAP := 34.0
+var _recent: Array = []
+
+func _varied(id: String, pool: Array, p: Vector2, lot: Vector2) -> String:
+	var choice := id
+	if _near_same(choice, p):
+		var options := pool.duplicate()
+		options.shuffle()
+		for other: String in options:
+			var size := _kit_size(other)
+			if other != id and size.x <= lot.x + 0.05 and size.y <= lot.y + 0.05 and not _near_same(other, p):
+				choice = other
+				break
+	_recent.append([choice, p])
+	if _recent.size() > 60:
+		_recent.pop_front()
+	return choice
+
+
+func _near_same(id: String, p: Vector2) -> bool:
+	for item: Array in _recent:
+		if item[0] == id and (item[1] as Vector2).distance_to(p) < REPEAT_GAP:
+			return true
+	return false
 
 
 func _paint(palette: Array) -> Color:
@@ -302,10 +334,11 @@ func _cerro() -> void:
 		var b: Vector2 = flight[1]
 		for i in 12:
 			planner.reserve_circle(a.lerp(b, i / 11.0), 5.0)
-	var homes := ["loma_a", "loma_b", "loma_c", "loma_d", "loma_e", "loma_f"]
+	var homes := ["loma_a", "loma_b", "loma_c", "loma_d", "loma_e", "loma_f", "loma_g", "loma_h",
+		"loma_i", "loma_j", "loma_k", "loma_l", "loma_m", "loma_n"]
 	var build_home := func(id: String, p: Vector2, yaw: float, size: Vector2) -> void:
 		if _bounds(p, size, yaw).y - _bounds(p, size, yaw).x < 5.0:
-			_house(id, p, yaw, size, _paint(LOMA), Color("8f7d66"), true)
+			_house(_varied(id, homes, p, size), p, yaw, size, _paint(LOMA), Color("8f7d66"), true)
 	planner.fill_frontage(homes, _kit_size, build_home, 0.3, 0.1)
 	planner.fill_interior(homes, _kit_size, build_home, 9.0)
 	for flight: Array in CityGrid.flights:
@@ -419,7 +452,8 @@ func _popular() -> void:
 	planner.reserve_circle(market, 25.0)
 	# El tianguis ocupa las banquetas de su calle
 	var tianguis_area := Rect2(-210, 180, 110, 40)
-	var homes := ["popular_a", "popular_b", "popular_c", "popular_d", "popular_a", "popular_c", "taller_a", "taller_b", "loma_b", "loma_d"]
+	var homes := ["popular_a", "popular_b", "popular_c", "popular_d", "popular_e", "popular_f", "popular_g",
+		"popular_h", "popular_i", "taller_a", "taller_b", "loma_b", "loma_d", "loma_h", "loma_n"]
 	# Unos cuantos edificios de departamentos sobre la calzada; lo demás son casas
 	var blocks := [0]
 	planner.fill_frontage(["bloque_a", "bloque_b"], _kit_size, func(id: String, p: Vector2, yaw: float, size: Vector2) -> void:
@@ -427,12 +461,12 @@ func _popular() -> void:
 			blocks[0] += 1
 			_house(id, p, yaw, size, Color(0, 0, 0)), 26.0, 0.6, StreetPlan.AVENIDA, StreetPlan.AVENIDA)
 	var build_home := func(id: String, p: Vector2, yaw: float, size: Vector2) -> void:
-		_house(id, p, yaw, size, _paint(POPULAR), Color("8a7b6a"))
+		_house(_varied(id, homes, p, size), p, yaw, size, _paint(POPULAR), Color("8a7b6a"))
 	planner.fill_frontage(homes, _kit_size, func(id: String, p: Vector2, yaw: float, size: Vector2) -> void:
-		_house(id, p, yaw, size, _paint(POPULAR), Color("8a7b6a"))
+		_house(_varied(id, homes, p, size), p, yaw, size, _paint(POPULAR), Color("8a7b6a"))
 		if _rng.randf() < 0.25:
 			_prop("contenedor_basura" if _rng.randf() < 0.5 else "caja_carton", p + Vector2(sin(yaw), cos(yaw)) * (size.y * 0.5 + 1.3), yaw), 0.2, 2.8)
-	planner.fill_interior(["popular_a", "popular_b", "popular_d", "loma_b", "loma_c"], _kit_size, build_home, 6.0)
+	planner.fill_interior(["popular_a", "popular_b", "popular_d", "popular_e", "popular_h", "loma_b", "loma_c", "loma_n"], _kit_size, build_home, 6.0)
 	_scatter(planner, area, 140, ["tabachin_3", "fresno_4", "nopal_alto", "arbusto_grande", "contenedor_basura", "caja_carton", "lena"])
 	_mercado(market)
 	# Puestos a los dos lados de la Calle del Tianguis

@@ -255,6 +255,8 @@ func _tree_material(texture: String, leaves: bool) -> StandardMaterial3D:
 		# El verde original es muy chillón para la luz de la costa
 		if texture in ["normaltree_leaves", "bush_leaves"]:
 			material.albedo_color = Color(0.74, 0.84, 0.66)
+		elif texture == "pinetree_leaves":
+			material.albedo_color = Color(0.6, 0.72, 0.5)
 	_tree_materials[texture] = material
 	return material
 
@@ -341,7 +343,12 @@ func _trees() -> void:
 		# Tabachines: el árbol de flor roja de las calles de la costa
 		_textured("tabachin_%d" % (i + 1), "MapleTree_%d" % (i + 1), [6.8, 7.4, 6.2, 5.4, 6.6][i])
 		_textured("palma_%d" % (i + 1), "PalmTree_%d" % (i + 1), [8.5, 9.5, 7.8, 10.0, 8.8][i])
+		# Pinos para las laderas de Las Curvas. El cuarto viene doblado por el viento.
+		if i != 3:
+			_textured("pino_%d" % (i + 1), "PineTree_%d" % (i + 1), [8.5, 9.6, 7.4, 0.0, 6.8][i])
 	_textured("arbusto", "Bush", 1.3)
+	_textured("arbusto_chico", "Bush_Small", 0.9)
+	_textured("arbusto_chico_flores", "Bush_Small_Flowers", 0.9)
 	_textured("arbusto_grande", "Bush_Large", 1.7)
 	_textured("arbusto_flores", "Bush_Flowers", 1.3)
 	_textured("arbusto_grande_flores", "Bush_Large_Flowers", 1.7)
@@ -448,6 +455,69 @@ func _shell(a: Assembly, w: int, d: int, floors: int, front: Callable, upper: Ca
 	for corner: Vector2 in [Vector2(0, 0), Vector2(w, 0), Vector2(0, d), Vector2(w, d)]:
 		for level in floors:
 			_piece(a, "pillarStone.glb", Transform3D(Basis.IDENTITY, Vector3(corner.x, level, corner.y)), CANTERA)
+
+
+func _loma_variant(variant: Array) -> void:
+	const DOORS := {"puerta": "wallDoor.glb", "arco": "wallDoorwayRound.glb", "ancha": "wallDoorwaySquareWide.glb"}
+	const WINDOWS := {"postigo": "wallWindowShutters.glb", "vidrio": "wallWindowGlass.glb",
+		"redonda": "wallWindowRound.glb", "piedra": "wallWindowStone.glb"}
+	var w: int = variant[0]
+	var d: int = variant[1]
+	var floors: int = variant[2]
+	var roof: String = variant[3]
+	var door: String = DOORS[variant[4]]
+	var window: String = WINDOWS[variant[5]]
+	var door_at := 0 if w < 3 else 1
+	var a := Assembly.new()
+	var front := func(cx: int, _level: int) -> String: return door if cx == door_at else window
+	var upper := func(cx: int, _level: int) -> String: return window if (cx + door_at) % 2 == 0 else "wallWindowShutters.glb"
+	if roof == "escalon" and floors > 1 and w > 2:
+		# La planta baja ocupa todo; los pisos de arriba dejan una terraza al lado
+		_shell(a, w, d, 1, front, upper)
+		_shell(a, w - 1, d, floors, front, upper, "wall.glb", "wall.glb", 1)
+		for cz in d:
+			_piece(a, "roofFlat.glb", Transform3D(Basis.IDENTITY, Vector3(w - 0.5, 0.9, cz + 0.5)), {"roof": Color("cdbca4")})
+			_piece(a, "wallHalf.glb", _cell(w - 1, cz, 0.95, "este"))
+		_piece(a, "wallHalf.glb", _cell(w - 1, d - 1, 0.95, "sur"))
+		_piece(a, "wallHalf.glb", _cell(w - 1, 0, 0.95, "norte"))
+		_flat_roof(a, w - 1, d, floors)
+		_tinaco(a, Vector3(w - 1.6, floors, 0.6))
+	else:
+		_shell(a, w, d, floors, front, upper)
+		if roof == "teja" and d == 2:
+			_tile_roof(a, w, floors)
+		else:
+			_flat_roof(a, w, d, floors)
+			_tinaco(a, Vector3(w - 0.6, floors, 0.6))
+	_save(variant[6], a, true, CELL)
+
+
+func _popular_variant(variant: Array) -> void:
+	var w: int = variant[0]
+	var d: int = variant[1]
+	var floors: int = variant[2]
+	var style: String = variant[3]
+	var a := Assembly.new()
+	var front := func(cx: int, _level: int) -> String:
+		if style == "tienda" and cx < w - 1:
+			return "wallDoorwaySquareWide.glb" if cx == 0 else "wallWindowGlass.glb"
+		return "wallDoor.glb" if cx == w - 1 else "wallWindowSmall.glb"
+	var upper := func(cx: int, _level: int) -> String:
+		if style == "obra":
+			return "wallBroken.glb" if cx % 2 == 0 else "wallHalf.glb"
+		return "wallWindowSmall.glb" if cx % 2 == 0 else "wall.glb"
+	_shell(a, w, d, floors, front, upper, "wallBlock.glb" if style == "obra" else "wall.glb")
+	if style == "teja" and d == 2:
+		_tile_roof(a, w, floors)
+	else:
+		_flat_roof(a, w, d, floors, style != "obra")
+		_tinaco(a, Vector3(0.55, floors, d - 0.55))
+	if style == "tienda":
+		# Toldo sobre la tienda
+		var awning := BoxMesh.new()
+		awning.size = Vector3(w - 1.1, 0.05, 0.45)
+		a.primitive(awning, Transform3D(Basis(Vector3.RIGHT, 0.25), Vector3((w - 1) * 0.5, 0.82, d + 0.2)), Color("c8423a"))
+	_save(variant[4], a, true, CELL)
 
 
 ## Azotea plana con pretil, como las casas del centro y de la loma
@@ -586,6 +656,13 @@ func _buildings() -> void:
 			_flat_roof(a, w, d, floors)
 			_tinaco(a, Vector3(w - 0.6, floors, 0.6))
 		_save(variant[4], a, true, CELL)
+	# Más casas de La Loma para que no se repitan: puertas de arco, ventanas redondas
+	# o de cantera, techos de teja y casas escalonadas con terraza en el primer piso
+	for variant in [[3, 2, 2, "teja", "arco", "redonda", "loma_g"], [2, 2, 2, "azotea", "arco", "piedra", "loma_h"],
+			[4, 2, 1, "teja", "puerta", "postigo", "loma_i"], [3, 3, 2, "escalon", "puerta", "vidrio", "loma_j"],
+			[2, 2, 3, "azotea", "arco", "postigo", "loma_k"], [4, 3, 2, "escalon", "ancha", "redonda", "loma_l"],
+			[3, 2, 3, "escalon", "arco", "piedra", "loma_m"], [2, 3, 1, "azotea", "puerta", "redonda", "loma_n"]]:
+		_loma_variant(variant)
 	# Vivienda popular de Barrio Cobre: obra negra en la azotea, varillas y tinaco
 	for variant in [[3, 3, 1, "popular_a"], [2, 3, 2, "popular_b"], [4, 3, 1, "popular_c"], [3, 2, 2, "popular_d"]]:
 		var w: int = variant[0]
@@ -605,6 +682,11 @@ func _buildings() -> void:
 			a.primitive(rod, Transform3D(Basis.IDENTITY, Vector3(corner.x, floors + 0.25, corner.y)), Color("6b4a3a"))
 		_tinaco(a, Vector3(w - 0.55, floors, d - 0.55))
 		_save(variant[3], a, true, CELL)
+	# Más vivienda popular: casa chica de un cuarto, tienda con cortina y cuarto
+	# arriba, segundo piso en obra negra y casita con techo de teja
+	for variant in [[2, 2, 1, "chica", "popular_e"], [4, 2, 2, "tienda", "popular_f"],
+			[3, 3, 2, "obra", "popular_g"], [3, 2, 1, "teja", "popular_h"], [2, 3, 2, "tienda", "popular_i"]]:
+		_popular_variant(variant)
 	# Taller: cortina metálica ancha y letrero
 	for variant in [[3, 3, "taller_a"], [4, 3, "taller_b"]]:
 		var w: int = variant[0]

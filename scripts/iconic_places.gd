@@ -8,6 +8,8 @@ const TOP := CityGrid.CENTER_HEIGHT + CityGrid.SIDEWALK_Y
 const FAR := 460.0
 
 var _g := GeoBatch.new()
+## Laureles de la plaza: fresnos de Quaternius con follaje con textura
+var _trees := KitBatch.new()
 
 
 func build(specials: Array[Vector2], _border: float) -> void:
@@ -33,6 +35,7 @@ func build(specials: Array[Vector2], _border: float) -> void:
 				_mercado(center)
 		# Cada lugar va en su propia malla para que se descarte solo cuando no se ve
 		_g.commit(self, FAR)
+	_trees.commit(self, 130.0, 130.0)
 
 
 func _at(x: float, y: float, z: float) -> Transform3D:
@@ -72,14 +75,12 @@ func _zocalo(c: Vector2) -> void:
 
 
 func _laurel(base: Vector3, size: float) -> void:
-	var bark := _g.material(Color("5b4634"), 1.0)
-	var leaves := _g.material(Color("3f6a34"), 1.0)
-	var leaves_dark := _g.material(Color("355b2c"), 1.0)
-	_g.cyl(0.22 * size, 0.32 * size, 2.6 * size, _at(base.x, base.y + 1.3 * size, base.z), bark, 7, true)
-	# Copa recortada en forma redonda, como los podan en las plazas
-	_g.sphere(2.4 * size, Transform3D(Basis.from_scale(Vector3(1.0, 0.8, 1.0)), base + Vector3(0, 3.9 * size, 0)), leaves, 9)
-	_g.sphere(1.6 * size, _at(base.x + 1.1 * size, base.y + 4.6 * size, base.z - 0.6 * size), leaves_dark, 8)
-	_g.sphere(1.5 * size, _at(base.x - 1.0 * size, base.y + 4.4 * size, base.z + 0.8 * size), leaves, 8)
+	# Laurel de la India podado en la plaza: copa redonda y ancha sobre un tronco corto
+	var spin := fposmod(base.x * 0.37 + base.z * 0.61, TAU)
+	var model := "fresno_3" if int(absf(base.x + base.z)) % 2 == 0 else "fresno_5"
+	var where := Transform3D(Basis(Vector3.UP, spin).scaled(Vector3(1.15, 0.95, 1.15) * size), base)
+	_trees.add(model, where)
+	_trees.collider(Vector3(0.6, 2.6, 0.6) * size, Transform3D(Basis.IDENTITY, base + Vector3.UP * 1.3 * size))
 
 
 func _iron_bench(where: Transform3D) -> void:

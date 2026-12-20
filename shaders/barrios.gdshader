@@ -2,10 +2,14 @@ shader_type spatial;
 render_mode cull_disabled;
 
 uniform sampler2D plaster : source_color, repeat_enable, filter_linear_mipmap;
+// Teja de barro de Poly Haven (CC0) para los techos inclinados
+uniform sampler2D tiles : repeat_enable, filter_linear_mipmap;
+uniform float tiles_luma = 0.37;
 uniform vec3 paint_a : source_color;
 uniform vec3 paint_b : source_color;
 varying vec2 surface_m;
 varying float tint;
+varying float slope_y;
 
 // El GLB usa color lineal con oclusión horneada. Las ventanas tienen
 // coordenadas por panel en U [2, 3]. Los demás valores de U eligen acabado.
@@ -14,6 +18,7 @@ void vertex() {
 	vec3 n = abs(NORMAL);
 	surface_m = n.y > 0.65 ? p.xz : vec2(n.x > n.z ? p.z : p.x, p.y);
 	tint = fract(dot(MODEL_MATRIX[3].xz, vec2(0.127, 0.351)));
+	slope_y = NORMAL.y;
 }
 
 float joint(float x, float width) {
@@ -35,6 +40,12 @@ void fragment() {
 		base += vec3(0.16, 0.23, 0.26) * glare;
 		base = mix(base, vec3(0.028, 0.032, 0.033), mullions);
 		roughness = mix(0.18, 0.65, mullions);
+	} else if (slope_y > 0.3 && slope_y < 0.97 && UV.x < 0.7) {
+		// Techos inclinados: teja de barro con el tono del modelo
+		vec3 tile = texture(tiles, surface_m * vec2(0.42, 0.38)).rgb;
+		base *= clamp(dot(tile, vec3(0.333)) / tiles_luma, 0.35, 1.7);
+		base = mix(base, base * tile / vec3(0.57, 0.313, 0.169) * 0.5, 0.35);
+		roughness = 0.8;
 	} else {
 		vec3 grain = texture(plaster, surface_m * 0.27).rgb;
 		base *= clamp(0.62 + dot(grain, vec3(0.28)), 0.68, 1.20);

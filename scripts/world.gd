@@ -81,6 +81,7 @@ func _ready() -> void:
 	barrios.name = "BarriosNuevos"
 	add_child(barrios)
 	barrios.build(_palm_bases, neighborhoods)
+	neighborhoods.finish()
 	neighborhoods.refresh_draw_distance()
 	palms.build(street_lots, _palm_bases)
 	var landmarks := CityLandmarks.new()
