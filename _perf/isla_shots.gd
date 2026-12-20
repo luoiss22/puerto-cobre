@@ -3,6 +3,7 @@ extends Node
 ##   godot --path . --rendering-driver opengl3 res://_perf/isla_shots.tscn -- --set=puente
 ## Cada vista es [nombre, posición de la cámara, punto al que mira]
 var frames := 0
+var zoom_out := false
 var main: Node
 var cam: Camera3D
 var shots := []
@@ -22,6 +23,9 @@ func _views() -> Array:
 	match set_name:
 		"mapa":
 			views = [["mapa", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
+		"mapa_lejos":
+			zoom_out = true
+			views = [["mapa_lejos", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
 		"borde":
 			views = [
 				["borde_este", Vector3(b - 60.0, 25.0, -52.0), Vector3(b + 300.0, 0.0, -52.0)],
@@ -46,12 +50,13 @@ func _process(_d: float) -> void:
 			print("SIN VISTAS PARA ", set_name)
 			get_tree().quit()
 			return
-		if set_name == "mapa":
+		if set_name.begins_with("mapa"):
 			# El mapa de pausa abierto, sin pausar el árbol
 			var hud := main.get_node("HUD")
-			var overlay: ColorRect = hud.get("_pause_overlay")
-			overlay.show()
-			hud.call("_toggle_map")
+			hud.call("show_pause", true)
+			if zoom_out:
+				var map: Control = hud.get("_city_map")
+				map.call("_zoom_at", 0.01, map.size * 0.5)
 		else:
 			main.get_node("HUD").visible = false
 	if frames < 40:

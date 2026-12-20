@@ -37,6 +37,7 @@ var _route: Label
 var _arrest: Label
 var _district: Label
 var _city_map: CityMap
+var _pause_menu: Control
 var _help: Label
 var _map_button: Button
 var _district_banner: Label
@@ -231,11 +232,15 @@ func _build_pause(root: Control) -> void:
 	help.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(help)
 	_help = help
+	_pause_menu = center
 	_city_map = CityMap.new()
-	_city_map.custom_minimum_size = Vector2(690.0, 300.0)
-	_city_map.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_city_map.full = true
+	_city_map.mouse_filter = Control.MOUSE_FILTER_STOP
+	_city_map.focus_mode = Control.FOCUS_ALL
 	_city_map.hide()
-	menu.add_child(_city_map)
+	_pause_overlay.add_child(_city_map)
+	_city_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_city_map.closed.connect(_toggle_map)
 	_records = _label("", 17, MINT)
 	_records.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(_records)
@@ -464,7 +469,8 @@ func show_pause(paused: bool) -> void:
 		_city_map.blips = _radar.blips
 		_city_map.queue_redraw()
 		_records.text = _records_text()
-		_resume_button.grab_focus()
+		# Al pausar se abre el mapa, como en los juegos de mundo abierto; Z lleva al menú
+		_show_map(true)
 
 
 func _records_text() -> String:
@@ -490,12 +496,19 @@ func _records_text() -> String:
 	return "" if parts.is_empty() else "RÉCORDS   ·   " + "   ·   ".join(parts)
 
 
+## El mapa ocupa toda la pantalla; Z o Retroceso regresa al menú de pausa
 func _toggle_map() -> void:
-	# Con Isla Plata el mapa es más ancho que alto; el menú se ensancha para que la clave quepa a los lados
-	_city_map.custom_minimum_size.x = 1100.0 if Isla.enabled else 690.0
-	_city_map.visible = not _city_map.visible
-	_help.visible = not _city_map.visible
-	_map_button.text = "VER CONTROLES" if _city_map.visible else "VER MAPA"
+	_show_map(not _city_map.visible)
+
+
+func _show_map(open: bool) -> void:
+	_city_map.visible = open
+	_pause_menu.visible = not open
+	if open:
+		_city_map.open_at(_radar.center_position)
+		_city_map.grab_focus()
+	else:
+		_resume_button.grab_focus()
 
 
 func _label(text: String, size: int, color: Color, font: Font = BODY_FONT) -> Label:
@@ -719,6 +732,101 @@ class CityMap extends Control:
 	var player := Vector3.ZERO
 	var heading := Vector2(0.0, -1.0)
 	var blips: Array = []
+	## Mapa de pausa a pantalla completa: se acerca con la rueda o +/-, se mueve arrastrando o
+	## con las flechas y C lo vuelve a centrar en ti. zoom 1 muestra las dos islas completas.
+	var full := false
+	var zoom := 1.0
+	var focus := Vector2.ZERO
+	var _dragging := false
+	signal closed
+
+	func open_at(where: Vector3) -> void:
+		zoom = 2.4
+		focus = Vector2(where.x, where.z)
+		_clamp_focus()
+		queue_redraw()
+
+	func _world() -> Rect2:
+		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
+		var world := Rect2(-limit, -limit, limit * 2.0, limit * 2.0)
+		if Isla.enabled:
+			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
+		return world
+
+	func _fit() -> float:
+		var world := _world()
+		# A pantalla completa el mapa cabe entre las dos franjas de la clave
+		var room := Vector2(size.x - 492.0, size.y - 70.0) if full else size
+		return minf(room.x / world.size.x, room.y / world.size.y)
+
+	func _clamp_focus() -> void:
+		# El mapa no se sale de la vista: de lejos queda centrado, de cerca llega hasta la orilla
+		var world := _world()
+		var half := Vector2(size.x - 492.0, size.y - 70.0) * 0.5 / (_fit() * zoom)
+		for axis in 2:
+			var low := world.position[axis] + half[axis]
+			var high := world.end[axis] - half[axis]
+			focus[axis] = (low + high) * 0.5 if low > high else clampf(focus[axis], low, high)
+
+	func _zoom_at(factor: float, screen: Vector2) -> void:
+		var before := _to_world(screen)
+		zoom = clampf(zoom * factor, 1.0, 10.0)
+		var after := _to_world(screen)
+		focus += before - after
+		_clamp_focus()
+		queue_redraw()
+
+	func _to_world(screen: Vector2) -> Vector2:
+		return focus + (screen - size * 0.5) / (_fit() * zoom)
+
+	func _gui_input(event: InputEvent) -> void:
+		if not full:
+			return
+		if event is InputEventMouseButton:
+			var button := event as InputEventMouseButton
+			if button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
+				_zoom_at(1.18, button.position)
+			elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+				_zoom_at(1.0 / 1.18, button.position)
+			elif button.button_index == MOUSE_BUTTON_LEFT:
+				_dragging = button.pressed
+			accept_event()
+		elif event is InputEventMouseMotion and _dragging:
+			focus -= (event as InputEventMouseMotion).relative / (_fit() * zoom)
+			_clamp_focus()
+			queue_redraw()
+			accept_event()
+
+	func _unhandled_key_input(event: InputEvent) -> void:
+		if not full or not is_visible_in_tree():
+			return
+		var key := event as InputEventKey
+		if key == null or not key.pressed:
+			return
+		match key.physical_keycode:
+			KEY_EQUAL, KEY_KP_ADD, KEY_PAGEUP, KEY_E:
+				_zoom_at(1.3, size * 0.5)
+			KEY_MINUS, KEY_KP_SUBTRACT, KEY_PAGEDOWN, KEY_Q:
+				_zoom_at(1.0 / 1.3, size * 0.5)
+			KEY_C:
+				focus = Vector2(player.x, player.z)
+				_clamp_focus()
+				queue_redraw()
+			KEY_BACKSPACE, KEY_ENTER, KEY_KP_ENTER, KEY_Z, KEY_M:
+				closed.emit()
+			_:
+				return
+		get_viewport().set_input_as_handled()
+
+	func _process(delta: float) -> void:
+		if not full or not is_visible_in_tree():
+			return
+		var move := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
+			float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
+		if move != Vector2.ZERO:
+			focus += move.normalized() * 520.0 * delta / zoom
+			_clamp_focus()
+			queue_redraw()
 
 	func _draw_ramp(spot: Vector2, out: Vector2) -> void:
 		var along := out.normalized()
@@ -773,6 +881,10 @@ class CityMap extends Control:
 			places["Refinería Norte"] = StreetLayouts.REFINERY
 		if StreetPlan.COAST in StreetPlan.active:
 			places["Crucero Reina del Cobre"] = StreetLayouts.CRUISE
+		if Isla.enabled:
+			places["Plaza del Estrecho"] = Vector2(890.0, -26.0)
+			places["Observatorio del Mirador"] = Isla.SUMMIT
+			places["Faro de Isla Plata"] = Isla.LIGHTHOUSE
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
@@ -808,12 +920,17 @@ class CityMap extends Control:
 	func _draw() -> void:
 		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
 		# Con Isla Plata el mapa se alarga hacia el oriente para mostrar el estrecho y la isla
-		var world := Rect2(-limit, -limit, limit * 2.0, limit * 2.0)
-		if Isla.enabled:
-			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
-		var scale_factor := minf(size.x / world.size.x, size.y / world.size.y)
-		var side := limit * 2.0 * scale_factor
+		var world := _world()
+		var scale_factor := _fit()
 		var origin := Vector2((size.x - world.size.x * scale_factor) * 0.5, (size.y - world.size.y * scale_factor) * 0.5)
+		# La clave va a los lados del mapa; a pantalla completa, en dos franjas fijas
+		var key_origin := origin
+		if full:
+			scale_factor *= zoom
+			origin = size * 0.5 - (focus + Vector2(limit, limit)) * scale_factor
+			key_origin = Vector2(250.0, 76.0)
+			draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.24, 0.3))
+		var side := limit * 2.0 * scale_factor
 		var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + limit, z + limit) * scale_factor
 		if Isla.enabled:
 			draw_rect(Rect2(origin, world.size * scale_factor), Color(0.13, 0.3, 0.36, 0.95))
@@ -912,10 +1029,33 @@ class CityMap extends Control:
 				var start: Vector3 = spot[0]
 				var out: Vector3 = spot[1]
 				_draw_ramp(to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5), Vector2(out.x, out.z))
-		_draw_legend(origin, font)
-		_places(to_map, origin, font)
 		var direction := heading.normalized() if heading.length_squared() > 0.01 else Vector2(0.0, -1.0)
 		var normal := Vector2(-direction.y, direction.x)
 		var me: Vector2 = to_map.call(player.x, player.z)
+		if full:
+			# Las dos islas con su nombre grande, como en un mapa impreso
+			var big: Dictionary = {"PUERTO COBRE": Vector2(0.0, -limit + 40.0)}
+			if Isla.enabled:
+				big["ISLA PLATA"] = Vector2(Isla.CENTER.x + 60.0, -330.0)
+			for name: String in big:
+				var at: Vector2 = to_map.call(big[name].x, big[name].y)
+				var size_px := int(clampf(14.0 * zoom, 18.0, 40.0))
+				var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
+				draw_string_outline(font, at - Vector2(w * 0.5, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Color(0.05, 0.1, 0.12, 0.85))
+				draw_string(font, at - Vector2(w * 0.5, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, GameHud.CREAM)
+			# Tu posición con un halo para encontrarla rápido
+			draw_circle(me, 18.0, Color(1.0, 0.86, 0.55, 0.22))
+			draw_arc(me, 18.0, 0.0, TAU, 32, Color(1.0, 0.86, 0.55, 0.8), 2.0, true)
 		draw_colored_polygon(PackedVector2Array([me + direction * 11.0, me - direction * 7.0 + normal * 7.0, me - direction * 3.0, me - direction * 7.0 - normal * 7.0]), GameHud.CREAM)
-		draw_rect(Rect2(origin, world.size * scale_factor), GameHud.MINT, false, 2.0)
+		if not full:
+			draw_rect(Rect2(origin, world.size * scale_factor), GameHud.MINT, false, 2.0)
+		else:
+			draw_rect(Rect2(0, 0, 236, size.y), Color(0.035, 0.075, 0.1, 0.88))
+			draw_rect(Rect2(size.x - 236, 0, 236, size.y), Color(0.035, 0.075, 0.1, 0.88))
+			draw_string(font, Vector2(14, 44), "MAPA", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, GameHud.CREAM)
+			var hint := "Rueda o + / -  acercar   ·   Arrastra o flechas  mover   ·   C  centrar en ti   ·   Z  menú   ·   Espacio  seguir"
+			var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+			draw_rect(Rect2(Vector2(size.x * 0.5 - hw * 0.5 - 12, size.y - 36), Vector2(hw + 24, 26)), Color(0.035, 0.075, 0.1, 0.88))
+			draw_string(font, Vector2(size.x * 0.5 - hw * 0.5, size.y - 17), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GameHud.CREAM)
+		_draw_legend(key_origin, font)
+		_places(to_map, key_origin, font)

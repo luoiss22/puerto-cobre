@@ -1,6 +1,8 @@
 extends Node3D
 
 const PLAYER_SPAWN := Vector3(8.7, 0.15, 18.9)
+## Con Isla Plata, la partida empieza en la Plaza del Estrecho, junto a donde llega el puente
+const ISLAND_SPAWN := Vector3(866.0, 0.15, -34.0)
 const Controles := preload("res://scripts/controles.gd")
 
 var _current_vehicle: DriveableCar
@@ -17,6 +19,8 @@ var _prompt_remaining := 0.0
 var _blips: Array = []
 var _blips_remaining := 0.0
 var _respawning: bool = false
+## Dónde empieza la partida y adónde regresa R: el centro de Puerto Cobre o la plaza de Isla Plata
+var _home := PLAYER_SPAWN
 var _fire_warned := false
 var _wanted: WantedSystem
 var _tracks := preload("res://scripts/tire_tracks.gd").new()
@@ -73,7 +77,9 @@ func _ready() -> void:
 	var shop := CityGrid.paint_shop()
 	_paint_shop.basis = Basis(Quaternion(Vector3.UP, CityTerrain.normal_at(shop.x, shop.z + 4.0)))
 	# La escena pone al jugador como si la ciudad fuera plana
-	player.global_position = CityGrid.lift(PLAYER_SPAWN)
+	if Isla.enabled and Ajustes.valor("mapa", "inicio_en_isla"):
+		_home = ISLAND_SPAWN
+	player.global_position = CityGrid.lift(_home)
 	player.reset_physics_interpolation()
 	add_child(_paint_shop)
 	_paint_shop.finished.connect(_notice)
@@ -598,15 +604,18 @@ func _standing_spot(point: Vector3) -> Variant:
 	return spot
 
 
-func _return_on_foot() -> void:
+## El hospital y la comisaría están en Puerto Cobre: después de morir o del arresto se sale
+## en el centro aunque la partida haya empezado en la isla
+func _return_on_foot(to_city := false) -> void:
+	var base := PLAYER_SPAWN if to_city else _home
 	for step in range(17):
 		var along := ceilf(step * 0.5) * (1.0 if step % 2 else -1.0)
 		for across: float in [0.0, 1.0]:
-			var spot: Variant = _standing_spot(CityGrid.lift(PLAYER_SPAWN + Vector3(across, 0.0, along)))
+			var spot: Variant = _standing_spot(CityGrid.lift(base + Vector3(across, 0.0, along)))
 			if spot != null:
 				player.stand_at(spot)
 				return
-	player.stand_at(CityGrid.lift(PLAYER_SPAWN) + Vector3.UP * 2.8)
+	player.stand_at(CityGrid.lift(base) + Vector3.UP * 2.8)
 
 
 func _try_exit(allow_jump := false) -> void:
@@ -888,7 +897,7 @@ func _respawn_sequence(title: String, place: String, fee: int = 0, fee_name: Str
 	_wanted.suspended = false
 	player.reset_vitals()
 	player.weapons.reset_loadout()
-	_return_on_foot()
+	_return_on_foot(true)
 	camera_rig.follow(player, false)
 	hud.show_big_message("")
 	_respawning = false
