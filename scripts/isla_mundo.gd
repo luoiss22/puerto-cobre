@@ -15,14 +15,6 @@ const ARBOLES := "res://assets/isla/arboles/"
 const SECTOR := 104.0
 const ISLAND_NAV_X := 800.0
 ## Torres del distrito: modelo y medio frente
-const TOWERS := ["Building_Large_2", "Building_Medium_2_001", "Building_Small_1"]
-## Ladrillo y cantera de cada fachada: [ladrillo, molduras]
-const FACADES := [
-	[Color(1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0)],
-	[Color(0.62, 0.55, 0.53), Color(0.78, 0.8, 0.84)],
-	[Color(0.86, 0.66, 0.5), Color(1.0, 0.93, 0.8)],
-	[Color(0.5, 0.42, 0.4), Color(0.62, 0.62, 0.6)],
-]
 const STREET_TREES := ["CherryBlossom_1", "CherryBlossom_2", "CherryBlossom_3", "Birch_1", "Birch_2", "Birch_3", "Birch_4"]
 const FOREST := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "GiantPine_1",
 	"GiantPine_2", "GiantPine_3", "Pine_1", "Pine_2", "Pine_3", "Pine_4", "TwistedTree_1", "TwistedTree_3"]
@@ -303,31 +295,6 @@ func _mesh(path: String) -> ArrayMesh:
 	return merged
 
 
-## Copia de una torre con el ladrillo y las molduras teñidos
-func _tower(model: String, facade: int) -> ArrayMesh:
-	var key := model + str(facade)
-	if _meshes.has(key):
-		return _meshes[key]
-	var base := _mesh(EDIFICIOS + model + ".gltf")
-	if base == null:
-		return null
-	var copy := base.duplicate() as ArrayMesh
-	var tints: Array = FACADES[facade]
-	if facade > 0:
-		for s in copy.get_surface_count():
-			var material := copy.surface_get_material(s)
-			if not material is BaseMaterial3D:
-				continue
-			var name := material.resource_name
-			var tint: Color = tints[0] if name.contains("Brick") else (tints[1] if name.begins_with("MI_Trim") else Color.WHITE)
-			if tint != Color.WHITE:
-				var painted := (material as BaseMaterial3D).duplicate() as BaseMaterial3D
-				painted.albedo_color = painted.albedo_color * tint
-				copy.surface_set_material(s, painted)
-	_meshes[key] = copy
-	return copy
-
-
 func _place(key: String, mesh: Mesh, xform: Transform3D, draw := 160.0, shadow := true) -> void:
 	if mesh == null:
 		return
@@ -338,6 +305,11 @@ func _place(key: String, mesh: Mesh, xform: Transform3D, draw := 160.0, shadow :
 		return
 	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
 	var id := [sector, key]
+	var box := mesh.get_aabb()
+	# Los edificios de piezas ya los registra _building con su malla
+	if not (key.begins_with("oficina") or key.begins_with("bodega")):
+		registry.append({"tipo": "objeto", "nombre": key, "p": Vector2(xform.origin.x, xform.origin.z),
+			"r": maxf(box.size.x, box.size.z) * 0.5 * xform.basis.get_scale().x, "y": xform.origin.y, "base": (xform * box.position).y})
 	if not _batches.has(id):
 		_batches[id] = [mesh, [], draw, shadow]
 	(_batches[id][1] as Array).append(xform)
@@ -361,6 +333,9 @@ func _merge(mesh: Mesh, xform: Transform3D, draw: float) -> void:
 		(tools[material] as SurfaceTool).append_from(mesh, s, xform)
 
 
+var _sector_bodies := {}
+
+
 func _solid(size: Vector3, xform: Transform3D) -> void:
 	var rounded := size.snapped(Vector3.ONE * 0.1)
 	if not _shapes.has(rounded):
@@ -370,7 +345,14 @@ func _solid(size: Vector3, xform: Transform3D) -> void:
 	var collider := CollisionShape3D.new()
 	collider.shape = _shapes[rounded]
 	collider.transform = xform
-	_body.add_child(collider)
+	# Un cuerpo por sector: con cientos de casas un solo cuerpo excede lo que Jolt admite
+	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
+	if not _sector_bodies.has(sector):
+		var body := StaticBody3D.new()
+		body.name = "IslaSolida_%d_%d" % [sector.x + 100, sector.y + 100]
+		add_child(body)
+		_sector_bodies[sector] = body
+	(_sector_bodies[sector] as StaticBody3D).add_child(collider)
 
 
 func _free(p: Vector2, radius: float) -> bool:
@@ -418,10 +400,24 @@ func _building(key: String, mesh: Mesh, p: Vector2, facing: float, draw: float, 
 		var front := basis * Vector3(0.0, 0.0, half.y + 1.0)
 		low = CityGrid.ground_y(p.x + front.x, p.y + front.z)
 	var origin := Vector3(p.x, low - box.position.y, p.y) - basis * Vector3(center.x, 0.0, center.z)
+	if _hits_road(mesh, Transform3D(basis, origin)):
+		return Vector2.ZERO
 	_place(key, mesh, Transform3D(basis, origin), draw)
-	# Zócalo de piedra cuando el terreno baja hacia un lado
-	if high - low > 0.15:
+	# Zócalo de piedra donde el terreno baje del piso en cualquier punto del perímetro,
+	# no solo en las esquinas: así ninguna orilla queda en el aire
+	var lowest := low
+	for i in 4:
+		var c0 := Vector2([-1, 1, 1, -1][i] * half.x, [-1, -1, 1, 1][i] * half.y)
+		var c1 := Vector2([-1, 1, 1, -1][(i + 1) % 4] * half.x, [-1, -1, 1, 1][(i + 1) % 4] * half.y)
+		for k in 8:
+			var q := c0.lerp(c1, k / 8.0)
+			var world := basis * Vector3(q.x, 0.0, q.y)
+			lowest = minf(lowest, CityGrid.ground_y(p.x + world.x, p.y + world.z))
+	var plinth := lowest < low - 0.1
+	if plinth:
 		_plinth(p, half, facing, low, high)
+	registry.append({"tipo": "edificio", "nombre": key, "xform": Transform3D(basis, origin), "mesh": mesh,
+		"planta": Transform3D(basis, Vector3(p.x, low, p.y)), "w": half.x * 2.0, "d": half.y * 2.0, "zocalo": plinth})
 	_solid(Vector3(box.size.x, box.size.y, box.size.z), Transform3D(basis, Vector3(p.x, low + box.size.y * 0.5, p.y)))
 	if box.size.y > 14.0:
 		var occluder := OccluderInstance3D.new()
@@ -434,7 +430,57 @@ func _building(key: String, mesh: Mesh, p: Vector2, facing: float, draw: float, 
 	return half
 
 
+## Edificio armado por IslaTaller para su lote. `p` es el centro de la planta y el frente mira
+## hacia `facing`. El piso queda `lift` metros arriba del suelo frente a la puerta; cimientos,
+## escalones y porches los arma el taller bajando hasta el terreno de este lote.
+func _lot(key: String, p: Vector2, facing: float, w: float, d: float, lift: float, maker: Callable, draw: float) -> float:
+	var basis := Basis(Vector3.UP, facing)
+	var front := basis * Vector3(0, 0, d * 0.5)
+	var door := Vector2(p.x + front.x + basis.z.x * 1.2, p.y + front.z + basis.z.z * 1.2)
+	var floor_y := CityGrid.ground_y(door.x, door.y) + lift
+	var origin := Vector3(p.x + front.x, floor_y, p.y + front.z)
+	var xform := Transform3D(basis, origin)
+	var suelo := func(x: float, z: float) -> float:
+		var at := xform * Vector3(x, 0.0, z)
+		return CityGrid.ground_y(at.x, at.z) - floor_y
+	var mesh: ArrayMesh = maker.call(suelo)
+	if mesh == null or _hits_road(mesh, xform):
+		return floor_y
+	_merge(mesh, xform, draw)
+	var box := mesh.get_aabb()
+	var height := box.end.y
+	_solid(Vector3(w, height + 2.0, d), Transform3D(basis, xform * Vector3(0, height * 0.5 - 1.0, -d * 0.5)))
+	if height > 14.0:
+		var occluder := OccluderInstance3D.new()
+		var shape := BoxOccluder3D.new()
+		shape.size = Vector3(w - 1.0, height - 1.0, d - 1.0)
+		occluder.occluder = shape
+		occluder.transform = Transform3D(basis, xform * Vector3(0, height * 0.5, -d * 0.5))
+		add_child(occluder)
+	_take(p, maxf(w, d) * 0.5)
+	registry.append({"tipo": "taller", "nombre": key, "xform": xform, "mesh": mesh,
+		"planta": Transform3D(basis, Vector3(p.x, floor_y, p.y)), "w": w, "d": d, "zocalo": true})
+	return floor_y
+
+
+## Cuántos vértices bajos de un modelo caen sobre una calzada. Un edificio, su escalinata
+## o su porche no pueden pisar el arroyo vehicular; si lo hacen, ese lote se deja vacío.
+func _hits_road(mesh: Mesh, xform: Transform3D) -> bool:
+	for s in mesh.get_surface_count():
+		var vs: PackedVector3Array = mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]
+		for v in vs:
+			if v.y > 5.0:
+				continue
+			var w := xform * v
+			if StreetPlan.street_distance(Vector2(w.x, w.z)) < 7.0:
+				return true
+	return false
+
+
 var _plinths: SurfaceTool
+## Lo que se colocó, para el barrido de _perf/isla_barrido.gd. Los edificios guardan su malla
+## y su transformación; los objetos sueltos su centro y su radio.
+var registry: Array = []
 
 
 func _plinth(p: Vector2, half: Vector2, facing: float, low: float, high: float) -> void:
@@ -448,9 +494,13 @@ func _plinth(p: Vector2, half: Vector2, facing: float, low: float, high: float) 
 	for i in 4:
 		var a := corners[i]
 		var b := corners[(i + 1) % 4]
-		var ya := CityGrid.ground_y(a.x, a.z) - 0.4
-		var yb := CityGrid.ground_y(b.x, b.z) - 0.4
-		CityTerrain.quad(_plinths, Vector3(a.x, ya, a.z), Vector3(b.x, yb, b.z), Vector3(b.x, low + 0.05, b.z), Vector3(a.x, low + 0.05, a.z), ((a + b) * 0.5 - Vector3(p.x, 0.0, p.y)).normalized())
+		var out := ((a + b) * 0.5 - Vector3(p.x, 0.0, p.y)).normalized()
+		var steps := maxi(1, ceili(a.distance_to(b) / 1.5))
+		for k in steps:
+			var u := a.lerp(b, float(k) / steps)
+			var v := a.lerp(b, float(k + 1) / steps)
+			var yu := minf(CityGrid.ground_y(u.x, u.z), CityGrid.ground_y(v.x, v.z)) - 0.5
+			CityTerrain.quad(_plinths, Vector3(u.x, yu, u.z), Vector3(v.x, yu, v.z), Vector3(v.x, low + 0.05, v.z), Vector3(u.x, low + 0.05, u.z), out)
 
 
 # --- Terreno ------------------------------------------------------------------------------
@@ -885,7 +935,6 @@ func _district() -> void:
 	var zs: Array = Isla.DISTRICT_Z
 	# Las torres del distrito se ven desde el malecón de Puerto Cobre, al otro lado del estrecho
 	var draw := maxf(420.0, Ajustes.num("mapa", "distancia_dibujo") * 2.8)
-	var last := -1
 	var used := 0
 	for i in xs.size() - 1:
 		for j in zs.size() - 1:
@@ -900,30 +949,38 @@ func _district() -> void:
 			for row: int in 2:
 				var facing := PI if row == 0 else 0.0
 				var cursor := x0
-				while cursor < x1 - 10.0:
-					var pick := (used * 7 + i * 3 + j * 5 + row) % (TOWERS.size() + 4)
-					if pick == last:
-						pick = (pick + 1) % (TOWERS.size() + 4)
-					var facade := (used + j + row * 2) % FACADES.size()
-					var mesh: ArrayMesh
-					var key: String
-					if pick < TOWERS.size():
-						mesh = _tower(TOWERS[pick], facade)
-						key = TOWERS[pick] + str(facade)
-					else:
-						var variant := (used * 3 + j) % 12
-						mesh = _office(variant)
-						key = "oficina%d" % variant
-					var box := mesh.get_aabb()
-					if cursor + box.size.x > x1 + 0.5:
-						break
-					var depth := box.size.z
-					var front := z0 if row == 0 else z1
-					var p := Vector2(cursor + box.size.x * 0.5, front + depth * 0.5 if row == 0 else front - depth * 0.5)
-					_building(key, mesh, p, facing, draw)
-					cursor += box.size.x + 0.6
-					last = pick
+				var room := (z1 - z0) * 0.5 - 0.4
+				while cursor < x1 - 9.0:
 					used += 1
+					_rng.seed = 31000 + used * 53 + i * 7 + j * 11 + row
+					var front := z0 if row == 0 else z1
+					var roll := _rng.randf()
+					# Una de cada cuatro es oficina de piezas (ladrillo, cantera o vidrio); las demás son
+					# torres de fachada fotográfica con basamento de cantera, cada una con su alto y su fachada
+					if roll < 0.28:
+						var variant := used % 24
+						var mesh := _office(variant)
+						var box := mesh.get_aabb()
+						if cursor + box.size.x > x1 + 0.5 or box.size.z > room + 2.0:
+							cursor += 4.0
+							continue
+						var p := Vector2(cursor + box.size.x * 0.5, front + box.size.z * 0.5 if row == 0 else front - box.size.z * 0.5)
+						_building("oficina%d" % variant, mesh, p, facing, draw)
+						cursor += box.size.x + 0.8
+						continue
+					var w := minf(_rng.randf_range(12.0, 22.0), x1 - cursor)
+					if w < 10.0:
+						break
+					var d := minf(_rng.randf_range(12.0, 17.0), room)
+					# Más altas hacia el puente y el malecón, más bajas hacia el cerro
+					var tall := 1.0 - clampf((cursor - 850.0) / 160.0, 0.0, 1.0) * 0.6
+					var floors := int(_rng.randf_range(6.0, 24.0) * tall) + 4
+					var facade: String = IslaTaller.FACHADAS.keys()[_rng.randi() % IslaTaller.FACHADAS.size()]
+					var p := Vector2(cursor + w * 0.5, front + d * 0.5 if row == 0 else front - d * 0.5)
+					var seed_value := 9000 + used
+					_lot("torre", p, facing, w, d, 0.2, func(suelo: Callable) -> ArrayMesh:
+						return IslaTaller.torre(seed_value, w, d, floors, facade, suelo), draw)
+					cursor += w + _rng.randf_range(0.0, 1.5)
 
 
 ## Colores de muro por acabado. El aplanado va en tonos pastel, como los barrios de casas pintadas
@@ -951,15 +1008,18 @@ func _office(variant: int) -> ArrayMesh:
 	var key := "oficina%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
-	# Una de cada cuatro es de vidrio; las demás cambian de acabado y de alto
+	# Una de cada cuatro es de vidrio; las demás cambian de acabado, de alto, de ancho y de fondo
 	var style := "vidrio" if variant % 4 == 1 else "oficina"
-	var finish: String = ["ladrillo", "vidrio", "aplanado", "cantera", "ladrillo_pintado", "vidrio", "ladrillo", "aplanado", "cantera", "vidrio", "ladrillo_pintado", "aplanado"][variant % 12]
+	var finish: String = ["ladrillo", "cantera", "aplanado", "ladrillo_pintado"][(variant / 2) % 4]
 	if style == "vidrio":
 		finish = "ladrillo_pintado"
 	var wall := _wall_color(finish, variant * 3 + 1)
 	if style == "vidrio":
-		wall = [Color(0.86, 0.88, 0.9), Color(0.35, 0.38, 0.42), Color(0.66, 0.7, 0.72)][variant % 3]
-	var mesh := IslaFachadas.with_lods(IslaFachadas.build(style, 6 + variant % 4, 7, 4 + (variant * 7) % 5, 700 + variant, wall, TRIMS[(variant + 1) % TRIMS.size()], ACCENTS[(variant + 2) % ACCENTS.size()], finish))
+		wall = [Color(0.86, 0.88, 0.9), Color(0.35, 0.38, 0.42), Color(0.66, 0.7, 0.72), Color(0.42, 0.5, 0.46)][variant % 4]
+	var w := 5 + variant % 5
+	var d := 5 + (variant / 5) % 3
+	var floors := 3 + (variant * 7) % 6
+	var mesh := IslaFachadas.with_lods(IslaFachadas.build(style, w, d, floors, 700 + variant, wall, TRIMS[(variant + 1) % TRIMS.size()], ACCENTS[(variant + 2) % ACCENTS.size()], finish))
 	_meshes[key] = mesh
 	return mesh
 
@@ -995,32 +1055,46 @@ func _warehouse(variant: int) -> ArrayMesh:
 	if _meshes.has(key):
 		return _meshes[key]
 	var finish := "ladrillo_pintado" if variant % 3 == 2 else "ladrillo"
+	if variant >= 6:
+		finish = "cantera" if variant % 2 == 0 else "aplanado"
 	var bricks := [Color(0.62, 0.45, 0.4), Color(0.8, 0.62, 0.5), Color(0.5, 0.42, 0.42), Color(0.9, 0.78, 0.62)]
 	var wall: Color = bricks[variant % 4] if finish == "ladrillo" else PAINTS[(variant + 1) % PAINTS.size()]
 	var accents := [Color(0.22, 0.3, 0.26), Color(0.35, 0.18, 0.14), Color(0.14, 0.16, 0.2), Color(0.4, 0.36, 0.3)]
-	var mesh := IslaFachadas.build("bodega", 10 + variant % 3, 7, 2 + variant % 2, 500 + variant, wall, Color(0.85, 0.82, 0.78), accents[(variant + 1) % 4], finish)
+	var mesh := IslaFachadas.build("bodega", 8 + variant % 5, 6 + variant % 3, 2 + variant % 3, 500 + variant, (wall if finish.begins_with("ladrillo") else _wall_color(finish, variant)), Color(0.85, 0.82, 0.78), accents[(variant + 1) % 4], finish)
 	_meshes[key] = mesh
 	return mesh
 
 
 func _docks() -> void:
 	var draw := maxf(300.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
-	# Bodegas de ladrillo con ventanas de arco a los dos lados de la calle de los muelles
+	# Naves de lámina y bodegas de ladrillo a los dos lados de la calle de los muelles
 	var k := 0
 	for side: float in [-1.0, 1.0]:
 		var x := 892.0
 		var stop := 1236.0 if side < 0.0 else 1230.0
 		while x < stop:
-			var variant := (k * 3 + (1 if side > 0.0 else 0)) % 6
-			var mesh := _warehouse(variant)
-			var box := mesh.get_aabb()
-			var road_z := -238.0
-			var p := Vector2(x + box.size.x * 0.5, road_z + side * (10.0 + box.size.z * 0.5))
-			x += box.size.x + 6.0
 			k += 1
-			if StreetPlan.street_distance(p) < 9.5 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
+			_rng.seed = 5200 + k * 13
+			var road_z := -238.0
+			if _rng.randf() < 0.35:
+				var variant := k % 10
+				var mesh := _warehouse(variant)
+				var box := mesh.get_aabb()
+				var p := Vector2(x + box.size.x * 0.5, road_z + side * (10.0 + box.size.z * 0.5))
+				x += box.size.x + 6.0
+				if StreetPlan.street_distance(p) < 9.5 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
+					continue
+				_building("bodega%d" % variant, mesh, p, 0.0 if side < 0.0 else PI, draw)
 				continue
-			_building("bodega%d" % variant, mesh, p, 0.0 if side < 0.0 else PI, draw)
+			var w := _rng.randf_range(16.0, 30.0)
+			var d := _rng.randf_range(14.0, 22.0)
+			var p := Vector2(x + w * 0.5, road_z + side * (10.0 + d * 0.5))
+			x += w + _rng.randf_range(4.0, 9.0)
+			if StreetPlan.street_distance(p) < 9.5 + d * 0.5 - 2.0 or not _free(p, minf(w, d) * 0.5):
+				continue
+			var seed_value := 6100 + k
+			_lot("bodega", p, 0.0 if side < 0.0 else PI, w, d, 0.15, func(suelo: Callable) -> ArrayMesh:
+				return IslaTaller.nave(seed_value, w, d, suelo), draw)
 	# Oficinas de las navieras frente a la última calle del distrito, de espaldas a las bodegas
 	var office_x := 862.0
 	var n := 0
@@ -1037,7 +1111,6 @@ func _docks() -> void:
 	# Explanada del muelle: bitas a la orilla, faroles y carga suelta junto a las bodegas
 	var quay := GeoBatch.new()
 	var iron := quay.material(Color(0.16, 0.17, 0.18), 0.5, 0.6)
-	var cargo := ["caja", "barril", "llanta", "generador", "diablito", "gas", "coche_lona"]
 	var lamp := _mesh("res://assets/isla/calle/Streetlight_Single.glb")
 	# Dos grúas de pórtico sobre rieles en el muelle de carga, visibles desde la ciudad
 	var steel := GeoBatch.new()
@@ -1053,20 +1126,47 @@ func _docks() -> void:
 			if lamp != null and int(qx) % 36 == 6:
 				_place("farol_muelle", lamp, Transform3D(Basis(Vector3.UP, PI), _on_ground(edge + Vector2(0, 5.0))), 200.0)
 		qx += 12.0
-	for pile in 70:
+	# Contenedores de lámina en pilas de uno a tres, de colores de naviera, esperando barco
+	var boxes := IslaTaller.new()
+	var liveries := [Color("b8322c"), Color("2f5d9c"), Color("e0a526"), Color("3f7f4a"), Color("dc6b2a"), Color("8a9298"), Color("1f3b5a"), Color("6b4a8a")]
+	for pile in 60:
 		var p := Vector2(_rng.randf_range(880, 1240), _rng.randf_range(Isla.DOCK_Z + 8.0, -262.0))
-		if StreetPlan.street_distance(p) < 10.0 or not _free(p, 2.2):
+		if StreetPlan.street_distance(p) < 12.0 or not _free(p, 7.0):
 			continue
-		var id: String = cargo[_rng.randi() % cargo.size()]
-		var mesh := load("res://assets/city/fixtures/%s.res" % id) as Mesh
-		if mesh == null:
+		var yaw: float = [0.0, PI * 0.5][_rng.randi() % 2] + _rng.randf_range(-0.04, 0.04)
+		var basis := Basis(Vector3.UP, yaw)
+		var long := _rng.randf() < 0.5
+		var size := Vector3(2.44, 2.6, 12.2 if long else 6.1)
+		var lowest := INF
+		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1), Vector2.ZERO]:
+			var q := basis * Vector3(c.x * size.x * 0.5, 0, c.y * size.z * 0.5)
+			lowest = minf(lowest, CityGrid.ground_y(p.x + q.x, p.y + q.z))
+		var highest := CityGrid.ground_y(p.x, p.y)
+		for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			var q := basis * Vector3(c.x * size.x * 0.5, 0, c.y * size.z * 0.5)
+			highest = maxf(highest, CityGrid.ground_y(p.x + q.x, p.y + q.z))
+		# Solo en el patio parejo: en pendiente quedarían colgados
+		if highest - lowest > 0.35:
 			continue
-		# Cada pila junta tres o cuatro piezas iguales, como carga que espera barco
-		var yaw := _rng.randf() * TAU
-		for j in (1 if id == "coche_lona" or id == "generador" else _rng.randi_range(2, 4)):
-			var spot := p + Vector2(j * 1.3, (j % 2) * 1.1).rotated(yaw)
-			_place("carga_" + id, mesh, Transform3D(Basis(Vector3.UP, yaw + _rng.randf_range(-0.3, 0.3)), _on_ground(spot)), 120.0)
-		_take(p, 2.5)
+		var levels := _rng.randi_range(1, 3)
+		for level in levels:
+			var center := Vector3(p.x, highest + size.y * (level + 0.5), p.y)
+			var shift := basis * Vector3(_rng.randf_range(-0.1, 0.1), 0, _rng.randf_range(-0.2, 0.2))
+			var color: Color = liveries[_rng.randi() % liveries.size()]
+			boxes.box("lamina_clara", center + shift, size, color, basis)
+			# Puertas con sus barras de cierre al fondo
+			var door := center + shift + basis * Vector3(0, 0, size.z * 0.5 + 0.02)
+			for bar in 4:
+				boxes.box("metal", door + basis * Vector3(-0.9 + bar * 0.6, 0, 0.03), Vector3(0.05, size.y - 0.3, 0.05), Color("2a2d30"), basis)
+			_solid(size, Transform3D(basis, center + shift))
+		# El escalón entre el patio y la base del contenedor se rellena con una losa
+		boxes.box("concreto", Vector3(p.x, (highest + lowest) * 0.5 - 0.1, p.y), Vector3(size.x + 0.4, highest - lowest + 0.2, size.z + 0.4), Color(0.6, 0.6, 0.58), basis)
+		_take(p, 6.5)
+		registry.append({"tipo": "objeto", "nombre": "contenedor", "p": p, "r": maxf(size.x, size.z) * 0.5})
+	var containers := MeshInstance3D.new()
+	containers.mesh = boxes.commit()
+	containers.visibility_range_end = 320.0
+	add_child(containers)
 	quay.commit(self, 200.0)
 	steel.commit(self, 900.0)
 	# Muelles de madera sobre pilotes hacia el norte
@@ -1162,17 +1262,20 @@ func _parks() -> void:
 	var x := 858.0
 	var n := 0
 	while x < 1004.0:
-		var variant := (n * 3 + 5) % 8
-		var mesh := _hotel(variant)
-		var box := mesh.get_aabb()
-		var p := Vector2(x + box.size.x * 0.5, 100.0 + 10.4 + box.size.z * 0.5)
-		x += box.size.x + 2.0
 		n += 1
-		if StreetPlan.street_distance(p) < 8.0 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
+		_rng.seed = 8300 + n * 17
+		var w := _rng.randf_range(12.0, 20.0)
+		var d := _rng.randf_range(11.0, 15.0)
+		var floors := _rng.randi_range(3, 6)
+		var p := Vector2(x + w * 0.5, 100.0 + 10.4 + d * 0.5)
+		x += w + _rng.randf_range(1.5, 4.0)
+		if StreetPlan.street_distance(p) < 8.0 + d * 0.5 - 2.0 or not _free(p, minf(w, d) * 0.5):
 			continue
-		_building("hotel%d" % variant, mesh, p, PI, draw)
+		var seed_value := 8800 + n
+		_lot("hotel", p, PI, w, d, 0.3, func(suelo: Callable) -> ArrayMesh:
+			return IslaTaller.hotel(seed_value, w, d, floors, suelo), draw)
 	# Árboles en grupos, no en retícula: cerezos y abedules cerca de la calle, fresnos adentro
-	var bench := load("res://assets/city/fixtures/banca_madera.res") as Mesh
+	var bench := IslaTaller.banca()
 	var planted := 0
 	for k in 900:
 		var p := Vector2(_rng.randf_range(820, 1050), _rng.randf_range(-146, 170))
@@ -1199,7 +1302,7 @@ func _parks() -> void:
 		planted += 1
 		# Bancas a la sombra, de cara a la calle
 		if bench != null and planted % 4 == 0:
-			var spot := p + Vector2(2.6, 0.0).rotated(_rng.randf() * TAU)
+			var spot := p + Vector2(4.6, 0.0).rotated(_rng.randf() * TAU)
 			if _free(spot, 1.0) and StreetPlan.street_distance(spot) > 10.0:
 				_place("banca_isla", bench, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), _on_ground(spot)), 90.0, false)
 				_take(spot, 1.0)
@@ -1209,7 +1312,7 @@ func _parks() -> void:
 func _malecon() -> void:
 	var g := GeoBatch.new()
 	var iron := g.material(Color(0.2, 0.24, 0.26), 0.45, 0.6)
-	var bench := load("res://assets/city/fixtures/banca_madera.res") as Mesh
+	var bench := IslaTaller.banca()
 	var rail_x := Isla.SEAWALL_X + 1.4
 	var z := -160.0
 	while z < 112.0:
@@ -1237,56 +1340,81 @@ func _malecon() -> void:
 		z += 13.0
 
 
-func _hotel(variant: int) -> ArrayMesh:
-	var key := "hotel%d" % variant
-	if _meshes.has(key):
-		return _meshes[key]
-	# Hoteles de playa de aplanado en colores claros
-	var mesh := IslaFachadas.build("casa", 5 + variant % 3, 6, 3 + variant % 2, 1200 + variant, PASTELS[(variant * 3) % PASTELS.size()], TRIMS[variant % 3], ACCENTS[(variant + 1) % ACCENTS.size()], "aplanado")
-	_meshes[key] = mesh
-	return mesh
-
-
 # --- Las Terrazas -------------------------------------------------------------------------
-
-func _rowhouse(variant: int) -> ArrayMesh:
-	var key := "casa%d" % variant
-	if _meshes.has(key):
-		return _meshes[key]
-	# Hilera de casas pintadas: la mitad de aplanado pastel, el resto ladrillo, ladrillo pintado o cantera
-	var finish: String = ["aplanado", "ladrillo", "aplanado", "ladrillo_pintado", "aplanado", "cantera", "ladrillo", "aplanado"][variant % 8]
-	var w := 3 + variant % 3
-	var floors := 2 + (variant / 3) % 2
-	var mesh := IslaFachadas.build("casa", w, 6, floors, 900 + variant, _wall_color(finish, variant * 5 + 2), TRIMS[variant % 4], ACCENTS[(variant * 5 + 1) % ACCENTS.size()], finish)
-	_meshes[key] = mesh
-	return mesh
-
 
 func _terraces() -> void:
 	var draw := maxf(300.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
-	var variants := 14
 	var index := 0
-	# Escalinatas de piedra entre terrazas
+	# Escalinatas de piedra entre terrazas. Siguen el terreno peldaño por peldaño, cada bloque
+	# baja hasta el suelo y se cortan antes de pisar una calle o su banqueta
 	var g := GeoBatch.new()
 	var stone := g.material(Color(0.8, 0.78, 0.74))
+	var cheek := g.material(Color(0.66, 0.64, 0.6))
+	var iron := g.material(Color(0.12, 0.13, 0.14), 0.45, 0.6)
 	for flight: Array in Isla.stairs:
 		var from: Vector2 = flight[0]
 		var to: Vector2 = flight[1]
 		var width: float = flight[2]
 		var run := from.distance_to(to)
-		var steps := maxi(4, int(run / 0.45))
+		var steps := maxi(4, int(run / 0.42))
 		var dir := (to - from) / run
 		var yaw := atan2(dir.x, dir.y)
-		for s in steps:
-			var p := from.lerp(to, (s + 0.5) / steps)
-			var y := CityGrid.ground_y(p.x, p.y)
-			g.box(Vector3(width, 0.5, run / steps + 0.02), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y - 0.1, p.y)), stone, true)
+		var flat := Basis(Vector3.UP, yaw)
+		var side := Vector2(dir.y, -dir.x)
+		var rail_points: Array[Vector3] = []
+		# Primero se marcan los peldaños libres; los tramos de menos de ocho peldaños entre dos
+		# calles no se arman, porque quedarían como un bloque suelto en la ladera
+		var usable: Array[bool] = []
+		for k in steps:
+			usable.append(StreetPlan.street_distance(from.lerp(to, (k + 0.5) / steps)) >= 7.4)
+		var k0 := 0
+		while k0 < steps:
+			if not usable[k0]:
+				k0 += 1
+				continue
+			var k1 := k0
+			while k1 < steps and usable[k1]:
+				k1 += 1
+			if k1 - k0 < 8:
+				for k in range(k0, k1):
+					usable[k] = false
+			k0 = k1
+		for k in steps:
+			var p := from.lerp(to, (k + 0.5) / steps)
+			if not usable[k]:
+				rail_points.append(Vector3.INF)
+				continue
+			var top := CityGrid.ground_y(p.x, p.y) + 0.14
+			var bottom := top
+			for corner: Vector2 in [p + side * width * 0.5, p - side * width * 0.5, p + dir * run / steps * 0.5, p - dir * run / steps * 0.5]:
+				bottom = minf(bottom, CityGrid.ground_y(corner.x, corner.y))
+			bottom -= 0.4
+			g.box(Vector3(width, top - bottom, run / steps + 0.03), Transform3D(flat, Vector3(p.x, (top + bottom) * 0.5, p.y)), stone, true)
+			for s2: float in [-1.0, 1.0]:
+				var q := p + side * s2 * (width * 0.5 + 0.2)
+				var low := minf(CityGrid.ground_y(q.x, q.y), bottom)
+				g.box(Vector3(0.4, top + 0.45 - low, run / steps + 0.03), Transform3D(flat, Vector3(q.x, (top + 0.45 + low) * 0.5, q.y)), cheek)
+			rail_points.append(Vector3(p.x, top, p.y))
+		# Pasamanos de hierro en los dos muros
+		for s2: float in [-1.0, 1.0]:
+			var offset := Vector3(side.x, 0, side.y) * s2 * (width * 0.5 + 0.2)
+			for k in range(0, rail_points.size() - 3, 3):
+				var a: Vector3 = rail_points[k]
+				var b: Vector3 = rail_points[k + 3]
+				if a == Vector3.INF or b == Vector3.INF:
+					continue
+				a += offset + Vector3.UP * 1.45
+				b += offset + Vector3.UP * 1.45
+				g.box(Vector3(0.06, 1.0, 0.06), Transform3D(Basis.IDENTITY, a - Vector3.UP * 0.5), iron)
+				g.box(Vector3(0.05, 0.05, a.distance_to(b)), Transform3D(Basis.looking_at(b - a, Vector3.UP), (a + b) * 0.5), iron)
 		# La escalinata aparta su franja, no un círculo de todo su largo
 		for k in int(run / 3.0) + 1:
 			_take(from.lerp(to, k * 3.0 / run), width * 0.5 + 2.0)
-	var stairs := g.commit(self, 160.0)
-	stairs.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 1.5)
-	# Las casas solo se cuidan de lo que ya estaba antes que ellas; entre vecinas van pegadas
+		registry.append({"tipo": "escalinata", "nombre": "escalinata", "puntos": rail_points, "ancho": width})
+	var stairs := g.commit(self, 220.0)
+	stairs.material_override = _triplanar(IslaTaller.SUP + "sillares_diff.jpg", 3.0)
+	# Las casas solo se cuidan de lo que ya estaba antes que ellas; entre vecinas van pegadas.
+	# Cada casa es distinta: ancho, pisos, techo, color, porche o escalinata salen de su semilla
 	var before := _taken.size()
 	for ring_index in Isla.rings.size():
 		var ring: PackedVector2Array = Isla.rings[ring_index]
@@ -1299,11 +1427,11 @@ func _terraces() -> void:
 			var t := 4.0
 			var block := 0
 			while t < total - 4.0:
-				var variant := (index * 5 + ring_index * 3 + (1 if side > 0.0 else 0)) % variants
 				index += 1
-				var mesh := _rowhouse(variant)
-				var box := mesh.get_aabb()
-				var span := box.size.x
+				var seed_value := 7000 + index * 37 + ring_index * 1009 + (1 if side > 0.0 else 0)
+				_rng.seed = seed_value
+				var span := _rng.randf_range(5.0, 8.6)
+				var depth := _rng.randf_range(9.0, 11.5)
 				var mid := t + span * 0.5
 				var seg := 0
 				while seg < marks.size() - 2 and marks[seg + 1] < mid:
@@ -1312,19 +1440,27 @@ func _terraces() -> void:
 				var b := ring[seg + 1]
 				var dir := (b - a).normalized()
 				var normal := Vector2(-dir.y, dir.x)
-				var setback := 10.0 + box.size.z * 0.5
+				var setback := 10.0 + depth * 0.5
 				var p := a + dir * (mid - marks[seg]) + normal * side * setback
-				# Casas pegadas en hileras de seis o siete, con un callejón entre hileras
+				# Casas pegadas en hileras de cinco a siete, con un callejón entre hileras
 				block += 1
 				# En el lado de adentro de la curva las casas se juntan, así que se avanza un poco más
 				var squeeze := maxf(1.0, a.distance_to(Isla.PEAK) / maxf(p.distance_to(Isla.PEAK), 1.0))
-				t += (span + (0.15 if block % 7 != 0 else 5.0)) * squeeze
-				if not _free_until(p, minf(span, box.size.z) * 0.48, before):
+				var gap := 0.12 if block % (5 + index % 3) != 0 else 4.5
+				t += (span + gap) * squeeze
+				if not _free_until(p, minf(span, depth) * 0.48, before):
 					continue
 				if StreetPlan.street_distance(p) < setback - 1.5:
 					continue
 				var facing := atan2(-normal.x * side, -normal.y * side)
-				_building("casa%d" % variant, mesh, p, facing, draw, true)
+				# Del lado de arriba la planta baja sube con escalinata hasta media ladera
+				var back := p - normal * side * depth * 0.5
+				var front := p + normal * side * (depth * 0.5 + 1.2)
+				var climb := CityGrid.ground_y(back.x, back.y) - CityGrid.ground_y(front.x, front.y)
+				var lift := 0.36 + clampf(climb * 0.4, 0.0, 1.6)
+				_lot("casa", p, facing, span, depth, lift, func(suelo: Callable) -> ArrayMesh:
+					return IslaTaller.casa(seed_value, span, depth, suelo), draw)
+		_rng.seed = 4100 + ring_index
 		# Cerezos y abedules de banqueta entre las casas
 		for i in range(0, ring.size() - 1, 2):
 			var a := ring[i]
@@ -1339,18 +1475,14 @@ func _terraces() -> void:
 
 func _summit() -> void:
 	var g := GeoBatch.new()
-	var white := g.material(Color(0.95, 0.94, 0.9))
-	var dome := g.material(Color(0.82, 0.84, 0.86), 0.35, 0.6)
 	var dark := g.material(Color(0.2, 0.22, 0.25))
 	var base := _on_ground(Isla.SUMMIT)
-	# Observatorio: cilindro de piedra con cúpula de lámina y la ranura del telescopio
-	g.cyl(9.0, 9.4, 9.0, Transform3D(Basis.IDENTITY, base + Vector3(0, 4.5, 0)), white, 32, true)
-	g.cyl(9.6, 9.6, 0.6, Transform3D(Basis.IDENTITY, base + Vector3(0, 9.2, 0)), white, 32)
-	g.dome(9.2, 7.5, Transform3D(Basis.IDENTITY, base + Vector3(0, 9.5, 0)), dome, 32)
-	g.box(Vector3(2.4, 7.2, 9.6), Transform3D(Basis(Vector3.RIGHT, -0.5), base + Vector3(0, 13.4, 3.4)), dark)
-	g.box(Vector3(3.2, 3.6, 0.4), Transform3D(Basis.IDENTITY, base + Vector3(0, 1.8, 9.3)), dark)
+	# Observatorio armado con cantera y cúpula de cobre; el pórtico mira al poniente, hacia
+	# Puerto Cobre, y la torre de la cúpula queda al centro de la explanada
+	_lot("observatorio", Isla.SUMMIT + Vector2(-8.0, 0.0), -PI * 0.5, 26.0, 12.0, 0.4, func(suelo: Callable) -> ArrayMesh:
+		return IslaTaller.observatorio(suelo), 900.0)
 	# Antena de radio a un lado
-	var mast := base + Vector3(-18, 0, -10)
+	var mast := base + Vector3(13, 0, 17)
 	for s in 6:
 		var y := s * 6.0
 		g.box(Vector3(0.25, 6.0, 0.25), Transform3D(Basis.IDENTITY, mast + Vector3(-1.1, y + 3.0, -1.1)), dark, s == 0)
@@ -1358,9 +1490,8 @@ func _summit() -> void:
 		g.box(Vector3(0.25, 6.0, 0.25), Transform3D(Basis.IDENTITY, mast + Vector3(0.0, y + 3.0, 1.1)), dark)
 		g.box(Vector3(2.6, 0.15, 0.15), Transform3D(Basis.IDENTITY, mast + Vector3(0, y + 6.0, -1.1)), dark)
 	g.box(Vector3(0.4, 0.4, 0.4), Transform3D(Basis.IDENTITY, mast + Vector3(0, 36.4, -0.4)), g.material(Color(1, 0.2, 0.15), 0.3, 0.0, 1.0))
-	var instance := g.commit(self, 520.0)
+	g.commit(self, 520.0)
 	_take(Isla.SUMMIT, 26.0)
-	instance.material_override = null
 	# Barandal del mirador
 	var rail := GeoBatch.new()
 	var iron := rail.material(Color(0.18, 0.2, 0.22), 0.5, 0.5)
@@ -1449,7 +1580,7 @@ func _boats() -> void:
 				var p := Vector2(x, float(z))
 				if Isla.shore(p) < 6.0 and Isla.shore(p) > 2.0 and _free(p, 2.5) and StreetPlan.street_distance(p) > 10.0:
 					var basis := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6)).rotated(Vector3.FORWARD, 0.08).scaled(Vector3.ONE * 11.0)
-					_place("bote_playa", rowboat, Transform3D(basis, _on_ground(p, 0.1)), 160.0)
+					_place("bote_playa", rowboat, Transform3D(basis, _on_ground(p, 0.45)), 160.0)
 					_take(p, 3.0)
 					break
 
@@ -1506,8 +1637,9 @@ func _beach() -> void:
 
 # --- Árboles, rocas y faroles -------------------------------------------------------------
 
-## Los árboles y arbustos son los mismos modelos con textura de los barrios de la ciudad
-## (pinos y fresnos de Quaternius). Los del Stylized Nature MegaKit se veían como esponjas.
+## Especies propias de la isla, que la ciudad no usa: abedules de corteza blanca (verdes y dorados
+## de otoño), abetos de follaje azul oscuro y árboles secos en el acantilado. Los arbustos sí son
+## los mismos de los jardines de la ciudad.
 var _kits := KitBatch.new()
 
 
@@ -1516,16 +1648,21 @@ func _kit_tree(model: String) -> String:
 	if model.begins_with("Bush") or model.begins_with("Fern"):
 		return ["arbusto", "arbusto_grande", "arbusto_chico", "arbusto_grande"][n % 4]
 	if model.contains("Pine"):
-		return ["pino_1", "pino_2", "pino_3", "pino_5"][n % 4]
-	return "fresno_%d" % (1 + n % 5)
+		return ["isla_abeto_1", "isla_abeto_2", "isla_abeto_3", "isla_abeto_5"][n % 4]
+	if model.begins_with("Dead"):
+		return ["isla_seco_1", "isla_seco_2", "isla_seco_3", "isla_seco_5", "isla_seco_7"][n % 5]
+	if n % 5 < 2:
+		return "isla_abedul_oro_%d" % (1 + n % 5)
+	return "isla_abedul_%d" % (1 + (n / 5) % 5)
 
 
 func _tree(model: String, p: Vector2, scale := 1.0, _draw := 130.0) -> void:
 	var id := _kit_tree(model)
-	if not KitCatalog.has(id):
+	if not KitCatalog.has(id) or StreetPlan.street_distance(p) < 8.0:
 		return
-	var s := clampf(scale, 0.8, 1.35) * _rng.randf_range(0.85, 1.15)
+	var s := clampf(scale, 0.7, 1.2) * _rng.randf_range(0.85, 1.15)
 	_kits.add(id, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), _on_ground(p, 0.1)))
+	registry.append({"tipo": "arbol", "nombre": id, "p": p, "r": 0.6})
 	_take(p, 1.5)
 
 
@@ -1561,6 +1698,15 @@ func _nature() -> void:
 			model = FOREST[_rng.randi() % FOREST.size()]
 		_tree(model, p, 1.0 if model.begins_with("Giant") else 1.2)
 		placed += 1
+	# Árboles secos torcidos por el viento en la orilla del acantilado
+	for k in 60:
+		var p := Isla.CENTER + Vector2.from_angle(_rng.randf_range(-1.4, 1.6)) * _rng.randf_range(250.0, 300.0)
+		var s := Isla.shore(p)
+		if s < 8.0 or s > 30.0 or StreetPlan.street_distance(p) < 10.0 or not _free(p, 3.0):
+			continue
+		if Isla.zone(p) == Isla.MUELLES or Isla.zone(p) == Isla.DISTRITO:
+			continue
+		_tree("DeadTree", p, 1.0)
 	# Rocas en el acantilado y en la playa
 	for k in 70:
 		var angle := _rng.randf_range(-1.4, 1.6)
@@ -1575,7 +1721,17 @@ func _nature() -> void:
 		var model: String = ROCKS[_rng.randi() % ROCKS.size()]
 		var mesh := _mesh(ARBOLES + model + ".gltf")
 		var size := _rng.randf_range(1.4, 3.2)
-		_place(model, mesh, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _on_ground(p, 0.6)), 220.0)
+		# En la pendiente del acantilado la roca se hunde hasta el punto más bajo bajo ella,
+		# así no queda una orilla colgando sobre el talud
+		var extent := mesh.get_aabb().size if mesh != null else Vector3.ONE
+		var reach := maxf(extent.x, extent.z) * 0.5 * size * 0.75
+		var low := CityGrid.ground_y(p.x, p.y)
+		for k2 in 8:
+			var q := p + Vector2.from_angle(TAU * k2 / 8.0) * reach
+			low = minf(low, CityGrid.ground_y(q.x, q.y))
+		if CityGrid.ground_y(p.x, p.y) - low > maxf(extent.y * size * 0.8, 1.0):
+			continue
+		_place(model, mesh, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), Vector3(p.x, low - 0.4, p.y)), 220.0)
 
 
 func _lamps() -> void:
@@ -1600,11 +1756,17 @@ func _lamps() -> void:
 			var setback := 9.4 if c.y in Isla.BRIDGE_ROWS else 7.4
 			for k in 2:
 				var corner := c + Vector2(8.4, setback) * (1 if k == 0 else -1)
-				if signal_mesh != null and Isla.zone(corner) == Isla.DISTRITO:
+				# El poste va en la banqueta: se aleja de la esquina hasta salir de la calzada
+				var push := (corner - c).normalized()
+				for step in 8:
+					if StreetPlan.street_distance(corner) >= 7.6:
+						break
+					corner += push * 0.5
+				if signal_mesh != null and Isla.zone(corner) == Isla.DISTRITO and StreetPlan.street_distance(corner) >= 7.4:
 					_place("semaforo", signal_mesh, Transform3D(Basis(Vector3.UP, PI * 0.5 * (k * 2 + 1)), _on_ground(corner)), 140.0)
 			for k in 4:
 				var spot := c + Vector2(11.5 if k % 2 == 0 else -11.5, 9.6 if k < 2 else -9.6)
-				if planter != null and Isla.zone(spot) == Isla.DISTRITO and _free(spot, 0.8):
+				if planter != null and Isla.zone(spot) == Isla.DISTRITO and _free(spot, 0.8) and StreetPlan.street_distance(spot) >= 8.2:
 					_place("jardinera", planter, Transform3D(Basis.IDENTITY, _on_ground(spot)), 110.0, false)
 					_tree(BUSHES[(i + j + k) % BUSHES.size()], spot + Vector2(0, 0), 0.7, 100.0)
 	if single == null:
@@ -1649,7 +1811,7 @@ func _commit() -> void:
 	if _plinths != null:
 		var plinth := MeshInstance3D.new()
 		plinth.mesh = _plinths.commit()
-		plinth.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 1.8)
+		plinth.material_override = _triplanar(IslaTaller.SUP + "mamposteria_diff.jpg", 2.4)
 		add_child(plinth)
 	for id: Array in _merged:
 		var merged := ArrayMesh.new()
@@ -1697,6 +1859,36 @@ func views(set_name: String) -> Array:
 			return [["distrito_avenida", _on_ground(Vector2(936, 96)) + Vector3(0, 2.2, 0), _on_ground(Vector2(936, -140)) + Vector3(0, 10, 0)], ["distrito_avenida2", _on_ground(Vector2(1004, -96)) + Vector3(0, 2.2, 0), _on_ground(Vector2(1004, 90)) + Vector3(0, 10, 0)], ["arbol_parque", _on_ground(Vector2(1000, 0)) + Vector3(0, 3, 0), _on_ground(Vector2(1035, -8)) + Vector3(0, 4, 0)], ["arbol_cerro", _on_ground(Isla.polar(120, 20)) + Vector3(0, 3, 0), _on_ground(Isla.polar(80, 40)) + Vector3(0, 6, 0)], ["arbol_playa", _on_ground(Vector2(930, 150)) + Vector3(0, 2.5, 0), _on_ground(Vector2(960, 135)) + Vector3(0, 4, 0)]]
 		"revision":
 			return [["mar_cerca", Vector3(700, 6, 40), Vector3(760, 0, 0)], ["malecon", _on_ground(Vector2(826, 20)) + Vector3(0, 1.7, 0), _on_ground(Vector2(826, -40)) + Vector3(0, 2, 0)], ["malecon_ciudad", Vector3(560, 18, 60), Vector3(840, 8, -20)], ["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["crucero", Vector3(1150, 45, -210), Vector3(1206, 5, -330)], ["lanchas", Vector3(1000, 5, -290), Vector3(985, 0, -330)], ["botes_playa", Vector3(950, 22, 150), Vector3(990, 0, 240)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
+		"juego":
+			# A la altura de la cámara del juego detrás del coche (unos 3.5 m), por las calles
+			var cam := func(from: Vector2, to: Vector2) -> Array:
+				return [_on_ground(from) + Vector3(0, 3.6, 0), _on_ground(to) + Vector3(0, 2.0, 0)]
+			var list := []
+			var spots := [
+				["terraza_baja_a", Isla.polar(214, 150), Isla.polar(214, 175)],
+				["terraza_baja_b", Isla.polar(214, 205), Isla.polar(214, 185)],
+				["terraza_media_a", Isla.polar(161, 160), Isla.polar(161, 185)],
+				["terraza_media_b", Isla.polar(161, 240), Isla.polar(161, 215)],
+				["terraza_alta", Isla.polar(109, 175), Isla.polar(109, 205)],
+				["escalinata_cruce", Isla.polar(185, 196), Isla.polar(160, 196)],
+				["escalinata_subida", Isla.polar(214, 232), Isla.polar(175, 232)],
+				["cumbre_obs", Isla.SUMMIT + Vector2(-45, 6), Isla.SUMMIT],
+				["cumbre_obs_lado", Isla.SUMMIT + Vector2(10, 32), Isla.SUMMIT],
+				["almacenes_calle", Vector2(940, -238), Vector2(1040, -238)],
+				["contenedores", Vector2(1000, -262), Vector2(1060, -275)],
+				["distrito_av", Vector2(930, 40), Vector2(930, -60)],
+				["distrito_cruce", Vector2(1010, -110), Vector2(1010, -20)],
+				["distrito_puente", Vector2(860, -52), Vector2(1000, -52)],
+				["hoteles", Vector2(880, 100), Vector2(960, 105)],
+				["playa_calle", Vector2(1080, 220), Vector2(1140, 250)],
+				["malecon_bancas", Vector2(Isla.SEAWALL_X + 5.0, 30), Vector2(Isla.SEAWALL_X + 5.0, -10)],
+			]
+			for spot: Array in spots:
+				var pair: Array = cam.call(spot[1], spot[2])
+				list.append([spot[0], pair[0], pair[1]])
+			var stair := Isla.polar(195.0, 232.0)
+			list.append(["escalinata_alto", _on_ground(Isla.polar(195.0, 250.0)) + Vector3(0, 25, 0), _on_ground(stair)])
+			return list
 		"planta":
 			return [["planta_distrito", Vector3(960, 320, -20), Vector3(960, 0, -60)], ["planta_isla", Vector3(1140, 700, 40), Vector3(1140, 0, -10)]]
 		"losa":

@@ -85,11 +85,11 @@ static func shared_material(source: Material, finish := "ladrillo") -> Material:
 	return result
 
 
-## Acabados de muro además del ladrillo: aplanado de cal y cantera, de Poly Haven (CC0),
-## las mismas texturas de las casas de la ciudad
+## Acabados de muro además del ladrillo: aplanado de ambientCG y sillares de Poly Haven (CC0),
+## texturas propias de la isla que la ciudad no usa
 const FINISHES := {
-	"aplanado": "res://assets/city/kits/surfaces/aplanado_diff.jpg",
-	"cantera": "res://assets/city/kits/surfaces/piedra_diff.jpg",
+	"aplanado": "res://assets/isla/superficies/aplanado_blanco_diff.jpg",
+	"cantera": "res://assets/isla/superficies/sillares_diff.jpg",
 }
 
 

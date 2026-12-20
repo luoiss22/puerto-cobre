@@ -69,15 +69,15 @@ Isla Plata está al oriente de Puerto Cobre. Dos puentes de 390 m conectan la av
 - El **Puente del Estrecho** sale de la costera (z = -52). Se reconoce por sus dos pilones atirantados y llega junto a la Plaza del Estrecho.
 - El **Puente del Sur** sale de Bahía Esmeralda (z = 104), pasa entre dos arcos de cobre y llega a la avenida sur del distrito (z = 100).
 
-La isla es lo contrario del puerto. Es de ladrillo rojo, aplanado en colores pastel, cantera clara, oficinas de vidrio y techos de pizarra, con pinos y fresnos. Las calles llevan doble raya amarilla y pasos de cebra.
+La isla es lo contrario del puerto. Es un puerto frío de casas de tablas pintadas de colores, techos de pizarra y lámina, torres de fachada con basamento de sillares, naves de lámina y contenedores, con abedules dorados, abetos oscuros y árboles secos en el acantilado. Ningún edificio ni árbol de la isla sale de Puerto Cobre, y cada casa, hotel, nave y torre se arma con su propia semilla, así que no hay dos iguales. Las calles llevan doble raya amarilla y pasos de cebra.
 
 | Barrio | Dónde | Qué buscar |
 | --- | --- | --- |
-| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con torres de ladrillo y oficinas de ladrillo, cantera, aplanado o vidrio, con locales abajo. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de árboles. El malecón tiene barandal, árboles y bancas que miran a Puerto Cobre, y al oriente hay un parque de fresnos y pinos. |
-| Los Almacenes | Orilla norte | Oficinas de navieras, bodegas de ladrillo con ventanas de arco, dos grúas de pórtico, un crucero atracado y cuatro muelles de pilotes con lanchas. |
-| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Las casas de vecindad van pegadas en hileras, de ladrillo, ladrillo pintado, cantera o aplanado pastel, con escalinata, mansarda de pizarra y banqueta con fresnos. Seis escalinatas de piedra suben a pie de una terraza a otra, y de la terraza media a la playa se baja en zigzag. |
-| Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio y la antena de radio, entre pinos y fresnos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
-| Playa Bruma | Costa sur | Hoteles chicos con un parque frente a la arena, la carretera de la playa, el muelle de paseo con faroles, dos casetas de salvavidas y botes varados. |
+| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con 47 torres de 6 a 28 pisos, cada una con su alto, su fachada y sus remetimientos sobre un basamento de sillares con vitrinas, entre oficinas de ladrillo, cantera, aplanado o vidrio. Las más altas quedan del lado del puente. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de árboles. El malecón tiene barandal, abedules y bancas que miran a Puerto Cobre, y al oriente hay un parque de abedules y abetos. |
+| Los Almacenes | Orilla norte | Oficinas de navieras, naves de lámina clara, galvanizada u oxidada con techo de bóveda o de dos aguas, portones de cortina y escalera al techo, bodegas de ladrillo con ventanas de arco, pilas de contenedores de colores, dos grúas de pórtico, un crucero atracado y cuatro muelles de pilotes con lanchas. |
+| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Unas 170 casas de tablas pintadas van pegadas en hileras de cinco a siete. Cada una cambia de ancho, pisos, color, techo (dos aguas, hastial a la calle, mansarda, azotea con cornisa o saltbox), miradores, buhardillas, chimenea y porche. Del lado de arriba la planta baja sube con una escalinata de sillares hasta la banqueta, y del lado de abajo el cimiento de mampostería baja hasta el suelo. Seis escalinatas de piedra con pasamanos suben a pie de una terraza a otra y se cortan en la banqueta de cada calle. De la terraza media a la playa se baja en zigzag. |
+| Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio de sillares con pórtico de columnas, la cúpula de cobre verde con el telescopio asomado y una cúpula chica, y la antena de radio, entre abetos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
+| Playa Bruma | Costa sur | Hoteles de aplanado claro con balcones de barandal, marquesina y pérgola en la azotea, un parque frente a la arena, la carretera de la playa, el muelle de paseo con faroles, dos casetas de salvavidas y botes varados. |
 
 Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 14.5 % y ninguna calle baja del nivel del mar.
 
@@ -85,7 +85,9 @@ El tráfico tiene nueve recorridos propios. Dos forman un circuito que cruza por
 
 Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
 
-Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de 650 y 450 m de la cámara se congelan hasta que te acercas. La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, oficinas y bodegas se arman con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
+Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de 650 y 450 m de la cámara se congelan hasta que te acercas. La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, hoteles, naves, torres y el observatorio se arman en `scripts/isla_taller.gd`, y las oficinas y bodegas de ladrillo con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` (la serie `juego` va a la altura de la cámara del coche) y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
+
+`_perf/isla_barrido.tscn` revisa sin ventana todo lo que se colocó en la isla: cuenta los edificios, objetos, árboles o escalinatas que pisan una calzada, los puntos del perímetro de cada edificio donde la geometría queda más de 15 cm arriba del terreno y cuántas copias hay de cada modelo.
 
 ## Controles
 

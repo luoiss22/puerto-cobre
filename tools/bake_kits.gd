@@ -262,7 +262,7 @@ func _tree_material(texture: String, leaves: bool) -> StandardMaterial3D:
 
 
 ## `height` en metros: el modelo se escala para que mida eso de alto
-func _textured(name: String, file: String, height: float) -> void:
+func _textured(name: String, file: String, height: float, swap := {}) -> void:
 	var doc := FBXDocument.new()
 	var state := FBXState.new()
 	state.handle_binary_image = GLTFState.HANDLE_BINARY_DISCARD_TEXTURES
@@ -324,7 +324,8 @@ func _textured(name: String, file: String, height: float) -> void:
 		out[Mesh.ARRAY_INDEX] = arrays[Mesh.ARRAY_INDEX]
 		var material_name: String = part[2]
 		var leaves := material_name.contains("Leaves")
-		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, _tree_material(material_name.to_lower(), leaves))
+		var texture: String = swap.get(material_name.to_lower(), material_name.to_lower())
+		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, out, [], {}, _tree_material(texture, leaves))
 		total += vertices.size()
 	importer.generate_lods(25.0, 60.0, [])
 	var mesh := importer.get_mesh()
@@ -346,6 +347,15 @@ func _trees() -> void:
 		# Pinos para las laderas de Las Curvas. El cuarto viene doblado por el viento.
 		if i != 3:
 			_textured("pino_%d" % (i + 1), "PineTree_%d" % (i + 1), [8.5, 9.6, 7.4, 0.0, 6.8][i])
+	# Isla Plata tiene sus propias especies: abedules (verdes y dorados de otoño), abetos de
+	# follaje azul oscuro y árboles secos en el acantilado. La ciudad no usa ninguno.
+	for i in 5:
+		_textured("isla_abedul_%d" % (i + 1), "BirchTree_%d" % (i + 1), [9.0, 10.5, 8.2, 11.0, 9.6][i])
+		_textured("isla_abedul_oro_%d" % (i + 1), "BirchTree_%d" % (i + 1), [8.6, 10.0, 8.0, 10.4, 9.2][i], {"birchtree_leaves": "birchtree_leaves_otono"})
+	for i in [0, 1, 2, 4]:
+		_textured("isla_abeto_%d" % (i + 1), "PineTree_%d" % (i + 1), [12.5, 14.0, 11.0, 0.0, 10.0][i], {"pinetree_leaves": "pinetree_leaves_abeto"})
+	for i in [1, 2, 3, 5, 7]:
+		_textured("isla_seco_%d" % i, "DeadTree_%d" % i, [6.5, 7.5, 5.5, 0.0, 6.8, 0.0, 6.0][i - 1])
 	_textured("arbusto", "Bush", 1.3)
 	_textured("arbusto_chico", "Bush_Small", 0.9)
 	_textured("arbusto_chico_flores", "Bush_Small_Flowers", 0.9)
