@@ -2,21 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b2ffxh3jxkisv"
-path.s3tc="res://.godot/imported/Flowers.png-ba0ca452c9ffa4d9427a4f009fda5571.s3tc.ctex"
+uid="uid://lfeeljbw251q"
+path="res://.godot/imported/arboles_parque.jpg-30d7906a2322bb7176b39caa0189ad4b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/isla/arboles/Flowers.png"
-dest_files=["res://.godot/imported/Flowers.png-ba0ca452c9ffa4d9427a4f009fda5571.s3tc.ctex"]
+source_file="res://docs/capturas/isla/arboles_parque.jpg"
+dest_files=["res://.godot/imported/arboles_parque.jpg-30d7906a2322bb7176b39caa0189ad4b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -25,9 +24,9 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=true
+mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""

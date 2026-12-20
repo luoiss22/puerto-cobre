@@ -59,9 +59,10 @@ static func material(source: Material, tint: Color) -> Material:
 
 ## Material sin teñir que toma el tinte del color de vértice. Con él, casas, oficinas y bodegas
 ## de colores distintos comparten material y se pueden juntar en una sola malla por sector.
-static func shared_material(source: Material) -> Material:
+static func shared_material(source: Material, finish := "ladrillo") -> Material:
 	var name := source.resource_name if source != null else ""
-	var key := "comun:" + name
+	var walls := name.begins_with("MI_RedBrick")
+	var key := "comun:" + name + (":" + finish if walls else "")
 	if _materials.has(key):
 		return _materials[key]
 	var base := material(source, Color.WHITE)
@@ -70,9 +71,26 @@ static func shared_material(source: Material) -> Material:
 		var copy := (base as BaseMaterial3D).duplicate() as BaseMaterial3D
 		copy.vertex_color_use_as_albedo = true
 		copy.vertex_color_is_srgb = true
+		# El muro cambia de acabado: aplanado pintado o cantera en lugar del ladrillo
+		if walls and FINISHES.has(finish):
+			copy.albedo_texture = load(FINISHES[finish])
+			copy.normal_enabled = false
+			copy.normal_texture = null
+			copy.uv1_scale = Vector3(0.5, 0.5, 0.5)
+		elif walls and finish == "ladrillo_pintado":
+			# Ladrillo pintado: la textura se aclara para que mande el color de la pintura
+			copy.albedo_color = Color(1.6, 1.6, 1.6)
 		result = copy
 	_materials[key] = result
 	return result
+
+
+## Acabados de muro además del ladrillo: aplanado de cal y cantera, de Poly Haven (CC0),
+## las mismas texturas de las casas de la ciudad
+const FINISHES := {
+	"aplanado": "res://assets/city/kits/surfaces/aplanado_diff.jpg",
+	"cantera": "res://assets/city/kits/surfaces/piedra_diff.jpg",
+}
 
 
 ## Niveles de detalle para que de lejos un edificio cueste menos triángulos
@@ -85,6 +103,9 @@ static func with_lods(mesh: ArrayMesh) -> ArrayMesh:
 		arrays.resize(Mesh.ARRAY_MAX)
 		for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
 			arrays[channel] = source[channel]
+		# Las casas y oficinas armadas llevan su tinte en el color de vértice
+		if source[Mesh.ARRAY_COLOR] is PackedColorArray and not (source[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty():
+			arrays[Mesh.ARRAY_COLOR] = source[Mesh.ARRAY_COLOR]
 		importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, mesh.surface_get_material(s))
 	importer.generate_lods(25.0, 60.0, [])
 	return importer.get_mesh()
@@ -95,6 +116,7 @@ class Builder:
 	var order: Array[String] = []
 	var sources := {}
 	var tints := {}
+	var finish := "ladrillo"
 
 	func _init(brick: Color, trim: Color, accent: Color) -> void:
 		tints = {"MI_RedBrick": brick, "MI_RedBrick_Pale": brick.lerp(Color.WHITE, 0.35), "MI_Trim": trim,
@@ -134,7 +156,7 @@ class Builder:
 			colors.fill(tints.get(key, Color.WHITE))
 			arrays[Mesh.ARRAY_COLOR] = colors
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, IslaFachadas.shared_material(sources[key]))
+			mesh.surface_set_material(mesh.get_surface_count() - 1, IslaFachadas.shared_material(sources[key], finish))
 		return mesh
 
 
@@ -158,10 +180,11 @@ static func _side(b: Builder, origin: Vector3, along: Vector3, normal: Vector3, 
 ## Edificio de ladrillo con planta de `w` por `d` módulos y `floors` pisos.
 ## style: "casa" (casa de vecindad con escalinata), "bodega" (almacén con ventanas de arco),
 ## "oficina" (locales abajo y oficinas arriba)
-static func build(style: String, w: int, d: int, floors: int, seed_value: int, brick: Color, trim: Color, accent: Color) -> ArrayMesh:
+static func build(style: String, w: int, d: int, floors: int, seed_value: int, brick: Color, trim: Color, accent: Color, finish := "ladrillo") -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = seed_value
 	var b := Builder.new(brick, trim, accent)
+	b.finish = finish
 	var width := w * 2.0
 	var depth := d * 2.0
 	var raise := 1.0 if style == "casa" else 0.0
@@ -171,6 +194,11 @@ static func build(style: String, w: int, d: int, floors: int, seed_value: int, b
 		uppers = ["Brick_Window_Trim", "Brick_Window_Trim_Single", "Brick_RedWhite_DoubleWindow"]
 	var upper: String = uppers[rng.randi() % uppers.size()]
 	var front_pick := func(i: int, f: int, count: int) -> Array:
+		# Oficina moderna: cortina de vidrio con marcos de metal
+		if style == "vidrio":
+			if f == 0:
+				return ["DoorFrame_Trim", 1] if i == door else ["Metal_FirstFloor_Window", 1]
+			return ["Metal_FullWindow", 1] if (i + f) % 3 != 2 else ["Metal_Window", 1]
 		if f == 0:
 			if style == "casa":
 				return ["DoorFrame_Trim", 1] if i == door else ["Trim_Window", 1]
@@ -189,10 +217,16 @@ static func build(style: String, w: int, d: int, floors: int, seed_value: int, b
 			return ["Brick_Window_Trim", 1] if upper == "Brick_Window_Trim" else ["Brick_Window_Trim_Single", 1]
 		return [upper, 1]
 	var side_pick := func(i: int, f: int, count: int) -> Array:
+		if style == "vidrio":
+			if f == 0:
+				return ["Metal_FirstFloor_Wall", 1]
+			return ["Metal_FullWindow", 1] if i % 2 == 0 else ["Metal_Window", 1]
 		if f > 0 and i % 3 == 1 and style != "casa":
 			return ["Brick_Window_Square_Single", 1]
 		return ["Brick_Plain_3", 1]
 	var back_pick := func(i: int, f: int, count: int) -> Array:
+		if style == "vidrio":
+			return ["Metal_FirstFloor_Wall", 1] if f == 0 else ["Metal_Window", 1]
 		if f > 0 and i % 2 == 0:
 			return ["Brick_Window_Square_Single", 1]
 		return ["Brick_Plain_3", 1]
@@ -213,8 +247,8 @@ static func build(style: String, w: int, d: int, floors: int, seed_value: int, b
 		var step := Transform3D(Basis.IDENTITY, Vector3(-half + door * 2.0 + 1.0, 0.0, 0.0))
 		b.add("Stairs_Entrance_Concrete", step)
 		b.add("Stairs_Rails_Metal", step)
-	# Esquinas
-	for corner: Vector3 in [Vector3(-half, 0, 0), Vector3(half, 0, 0), Vector3(half, 0, -depth), Vector3(-half, 0, -depth)]:
+	# Esquinas (la oficina de vidrio va sin columnas de ladrillo)
+	for corner: Vector3 in ([] if style == "vidrio" else  [Vector3(-half, 0, 0), Vector3(half, 0, 0), Vector3(half, 0, -depth), Vector3(-half, 0, -depth)]):
 		for f in floors + (1 if raise > 0.0 else 0):
 			b.add("Brick_Column_Small", Transform3D(Basis.IDENTITY, corner + Vector3(0, raise - (3.0 if raise > 0.0 else 0.0) + f * 3.0, 0)))
 	# Remate: mansarda de pizarra en las casas, cornisa en oficinas y bodegas
@@ -228,7 +262,7 @@ static func build(style: String, w: int, d: int, floors: int, seed_value: int, b
 		_side(b, Vector3(-half, top, -depth), Vector3.BACK, Vector3.LEFT, d, 1, gable)
 		roof_y = top + 3.0
 	else:
-		var cornice := "Cornice_Brick_Center" if style == "bodega" else ("Cornice_Metal_Center" if rng.randf() < 0.3 else "Cornice_Trim_Center")
+		var cornice := "Cornice_Brick_Center" if style == "bodega" else ("Cornice_Metal_Center" if style == "vidrio" or rng.randf() < 0.3 else "Cornice_Trim_Center")
 		var rim := func(_i: int, _f: int, _c: int) -> Array: return [cornice, 1]
 		_side(b, Vector3(-half, top, 0), Vector3.RIGHT, Vector3.BACK, w, 1, rim)
 		_side(b, Vector3(half, top, 0), Vector3.FORWARD, Vector3.RIGHT, d, 1, rim)

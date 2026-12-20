@@ -137,7 +137,7 @@ El horneado cambia los colores de los materiales por una paleta común (cantera,
 Modelos y texturas de Quaternius bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Las texturas se redujeron a 1024 px (color) y 512 px (normales y ORM).
 
 - [Downtown City MegaKit](https://quaternius.com/packs/downtowncitymegakit.html), versión gratuita. Las tres torres completas del Distrito Plata están en `assets/isla/edificios/`. Las piezas de muro, ventanas, puertas, cornisas, mansardas, escalinatas y azoteas en `assets/isla/piezas/` se arman por código en casas de vecindad, oficinas y bodegas (`scripts/isla_fachadas.gd`). Sus texturas también cubren el asfalto, las banquetas, el puente, el faro y los muelles. [Licencia](assets/isla/edificios/LICENSE.txt).
-- [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html): fresnos, abedules, cerezos, pinos, arbustos, helechos y rocas de `assets/isla/arboles/`. [Licencia](assets/isla/arboles/LICENSE.txt).
+- [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html): las rocas de la costa en `assets/isla/arboles/`. [Licencia](assets/isla/arboles/LICENSE.txt). Los árboles y arbustos de la isla son los pinos, fresnos y arbustos con textura del Ultimate Stylized Nature Pack que usa la ciudad.
 - [Modular Streets Pack](https://quaternius.com/packs/modularstreets.html): faroles de `assets/isla/calle/`.
 - [Ships Pack](https://quaternius.com/packs/ships.html): el crucero, las lanchas y los botes de remo de `assets/isla/barcos/`. [Licencia](assets/isla/barcos/LICENSE.txt).
 

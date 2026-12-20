@@ -12,7 +12,11 @@ En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
 ## Para explorar la ciudad
 
-Al salir, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre. Desde ahí puedes orientarte con el mapa de pausa.
+Con Isla Plata activa, la partida empieza en la Plaza del Estrecho, frente a los dos puentes. Para empezar en el centro de Puerto Cobre, pon `inicio_en_isla=false` en `[mapa]` de `ajustes.cfg`. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
+
+En el centro, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre.
+
+Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti. Se acerca con la rueda del ratón o + y -, se mueve arrastrando o con las flechas y C lo vuelve a centrar. Z o Retroceso lleva al menú de pausa, y desde ahí VER MAPA lo vuelve a abrir.
 
 | Rumbo | Qué buscar |
 | --- | --- |
@@ -65,13 +69,13 @@ Isla Plata está al oriente de Puerto Cobre. Dos puentes de 390 m conectan la av
 - El **Puente del Estrecho** sale de la costera (z = -52). Se reconoce por sus dos pilones atirantados y llega junto a la Plaza del Estrecho.
 - El **Puente del Sur** sale de Bahía Esmeralda (z = 104), pasa entre dos arcos de cobre y llega a la avenida sur del distrito (z = 100).
 
-La isla es lo contrario del puerto. Es de ladrillo rojo, cantera clara y pizarra, con árboles de clima frío y cerezos. Las calles llevan doble raya amarilla y pasos de cebra.
+La isla es lo contrario del puerto. Es de ladrillo rojo, aplanado en colores pastel, cantera clara, oficinas de vidrio y techos de pizarra, con pinos y fresnos. Las calles llevan doble raya amarilla y pasos de cebra.
 
 | Barrio | Dónde | Qué buscar |
 | --- | --- | --- |
-| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con torres de ladrillo y oficinas con locales abajo. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de cerezos. El malecón tiene barandal, árboles y bancas que miran a Puerto Cobre, y al oriente hay un parque de cerezos y fresnos. |
+| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con torres de ladrillo y oficinas de ladrillo, cantera, aplanado o vidrio, con locales abajo. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de árboles. El malecón tiene barandal, árboles y bancas que miran a Puerto Cobre, y al oriente hay un parque de fresnos y pinos. |
 | Los Almacenes | Orilla norte | Oficinas de navieras, bodegas de ladrillo con ventanas de arco, dos grúas de pórtico, un crucero atracado y cuatro muelles de pilotes con lanchas. |
-| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Las casas de vecindad van pegadas en hileras y tienen escalinata, mansarda de pizarra y banqueta con cerezos y abedules. Seis escalinatas de piedra suben a pie de una terraza a otra, y de la terraza media a la playa se baja en zigzag. |
+| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Las casas de vecindad van pegadas en hileras, de ladrillo, ladrillo pintado, cantera o aplanado pastel, con escalinata, mansarda de pizarra y banqueta con fresnos. Seis escalinatas de piedra suben a pie de una terraza a otra, y de la terraza media a la playa se baja en zigzag. |
 | Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio y la antena de radio, entre pinos y fresnos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
 | Playa Bruma | Costa sur | Hoteles chicos con un parque frente a la arena, la carretera de la playa, el muelle de paseo con faroles, dos casetas de salvavidas y botes varados. |
 
@@ -81,7 +85,7 @@ El tráfico tiene nueve recorridos propios. Dos forman un circuito que cruza por
 
 Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
 
-La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, oficinas y bodegas se arman con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
+Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de 650 y 450 m de la cámara se congelan hasta que te acercas. La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, oficinas y bodegas se arman con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
 
 ## Controles
 
