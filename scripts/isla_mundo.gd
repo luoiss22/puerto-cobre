@@ -810,7 +810,7 @@ func _warehouse(variant: int) -> ArrayMesh:
 
 
 func _docks() -> void:
-	var draw := maxf(240.0, Ajustes.num("mapa", "distancia_dibujo") * 1.6)
+	var draw := maxf(300.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
 	# Bodegas de ladrillo con ventanas de arco a los dos lados de la calle de los muelles
 	var k := 0
 	for side: float in [-1.0, 1.0]:
@@ -963,7 +963,7 @@ func _crane(g: GeoBatch, foot: Vector2) -> void:
 # --- Parques y hoteles de la playa ----------------------------------------------------------
 
 func _parks() -> void:
-	var draw := maxf(240.0, Ajustes.num("mapa", "distancia_dibujo") * 1.6)
+	var draw := maxf(300.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
 	# Hoteles chicos frente a la última calle del distrito, mirando hacia la ciudad, con la playa atrás
 	var x := 858.0
 	var n := 0
@@ -1072,7 +1072,7 @@ func _rowhouse(variant: int) -> ArrayMesh:
 
 
 func _terraces() -> void:
-	var draw := maxf(200.0, Ajustes.num("mapa", "distancia_dibujo") * 1.3)
+	var draw := maxf(300.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
 	var variants := 14
 	var index := 0
 	# Escalinatas de piedra entre terrazas
