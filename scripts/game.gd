@@ -546,7 +546,7 @@ func _exit_spot(car: DriveableCar, lateral_only := false) -> Variant:
 		if lateral_only and is_zero_approx(offset.x):
 			continue
 		var exit := car.to_global(offset)
-		exit.y = CityGrid.ground_y(exit.x, exit.z) + CityTerrain.COLLISION_LIFT
+		exit.y = CityGrid.surface_y(exit.x, exit.z, car.global_position.y) + CityTerrain.COLLISION_LIFT
 		var candidate: Variant = _standing_spot(exit)
 		if candidate == null:
 			continue

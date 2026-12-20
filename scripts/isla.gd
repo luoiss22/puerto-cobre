@@ -1,13 +1,12 @@
 class_name Isla
 extends RefCounted
 
-## Isla Plata: la segunda isla, al oriente de Puerto Cobre, unida por el Puente del Estrecho.
+## Isla Plata: al oriente de Puerto Cobre, unida por los puentes del Estrecho y del Sur.
 ## Aquí viven el relieve natural de la isla y del estrecho, el trazo de sus calles y sus barrios.
 ## CityGrid toma de aquí la altura fuera de la ciudad, y StreetPlan recibe las calles para el
 ## radar, el mapa, el tráfico y la persecución. Las coordenadas son metros del mundo (X, Z).
 ##
-## La isla solo se genera con el mapa completo de 16 manzanas por lado, porque el puente
-## sale de la avenida del borde oriente en z = -52 y cruza el estrecho hasta el muelle.
+## Ambos cruces nacen en la avenida oriental del mapa completo de 16 manzanas.
 
 ## Nivel del mar y fondo del estrecho
 const SEA_Y := -1.6
@@ -32,6 +31,12 @@ const BRIDGE_START := Vector2(440, -52)
 const BRIDGE_END := Vector2(830, -52)
 const BRIDGE_RISE := 13.0
 const BRIDGE_HALF := 8.6
+const BRIDGE_SPANS := 26
+const BRIDGE_STEPS := BRIDGE_SPANS * 3
+const WALK_OFFSET := BRIDGE_HALF - 1.5
+const SOUTH_Z := 100.0
+const BRIDGE_ROWS := [BRIDGE_START.y, SOUTH_Z]
+const SOUTH_CITY := Vector2(416, 104)
 ## Faro en la punta del acantilado oriente
 const LIGHTHOUSE := Vector2(1434, 86)
 ## Observatorio de la cumbre
@@ -63,6 +68,7 @@ const MAP_COLORS := {
 }
 
 static var enabled := false
+static var _bridge_profiles := {}
 static var _cache := PackedFloat32Array()
 static var _cache_count := Vector2i.ZERO
 ## Tramos de calle de la isla dentro de StreetPlan.segments: [primero, último + 1]
@@ -227,14 +233,71 @@ static func is_water(p: Vector2) -> bool:
 
 # --- Puente -------------------------------------------------------------------------------
 
-## Nivel de la losa del puente en un punto del eje (x entre los estribos)
-static func bridge_y(x: float) -> float:
+static func bridge_city(z: float) -> Vector2:
+	return SOUTH_CITY if z == SOUTH_Z else BRIDGE_CITY
+
+
+static func bridge_name(z: float) -> String:
+	return "PUENTE DEL SUR" if z == SOUTH_Z else "PUENTE DEL ESTRECHO"
+
+
+static func bridge_clearance(z: float) -> float:
+	return minf(absf(z - BRIDGE_START.y), absf(z - SOUTH_Z)) - BRIDGE_HALF
+
+
+## Incluye los accesos hasta las primeras intersecciones de cada orilla.
+static func on_crossing(p: Vector2, margin := 0.0) -> bool:
+	if not enabled or p.x < BRIDGE_CITY.x - margin or p.x > DISTRICT_X[0] + margin:
+		return false
+	return absf(p.y - crossing_axis(p)) <= BRIDGE_HALF + margin
+
+
+static func crossing_axis(p: Vector2) -> float:
+	if p.y < (BRIDGE_START.y + SOUTH_Z) * 0.5:
+		return BRIDGE_START.y
+	var blend := clampf(inverse_lerp(SOUTH_CITY.x, BRIDGE_START.x, p.x), 0, 1)
+	return lerpf(SOUTH_CITY.y, SOUTH_Z, blend)
+
+
+## Ida y vuelta por la banqueta más próxima, sin cruzar los carriles.
+static func bridge_walk(p: Vector2) -> PackedVector3Array:
+	var path := PackedVector3Array()
+	var axis := crossing_axis(p)
+	var row := BRIDGE_START.y if axis == BRIDGE_START.y else SOUTH_Z
+	var side := -1.0 if p.y < axis else 1.0
+	var z := row + side * WALK_OFFSET
+	var west := Vector2(BRIDGE_CITY.x + 10.0, row)
+	path.append(CityGrid.lift(Vector3(west.x, 0.2, crossing_axis(west) + side * WALK_OFFSET)))
+	for i in BRIDGE_SPANS + 1:
+		var x := lerpf(BRIDGE_START.x, BRIDGE_END.x, float(i) / BRIDGE_SPANS)
+		path.append(CityGrid.lift(Vector3(x, 0.2, z)))
+	path.append(CityGrid.lift(Vector3(DISTRICT_X[0] - 10.0, 0.2, z)))
+	for i in range(path.size() - 2, 0, -1):
+		path.append(path[i])
+	return path
+
+
+## Perfil horizontal en ambos estribos. La avenida sur entra por z=104
+## y se alinea en z=100 antes de alcanzar el muro de la ciudad.
+static func bridge_y(x: float, z := BRIDGE_START.y) -> float:
 	var t := clampf((x - BRIDGE_START.x) / (BRIDGE_END.x - BRIDGE_START.x), 0.0, 1.0)
-	var y0 := CityGrid.level_y(BRIDGE_START.x, BRIDGE_START.y)
-	var y1 := DISTRICT_LEVEL
-	# Curva vertical suave: sin quiebres en los estribos ni en la clave
+	var y0 := CityGrid.level_y(BRIDGE_START.x, z)
 	var arch := sin(PI * t)
-	return lerpf(y0, y1, t) + BRIDGE_RISE * arch * (0.6 + 0.4 * arch)
+	var rise := 8.0 if z == SOUTH_Z else BRIDGE_RISE
+	return lerpf(y0, DISTRICT_LEVEL, smoothstep(0.0, 1.0, t)) + rise * arch * arch
+
+
+## La suspensión y la recuperación del coche usan los mismos planos de 5 m
+## que la malla de colisión, incluso en los vértices entre dos tramos.
+static func deck_y(x: float, z: float) -> float:
+	if not enabled or x < BRIDGE_START.x or x > BRIDGE_END.x or bridge_clearance(z) > 0.0:
+		return -INF
+	var row := SOUTH_Z if absf(z - SOUTH_Z) <= BRIDGE_HALF else BRIDGE_START.y
+	var step := (BRIDGE_END.x - BRIDGE_START.x) / BRIDGE_STEPS
+	var u := (x - BRIDGE_START.x) / step
+	var i := mini(floori(u), BRIDGE_STEPS - 1)
+	var heights: PackedFloat32Array = _bridge_profiles[row]
+	return lerpf(heights[i], heights[i + 1], u - i)
 
 
 # --- Calles -------------------------------------------------------------------------------
@@ -340,29 +403,32 @@ static func build_streets() -> void:
 	walks.clear()
 	rings.clear()
 	stairs.clear()
+	_bridge_profiles.clear()
 	if not enabled:
 		return
 	var first := StreetPlan.segments.size()
 	for id: int in AREAS:
 		StreetPlan.active.append(id)
-	# Estribo de la ciudad, losa del puente y llegada al malecón
-	StreetPlan.link([BRIDGE_CITY, BRIDGE_START], StreetPlan.AVENIDA)
-	var deck_nodes: Array[Vector2] = []
-	var spans := 20
-	for i in spans + 1:
-		deck_nodes.append(BRIDGE_START.lerp(BRIDGE_END, float(i) / spans).round())
-	for i in spans:
-		var a := deck_nodes[i]
-		var b := deck_nodes[i + 1]
-		StreetPlan.link([a, b], StreetPlan.AVENIDA, StreetPlan.DECK)
-		StreetPlan.decks.append([a, b, BRIDGE_HALF, Vector2(bridge_y(a.x), bridge_y(b.x))])
-	StreetPlan.link([BRIDGE_END, Vector2(DISTRICT_X[0], -52.0)], StreetPlan.AVENIDA)
+	# Nodos compartidos con las dos avenidas, para rutas en ambos sentidos.
+	for z: float in BRIDGE_ROWS:
+		var start := Vector2(BRIDGE_START.x, z)
+		var end := Vector2(BRIDGE_END.x, z)
+		var heights := PackedFloat32Array()
+		for i in BRIDGE_STEPS + 1:
+			heights.append(bridge_y(lerpf(start.x, end.x, float(i) / BRIDGE_STEPS), z))
+		_bridge_profiles[z] = heights
+		StreetPlan.link([bridge_city(z), start], StreetPlan.AVENIDA)
+		var nodes := []
+		for i in BRIDGE_SPANS + 1:
+			nodes.append(start.lerp(end, float(i) / BRIDGE_SPANS).round())
+		StreetPlan.link(nodes, StreetPlan.AVENIDA, StreetPlan.DECK)
+		StreetPlan.link([end, Vector2(DISTRICT_X[0], z)], StreetPlan.AVENIDA)
 	# Distrito: avenidas largas norte-sur y calles cortas, como manzanas de oficinas
 	for i in DISTRICT_X.size():
 		for j in DISTRICT_Z.size():
 			var p := Vector2(DISTRICT_X[i], DISTRICT_Z[j])
 			if i > 0:
-				var half := StreetPlan.AVENIDA if DISTRICT_Z[j] == -52.0 else StreetPlan.CALLE
+				var half := StreetPlan.AVENIDA if DISTRICT_Z[j] in BRIDGE_ROWS else StreetPlan.CALLE
 				StreetPlan.link([Vector2(DISTRICT_X[i - 1], DISTRICT_Z[j]), p], half)
 			if j > 0:
 				StreetPlan.link([Vector2(DISTRICT_X[i], DISTRICT_Z[j - 1]), p], StreetPlan.AVENIDA)
@@ -461,7 +527,7 @@ static func lane(points: PackedVector2Array, offset := 2.7, closed := true) -> P
 		var normal := Vector2(-(d0 + d1).y, (d0 + d1).x).normalized()
 		var miter := 1.0 / maxf(0.5, normal.dot(Vector2(-d1.y, d1.x)))
 		# En Godot -Z es el frente: la derecha de una dirección (x, z) es (-z, x)
-		result.append(points[i] - normal * offset * miter)
+		result.append(points[i] + normal * offset * miter)
 	return result
 
 
@@ -479,9 +545,13 @@ static func _routes(outer: PackedVector2Array, middle: PackedVector2Array, inner
 	var x1: float = DISTRICT_X[1]
 	var x2: float = DISTRICT_X[2]
 	# Del malecón de Puerto Cobre a la isla y de regreso
-	var crossing := PackedVector2Array([Vector2(380, -52), BRIDGE_CITY, BRIDGE_START, BRIDGE_START.lerp(BRIDGE_END, 0.5),
-		BRIDGE_END, Vector2(x0, -52), Vector2(x1, -52)])
-	traffic.append(there_and_back(crossing))
+	# Circuito en ambos sentidos para evitar vueltas en U frente a los accesos.
+	var crossing := PackedVector2Array([BRIDGE_CITY, BRIDGE_START, BRIDGE_END,
+		Vector2(x0, BRIDGE_END.y), Vector2(x0, SOUTH_Z), Vector2(BRIDGE_END.x, SOUTH_Z),
+		Vector2(BRIDGE_START.x, SOUTH_Z), SOUTH_CITY])
+	traffic.append(lane(crossing))
+	crossing.reverse()
+	traffic.append(lane(crossing))
 	# Vuelta a las manzanas del distrito
 	traffic.append(lane(PackedVector2Array([Vector2(x0, -150), Vector2(x2, -150), Vector2(x2, 100), Vector2(x0, 100)])))
 	traffic.append(lane(PackedVector2Array([Vector2(x1, -100), Vector2(x1, 50), Vector2(x2, 50), Vector2(x2, -100)])))
@@ -535,6 +605,8 @@ static func outline() -> PackedVector2Array:
 
 ## Nombre del barrio para el HUD, o "" fuera de la isla
 static func district(p: Vector2) -> String:
+	if on_crossing(p):
+		return bridge_name(BRIDGE_START.y if crossing_axis(p) == BRIDGE_START.y else SOUTH_Z)
 	var id := zone(p)
 	if id >= 0:
 		return NAMES[id]

@@ -70,8 +70,7 @@ func _ready() -> void:
 	_border_wall(border)
 	var palm_z := -border + 12.0
 	while palm_z < border - 10.0:
-		# El estribo del Puente del Estrecho deja libre la franja de arena
-		if not (Isla.enabled and absf(palm_z - Isla.BRIDGE_CITY.y) < Isla.BRIDGE_HALF + 6.0):
+		if not Isla.enabled or Isla.bridge_clearance(palm_z) > 6.0:
 			_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
 		if absf(palm_z) > 10.0:
 			_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
@@ -150,12 +149,12 @@ func _border_wall(border: float) -> void:
 	for side in 4:
 		var from := corners[side]
 		var to := corners[(side + 1) % 4]
-		# Paso del puente en el muro oriente
+		# La misma abertura en la malla y la colisión del muro.
 		if Isla.enabled and side == 1:
-			var gap := Isla.BRIDGE_HALF + 0.4
-			CityTerrain.wall(st, from, Vector2(border, Isla.BRIDGE_CITY.y - gap), 1.0, 1.5, 4.0)
-			CityTerrain.wall(st, Vector2(border, Isla.BRIDGE_CITY.y + gap), to, 1.0, 1.5, 4.0)
-			continue
+			var gap := Isla.BRIDGE_HALF + 0.8
+			for z: float in Isla.BRIDGE_ROWS:
+				CityTerrain.wall(st, from, Vector2(border, z - gap), 1.0, 1.5, 4.0)
+				from = Vector2(border, z + gap)
 		CityTerrain.wall(st, from, to, 1.0, 1.5, 4.0)
 	var mesh := st.commit()
 	var instance := MeshInstance3D.new()
@@ -253,7 +252,8 @@ func release_driver(spot: Vector3, car_position: Vector3) -> void:
 			best = distance
 			closest = center
 	var driver := Pedestrian.new()
-	driver.route = _sidewalk_loop(closest)
+	var p := Vector2(car_position.x, car_position.z)
+	driver.route = Isla.bridge_walk(p) if Isla.on_crossing(p) else _sidewalk_loop(closest)
 	driver.outfit = _rng.randi_range(0, 5)
 	add_child(driver)
 	driver.global_position = spot
@@ -403,6 +403,8 @@ func _spawn_parked_in_districts() -> void:
 		var side := -1.0 if _rng.randf() < 0.5 else 1.0
 		var normal := Vector2(-along.y, along.x) * side
 		var at := a + along * _rng.randf_range(9.0, length - 9.0) + normal * (StreetPlan.half_widths[index] - 1.3)
+		if Isla.on_crossing(at, 5.0):
+			continue
 		var spot := Vector3(at.x, 0.05, at.y)
 		if spot.length() < 75.0 or StreetPlan.zone(at) == StreetPlan.GRID or StreetLayouts.dren_depth(at) > 0.2:
 			continue

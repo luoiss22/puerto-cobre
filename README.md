@@ -60,7 +60,10 @@ En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris 
 
 ## Isla Plata
 
-Al oriente de la ciudad, pasando el estrecho, está Isla Plata. Se llega por el Puente del Estrecho, que sale de la avenida del borde oriente a la altura de la costera (z = -52), cruza el muro por un paso abierto y sube hasta 13 m sobre el agua entre dos pilones atirantados. Mide unos 390 m y baja al malecón del distrito.
+Isla Plata está al oriente de Puerto Cobre. Dos puentes de 390 m conectan la avenida del borde oriente con el malecón del Distrito Plata. Ambos tienen carriles en los dos sentidos, banquetas a los lados y letreros de destino. En **Ver mapa** aparecen marcados en dorado.
+
+- El **Puente del Estrecho** sale de la costera (z = -52). Se reconoce por sus dos pilones atirantados y llega junto a la Plaza del Estrecho.
+- El **Puente del Sur** sale de Bahía Esmeralda (z = 104), pasa entre dos arcos de cobre y llega a la avenida sur del distrito (z = 100).
 
 La isla es lo contrario del puerto. Es de ladrillo rojo, cantera clara y pizarra, con árboles de clima frío y cerezos. Las calles llevan doble raya amarilla y pasos de cebra.
 
@@ -72,11 +75,13 @@ La isla es lo contrario del puerto. Es de ladrillo rojo, cantera clara y pizarra
 | Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio y la antena de radio, entre pinos y fresnos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
 | Playa Bruma | Costa sur | Hoteles chicos con un parque frente a la arena, la carretera de la playa, el muelle de paseo con faroles, dos casetas de salvavidas y botes varados. |
 
-Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 14.5 % y ninguna calle baja del nivel del mar. El tráfico tiene ocho recorridos propios, entre ellos el cruce del puente en los dos sentidos, el circuito costero y la subida a la cumbre. También hay coches estacionados en el distrito y peatones en las banquetas.
+Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 14.5 % y ninguna calle baja del nivel del mar.
+
+El tráfico tiene nueve recorridos propios. Dos forman un circuito que cruza por un puente y regresa por el otro, uno en cada sentido. También hay un circuito costero, una subida a la cumbre, coches estacionados en el distrito y peatones en las banquetas.
 
 Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
 
-La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, el puente y el mar en `scripts/isla_mundo.gd`. Las casas, oficinas y bodegas se arman con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
+La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, oficinas y bodegas se arman con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
 
 ## Controles
 
@@ -373,7 +378,7 @@ Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --headl
 
 ## Barrios con trazo propio
 
-Cada calle de `scripts/street_layouts.gd` es una polilínea con su media anchura: avenida (7 m), calle (5 m), angosta (4.2 m) o callejón (3.2 m). Las que llegan al borde de un barrio parten la avenida de la cuadrícula en ese punto, así la persecución y la navegación las encuentran conectadas. El tráfico solo recorre las calles de dos carriles y los coches no aparecen sobre los puentes.
+Cada calle de `scripts/street_layouts.gd` es una polilínea con su media anchura de avenida (7 m), calle (5 m), angosta (4.2 m) o callejón (3.2 m). Las que llegan al borde de un barrio parten la avenida de la cuadrícula en ese punto, así la persecución y la navegación las encuentran conectadas. El tráfico solo recorre las calles de dos carriles. Los puentes a Isla Plata tienen sus propios recorridos en `scripts/isla.gd`.
 
 El relieve se calcula una vez al cargar en una cuadrícula de 2 m, la misma de la colisión. Sobre el relieve natural se suman el Cerro de la Cruz y la punta de las Lomas, se aplanan la plaza, la cima, el mercado y la punta, y cada calle de un barrio queda a nivel de lado a lado aunque cruce la ladera. Junto a cada calle el cerro baja o sube en un talud de unos 30 grados (`CityGrid.BANK`), así se puede caminar por la ladera y bajar del coche en ella. Las calles con rasante propia siguen el relieve suavizado sin pasar de 15 % (`StreetPlan.GRADE`). Las escalinatas se parten en tramos entre calle y calle; cada tramo es una rampa recta en el relieve con peldaños encima y una rampa sólida que pisa el jugador. La malla visible del suelo usa la misma diagonal que la colisión de Jolt, para que lo que se ve coincida con lo que se pisa. El dren se excava al final; los puentes son losas aparte y `CityGrid.surface_y` decide si un coche va arriba o abajo.
 

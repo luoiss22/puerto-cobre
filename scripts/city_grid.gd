@@ -220,6 +220,8 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 
 ## Altura de la losa del puente que pasa por (x, z), o -INF si no hay
 static func deck_y(x: float, z: float) -> float:
+	if Isla.enabled and x >= Isla.BRIDGE_START.x:
+		return Isla.deck_y(x, z)
 	var p := Vector2(x, z)
 	# Un puente de varios tramos: manda el tramo cuya proyección cae dentro, no el
 	# primero cuyo extremo quede cerca
@@ -632,6 +634,8 @@ static func register_ground(parks: Array[Vector2]) -> void:
 
 static func near_loose_ground(point: Vector3) -> bool:
 	var p := Vector2(point.x, point.z)
+	if Isla.on_crossing(p):
+		return false
 	if Isla.contains(p):
 		return StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.5
 	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
@@ -641,6 +645,8 @@ static func near_loose_ground(point: Vector3) -> bool:
 
 static func ground_at(point: Vector3) -> Ground:
 	var position := Vector2(point.x, point.z)
+	if Isla.on_crossing(position):
+		return Ground.PAVEMENT
 	var zone := StreetPlan.zone(position)
 	if zone != StreetPlan.GRID:
 		if StreetPlan.street_distance(position) <= 9.0:
@@ -669,6 +675,8 @@ static func ground_at(point: Vector3) -> Ground:
 
 static func on_sidewalk(point: Vector3) -> bool:
 	var p := Vector2(point.x, point.z)
+	if Isla.on_crossing(p):
+		return absf(p.y - Isla.crossing_axis(p)) >= Isla.BRIDGE_HALF - 2.5
 	if StreetPlan.zone(p) != StreetPlan.GRID:
 		var gap := StreetPlan.street_distance(p)
 		return gap > ROAD_HALF and gap <= 9.0
@@ -756,6 +764,8 @@ static func pursuit_waypoint(from: Vector3, to: Vector3) -> Vector3:
 ## Lleva un punto a la calle más cercana
 static func snap_to_road(point: Vector3) -> Dictionary:
 	var p := Vector2(point.x, point.z)
+	if Isla.on_crossing(p, 2.0):
+		return {"position": lift(Vector3(p.x, 0.05, Isla.crossing_axis(p))), "vertical": false}
 	if StreetPlan.zone(p) != StreetPlan.GRID:
 		var best := INF
 		var result := {}
@@ -795,12 +805,12 @@ static func loop_route(center: Vector2) -> PackedVector3Array:
 
 # Nombre del barrio para el HUD. El mar queda al este y los cerros al oeste
 static func district(point: Vector3) -> String:
-	var area := StreetPlan.zone(Vector2(point.x, point.z), -1.0)
-	if area != StreetPlan.GRID:
-		return StreetPlan.area_name(area)
 	var sea := Isla.district(Vector2(point.x, point.z))
 	if sea != "":
 		return sea
+	var area := StreetPlan.zone(Vector2(point.x, point.z), -1.0)
+	if area != StreetPlan.GRID:
+		return StreetPlan.area_name(area)
 	var limit := half_extent()
 	var third := limit / 3.0
 	if point.x > third * 1.2:
