@@ -113,7 +113,8 @@ func _emit(center: Vector2, placements: Dictionary) -> void:
 		multimesh.instance_count = list.size()
 		var holder := MultiMeshInstance3D.new()
 		holder.multimesh = multimesh
-		holder.material_override = _material
+		# La jardinera trae un material por superficie: maceta y arbustos
+		holder.material_override = null if kind == "jardinera" else _material
 		holder.visibility_range_end = DRAW_RANGE
 		holder.visibility_range_end_margin = 6.0
 		holder.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -215,10 +216,7 @@ func _build_meshes() -> void:
 	st = _begin()
 	_box(st, Vector3(1.15, 0.5, 0.58), Vector3(0, 0.25, 0), concrete)
 	_box(st, Vector3(1.05, 0.03, 0.48), Vector3(0, 0.5, 0), Color("4a3a2c"))
-	_sphere(st, Vector3(0.3, 0.32, 0.24), Vector3(-0.25, 0.66, 0.0), Color("557e3d"))
-	_sphere(st, Vector3(0.27, 0.36, 0.22), Vector3(0.22, 0.68, 0.02), Color("4c7437"))
-	_sphere(st, Vector3(0.2, 0.22, 0.18), Vector3(0.0, 0.78, -0.04), Color("6b9147"))
-	_meshes["jardinera"] = st.commit()
+	_meshes["jardinera"] = _with_bushes(st.commit())
 	_shapes["jardinera"] = [[_box_shape(Vector3(1.15, 0.6, 0.58)), Vector3(0, 0.3, 0)]]
 
 	st = _begin()
@@ -245,6 +243,34 @@ func _build_meshes() -> void:
 		[_box_shape(Vector3(2.4, 0.5, 0.38)), Vector3(-0.1, 0.25, -0.18)],
 		[_box_shape(Vector3(0.12, 1.7, 0.86)), Vector3(1.64, 1.15, 0)],
 	]
+
+
+## La jardinera lleva dos arbustos de Quaternius con hojas con textura. La maceta
+## conserva el material de color de vértice en su propia superficie.
+func _with_bushes(planter: ArrayMesh) -> ArrayMesh:
+	planter.surface_set_material(0, _material)
+	var bush := KitCatalog.mesh("arbusto_chico")
+	if bush == null:
+		return planter
+	var spots := [
+		Transform3D(Basis.from_scale(Vector3(0.62, 0.6, 0.58)), Vector3(-0.24, 0.48, 0.0)),
+		Transform3D(Basis(Vector3.UP, 1.3).scaled(Vector3(0.56, 0.66, 0.52)), Vector3(0.26, 0.48, 0.02)),
+	]
+	for spot: Transform3D in spots:
+		var normal_basis := spot.basis.inverse().transposed()
+		for surface in bush.get_surface_count():
+			var arrays := bush.surface_get_arrays(surface)
+			var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+			for i in vertices.size():
+				vertices[i] = spot * vertices[i]
+				normals[i] = (normal_basis * normals[i]).normalized()
+			arrays[Mesh.ARRAY_VERTEX] = vertices
+			arrays[Mesh.ARRAY_NORMAL] = normals
+			arrays[Mesh.ARRAY_TANGENT] = null
+			planter.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			planter.surface_set_material(planter.get_surface_count() - 1, bush.surface_get_material(surface))
+	return planter
 
 
 func _begin() -> SurfaceTool:
@@ -289,26 +315,6 @@ func _cylinder(st: SurfaceTool, bottom: float, top: float, height: float, base: 
 		st.set_normal(Vector3.UP)
 		for vertex: Vector3 in [base + up, v[2], v[3]]:
 			st.add_vertex(vertex)
-
-
-func _sphere(st: SurfaceTool, radius: Vector3, center: Vector3, color: Color) -> void:
-	var rings := 4
-	var segments := 7
-	st.set_color(color)
-	for r in rings:
-		var t0 := PI * r / rings
-		var t1 := PI * (r + 1) / rings
-		for s in segments:
-			var p0 := TAU * s / segments
-			var p1 := TAU * (s + 1) / segments
-			var corners: Array[Vector3] = []
-			for angles: Vector2 in [Vector2(t0, p0), Vector2(t1, p0), Vector2(t1, p1), Vector2(t0, p1)]:
-				var unit := Vector3(sin(angles.x) * sin(angles.y), cos(angles.x), sin(angles.x) * cos(angles.y))
-				corners.append(unit)
-			for index: int in [0, 2, 1, 0, 3, 2]:
-				var unit := corners[index]
-				st.set_normal(unit)
-				st.add_vertex(center + unit * radius)
 
 
 func _cyl_shape(radius: float, height: float) -> CylinderShape3D:

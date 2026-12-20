@@ -8,7 +8,8 @@ const EXPANSION: PackedScene = preload("res://assets/city/barrios/distritos.glb"
 # Mismos límites que el indicador de barrio. Las Curvas y la bahía tienen
 # lotes propios que se colocan siguiendo las calles en district_scene.gd.
 const HOMES := ["casa_terraco", "villa_o", "casa_sobrado", "villa_s", "casa_sotao",
-	"villa_t", "casa_madeira_sul", "villa_f", "casa_media", "villa_c"]
+	"villa_t", "casa_madeira_sul", "villa_f", "casa_media", "villa_c", "casa_medio_alta",
+	"villa_a", "villa_b", "villa_d", "villa_g", "villa_k", "villa_m", "villa_u"]
 const BLOCKS := {
 	"CENTRO": ["loja_esquina", "restaurante", "predio_misto", "galeria_salas", "escritorio",
 		"banco", "loja_simples", "biblioteca", "local_a", "local_b", "local_c", "local_d",
@@ -26,7 +27,8 @@ const BLOCKS := {
 		"nave_s", "nave_t"],
 	"BARRIO COBRE": ["casas_geminadas_regular", "casas_geminadas", "casa_economica", "casa_simples",
 		"casa_simples_precario", "casas_comunidade", "predio_economico", "predio_apartamentos_regular",
-		"mercado", "loja_simples", "posto_saude", "loja_esquina", "oficina", "galeria_salas", "predio_misto"],
+		"mercado", "loja_simples", "posto_saude", "loja_esquina", "oficina", "galeria_salas", "predio_misto",
+		"casa_media", "casa_sotao", "casa_madeira_sul", "villa_h", "villa_j"],
 }
 # Colores de muro y de los letreros de cada zona.
 const PAINT := {
@@ -70,6 +72,14 @@ var _placed: Dictionary[String, Array] = {}
 var _visible: Array[MeshInstance3D] = []
 var _seed: int
 var _complexes: Dictionary[Vector2, String] = {}
+## Los modelos del catálogo traen arbolitos de polígonos en sus patios. Se quitan
+## de la malla al cargar y en su lugar se planta un árbol de Quaternius con textura.
+## Por modelo: lista de [pie del tronco en coordenadas del modelo, alto total]
+var _yard_trees: Dictionary[String, Array] = {}
+var _trees := KitBatch.new()
+const YARD_TREES := ["fresno_1", "fresno_2", "fresno_3", "fresno_4", "tabachin_1", "tabachin_3", "tabachin_4"]
+## El vivero conserva sus plantitas: son parte de lo que vende
+const KEEP_TREES := ["viveiro_mudas"]
 
 
 func load_catalog(centers: Array[Vector2], tower: Vector2) -> void:
@@ -78,12 +88,14 @@ func load_catalog(centers: Array[Vector2], tower: Vector2) -> void:
 	for source: PackedScene in [KIT, EXPANSION]:
 		var catalog := source.instantiate()
 		for node: MeshInstance3D in catalog.find_children("*", "MeshInstance3D", true, false):
-			_models[String(node.name)] = node.mesh
+			var model := String(node.name)
+			_models[model] = node.mesh if model in KEEP_TREES else _strip_trees(model, node.mesh)
 		catalog.free()
 	for area: String in PAINT:
 		var finish := ShaderMaterial.new()
 		finish.shader = preload("res://shaders/barrios.gdshader")
 		finish.set_shader_parameter("plaster", PLASTER)
+		finish.set_shader_parameter("tiles", KitCatalog.TILES)
 		finish.set_shader_parameter("paint_a", Color(PAINT[area][0]))
 		finish.set_shader_parameter("paint_b", Color(PAINT[area][1]))
 		_finishes[area] = finish
@@ -134,6 +146,97 @@ func load_catalog(centers: Array[Vector2], tower: Vector2) -> void:
 			available.erase(chosen)
 
 
+## Planta los árboles de los patios; se llama cuando ya se colocaron todos los lotes
+func finish() -> void:
+	_trees.commit(self, 110.0, 110.0)
+
+
+## Copas verdes compactas con un tronco café justo debajo: eso es un árbol del modelo
+func _strip_trees(model: String, mesh: Mesh) -> Mesh:
+	if mesh == null or mesh.get_surface_count() != 1:
+		return mesh
+	var arrays := mesh.surface_get_arrays(0)
+	var colors: PackedColorArray = arrays[Mesh.ARRAY_COLOR]
+	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	if colors.is_empty() or indices.is_empty():
+		return mesh
+	var bounds := mesh.get_aabb()
+	var unit := maxf(bounds.size.x, bounds.size.z)
+	# Las caras de sombreado plano no comparten vértices: se sueldan por posición
+	var parent := PackedInt32Array()
+	parent.resize(verts.size())
+	var seen := {}
+	for v in verts.size():
+		var key := Vector3i((verts[v] / (unit * 0.0005)).round())
+		parent[v] = seen.get(key, v)
+		seen[key] = parent[v]
+	for t in range(0, indices.size(), 3):
+		var a := _root(parent, indices[t])
+		for k in [1, 2]:
+			var b := _root(parent, indices[t + k])
+			if a != b:
+				parent[b] = a
+	var groups := {}
+	for v in verts.size():
+		var r := _root(parent, v)
+		if not groups.has(r):
+			groups[r] = [AABB(verts[v], Vector3.ZERO), 0, 0, 0]
+		var info: Array = groups[r]
+		info[0] = (info[0] as AABB).expand(verts[v])
+		var c := colors[v]
+		info[1] += 1
+		if c.g > c.r * 1.25 and c.g > c.b * 1.2:
+			info[2] += 1
+		elif c.r > c.g * 1.1 and c.g > c.b * 1.05 and c.r < 0.75:
+			info[3] += 1
+	var crowns := []
+	var trunks := []
+	for r in groups:
+		var info: Array = groups[r]
+		var box: AABB = info[0]
+		var width := maxf(box.size.x, box.size.z)
+		if info[2] >= info[1] * 0.8:
+			if box.size.x > 0.06 and box.size.z > 0.06 and width < 1.5 * minf(box.size.x, box.size.z) \
+					and box.size.y > width * 0.5 and box.size.y < width * 2.2 and width < unit * 0.4:
+				crowns.append([box, r])
+		elif info[3] >= info[1] * 0.8 and width < unit * 0.08 and box.size.y > width * 1.2:
+			trunks.append([box, r])
+	var removed := {}
+	var spots := []
+	for crown: Array in crowns:
+		var top: AABB = crown[0]
+		for trunk: Array in trunks:
+			var foot: AABB = trunk[0]
+			var center := foot.get_center()
+			if absf(foot.end.y - top.position.y) < top.size.y * 0.6 and center.x > top.position.x \
+					and center.x < top.end.x and center.z > top.position.z and center.z < top.end.z:
+				removed[crown[1]] = true
+				removed[trunk[1]] = true
+				spots.append([Vector3(center.x, foot.position.y, center.z), top.end.y - foot.position.y])
+				break
+	if spots.is_empty():
+		return mesh
+	var kept := PackedInt32Array()
+	for t in range(0, indices.size(), 3):
+		if not removed.has(_root(parent, indices[t])):
+			kept.append_array([indices[t], indices[t + 1], indices[t + 2]])
+	arrays[Mesh.ARRAY_INDEX] = kept
+	var stripped := ArrayMesh.new()
+	stripped.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	stripped.surface_set_material(0, mesh.surface_get_material(0))
+	stripped.resource_name = mesh.resource_name
+	_yard_trees[model] = spots
+	return stripped
+
+
+func _root(parent: PackedInt32Array, x: int) -> int:
+	while parent[x] != x:
+		parent[x] = parent[parent[x]]
+		x = parent[x]
+	return x
+
+
 func refresh_draw_distance() -> void:
 	var distance := maxf(0.0, Ajustes.num("mapa", "distancia_dibujo"))
 	if Ajustes.profile == Ajustes.Profile.PERFORMANCE:
@@ -159,6 +262,13 @@ func _pick(pool: Array, p: Vector2, used: Array, rng: RandomNumberGenerator) -> 
 			choice = model
 			best = score
 	return choice
+
+
+## Elige del grupo el modelo más alejado de sus copias anteriores
+func pick(pool: Array, p: Vector2) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([_seed, Vector2i(p), "lote"])
+	return _pick(pool, p, [], rng)
 
 
 func _span(model: String) -> float:
@@ -278,6 +388,13 @@ func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: floa
 	building.transform = base.scaled_local(Vector3.ONE * meters)
 	add_child(building)
 	_visible.append(building)
+	for spot: Array in _yard_trees.get(model, []):
+		var foot: Vector3 = building.transform * (spot[0] as Vector3)
+		var pick := posmod(hash(Vector2i(foot.x * 4.0, foot.z * 4.0)), YARD_TREES.size())
+		var tree: String = YARD_TREES[pick]
+		var grow := clampf(float(spot[1]) * meters * 1.15 / KitCatalog.size(tree).y, 0.45, 1.3)
+		_trees.add(tree, Transform3D(Basis(Vector3.UP, foot.x * 1.7 + foot.z).scaled(Vector3.ONE * grow), foot))
+		_trees.collider(Vector3(0.45, 2.4, 0.45) * grow, Transform3D(Basis.IDENTITY, foot + Vector3.UP * 1.2 * grow))
 
 	# Las piezas de Kenney vienen sin losa. En las de Rotondo el cimiento
 	# queda oculto dentro del piso del patio.
@@ -287,7 +404,7 @@ func _place(batch: GeoBatch, model: String, p: Vector2, yaw: float, meters: floa
 	var depth := heights.y - heights.x + 0.38
 	var footing := base.translated_local(Vector3.DOWN * (inset + depth * 0.5))
 	var stone := Color("a59379") if area == "LA LOMA" else Color("928676")
-	batch.box(Vector3(size.x + edge, depth, size.z + edge), footing, batch.material(stone), true)
+	batch.box(Vector3(size.x + edge, depth, size.z + edge), footing, batch.masonry(stone), true)
 	# Compartir la colisión por modelo y escala, sin cerrar porches ni cocheras.
 	var key := "%s_%.2f" % [model, meters]
 	if not _shapes.has(key):

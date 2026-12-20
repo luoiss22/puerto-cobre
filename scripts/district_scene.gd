@@ -177,7 +177,8 @@ func _mirador() -> void:
 			if StreetPlan.street_distance(p) < 15.5 or p.distance_to(Vector2(-334,-73)) < 26.0:
 				continue
 			homes.append(p)
-			var home: String = Neighborhoods.HOMES[(homes.size() - 1) % Neighborhoods.HOMES.size()]
+			# El modelo más alejado de sus copias, para que la calle no repita casas
+			var home: String = _buildings.pick(Neighborhoods.HOMES, p)
 			var yaw := PI * 0.5 if x == -332 or x == -230 else -PI * 0.5
 			_buildings.place_lot(home, p, yaw, 7.8 if home.begins_with("villa_") else 6.0)
 	var base := _at(Vector2(-334,-73), 0.04, PI * 0.5)

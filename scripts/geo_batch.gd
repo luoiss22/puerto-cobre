@@ -22,12 +22,25 @@ func material(color: Color, rough: float = 0.85, metal: float = 0.0, glow: float
 	return finish + "|" + color.to_html()
 
 
+## Mampostería de piedra (textura CC0 de Poly Haven) teñida con el color dado
+func masonry(color: Color) -> String:
+	return "piedra|" + color.to_html()
+
+
 func _finish_material(finish: String) -> StandardMaterial3D:
 	if not _materials.has(finish):
 		var m := StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
 		m.roughness = 0.9
-		if finish == "brillo":
+		if finish == "piedra":
+			m.albedo_texture = preload("res://assets/city/kits/surfaces/piedra_diff.jpg")
+			# La textura es oscura: se aclara para que el tinte quede con su tono
+			m.albedo_color = Color(2.6, 2.6, 2.6)
+			m.uv1_triplanar = true
+			m.uv1_world_triplanar = true
+			m.uv1_scale = Vector3.ONE * 0.45
+			m.roughness = 0.95
+		elif finish == "brillo":
 			m.roughness = 0.45
 			m.metallic = 0.45
 		elif finish.begins_with("luz:"):
