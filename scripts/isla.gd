@@ -33,7 +33,7 @@ const BRIDGE_END := Vector2(830, -52)
 const BRIDGE_RISE := 13.0
 const BRIDGE_HALF := 8.6
 ## Faro en la punta del acantilado oriente
-const LIGHTHOUSE := Vector2(1426, 36)
+const LIGHTHOUSE := Vector2(1434, 86)
 ## Observatorio de la cumbre
 const SUMMIT := Vector2(1300, 30)
 
@@ -236,7 +236,15 @@ static func polar(r: float, degrees: float) -> Vector2:
 const ISLAND_GRADE := 0.105
 
 
-static func _graded(points: Array, half: float) -> void:
+static func _graded(coarse: Array, half: float) -> void:
+	# Nodos cada 8 m: así la pendiente cambia poco a poco y el asfalto no hace quiebres
+	var points: Array = [coarse[0]]
+	for i in range(1, coarse.size()):
+		var a: Vector2 = coarse[i - 1]
+		var b: Vector2 = coarse[i]
+		var pieces := maxi(1, ceili(a.distance_to(b) / 8.0))
+		for k in range(1, pieces + 1):
+			points.append(a.lerp(b, float(k) / pieces) if k < pieces else b)
 	# Rasante propia: relieve suavizado y limitado a ISLAND_GRADE, respetando el nivel de
 	# las calles que ya pasan por los extremos. StreetPlan la toma como nivel de cada nodo.
 	var count := points.size()
@@ -245,10 +253,20 @@ static func _graded(points: Array, half: float) -> void:
 		walked.append(walked[i - 1] + (points[i - 1] as Vector2).distance_to(points[i]))
 	var level := PackedFloat32Array()
 	var fixed := []
+	var known := []
 	for p: Vector2 in points:
 		fixed.append(StreetPlan.node_levels.has(p))
+		known.append(StreetPlan.node_levels.has(p))
 		level.append(StreetPlan.node_levels.get(p, CityGrid.level_y(p.x, p.y)))
-	for _pass in 6:
+	var total := walked[count - 1]
+	if absf(level[count - 1] - level[0]) > ISLAND_GRADE * 0.9 * total:
+		# Los extremos piden más que el límite: pendiente pareja entre ellos
+		for i in range(1, count - 1):
+			if not fixed[i]:
+				level[i] = lerpf(level[0], level[count - 1], walked[i] / total)
+		fixed.fill(true)
+		fixed[0] = true
+	for _pass in 24:
 		for i in range(1, count - 1):
 			if not fixed[i]:
 				level[i] = (level[i - 1] + level[i] * 2.0 + level[i + 1]) * 0.25
@@ -261,8 +279,13 @@ static func _graded(points: Array, half: float) -> void:
 			if not fixed[i]:
 				var run := walked[i + 1] - walked[i]
 				level[i] = clampf(level[i], level[i + 1] - ISLAND_GRADE * run, level[i + 1] + ISLAND_GRADE * run)
+	# Redondea los cambios de pendiente que deja el límite
+	for _pass in 4:
+		for i in range(1, count - 1):
+			if not fixed[i]:
+				level[i] = (level[i - 1] + level[i] * 2.0 + level[i + 1]) * 0.25
 	for i in count:
-		if not fixed[i]:
+		if not known[i]:
 			StreetPlan.node_levels[points[i]] = level[i]
 	StreetPlan.link_graded(points, half, func(at: Vector2) -> float: return CityGrid.level_y(at.x, at.y))
 
@@ -315,15 +338,17 @@ static func build_streets() -> void:
 	for x: float in [930.0, 1010.0]:
 		StreetPlan.link([Vector2(x, -150), Vector2(x, -238)], StreetPlan.CALLE)
 	# Circuito costero: rodea el cerro por el acantilado y vuelve por la playa
-	coast_road = PackedVector2Array([Vector2(1250, -234), Vector2(1318, -206), Vector2(1370, -156), Vector2(1398, -86),
-		Vector2(1408, -10), Vector2(1398, 70), Vector2(1362, 150), Vector2(1302, 222), Vector2(1214, 268),
+	coast_road = PackedVector2Array([Vector2(1250, -234), Vector2(1318, -206), Vector2(1370, -156), Vector2(1404, -100),
+		Vector2(1422, -40), Vector2(1424, 14), Vector2(1412, 66), Vector2(1384, 130), Vector2(1352, 172), Vector2(1302, 222), Vector2(1214, 268),
 		Vector2(1120, 284), Vector2(1030, 276), Vector2(952, 244), Vector2(892, 186), Vector2(866, 140),
 		Vector2(DISTRICT_X[0], 100.0)])
 	_graded(Array(coast_road), StreetPlan.CALLE)
 	# Las Terrazas: tres calles a nivel que rodean el cerro y suben de una a otra en caracol
 	var outer := _arc(215.0, 150.0, 214.0)
-	var middle := _arc(160.0, 140.0, 279.0)
-	var inner := _arc(108.0, 152.0, 334.0)
+	# Las terrazas media y alta terminan antes de correr junto al caracol y bajan a él
+	# en diagonal: si corrieran pegadas a distinto nivel, el talud entre las dos sería muy empinado
+	var middle := _arc(160.0, 140.0, 262.0)
+	var inner := _arc(108.0, 152.0, 316.0)
 	rings = [outer, middle, inner]
 	# Calzada del Mirador: caracol que sube de la terraza baja a la cumbre
 	spiral = PackedVector2Array()
@@ -333,17 +358,30 @@ static func build_streets() -> void:
 		spiral.append(polar(r, degrees).round())
 		degrees += 12.0
 		r = maxf(30.0, 215.0 - (degrees - 214.0) * 0.9)
-	# Cada terraza empalma con el caracol donde el radio coincide
-	middle[-1] = _nearest(spiral, middle[-1])
-	inner[-1] = _nearest(spiral, inner[-1])
 	_graded(Array(spiral), StreetPlan.CALLE)
 	for ring in rings:
 		_graded(Array(ring), StreetPlan.CALLE)
+	# Cada terraza empalma con el caracol un tramo más adelante
+	for ring: PackedVector2Array in [middle, inner]:
+		# El nodo del caracol a 30-80 m con la pendiente más suave hacia el remate de la terraza
+		var end := ring[-1]
+		var end_level: float = StreetPlan.node_levels.get(end, CityGrid.level_y(end.x, end.y))
+		var best := spiral[0]
+		var best_grade := INF
+		for q in spiral:
+			var run := q.distance_to(end)
+			if run < 30.0 or run > 80.0:
+				continue
+			var grade := absf(float(StreetPlan.node_levels.get(q, 0.0)) - end_level) / run
+			if grade < best_grade:
+				best_grade = grade
+				best = q
+		_graded([end, best], StreetPlan.CALLE)
 	# Entradas desde el distrito y bajadas a la playa
 	_graded([Vector2(1010, -52), Vector2(1050, -50), outer[outer.size() / 2]], StreetPlan.AVENIDA)
 	_graded([Vector2(1010, 50), Vector2(1052, 64), outer[1]], StreetPlan.CALLE)
 	_graded([Vector2(1010, 100), Vector2(1060, 118), outer[0]], StreetPlan.CALLE)
-	_graded([middle[0], Vector2(1180, 200), coast_road[8]], StreetPlan.CALLE)
+	_graded([middle[0], Vector2(1180, 200), coast_road[10]], StreetPlan.CALLE)
 	_graded([outer[-1], Vector2(1092, -150), Vector2(1090, -238)], StreetPlan.CALLE)
 	# Anillo de la cumbre alrededor del observatorio
 	var top := spiral[-1]
