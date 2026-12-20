@@ -1,0 +1,347 @@
+extends Node3D
+
+## Arma el terreno de Isla Brasa (ver scripts/volcan.gd): relieve, colisión y carreteras
+## pintadas en el suelo. Solo terreno: no hay edificios, árboles ni objetos encima.
+##
+## La isla mide cuatro veces Isla Plata, así que el suelo va en sectores de 128 m con tres
+## niveles de detalle: celdas de 2 m cerca de la cámara, de 4 m a media distancia y de 8 m
+## lejos. Cada sector lleva un faldón vertical en su orilla para tapar la rendija que deja un
+## vecino con otro nivel de detalle.
+
+const SHADER: Shader = preload("res://shaders/volcan_terreno.gdshader")
+const EDIFICIOS := "res://assets/isla/edificios/"
+const ARBOLES := "res://assets/isla/arboles/"
+## Celdas de 2 m por sector
+const SECTOR := 64
+## Paso en celdas de cada nivel de detalle y distancia a la que cambia
+const LOD_STEPS := [1, 2, 4]
+const LOD_RANGES := [0.0, 300.0, 720.0, 0.0]
+const SKIRT := 3.0
+
+var _body: StaticBody3D
+## Distancia a la calle (cuadrícula de 2 m) y máscaras de suelo (cuadrícula de 4 m)
+var _roads := PackedFloat32Array()
+var _masks := PackedColorArray()
+var _mask_count := Vector2i.ZERO
+## Distancia a la calle en una textura de 1 m que el shader lee por pixel: así las orillas y
+## las rayas no hacen zigzag entre vértice y vértice
+var _road_texture: ImageTexture
+const ROAD_TEXEL := 1.0
+## Media precisión: con 8 bits las rayas salían en escalera. r = distancia sin signo,
+## g = distancia con signo recortada a ±3, solo para la doble raya del centro (si el signo
+## llegara lejos, entre una celda de un lado y una vacía saldría una raya fantasma)
+const ROAD_FAR := 14.0
+var triangles := 0
+
+
+func build() -> void:
+	_body = StaticBody3D.new()
+	_body.name = "VolcanSolido"
+	add_child(_body)
+	_paint_roads()
+	_paint_road_texture()
+	_paint_masks()
+	_collision()
+	_terrain()
+
+
+func _tex(path: String) -> Texture2D:
+	return load(path) as Texture2D
+
+
+# --- Datos por vértice --------------------------------------------------------------------
+
+## Distancia a la calle en "metros de avenida", como StreetPlan.street_distance, pero
+## estampada tramo por tramo: mucho más rápido que preguntar celda por celda.
+func _paint_roads() -> void:
+	var count := Volcan.cache_count()
+	var origin := Volcan.BOUNDS.position
+	var cell := Volcan.CACHE_CELL
+	_roads.resize(count.x * count.y)
+	_roads.fill(16.0)
+	for index in StreetPlan.segments.size():
+		var edge := StreetPlan.segments[index]
+		var a := Vector2(edge.x, edge.y)
+		var b := Vector2(edge.z, edge.w)
+		var half := StreetPlan.half_widths[index]
+		var reach := half + 16.0
+		var lo := ((Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * reach - origin) / cell).floor()
+		var hi := ((Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * reach - origin) / cell).ceil()
+		if hi.x < 0 or hi.y < 0 or lo.x >= count.x or lo.y >= count.y:
+			continue
+		for row in range(maxi(0, int(lo.y)), mini(count.y, int(hi.y) + 1)):
+			for col in range(maxi(0, int(lo.x)), mini(count.x, int(hi.x) + 1)):
+				var p := origin + Vector2(col, row) * cell
+				var real := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
+				var d := real * StreetPlan.AVENIDA / half if real <= half else StreetPlan.AVENIDA + real - half
+				var i := row * count.x + col
+				if d < _roads[i]:
+					_roads[i] = d
+
+
+func _paint_road_texture() -> void:
+	var origin := Volcan.BOUNDS.position
+	var size := Vector2i((Volcan.BOUNDS.size / ROAD_TEXEL).ceil()) + Vector2i.ONE
+	var pairs := PackedFloat32Array()
+	pairs.resize(size.x * size.y * 2)
+	for i in size.x * size.y:
+		pairs[i * 2] = ROAD_FAR
+		pairs[i * 2 + 1] = 3.0
+	var best := PackedFloat32Array()
+	best.resize(size.x * size.y)
+	best.fill(ROAD_FAR)
+	for index in StreetPlan.segments.size():
+		var edge := StreetPlan.segments[index]
+		var a := Vector2(edge.x, edge.y)
+		var b := Vector2(edge.z, edge.w)
+		var half := StreetPlan.half_widths[index]
+		var reach := half + 6.0
+		var lo := ((Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * reach - origin) / ROAD_TEXEL).floor()
+		var hi := ((Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * reach - origin) / ROAD_TEXEL).ceil()
+		if hi.x < 0 or hi.y < 0 or lo.x >= size.x or lo.y >= size.y:
+			continue
+		for row in range(maxi(0, int(lo.y)), mini(size.y, int(hi.y) + 1)):
+			for col in range(maxi(0, int(lo.x)), mini(size.x, int(hi.x) + 1)):
+				var p := origin + Vector2(col, row) * ROAD_TEXEL
+				var real := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
+				var d := real * StreetPlan.AVENIDA / half if real <= half else StreetPlan.AVENIDA + real - half
+				var i := row * size.x + col
+				if d < best[i]:
+					best[i] = d
+					pairs[i * 2] = d
+					pairs[i * 2 + 1] = clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, pairs.to_byte_array())
+	image.convert(Image.FORMAT_RGH)
+	_road_texture = ImageTexture.create_from_image(image)
+
+
+## r = colada de lava, g = cafetal, b = explanada de Los Hervideros, a = playa de arena negra
+func _paint_masks() -> void:
+	var count := Volcan.cache_count()
+	_mask_count = Vector2i((count.x - 1) / 2 + 1, (count.y - 1) / 2 + 1)
+	_masks.resize(_mask_count.x * _mask_count.y)
+	var origin := Volcan.BOUNDS.position
+	var cell := Volcan.CACHE_CELL * 2.0
+	for row in _mask_count.y:
+		for col in _mask_count.x:
+			var p := origin + Vector2(col, row) * cell
+			var mask := Color(0, 0, 0, 0)
+			var s := Volcan.shore(p)
+			if s > -40.0:
+				mask.r = Volcan.lava(p)
+				mask.g = Volcan.coffee(p, Volcan.cone(p, false))
+				if Volcan.pad_center != Vector2.INF:
+					mask.b = 1.0 - smoothstep(-2.0, 6.0, Volcan._pad_gap(p))
+				mask.a = Volcan._beach_coast((p - Volcan.CENTER).angle())
+			# Pedraplén de la calzada: bloques de basalto, como el malpaís
+			if absf(p.x - Volcan.CAUSE_X) < 48.0 and p.y < Volcan.CENTER.y - Volcan.shore_radius(-1.45) + 20.0:
+				mask.r = 1.0
+			_masks[row * _mask_count.x + col] = mask
+
+
+func _mask_at(col: int, row: int) -> Color:
+	# Vértice de la cuadrícula de 2 m: promedio de las celdas de 4 m que lo rodean
+	var c0 := col / 2
+	var r0 := row / 2
+	var c1 := mini(c0 + (col % 2), _mask_count.x - 1)
+	var r1 := mini(r0 + (row % 2), _mask_count.y - 1)
+	var w := _mask_count.x
+	return (_masks[r0 * w + c0] + _masks[r0 * w + c1] + _masks[r1 * w + c0] + _masks[r1 * w + c1]) * 0.25
+
+
+# --- Colisión y malla ---------------------------------------------------------------------
+
+func _collision() -> void:
+	var heights := Volcan.heights()
+	var count := Volcan.cache_count()
+	var cell := Volcan.CACHE_CELL
+	var origin := Volcan.BOUNDS.position
+	var data := PackedFloat32Array()
+	data.resize(heights.size())
+	for i in heights.size():
+		data[i] = (heights[i] + CityTerrain.COLLISION_LIFT) / cell
+	var shape := HeightMapShape3D.new()
+	shape.map_width = count.x
+	shape.map_depth = count.y
+	shape.map_data = data
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.scale = Vector3.ONE * cell
+	collider.position = Vector3(origin.x + (count.x - 1) * cell * 0.5, 0.0, origin.y + (count.y - 1) * cell * 0.5)
+	_body.add_child(collider)
+
+
+func _material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = SHADER
+	m.set_shader_parameter("asphalt", _tex(EDIFICIOS + "T_Concrete_Asphalt_BaseColor.png"))
+	m.set_shader_parameter("concrete", _tex(EDIFICIOS + "T_Concrete_BaseColor.png"))
+	m.set_shader_parameter("grass", _tex("res://assets/city/coast/grass_ground_diff_1k.jpg"))
+	m.set_shader_parameter("grass_relief", _tex("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
+	m.set_shader_parameter("sand", _tex("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
+	m.set_shader_parameter("rock", _tex(ARBOLES + "Rocks_Diffuse.png"))
+	m.set_shader_parameter("sea_level", Volcan.SEA_Y)
+	m.set_shader_parameter("vent", Volcan.VENT)
+	m.set_shader_parameter("road_map", _road_texture)
+	var texels := Vector2(_road_texture.get_width(), _road_texture.get_height())
+	m.set_shader_parameter("road_rect", Vector4(Volcan.BOUNDS.position.x, Volcan.BOUNDS.position.y, texels.x * ROAD_TEXEL, texels.y * ROAD_TEXEL))
+	return m
+
+
+func _terrain() -> void:
+	var count := Volcan.cache_count()
+	var material := _material()
+	for row in range(0, count.y - 1, SECTOR):
+		for col in range(0, count.x - 1, SECTOR):
+			var cells := Vector2i(mini(SECTOR, count.x - 1 - col), mini(SECTOR, count.y - 1 - row))
+			for level in LOD_STEPS.size():
+				var mesh := _sector(Vector2i(col, row), cells, LOD_STEPS[level])
+				if mesh == null:
+					break
+				var tile := MeshInstance3D.new()
+				tile.name = "Suelo_%d_%d_%d" % [col, row, level]
+				tile.mesh = mesh
+				tile.material_override = material
+				tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				tile.visibility_range_begin = LOD_RANGES[level]
+				tile.visibility_range_end = LOD_RANGES[level + 1]
+				add_child(tile)
+
+
+## Un sector con celdas de `step` × 2 m. Devuelve null si todo queda en el fondo del mar o
+## dentro de la ciudad.
+func _sector(start: Vector2i, cells: Vector2i, step: int) -> ArrayMesh:
+	var heights := Volcan.heights()
+	var count := Volcan.cache_count()
+	var cell := Volcan.CACHE_CELL
+	var origin := Volcan.BOUNDS.position
+	var city := CityGrid.border() + 2.0
+	var deep := Volcan.SEA_Y - 2.5
+	var across := ceili(float(cells.x) / step)
+	var down := ceili(float(cells.y) / step)
+	var width := across + 1
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var uv2 := PackedVector2Array()
+	var colors := PackedColorArray()
+	var indices := PackedInt32Array()
+	var grid := []
+	for r in down + 1:
+		var rz := mini(start.y + r * step, start.y + cells.y)
+		for c in width:
+			var cx := mini(start.x + c * step, start.x + cells.x)
+			var i := rz * count.x + cx
+			var x := origin.x + cx * cell
+			var z := origin.y + rz * cell
+			var left := maxi(cx - step, 0)
+			var right := mini(cx + step, count.x - 1)
+			var up := maxi(rz - step, 0)
+			var low := mini(rz + step, count.y - 1)
+			var dx := (heights[rz * count.x + right] - heights[rz * count.x + left]) / ((right - left) * cell)
+			var dz := (heights[low * count.x + cx] - heights[up * count.x + cx]) / ((low - up) * cell)
+			vertices.append(Vector3(x, heights[i] + CityTerrain.COLLISION_LIFT, z))
+			normals.append(Vector3(-dx, 1.0, -dz).normalized())
+			uv2.append(Vector2(_roads[i], 0.0))
+			colors.append(_mask_at(cx, rz))
+			grid.append(heights[i])
+	for r in down:
+		for c in across:
+			var a := r * width + c
+			var corners := [a, a + 1, a + width, a + width + 1]
+			var under := true
+			for k: int in corners:
+				if float(grid[k]) >= deep:
+					under = false
+			if under:
+				continue
+			var mid := Vector2(vertices[a].x + vertices[a + width + 1].x, vertices[a].z + vertices[a + width + 1].z) * 0.5
+			if absf(mid.x) < city and mid.y < city:
+				continue
+			indices.append_array([a, a + 1, a + width, a + 1, a + width + 1, a + width])
+	if indices.is_empty():
+		return null
+	# Faldón: copia del contorno hundida SKIRT metros, unida al borde del sector
+	var ring: Array[int] = []
+	for c in width:
+		ring.append(c)
+	for r in range(1, down + 1):
+		ring.append(r * width + across)
+	for c in range(across - 1, -1, -1):
+		ring.append(down * width + c)
+	for r in range(down - 1, 0, -1):
+		ring.append(r * width)
+	var first := vertices.size()
+	for k in ring:
+		vertices.append(vertices[k] - Vector3(0, SKIRT, 0))
+		normals.append(normals[k])
+		uv2.append(uv2[k])
+		colors.append(colors[k])
+	for j in ring.size():
+		var a: int = ring[j]
+		var b: int = ring[(j + 1) % ring.size()]
+		if float(grid[a]) < deep and float(grid[b]) < deep:
+			continue
+		var a2 := first + j
+		var b2 := first + (j + 1) % ring.size()
+		indices.append_array([a, b, b2, a, b2, a2, a, b2, b, a, a2, b2])
+	triangles += indices.size() / 3
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV2] = uv2
+	arrays[Mesh.ARRAY_COLOR] = colors
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+# --- Revisión -----------------------------------------------------------------------------
+
+func _on_ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, CityGrid.ground_y(p.x, p.y), p.y)
+
+
+## Cámara detrás del coche (3.6 m arriba) mirando 26 m adelante por la carretera
+func _chase(line: PackedVector2Array, i: int, title: String) -> Array:
+	var from := line[i]
+	var ahead := line[mini(i + 1, line.size() - 1)]
+	var dir := (ahead - from).normalized()
+	var eye := from - dir * 12.0
+	var target := from + dir * 26.0
+	return [title, _on_ground(eye) + Vector3(0, 3.6, 0), _on_ground(target) + Vector3(0, 1.2, 0)]
+
+
+## Vistas para revisar la isla con _perf/isla_shots.tscn -- --set=volcan_...
+func views(set_name: String) -> Array:
+	var v := Volcan.VENT
+	match set_name:
+		"volcan_aereo":
+			return [
+				["aereo_noroeste", Vector3(-560, 380, 640), Vector3(v.x, 60, v.y)],
+				["aereo_sureste", Vector3(980, 300, 1960), Vector3(v.x, 60, v.y)],
+				["aereo_ciudad", Vector3(260, 160, 300), Vector3(260, 20, 1100)],
+				["planta", Vector3(Volcan.CENTER.x, 1700, Volcan.CENTER.y + 1), Vector3(Volcan.CENTER.x, 0, Volcan.CENTER.y)],
+			]
+		"volcan_juego":
+			var list := []
+			var c := Volcan.causeway
+			list.append(_chase(c, 1, "calzada_salida"))
+			list.append(_chase(c, 2, "calzada_mar"))
+			for i in [3, 20, 40, 60, 80, 100]:
+				if i < Volcan.ring.size() - 1:
+					list.append(_chase(Volcan.ring, i, "costa_%d" % i))
+			for i in [4, 15, 30, 45, 60, 75, Volcan.climb.size() - 3]:
+				if i < Volcan.climb.size() - 1:
+					list.append(_chase(Volcan.climb, i, "subida_%d" % i))
+			for i in [3, 10, 16]:
+				if i < Volcan.coffee_road.size() - 1:
+					list.append(_chase(Volcan.coffee_road, i, "cafetal_%d" % i))
+			list.append(_chase(Volcan.crater_ring, 6, "crater_anillo"))
+			list.append(["crater_arriba", Vector3(v.x - 40, Volcan.RIM_H + 160, v.y + 60), Vector3(v.x, Volcan.FLOOR_H, v.y)])
+			list.append(["crater_dentro", _on_ground(Volcan.crater_ring[12]) + Vector3(0, 3.0, 0), Vector3(v.x, Volcan.FLOOR_H, v.y)])
+			if Volcan.pad_center != Vector2.INF:
+				list.append(["hervideros", _on_ground(Volcan.pad_road[0]) + Vector3(0, 3.6, 0), _on_ground(Volcan.pad_center) + Vector3(0, 2, 0)])
+			return list
+	return []

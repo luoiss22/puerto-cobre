@@ -618,6 +618,9 @@ func _skirt() -> void:
 				continue
 			if Isla.contains(mid) and mid.x > Isla.BOUNDS.position.x + cell:
 				continue
+			# Isla Brasa dibuja su propio suelo desde el muro sur
+			if Volcan.contains(mid) and mid.y > b + 2.0:
+				continue
 			var corners: Array[Vector3] = []
 			for c: Vector2 in [Vector2(0, 0), Vector2(cell, 0), Vector2(cell, cell), Vector2(0, cell)]:
 				var x := x0 + c.x
@@ -639,6 +642,8 @@ func _skirt() -> void:
 
 func _sea() -> void:
 	var region := Rect2(-560, -560, 2120, 1120)
+	if Volcan.enabled:
+		region = region.merge(Volcan.BOUNDS)
 	var step := 4.0
 	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
 	var image := Image.create(size.x, size.y, false, Image.FORMAT_L8)

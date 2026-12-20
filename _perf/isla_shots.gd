@@ -12,12 +12,15 @@ var set_name := "puente"
 ## "x,z;x,z": una vista por punto, a la altura de la cámara del coche, desde 12 m atrás por la
 ## calle más cercana
 var puntos := ""
+## --sin_niebla quita la niebla para ver el relieve lejano en las vistas aéreas
+var clear := false
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--set="): set_name = a.substr(6)
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--puntos="): puntos = a.substr(9)
+		if a == "--sin_niebla": clear = true
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 
@@ -51,6 +54,9 @@ func _views() -> Array:
 		_:
 			if main.has_method("isla_views"):
 				views = main.isla_views(set_name)
+			var volcan := main.find_child("Volcan", true, false)
+			if volcan != null and set_name.begins_with("volcan"):
+				return volcan.views(set_name)
 			var isla := main.find_child("Isla", true, false)
 			if isla != null and isla.has_method("views"):
 				if set_name == "todo":
@@ -63,6 +69,9 @@ func _process(_d: float) -> void:
 	frames += 1
 	if frames == 30:
 		shots = _views()
+		if clear:
+			for env: Node in main.find_children("*", "WorldEnvironment", true, false):
+				(env as WorldEnvironment).environment.fog_enabled = false
 		if shots.is_empty():
 			print("SIN VISTAS PARA ", set_name)
 			get_tree().quit()
@@ -90,6 +99,7 @@ func _process(_d: float) -> void:
 			cam.far = 900.0
 			cam.fov = 68.0
 			add_child(cam)
+		cam.far = maxf(900.0, (s[1] as Vector3).distance_to(s[2]) + 1200.0)
 		cam.global_position = s[1]
 		cam.look_at(s[2])
 		cam.make_current()

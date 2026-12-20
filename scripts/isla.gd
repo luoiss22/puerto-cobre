@@ -175,6 +175,8 @@ static func outer_y(x: float, z: float, city_edge: float) -> float:
 	var b := CityGrid.border()
 	var out := maxf(absf(x), absf(z)) - b
 	var sea := lerpf(city_edge, SEABED, smoothstep(2.0, 70.0, out))
+	if Volcan.enabled and z > b and Volcan.BOUNDS.has_point(Vector2(x, z)):
+		sea = maxf(sea, Volcan.natural_y(x, z))
 	if enabled and x > b:
 		return maxf(sea, natural_y(x, z))
 	return sea

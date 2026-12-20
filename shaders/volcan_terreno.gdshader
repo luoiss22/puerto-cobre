@@ -1,0 +1,125 @@
+shader_type spatial;
+
+// Suelo de Isla Brasa. UV2.x = distancia a la carretera en "metros de avenida" (la calzada
+// llega a 7). COLOR: r = colada de lava, g = cafetal, b = explanada de Los Hervideros,
+// a = cala de arena negra.
+uniform sampler2D asphalt : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D concrete : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D grass_relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform float sea_level = -1.6;
+uniform vec2 vent = vec2(150.0, 1285.0);
+// Distancia a la calle por pixel: textura de 1 m que cubre road_rect (origen x, z, ancho, largo)
+uniform sampler2D road_map : filter_linear, repeat_disable;
+uniform vec4 road_rect = vec4(0.0, 0.0, 1.0, 1.0);
+varying vec3 world_position;
+varying vec3 world_normal;
+
+float grain(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float noise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(grain(i), grain(i + vec2(1.0, 0.0)), u.x), mix(grain(i + vec2(0.0, 1.0)), grain(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+void vertex() {
+	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
+
+void fragment() {
+	vec3 wp = world_position;
+	vec2 road_uv = (wp.xz - road_rect.xy + 0.5) / road_rect.zw;
+	// Distancia con signo: el eje queda en medio y las rayas no se rompen entre texel y texel
+	vec2 road_sample = texture(road_map, road_uv).rg;
+	float d = road_sample.r;
+	float signed_d = road_sample.g;
+	float lava = COLOR.r;
+	float coffee = COLOR.g;
+	float pad = COLOR.b;
+	float cove = COLOR.a;
+	float slope = 1.0 - clamp(world_normal.y, 0.0, 1.0);
+	float fade = 1.0 - smoothstep(45.0, 140.0, length(VERTEX));
+	// Manchas grandes para que ninguna textura se repita a la vista
+	float patch = noise(wp.xz / 47.0) * 0.6 + noise(wp.xz / 13.0) * 0.4;
+
+	// Monte bajo de la falda: verde tropical más oscuro que el pasto de la ciudad
+	vec3 lawn = texture(grass, wp.xz / 5.0).rgb * mix(0.78, 1.05, texture(grass, wp.xz / 41.0).g);
+	lawn *= mix(vec3(0.78, 0.98, 0.7), vec3(0.95, 0.92, 0.66), smoothstep(0.55, 0.85, patch));
+
+	// Basalto: roca proyectada de lado en las laderas, gris casi negro
+	vec3 side_rock = texture(rock, vec2(wp.x + wp.z, wp.y) / 9.0).rgb;
+	vec3 top_rock = texture(rock, wp.xz / 9.0).rgb;
+	vec3 basalt = mix(top_rock, side_rock, smoothstep(0.3, 0.7, slope));
+	basalt = vec3(dot(basalt, vec3(0.33))) * vec3(0.46, 0.44, 0.45);
+
+	// Escoria y ceniza de la cima: café rojizo sin vegetación
+	vec3 scoria = texture(sand, wp.xz / 7.0).rgb * vec3(0.5, 0.38, 0.33);
+	// La pared del cráter sigue siendo escoria rojiza, con poca roca a la vista
+	scoria = mix(scoria, basalt * 1.25, smoothstep(0.5, 0.85, slope) * 0.55);
+
+	vec3 ground = mix(lawn, basalt, smoothstep(0.42, 0.68, slope));
+	// Barrancas: el pasto se pierde más arriba en las laderas que miran al viento
+	float ash = smoothstep(96.0, 132.0, wp.y + (patch - 0.5) * 22.0);
+	ground = mix(ground, scoria, ash);
+
+	// Cafetal: hileras de matas que siguen las curvas de nivel, con tierra rojiza entre ellas
+	float row_phase = length(wp.xz - vent) / 2.4 + noise(wp.xz / 9.0) * 0.6;
+	float rows = smoothstep(0.25, 0.5, abs(fract(row_phase) - 0.5) * 2.0);
+	vec3 bush = texture(grass, wp.xz / 2.3).rgb * vec3(0.48, 0.74, 0.36);
+	vec3 soil = texture(sand, wp.xz / 4.0).rgb * vec3(0.55, 0.36, 0.26);
+	vec3 farm = mix(bush, soil, rows * 0.75);
+	farm = mix(farm, basalt * 1.3, smoothstep(0.45, 0.7, slope));
+	ground = mix(ground, farm, smoothstep(0.15, 0.6, coffee));
+
+	// Malpaís: lava vieja, negra, en bloques, con óxido rojizo y algún liquen
+	vec3 flow = texture(rock, wp.xz / 4.3).rgb * 0.5 + texture(rock, wp.xz / 17.0).rgb * 0.5;
+	flow = vec3(dot(flow, vec3(0.33))) * vec3(0.27, 0.25, 0.26);
+	float crack = smoothstep(0.03, 0.0, abs(noise(wp.xz / 2.1) - 0.5));
+	flow *= 1.0 - 0.45 * crack;
+	flow = mix(flow, vec3(0.32, 0.19, 0.14), smoothstep(0.62, 0.8, noise(wp.xz / 6.0)) * 0.6);
+	flow = mix(flow, vec3(0.38, 0.42, 0.3), smoothstep(0.7, 0.9, noise(wp.xz / 3.3 + 17.0)) * 0.35);
+	ground = mix(ground, flow, smoothstep(0.25, 0.7, lava));
+
+	// Explanada de Los Hervideros: grava compactada clara, a la espera de la planta
+	vec3 gravel = texture(sand, wp.xz / 5.0).rgb * vec3(0.72, 0.68, 0.62);
+	gravel *= mix(0.92, 1.04, grain(floor(wp.xz * 0.7)));
+	ground = mix(ground, gravel, smoothstep(0.3, 0.8, pad) * (1.0 - smoothstep(0.35, 0.55, slope)));
+
+	// Arena negra en toda la orilla baja, más ancha en las calas
+	vec3 black_sand = vec3(dot(texture(sand, wp.xz / 6.0).rgb, vec3(0.33))) * vec3(0.3, 0.29, 0.3);
+	black_sand *= mix(0.9, 1.1, noise(wp.xz * 1.7));
+	// La orilla de la arena ondula con el ruido para que no quede un renglón parejo
+	float shore_top = mix(sea_level + 1.9, sea_level + 3.0, cove) + (noise(wp.xz / 6.0) - 0.5) * 0.8;
+	ground = mix(black_sand, ground, smoothstep(shore_top - 1.0, shore_top + 0.8, wp.y));
+	// Bajo el agua la arena se oscurece todavía más
+	ground = mix(ground, black_sand * vec3(0.6, 0.72, 0.74), 1.0 - smoothstep(sea_level - 0.6, sea_level + 0.2, wp.y));
+
+	vec3 tint = ground;
+	if (d < 12.0) {
+		float aa = clamp(fwidth(d), 0.02, 0.4);
+		vec3 road = texture(asphalt, wp.xz / 7.0).rgb * vec3(0.7, 0.71, 0.74);
+		road *= mix(0.92, 1.04, grain(floor(wp.xz * 0.5)));
+		// Acotamiento de grava volcánica, sin banqueta
+		vec3 shoulder = mix(black_sand * 1.5, ground, 0.35);
+		float side = smoothstep(6.92, 7.08, d);
+		float outer = smoothstep(8.4, 9.4, d);
+		tint = mix(road, mix(shoulder, ground, outer), side);
+		// Doble línea amarilla continua: en el volcán no se rebasa
+		float center = (1.0 - smoothstep(0.07, 0.07 + aa, abs(abs(signed_d) - 0.2))) * fade * step(d, 1.2);
+		float edge = (1.0 - smoothstep(0.07, 0.07 + aa, abs(d - 6.35))) * fade;
+		tint = mix(tint, vec3(0.93, 0.74, 0.22), center * (1.0 - side) * 0.9);
+		tint = mix(tint, vec3(0.9, 0.9, 0.86), edge * (1.0 - side) * 0.85);
+	}
+	vec3 bump = texture(grass_relief, wp.xz / 5.0).rgb * 2.0 - 1.0;
+	float on_grass = (1.0 - smoothstep(0.3, 0.55, slope)) * (1.0 - ash) * (1.0 - lava) * smoothstep(9.0, 11.0, d);
+	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bump.x, 0.0, -bump.y) * 0.4 * on_grass);
+	ALBEDO = tint;
+	ROUGHNESS = mix(0.92, 0.75, lava);
+}
