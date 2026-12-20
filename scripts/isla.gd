@@ -296,6 +296,29 @@ static func _graded(coarse: Array, half: float) -> void:
 		for i in range(1, count - 1):
 			if not fixed[i]:
 				level[i] = (level[i - 1] + level[i] * 2.0 + level[i + 1]) * 0.25
+	# Las calles con las que se cruzan van a nivel (terrazas, distrito, muelles, la cumbre):
+	# los últimos 24 m de cada punta llegan planos con una curva, sin quiebre en el cruce
+	for end: int in [0, count - 1]:
+		var step := 1 if end == 0 else -1
+		var j := end
+		while j + step > 0 and j + step < count - 1 and not known[j + step] and absf(walked[j + step] - walked[end]) <= 24.0 \
+				and absf(walked[j + step] - walked[end]) < total * 0.4:
+			j += step
+		var span := absf(walked[j] - walked[end])
+		if span < 12.0 or j + step < 0 or j + step >= count:
+			continue
+		var outside := j + step
+		var grade := (level[j] - level[outside]) / maxf(0.001, absf(walked[j] - walked[outside]))
+		var h0 := level[j]
+		var h1 := level[end]
+		var m0 := grade * span
+		var i := end + step
+		while i != j:
+			var t := absf(walked[i] - walked[j]) / span
+			var t2 := t * t
+			var t3 := t2 * t
+			level[i] = (2.0 * t3 - 3.0 * t2 + 1.0) * h0 + (t3 - 2.0 * t2 + t) * m0 + (-2.0 * t3 + 3.0 * t2) * h1
+			i += step
 	for i in count:
 		if not known[i]:
 			StreetPlan.node_levels[points[i]] = level[i]
