@@ -134,6 +134,39 @@ func _spawn_life() -> void:
 
 
 ## Quien cae al mar se hunde: el coche se arruina y una persona se ahoga, como en el puerto
+## Barcos que se mecen con el oleaje: [nodo, transformación de reposo, fase, amplitud]
+var _floating: Array[Array] = []
+
+
+func _float(mesh: Mesh, rest: Transform3D, draw: float, sway: float) -> void:
+	var boat := MeshInstance3D.new()
+	boat.mesh = mesh
+	boat.transform = rest
+	boat.visibility_range_end = draw
+	add_child(boat)
+	_floating.append([boat, rest, rest.origin.x * 0.37 + rest.origin.z * 0.11, sway])
+
+
+func _process(_delta: float) -> void:
+	if _floating.is_empty():
+		return
+	var t := Time.get_ticks_msec() * 0.001
+	var camera := get_viewport().get_camera_3d()
+	for item: Array in _floating:
+		var boat: MeshInstance3D = item[0]
+		var rest: Transform3D = item[1]
+		# Solo se mecen los que están cerca; de lejos no se nota
+		if camera != null and camera.global_position.distance_squared_to(rest.origin) > 250000.0:
+			continue
+		var phase: float = item[2]
+		var sway: float = item[3]
+		var heave := sin(t * 1.1 + phase) * 0.14 * sway
+		var roll := sin(t * 0.9 + phase * 1.7) * 0.045 * sway
+		var pitch := sin(t * 0.7 + phase * 0.6) * 0.025 * sway
+		var tilt := Basis(Vector3.FORWARD, roll) * Basis(Vector3.RIGHT, pitch)
+		boat.transform = Transform3D(tilt * rest.basis, rest.origin + Vector3(0, heave, 0))
+
+
 func _physics_process(delta: float) -> void:
 	_water_check -= delta
 	if _water_check > 0.0:
@@ -1195,7 +1228,7 @@ func _boats() -> void:
 		if ok:
 			var basis := Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * scale)
 			var origin := Vector3(spot.x, Isla.SEA_Y - 3.2, spot.y) - basis * Vector3(0, 0, cruise.get_aabb().get_center().z)
-			_place("crucero", cruise, Transform3D(basis, origin), 1200.0)
+			_float(cruise, Transform3D(basis, origin), 1200.0, 0.25)
 			var size := cruise.get_aabb().size * scale
 			_solid(Vector3(size.z, size.y, size.x), Transform3D(Basis.IDENTITY, Vector3(spot.x, Isla.SEA_Y + size.y * 0.5 - 3.2, spot.y)))
 	# Lanchas amarradas a los costados de los muelles de madera
@@ -1215,7 +1248,7 @@ func _boats() -> void:
 					continue
 				var yaw := _rng.randf_range(-0.08, 0.08) + (PI if k % 2 == 0 else 0.0)
 				var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * float(sizes[model]))
-				_place("lancha_" + model, mesh, Transform3D(basis, Vector3(spot.x, Isla.SEA_Y - 0.3, spot.y)), 260.0)
+				_float(mesh, Transform3D(basis, Vector3(spot.x, Isla.SEA_Y - 0.3, spot.y)), 260.0, 1.0)
 				_take(spot, 2.0)
 	# Botes de remo varados en la arena de Playa Bruma
 	var rowboat := _mesh(BARCOS + "Boat.glb")
