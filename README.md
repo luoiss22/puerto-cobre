@@ -66,13 +66,13 @@ La isla es lo contrario del puerto. Es de ladrillo rojo, cantera clara y pizarra
 
 | Barrio | Dónde | Qué buscar |
 | --- | --- | --- |
-| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con torres de ladrillo y oficinas con locales abajo. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de cerezos. |
-| Los Almacenes | Orilla norte | Bodegas de ladrillo con ventanas de arco a los dos lados de la calle de los muelles y cuatro muelles de pilotes hacia el agua. |
-| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Las casas de vecindad tienen escalinata, mansarda de pizarra y banqueta con cerezos y abedules. Seis escalinatas de piedra suben a pie de una terraza a otra. |
+| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con torres de ladrillo y oficinas con locales abajo. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de cerezos. El malecón tiene barandal, árboles y bancas que miran a Puerto Cobre, y al oriente hay un parque de cerezos y fresnos. |
+| Los Almacenes | Orilla norte | Oficinas de navieras, bodegas de ladrillo con ventanas de arco, dos grúas de pórtico, un crucero atracado y cuatro muelles de pilotes con lanchas. |
+| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Las casas de vecindad van pegadas en hileras y tienen escalinata, mansarda de pizarra y banqueta con cerezos y abedules. Seis escalinatas de piedra suben a pie de una terraza a otra, y de la terraza media a la playa se baja en zigzag. |
 | Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio y la antena de radio, entre pinos y fresnos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
-| Playa Bruma | Costa sur | Arena, el muelle de paseo con faroles y dos casetas de salvavidas. |
+| Playa Bruma | Costa sur | Hoteles chicos con un parque frente a la arena, la carretera de la playa, el muelle de paseo con faroles, dos casetas de salvavidas y botes varados. |
 
-Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 18.8 % donde dos calles se juntan. El tráfico tiene ocho recorridos propios, entre ellos el cruce del puente en los dos sentidos, el circuito costero y la subida a la cumbre. También hay coches estacionados en el distrito y peatones en las banquetas.
+Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 14.5 % y ninguna calle baja del nivel del mar. El tráfico tiene ocho recorridos propios, entre ellos el cruce del puente en los dos sentidos, el circuito costero y la subida a la cumbre. También hay coches estacionados en el distrito y peatones en las banquetas.
 
 Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
 
