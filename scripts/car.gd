@@ -125,6 +125,11 @@ var _surface_pitch := 0.0
 var _surface_roll := 0.0
 var _ramp_normal := Vector3.ZERO
 var _last_ramp := false
+## Pegarse al asfalto en las crestas pequeñas; las rampas de acrobacias no cambian
+const CREST_LOOKAHEAD := 1.6
+const CREST_AIR_TIME := 0.35
+const CREST_SNAP_HEIGHT := 0.9
+const CREST_PULL := 38.0
 var _airborne_time := 0.0
 var _jump_from_ramp := false
 var _jump_start := Vector3.ZERO
@@ -627,8 +632,24 @@ func _drive(delta: float, steer: float, throttle: float, handbrake: bool, brake:
 		# En las lomas de la ciudad la velocidad sigue el piso, así no despega en cada cresta
 		var floor_normal := get_floor_normal()
 		velocity.y = -(floor_normal.x * velocity.x + floor_normal.z * velocity.z) / maxf(floor_normal.y, 0.5) - 0.5
+		# Mirar un poco adelante: si la calle empieza a bajar, la velocidad ya baja con
+		# ella y el coche no sale disparado de una cresta suave
+		var flat_speed := Vector2(velocity.x, velocity.z).length()
+		if flat_speed > 3.0:
+			var pos := global_position
+			var ahead := pos + Vector3(velocity.x, 0.0, velocity.z) * (CREST_LOOKAHEAD / flat_speed)
+			var here_y := CityGrid.surface_y(pos.x, pos.z, pos.y)
+			var ahead_y := CityGrid.surface_y(ahead.x, ahead.z, pos.y)
+			var follow := (ahead_y - here_y) * flat_speed / CREST_LOOKAHEAD
+			velocity.y = minf(velocity.y, follow - 0.5)
 	else:
 		velocity.y = maxf(-45.0, velocity.y - 22.0 * delta)
+		# Un brinco corto fuera de las rampas (un bache, un cambio de pendiente)
+		# vuelve pronto al asfalto en lugar de flotar
+		if not _jump_from_ramp and _airborne_time < CREST_AIR_TIME:
+			var pos := global_position
+			if pos.y - CityGrid.surface_y(pos.x, pos.z, pos.y) < CREST_SNAP_HEIGHT:
+				velocity.y -= CREST_PULL * delta
 	_body_pitch = clampf((speed - previous) / delta * 0.0014, -0.055, 0.03)
 
 

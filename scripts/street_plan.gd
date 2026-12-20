@@ -131,12 +131,17 @@ static func build(lines: Array[float]) -> void:
 				_link([Vector2(359, 111), Vector2(416, 104)])
 			ARENA:
 				var oval := _ellipse(Vector2(0, 260), Vector2(86, 72))
-				_link([Vector2(-104, 260), oval[16]])
-				_link([Vector2(104, 260), oval[0]])
-				_link([Vector2(0, 156), oval[24]])
-				_link([Vector2(0, 364), oval[8]])
-				_link([Vector2(104, 156), oval[28]])
-				_link([Vector2(-104, 364), oval[12]])
+				# Las entradas suben con pendiente pareja del cruce al anillo, en vez de
+				# copiar la rampa de la explanada (ver CityGrid._shape_weight)
+				var level := func(at: Vector2) -> float: return CityGrid.level_y(at.x, at.y)
+				link_graded([Vector2(-104, 260), oval[16]], AVENIDA, level)
+				link_graded([Vector2(104, 260), oval[0]], AVENIDA, level)
+				link_graded([Vector2(0, 156), oval[24]], AVENIDA, level)
+				# La entrada sur da una curva hasta el lado suroeste del anillo: con 50 m
+				# de largo la subida desde la calle del borde queda bajo 20 %
+				link_graded([Vector2(0, 364), Vector2(-10, 349), oval[10]], AVENIDA, level)
+				link_graded([Vector2(104, 156), oval[28]], AVENIDA, level)
+				link_graded([Vector2(-104, 364), oval[12]], AVENIDA, level)
 
 
 static func zone(p: Vector2, inset := 0.0) -> int:
