@@ -51,6 +51,7 @@ func build() -> void:
 	_docks()
 	_terraces()
 	_parks()
+	_malecon()
 	_summit()
 	_lighthouse()
 	_beach()
@@ -977,6 +978,38 @@ func _parks() -> void:
 				_take(spot, 1.0)
 
 
+## Malecón del estrecho: barandal sobre el muro, hilera de árboles y bancas que miran a Puerto Cobre
+func _malecon() -> void:
+	var g := GeoBatch.new()
+	var iron := g.material(Color(0.2, 0.24, 0.26), 0.45, 0.6)
+	var bench := load("res://assets/city/fixtures/banca_madera.res") as Mesh
+	var rail_x := Isla.SEAWALL_X + 1.4
+	var z := -160.0
+	while z < 112.0:
+		var p := Vector2(rail_x, z)
+		# El estribo del puente corta el barandal
+		if absf(z - Isla.BRIDGE_START.y) > Isla.BRIDGE_HALF + 4.0 and Isla.shore(p) > 0.4:
+			var base := _on_ground(p)
+			g.cyl(0.05, 0.05, 1.05, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.52, 0)), iron, 6)
+			g.box(Vector3(0.08, 0.08, 2.0), Transform3D(Basis.IDENTITY, base + Vector3(0, 1.05, 1.0)), iron)
+			g.box(Vector3(0.04, 0.04, 2.0), Transform3D(Basis.IDENTITY, base + Vector3(0, 0.55, 1.0)), iron)
+		z += 2.0
+	g.commit(self, 160.0)
+	var k := 0
+	z = -146.0
+	while z < 104.0:
+		var tree := Vector2(Isla.SEAWALL_X + 13.0, z)
+		if absf(z - Isla.BRIDGE_START.y) > Isla.BRIDGE_HALF + 8.0 and StreetPlan.street_distance(tree) > 7.5 and _free(tree, 2.0):
+			_tree(STREET_TREES[k % STREET_TREES.size()], tree, 0.95, 180.0)
+			k += 1
+			var seat := Vector2(Isla.SEAWALL_X + 5.0, z + 6.0)
+			if bench != null and absf(seat.y - Isla.BRIDGE_START.y) > Isla.BRIDGE_HALF + 6.0 and _free(seat, 1.0):
+				# La banca da la espalda al distrito y mira al estrecho
+				_place("banca_malecon", bench, Transform3D(Basis(Vector3.UP, -PI * 0.5), _on_ground(seat)), 100.0, false)
+				_take(seat, 1.0)
+		z += 13.0
+
+
 func _hotel(variant: int) -> ArrayMesh:
 	var key := "hotel%d" % variant
 	if _meshes.has(key):
@@ -1420,7 +1453,7 @@ func views(set_name: String) -> Array:
 				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
 			]
 		"revision":
-			return [["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["crucero", Vector3(1150, 45, -210), Vector3(1206, 5, -330)], ["lanchas", Vector3(1000, 5, -290), Vector3(985, 0, -330)], ["botes_playa", Vector3(950, 22, 150), Vector3(990, 0, 240)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
+			return [["mar_cerca", Vector3(700, 6, 40), Vector3(760, 0, 0)], ["malecon", _on_ground(Vector2(826, 20)) + Vector3(0, 1.7, 0), _on_ground(Vector2(826, -40)) + Vector3(0, 2, 0)], ["malecon_ciudad", Vector3(560, 18, 60), Vector3(840, 8, -20)], ["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["crucero", Vector3(1150, 45, -210), Vector3(1206, 5, -330)], ["lanchas", Vector3(1000, 5, -290), Vector3(985, 0, -330)], ["botes_playa", Vector3(950, 22, 150), Vector3(990, 0, 240)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
 		"planta":
 			return [["planta_distrito", Vector3(960, 320, -20), Vector3(960, 0, -60)], ["planta_isla", Vector3(1140, 700, 40), Vector3(1140, 0, -10)]]
 		"losa":
