@@ -89,6 +89,17 @@ static func contains(p: Vector2) -> bool:
 
 
 ## Barrio de la isla en p, o -1
+## Pasto de parque en la orilla oriente del distrito y en la franja entre el distrito y la playa
+static func park(p: Vector2) -> bool:
+	if not enabled:
+		return false
+	if p.x > 1017.0 and p.x < 1050.0 and p.y > -146.0 and p.y < 124.0:
+		return true
+	# La orilla del pasto ondula para que la arena no empiece en línea recta
+	var edge := 168.0 + 9.0 * sin(p.x * 0.045) + 5.0 * sin(p.x * 0.13 + 1.7)
+	return p.y > 108.0 and p.y < edge and p.x > 826.0 and p.x < 1050.0 and shore(p) > 8.0
+
+
 static func zone(p: Vector2) -> int:
 	if not enabled:
 		return -1

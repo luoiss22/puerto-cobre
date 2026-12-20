@@ -44,6 +44,10 @@ void fragment() {
 	vec3 beach = texture(sand, wp.xz / 6.0).rgb * vec3(1.05, 0.98, 0.86);
 	vec3 ground = mix(lawn, stone, smoothstep(0.28, 0.52, slope));
 	ground = mix(beach, ground, smoothstep(sea_level + 1.2, sea_level + 3.0, wp.y));
+	if (zone == 16) {
+		// Parque: pasto aunque esté cerca del nivel de la playa
+		ground = mix(lawn * vec3(0.9, 1.0, 0.86), stone, smoothstep(0.28, 0.52, slope));
+	}
 	// Bajo el agua la arena se oscurece
 	ground = mix(ground, beach * vec3(0.55, 0.62, 0.6), 1.0 - smoothstep(sea_level - 0.6, sea_level + 0.2, wp.y));
 	vec3 tint = ground;
@@ -63,7 +67,7 @@ void fragment() {
 		vec3 road = texture(asphalt, wp.xz / 7.0).rgb * vec3(0.82, 0.84, 0.88);
 		road *= mix(0.92, 1.04, grain(floor(wp.xz * 0.5)));
 		// Banqueta de concreto con guarnición clara en las calles con casas
-		bool walk = zone == 11 || zone == 12 || zone == 13;
+		bool walk = zone == 11 || zone == 12 || zone == 13 || zone == 16;
 		vec2 tile = abs(fract(wp.xz / 1.5) - 0.5);
 		vec3 pavement = texture(concrete, wp.xz / 4.0).rgb * (0.97 - 0.2 * smoothstep(0.45, 0.49, max(tile.x, tile.y)) * fade);
 		vec3 shoulder = walk ? pavement : mix(beach * 0.8, ground, 0.5);

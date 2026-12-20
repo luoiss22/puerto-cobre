@@ -50,6 +50,7 @@ func build() -> void:
 	_district()
 	_docks()
 	_terraces()
+	_parks()
 	_summit()
 	_lighthouse()
 	_beach()
@@ -407,7 +408,8 @@ func _terrain_sector(heights: PackedFloat32Array, count: Vector2i, start: Vector
 			normals.append(Vector3(-dx, 2.0 * cell, -dz).normalized())
 			var p := Vector2(x, z)
 			var area := Isla.zone(p)
-			roads.append(Vector2(StreetPlan.street_distance(p) if area >= 0 else 16.0, float(maxi(area, 0))))
+			var kind := 16 if Isla.park(p) else maxi(area, 0)
+			roads.append(Vector2(StreetPlan.street_distance(p) if area >= 0 else 16.0, float(kind)))
 			if row == cells.y or col == cells.x:
 				continue
 			# La ciudad ya tiene su propio suelo y el fondo hondo no se ve bajo el agua
@@ -747,7 +749,7 @@ func _docks() -> void:
 	# Bodegas de ladrillo con ventanas de arco a los dos lados de la calle de los muelles
 	var k := 0
 	for side: float in [-1.0, 1.0]:
-		var x := 892.0 if side < 0.0 else 1040.0
+		var x := 892.0
 		var stop := 1236.0 if side < 0.0 else 1230.0
 		while x < stop:
 			var variant := (k * 3 + (1 if side > 0.0 else 0)) % 6
@@ -760,6 +762,54 @@ func _docks() -> void:
 			if StreetPlan.street_distance(p) < 9.5 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
 				continue
 			_building("bodega%d" % variant, mesh, p, 0.0 if side < 0.0 else PI, draw)
+	# Oficinas de las navieras frente a la última calle del distrito, de espaldas a las bodegas
+	var office_x := 862.0
+	var n := 0
+	while office_x < 1086.0:
+		var variant := (n * 5 + 3) % 8
+		var mesh := _office(variant)
+		var box := mesh.get_aabb()
+		var p := Vector2(office_x + box.size.x * 0.5, -150.0 - 10.4 - box.size.z * 0.5)
+		office_x += box.size.x + 1.2
+		n += 1
+		if StreetPlan.street_distance(p) < 8.0 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
+			continue
+		_building("oficina%d" % variant, mesh, p, 0.0, draw)
+	# Explanada del muelle: bitas a la orilla, faroles y carga suelta junto a las bodegas
+	var quay := GeoBatch.new()
+	var iron := quay.material(Color(0.16, 0.17, 0.18), 0.5, 0.6)
+	var cargo := ["caja", "barril", "llanta", "generador", "diablito", "gas", "coche_lona"]
+	var lamp := _mesh("res://assets/isla/calle/Streetlight_Single.glb")
+	# Dos grúas de pórtico sobre rieles en el muelle de carga, visibles desde la ciudad
+	var steel := GeoBatch.new()
+	for crane_x: float in [1020.0, 1110.0]:
+		_crane(steel, Vector2(crane_x, Isla.DOCK_Z + 11.0))
+	var qx := 870.0
+	while qx < 1250.0:
+		var edge := Vector2(qx, Isla.DOCK_Z + 2.2)
+		if Isla.shore(edge) > 0.5 and _free(edge, 1.0):
+			var base := _on_ground(edge)
+			quay.cyl(0.28, 0.34, 0.7, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.35, 0)), iron, 8, true)
+			quay.cyl(0.42, 0.42, 0.1, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.72, 0)), iron, 8)
+			if lamp != null and int(qx) % 36 == 6:
+				_place("farol_muelle", lamp, Transform3D(Basis(Vector3.UP, PI), _on_ground(edge + Vector2(0, 5.0))), 200.0)
+		qx += 12.0
+	for pile in 70:
+		var p := Vector2(_rng.randf_range(880, 1240), _rng.randf_range(Isla.DOCK_Z + 8.0, -262.0))
+		if StreetPlan.street_distance(p) < 10.0 or not _free(p, 2.2):
+			continue
+		var id: String = cargo[_rng.randi() % cargo.size()]
+		var mesh := load("res://assets/city/fixtures/%s.res" % id) as Mesh
+		if mesh == null:
+			continue
+		# Cada pila junta tres o cuatro piezas iguales, como carga que espera barco
+		var yaw := _rng.randf() * TAU
+		for j in (1 if id == "coche_lona" or id == "generador" else _rng.randi_range(2, 4)):
+			var spot := p + Vector2(j * 1.3, (j % 2) * 1.1).rotated(yaw)
+			_place("carga_" + id, mesh, Transform3D(Basis(Vector3.UP, yaw + _rng.randf_range(-0.3, 0.3)), _on_ground(spot)), 120.0)
+		_take(p, 2.5)
+	quay.commit(self, 200.0)
+	steel.commit(self, 900.0)
 	# Muelles de madera sobre pilotes hacia el norte
 	var wood := GeoBatch.new()
 	var plank := wood.material(Color(0.62, 0.48, 0.34))
@@ -777,6 +827,135 @@ func _docks() -> void:
 			wood.box(Vector3(1.2, 1.0, 1.2), Transform3D(Basis(Vector3.UP, t * 0.4), start + Vector3(-1.6 + t * 1.4, 0.7, -length + 4.0)), plank, true)
 	var docks := wood.commit(self, 260.0)
 	docks.material_override = _triplanar(EDIFICIOS + "T_MetalConcrete_BaseColor.png", 2.5)
+
+
+## Grúa de pórtico armada con vigas: patas con riostras, pluma de celosía sobre el agua, cabina y tirantes
+func _crane(g: GeoBatch, foot: Vector2) -> void:
+	var red := g.material(Color(0.72, 0.2, 0.12), 0.6, 0.3)
+	var white := g.material(Color(0.88, 0.88, 0.86), 0.6, 0.2)
+	var dark := g.material(Color(0.12, 0.12, 0.13), 0.5, 0.6)
+	var glass := g.material(Color(0.25, 0.35, 0.42), 0.2, 0.4)
+	var y := CityGrid.ground_y(foot.x, foot.y)
+	var o := Vector3(foot.x, y, foot.y)
+	var hx := 8.0
+	var front := -8.5
+	var back := 8.5
+	var deck := 26.0
+	# Rieles a lo largo del muelle
+	for rz: float in [front, back]:
+		g.box(Vector3(60.0, 0.12, 0.5), Transform3D(Basis.IDENTITY, o + Vector3(0, 0.06, rz)), dark)
+	# Patas y bogies
+	for sx: float in [-hx, hx]:
+		for sz: float in [front, back]:
+			_beam(g, o + Vector3(sx, 1.2, sz), o + Vector3(sx, deck, sz), 1.1, red, true)
+			g.box(Vector3(3.2, 1.2, 1.6), Transform3D(Basis.IDENTITY, o + Vector3(sx, 0.6, sz)), dark, true)
+		# Travesaño bajo y cruz de San Andrés de cada costado
+		_beam(g, o + Vector3(sx, 9.0, front), o + Vector3(sx, 9.0, back), 0.8, red)
+		_beam(g, o + Vector3(sx, 9.0, front), o + Vector3(sx, deck - 1.0, back), 0.45, red)
+		_beam(g, o + Vector3(sx, 9.0, back), o + Vector3(sx, deck - 1.0, front), 0.45, red)
+	for sz: float in [front, back]:
+		_beam(g, o + Vector3(-hx, deck, sz), o + Vector3(hx, deck, sz), 1.2, red)
+	# Pluma: dos cordones de celosía que salen 42 m sobre el agua y 16 m hacia tierra
+	var tip := -50.0
+	var tail := 24.0
+	for sx: float in [-2.2, 2.2]:
+		_beam(g, o + Vector3(sx, deck + 1.0, tip), o + Vector3(sx, deck + 1.0, tail), 0.9, white)
+		_beam(g, o + Vector3(sx, deck + 4.2, tip + 4.0), o + Vector3(sx, deck + 4.2, tail), 0.5, white)
+		var t := tip + 4.0
+		var up := true
+		while t < tail - 4.0:
+			var a := o + Vector3(sx, deck + (1.0 if up else 4.2), t)
+			var b := o + Vector3(sx, deck + (4.2 if up else 1.0), t + 4.0)
+			_beam(g, a, b, 0.22, white)
+			t += 4.0
+			up = not up
+	var cross := tip
+	while cross <= tail:
+		_beam(g, o + Vector3(-2.2, deck + 1.0, cross), o + Vector3(2.2, deck + 1.0, cross), 0.3, white)
+		cross += 8.0
+	# Contrapeso, sala de máquinas y cabina colgada bajo la pluma
+	g.box(Vector3(6.0, 3.2, 7.0), Transform3D(Basis.IDENTITY, o + Vector3(0, deck + 3.0, tail - 4.0)), white)
+	g.box(Vector3(5.0, 2.4, 5.0), Transform3D(Basis.IDENTITY, o + Vector3(0, deck - 1.0, tail - 5.0)), dark)
+	g.box(Vector3(2.6, 2.4, 3.0), Transform3D(Basis.IDENTITY, o + Vector3(0, deck - 1.4, front - 3.0)), glass)
+	g.box(Vector3(2.8, 0.4, 3.2), Transform3D(Basis.IDENTITY, o + Vector3(0, deck - 0.1, front - 3.0)), white)
+	# Torre en A sobre las patas y tirantes a la punta y a la cola
+	var apex := o + Vector3(0, deck + 20.0, 0.0)
+	for sx: float in [-hx + 1.0, hx - 1.0]:
+		_beam(g, o + Vector3(sx, deck, front), apex + Vector3(sx * 0.3, 0, 0), 0.7, red)
+		_beam(g, o + Vector3(sx, deck, back), apex + Vector3(sx * 0.3, 0, 0), 0.7, red)
+	for sx: float in [-2.2, 2.2]:
+		_beam(g, apex + Vector3(sx * 0.5, 0, 0), o + Vector3(sx, deck + 4.2, tip + 4.0), 0.12, dark)
+		_beam(g, apex + Vector3(sx * 0.5, 0, 0), o + Vector3(sx, deck + 4.2, tip + 22.0), 0.12, dark)
+		_beam(g, apex + Vector3(sx * 0.5, 0, 0), o + Vector3(sx, deck + 4.2, tail - 2.0), 0.12, dark)
+	# Spreader y cables colgando sobre el agua
+	var trolley := tip + 14.0
+	for sx: float in [-1.2, 1.2]:
+		_beam(g, o + Vector3(sx, deck + 0.6, trolley), o + Vector3(sx, deck - 12.0, trolley), 0.06, dark)
+	g.box(Vector3(5.0, 0.6, 2.4), Transform3D(Basis.IDENTITY, o + Vector3(0, deck - 12.3, trolley)), red)
+	_take(foot, 12.0)
+
+
+# --- Parques y hoteles de la playa ----------------------------------------------------------
+
+func _parks() -> void:
+	var draw := maxf(240.0, Ajustes.num("mapa", "distancia_dibujo") * 1.6)
+	# Hoteles chicos frente a la última calle del distrito, mirando hacia la ciudad, con la playa atrás
+	var x := 858.0
+	var n := 0
+	while x < 1004.0:
+		var variant := (n * 3 + 5) % 8
+		var mesh := _hotel(variant)
+		var box := mesh.get_aabb()
+		var p := Vector2(x + box.size.x * 0.5, 100.0 + 10.4 + box.size.z * 0.5)
+		x += box.size.x + 2.0
+		n += 1
+		if StreetPlan.street_distance(p) < 8.0 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
+			continue
+		_building("hotel%d" % variant, mesh, p, PI, draw)
+	# Árboles en grupos, no en retícula: cerezos y abedules cerca de la calle, fresnos adentro
+	var bench := load("res://assets/city/fixtures/banca_madera.res") as Mesh
+	var planted := 0
+	for k in 900:
+		var p := Vector2(_rng.randf_range(820, 1050), _rng.randf_range(-146, 170))
+		if not Isla.park(p):
+			continue
+		var d := StreetPlan.street_distance(p)
+		if d < 10.5 or not _free(p, 3.2):
+			continue
+		# Arboledas con claros en medio, no un huerto parejo
+		if sin(p.x * 0.07) * cos(p.y * 0.09) + _rng.randf_range(-0.25, 0.25) < -0.15:
+			continue
+		var model: String
+		var size := _rng.randf_range(1.25, 1.65)
+		if d < 16.0:
+			model = STREET_TREES[_rng.randi() % STREET_TREES.size()]
+			size = 1.0
+		elif _rng.randf() < 0.2:
+			model = BUSHES[_rng.randi() % BUSHES.size()]
+			size = 1.2
+		else:
+			model = ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "TwistedTree_1", "TwistedTree_3", "Pine_2", "Birch_3"][_rng.randi() % 9]
+		_tree(model, p, size, 160.0)
+		_take(p, 3.0)
+		planted += 1
+		# Bancas a la sombra, de cara a la calle
+		if bench != null and planted % 4 == 0:
+			var spot := p + Vector2(2.6, 0.0).rotated(_rng.randf() * TAU)
+			if _free(spot, 1.0) and StreetPlan.street_distance(spot) > 10.0:
+				_place("banca_isla", bench, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU), _on_ground(spot)), 90.0, false)
+				_take(spot, 1.0)
+
+
+func _hotel(variant: int) -> ArrayMesh:
+	var key := "hotel%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var bricks := [Color(1.0, 0.97, 0.92) * 1.15, Color(0.95, 0.86, 0.72), Color(0.8, 0.86, 0.9), Color(0.72, 0.52, 0.44)]
+	var trims := [Color(1, 1, 1), Color(0.86, 0.9, 0.95), Color(1.0, 0.92, 0.8)]
+	var accents := [Color(0.16, 0.45, 0.48), Color(0.18, 0.24, 0.42), Color(0.5, 0.16, 0.18), Color(0.2, 0.42, 0.3)]
+	var mesh := IslaFachadas.build("casa", 5 + variant % 3, 6, 3 + variant % 2, 1200 + variant, bricks[variant % 4], trims[variant % 3], accents[(variant + 1) % 4])
+	_meshes[key] = mesh
+	return mesh
 
 
 # --- Las Terrazas -------------------------------------------------------------------------
@@ -1125,6 +1304,10 @@ func views(set_name: String) -> Array:
 				["puente_losa", Vector3(560, Isla.bridge_y(560) + 2.0, -46), Vector3(900, 8, -52)],
 				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
 			]
+		"revision":
+			return [["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["gruas_lejos", Vector3(420, 30, -150), Vector3(1060, 20, -280)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
+		"planta":
+			return [["planta_distrito", Vector3(960, 320, -20), Vector3(960, 0, -60)], ["planta_isla", Vector3(1140, 700, 40), Vector3(1140, 0, -10)]]
 		"losa":
 			var y := Isla.bridge_y(600.0)
 			return [["losa_cerca", Vector3(600, y + 4.0, -52), Vector3(612, y, -52)], ["losa_media", Vector3(600, y + 1.6, -48), Vector3(640, y, -52)]]
