@@ -514,6 +514,8 @@ func _bridge() -> void:
 	road.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var shell := SurfaceTool.new()
 	shell.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var paint := SurfaceTool.new()
+	paint.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var prev_l := Vector3.ZERO
 	var prev_r := Vector3.ZERO
 	for i in steps + 1:
@@ -522,16 +524,20 @@ func _bridge() -> void:
 		var l := Vector3(x, y, a.y - half)
 		var r := Vector3(x, y, a.y + half)
 		if i > 0:
-			# Calzada con sus rayas: cuatro franjas con la distancia al eje en UV2
-			for k in 4:
-				var z0 := -half + k * half * 0.5
-				var z1 := z0 + half * 0.5
-				var corners := [Vector3(prev_l.x, prev_l.y, a.y + z0), Vector3(x, y, a.y + z0), Vector3(x, y, a.y + z1), Vector3(prev_l.x, prev_l.y, a.y + z1)]
-				var ds := [absf(z0), absf(z0), absf(z1), absf(z1)]
-				for index: int in [0, 2, 1, 0, 3, 2]:
-					road.set_normal(Vector3.UP)
-					road.set_uv2(Vector2(ds[index], 11.0))
-					road.add_vertex(corners[index])
+			# Calzada de asfalto con UV en metros del mundo y rayas pintadas encima
+			var corners := [Vector3(prev_l.x, prev_l.y, a.y - half), Vector3(x, y, a.y - half), Vector3(x, y, a.y + half), Vector3(prev_l.x, prev_l.y, a.y + half)]
+			for index: int in [0, 1, 2, 0, 2, 3]:
+				var v: Vector3 = corners[index]
+				road.set_normal(Vector3.UP)
+				road.set_uv(Vector2(v.x, v.z) / 7.0)
+				road.add_vertex(v)
+			for stripe: Array in [[-0.17, Color(0.93, 0.74, 0.22)], [0.17, Color(0.93, 0.74, 0.22)], [-6.35, Color(0.92, 0.92, 0.88)], [6.35, Color(0.92, 0.92, 0.88)]]:
+				var zc: float = stripe[0]
+				var quad := [Vector3(prev_l.x, prev_l.y + 0.03, a.y + zc - 0.07), Vector3(x, y + 0.03, a.y + zc - 0.07), Vector3(x, y + 0.03, a.y + zc + 0.07), Vector3(prev_l.x, prev_l.y + 0.03, a.y + zc + 0.07)]
+				for index: int in [0, 1, 2, 0, 2, 3]:
+					paint.set_color(stripe[1])
+					paint.set_normal(Vector3.UP)
+					paint.add_vertex(quad[index])
 			# Losa con su canto y su cara inferior. La cara de arriba solo va en la colisión:
 			# lo que se ve encima es la calzada pintada
 			CityTerrain.quad(deck, prev_l, l, r, prev_r, Vector3.UP)
@@ -555,7 +561,21 @@ func _bridge() -> void:
 	var road_mesh := road.commit()
 	var road_instance := MeshInstance3D.new()
 	road_instance.mesh = road_mesh
-	road_instance.material_override = _terrain_material()
+	var asphalt := StandardMaterial3D.new()
+	asphalt.albedo_texture = _tex(EDIFICIOS + "T_Concrete_Asphalt_BaseColor.png")
+	asphalt.albedo_color = Color(0.78, 0.8, 0.84)
+	asphalt.roughness = 0.9
+	asphalt.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	road_instance.material_override = asphalt
+	var lines := MeshInstance3D.new()
+	lines.mesh = paint.commit()
+	var lines_material := StandardMaterial3D.new()
+	lines_material.vertex_color_use_as_albedo = true
+	lines_material.roughness = 0.7
+	lines.material_override = lines_material
+	lines.position.y = CityTerrain.COLLISION_LIFT
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(lines)
 	road_instance.position.y = CityTerrain.COLLISION_LIFT
 	road_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road_instance)
@@ -1105,6 +1125,9 @@ func views(set_name: String) -> Array:
 				["puente_losa", Vector3(560, Isla.bridge_y(560) + 2.0, -46), Vector3(900, 8, -52)],
 				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
 			]
+		"losa":
+			var y := Isla.bridge_y(600.0)
+			return [["losa_cerca", Vector3(600, y + 4.0, -52), Vector3(612, y, -52)], ["losa_media", Vector3(600, y + 1.6, -48), Vector3(640, y, -52)]]
 		"barrios":
 			return [
 				["distrito_calle", _on_ground(Vector2(890, -40)) + Vector3(0, 1.7, 0), _on_ground(Vector2(890, -150)) + Vector3(0, 8, 0)],

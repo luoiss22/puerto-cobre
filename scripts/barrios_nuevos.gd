@@ -470,7 +470,9 @@ func _fabril() -> void:
 		planner.reserve_circle(StreetLayouts.dren_axis(Vector2(lerpf(110, 420, i / 29.0), -290)), StreetLayouts.DREN_TOP + 4.0)
 	_dren()
 	for deck: Array in StreetPlan.decks:
-		_bridge(deck[0], deck[1], deck[2])
+		# Los tramos con nivel propio son del Puente del Estrecho, que se arma en isla_mundo.gd
+		if deck.size() <= 3:
+			_bridge(deck[0], deck[1], deck[2])
 	# Naves y talleres del catálogo; en las avenidas, bodegas largas
 	var warehouses := ["nave_a", "nave_b", "nave_c", "nave_d", "nave_e", "nave_f", "nave_g", "nave_h", "nave_i", "nave_j",
 		"nave_k", "nave_l", "nave_m", "nave_n", "galpao", "galpao_chapa", "oficina"]
