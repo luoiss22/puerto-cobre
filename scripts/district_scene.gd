@@ -166,6 +166,9 @@ func _crane(p: Vector2) -> void:
 	_label(_part(base,0,18,2.54), "ADUANA", 1.65, "273541")
 
 
+const PINES := ["pino_1", "pino_2", "pino_3"]
+
+
 func _mirador() -> void:
 	var homes: Array[Vector2] = []
 	for x in [-332, -283, -230, -185]:
@@ -193,6 +196,8 @@ func _mirador() -> void:
 	g.cyl(1.85,1.4,11.0,telescope,teal,14)
 	g.cyl(2.05,2.05,1.1,_part(telescope,0,5.25,0),cream,14)
 	g.cyl(1.65,1.65,0.1,_part(telescope,0,5.86,0),g.material(Color("173346")),14)
+	var pines := KitBatch.new()
+	pines.sector_size = 512.0
 	for i in 125:
 		var p := Vector2(_rng.randf_range(-352,-168),_rng.randf_range(-92,92))
 		if StreetPlan.street_distance(p) < 11.0 or p.distance_to(Vector2(-334,-73)) < 19.0:
@@ -204,10 +209,12 @@ func _mirador() -> void:
 				break
 		if occupied:
 			continue
-		var tree := _at(p)
-		var h := _rng.randf_range(4.0,10.0)
-		g.cyl(0.18,0.30,2.6,_part(tree,0,1,0),g.material(Color("724c38")),6,true)
-		g.cyl(0.12,1.65,h,_part(tree,0,1.3+h*0.5,0),g.material(Color("326245" if i%2 else "54733d")),8)
+		# Pinos de Quaternius con corteza y follaje con textura, de distinto tamaño
+		var tree := _at(p, 0.0, _rng.randf() * TAU)
+		tree.basis = tree.basis.scaled(Vector3.ONE * _rng.randf_range(0.7, 1.15))
+		pines.add(PINES[_rng.randi() % PINES.size()], tree)
+		pines.collider(Vector3(0.5, 3.0, 0.5), tree.translated_local(Vector3(0, 1.5, 0)).orthonormalized())
+	pines.commit(self, 260.0, 260.0)
 	# Marcas de curva en las dos horquillas.
 	for p: Vector2 in [Vector2(-234,-80),Vector2(-246,-80),Vector2(-258,-76),Vector2(-256,71),Vector2(-268,72),Vector2(-280,70)]:
 		var sign_at := _at(p,0.04,PI if p.y > 0 else 0.0)

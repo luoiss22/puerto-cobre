@@ -310,17 +310,10 @@ func _bin(where: Transform3D, rusty: bool) -> void:
 ## Maceta de barro grande con un arbusto
 func _pot(base: Vector3) -> void:
 	_kit_mesh("planter_pot_clay", ["planter_pot_clay"], Vector3.ZERO, 3.4, Transform3D(Basis.IDENTITY, base), 60.0)
-	var bush := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.5
-	sphere.height = 0.8
-	sphere.radial_segments = 12
-	sphere.rings = 6
-	bush.mesh = sphere
-	bush.material_override = _flat(Color("4c6e35"))
-	bush.position = base + Vector3.UP * 0.86
-	bush.visibility_range_end = 60.0
-	add_child(bush)
+	# Arbusto de Quaternius con hojas con textura; uno de cada tres lleva flores
+	var flowers := int(absf(base.x * 3.0 + base.z)) % 3 == 0
+	var spin := fposmod(base.x + base.z * 1.7, TAU)
+	_kits.add("arbusto_chico_flores" if flowers else "arbusto_chico", Transform3D(Basis(Vector3.UP, spin).scaled(Vector3.ONE * 1.05), base + Vector3.UP * 0.62))
 	_box_collider(Vector3(0.9, 0.75, 0.9), base + Vector3.UP * 0.37)
 
 

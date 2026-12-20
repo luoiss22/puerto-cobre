@@ -119,8 +119,14 @@ Los modelos nuevos de los cinco barrios se hornearon en `assets/city/kits/kits.r
 - [Nature Kit 2.1](https://kenney.nl/assets/nature-kit) de Kenney: flores, rocas, nopales, obelisco, columna, macetas y leña. [Licencia](art/kits/nature/License.txt).
 - [Pirate Kit 1.1](https://kenney.nl/assets/pirate-kit) de Kenney: el galeón de la marina, la torre del Mirador del Faro, los cañones, la lancha de remos y las rocas de la costa. [Licencia](art/kits/pirate/License.txt).
 - [Watercraft Pack](https://kenney.nl/assets/watercraft-pack) de Kenney: lanchas y barcos amarrados en la marina. [Licencia](art/kits/watercraft/License.txt).
-- [Ultimate Stylized Nature Pack](https://quaternius.com/packs/ultimatestylizednature.html) de Quaternius (mayo de 2022, CC0): fresnos, tabachines, palmeras y arbustos con textura. Se tomaron los FBX de la copia pública [walterpalladino/godot-quaternius-ultimate-stylized-nature](https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature); las texturas se redujeron a 256 y 512 px. Los originales están en `art/kits/quaternius_nature/`.
+- [Ultimate Stylized Nature Pack](https://quaternius.com/packs/ultimatestylizednature.html) de Quaternius (mayo de 2022, CC0): fresnos, tabachines, palmeras, pinos y arbustos con textura. Los pinos de Las Curvas, los laureles del zócalo y los arbustos de las macetas de los parques salen de este paquete. Se tomaron los FBX de la copia pública [walterpalladino/godot-quaternius-ultimate-stylized-nature](https://github.com/walterpalladino/godot-quaternius-ultimate-stylized-nature); las texturas se redujeron a 256 y 512 px. Los originales están en `art/kits/quaternius_nature/`.
 - [KayKit City Builder Bits 1.0](https://kaylousberg.itch.io/city-builder-bits) de Kay Lousberg: edificios de departamentos de Barrio Cobre, torre de agua, contenedores de basura, luminarias, hidrantes, semáforos y cajas. Se tomó del [repositorio oficial](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0). [Licencia](art/kits/kaykit_city/LICENSE.txt).
+
+Texturas de [Poly Haven](https://polyhaven.com/license) con licencia [CC0](https://creativecommons.org/publicdomain/zero/1.0/), reducidas a 512 px en `assets/city/kits/surfaces/`. `shaders/kit.gdshader` las proyecta sobre las casas de los barrios con trazo propio. Se tomaron de la copia pública [zuujis-cc0](https://github.com/zuujis-cc0), que conserva los archivos de Poly Haven y su licencia.
+
+- [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02): teja de barro de los techos inclinados.
+- [Clay Plaster](https://polyhaven.com/a/clay_plaster): grano del aplanado de los muros.
+- [Stone Wall 05](https://polyhaven.com/a/stone_wall_05): mampostería de los zócalos y muros de contención.
 
 Los paquetes de Kenney se descargaron de la copia pública [ETdoFresh/kenney.nl](https://github.com/ETdoFresh/kenney.nl), que reproduce los zip originales sin cambios y conserva el archivo de licencia de cada uno.
 

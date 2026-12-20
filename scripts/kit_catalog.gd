@@ -7,6 +7,10 @@ extends RefCounted
 
 const LIBRARY := "res://assets/city/kits/kits.res"
 const SHADER: Shader = preload("res://shaders/kit.gdshader")
+## Aplanado de cal y teja de barro de Poly Haven (CC0), reducidas a 512 px
+const PLASTER: Texture2D = preload("res://assets/city/kits/surfaces/aplanado_diff.jpg")
+const TILES: Texture2D = preload("res://assets/city/kits/surfaces/teja_diff.jpg")
+const STONE: Texture2D = preload("res://assets/city/kits/surfaces/piedra_diff.jpg")
 
 ## Modelos con lonas, velas o banderas de una sola cara
 const DOUBLE_SIDED := ["puesto_rosa", "puesto_azul", "puesto_naranja", "puesto_verde", "galeon", "galeon_oscuro",
@@ -15,6 +19,7 @@ const DOUBLE_SIDED := ["puesto_rosa", "puesto_azul", "puesto_naranja", "puesto_v
 static var _meshes: Dictionary[String, Mesh] = {}
 static var _material: ShaderMaterial
 static var _double: ShaderMaterial
+static var _masonry: ShaderMaterial
 
 
 static func mesh(id: String) -> Mesh:
@@ -51,4 +56,13 @@ static func material(id := "") -> Material:
 		double_shader.code = code
 		_double = ShaderMaterial.new()
 		_double.shader = double_shader
+		_masonry = ShaderMaterial.new()
+		_masonry.shader = SHADER
+		_masonry.set_shader_parameter("masonry", true)
+		for finish: ShaderMaterial in [_material, _double, _masonry]:
+			finish.set_shader_parameter("plaster", PLASTER)
+			finish.set_shader_parameter("tiles", TILES)
+			finish.set_shader_parameter("stone", STONE)
+	if id == "zocalo":
+		return _masonry
 	return _double if id in DOUBLE_SIDED else _material
