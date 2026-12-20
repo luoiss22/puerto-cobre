@@ -154,6 +154,9 @@ func _paint(palette: Array) -> Color:
 
 func _prop(id: String, p: Vector2, yaw := 0.0, scale := 1.0, solid := false, paint := Color(0, 0, 0)) -> void:
 	var base := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * scale), CityGrid.lift(Vector3(p.x, 0.0, p.y)))
+	# En una ladera el objeto baja hasta que ninguna orilla quede en el aire
+	if CityGrid.deck_y(p.x, p.y) < base.origin.y - 1.0:
+		base = KitBatch.settle(id, base, 2.5 if id.begins_with("roca") else 1.2)
 	_kits.add(id, base, paint, solid)
 
 
@@ -216,6 +219,18 @@ func _at(p: Vector2, y := 0.0, yaw := 0.0) -> Transform3D:
 
 
 func _sign(p: Vector2, yaw: float, caption: String, color := "2f5d68") -> void:
+	# Los dos postes quedan en la banqueta o el jardín: si alguno pisa el arroyo, el letrero
+	# se recorre hacia afuera de la calle más cercana
+	var span := Vector2(cos(yaw), -sin(yaw)) * 1.6
+	for step in 24:
+		var worst := minf(StreetPlan.street_distance(p - span), minf(StreetPlan.street_distance(p), StreetPlan.street_distance(p + span)))
+		if worst >= StreetPlan.AVENIDA + 1.2:
+			break
+		var near := StreetPlan.nearest_street(p, 20.0, 0)
+		if int(near[0]) < 0:
+			break
+		var away := (p - (near[2] as Vector2))
+		p += (away.normalized() if away.length() > 0.01 else Vector2.RIGHT) * 0.5
 	var base := _at(p, 0.0, yaw)
 	_box(Vector3(0.12, 2.6, 0.12), base.translated_local(Vector3(-1.6, 1.3, 0)), "6d6a63")
 	_box(Vector3(0.12, 2.6, 0.12), base.translated_local(Vector3(1.6, 1.3, 0)), "6d6a63")
@@ -428,7 +443,17 @@ func _mirador(peak: Vector2) -> void:
 		for k in range(-2, 3):
 			if i == 1 and absi(k) < 2:
 				continue
-			_g.box(Vector3(3.8, 0.9, 0.5), side.translated_local(Vector3(k * 4.0, 0.7, 13.2)), _g.material(Color("b9a68a")), true)
+			# Donde llega la calle el pretil se abre: ningún bloque sobre el arroyo
+			var block := side.translated_local(Vector3(k * 4.0, 0.7, 13.2))
+			var reach := block.basis.x * 1.9
+			var ends := [block.origin - reach, block.origin, block.origin + reach]
+			var on_road := false
+			for e: Vector3 in ends:
+				if StreetPlan.street_distance(Vector2(e.x, e.z)) < StreetPlan.AVENIDA + 0.3:
+					on_road = true
+			if on_road:
+				continue
+			_g.box(Vector3(3.8, 0.9, 0.5), block, _g.material(Color("b9a68a")), true)
 	var cross := base.translated_local(Vector3(0, 0, -6))
 	_g.box(Vector3(2.4, 1.2, 2.4), cross.translated_local(Vector3(0, 0.8, 0)), cantera, true)
 	_g.box(Vector3(0.9, 14.0, 0.9), cross.translated_local(Vector3(0, 8.0, 0)), _g.material(Color("f4efe4")), true)
@@ -471,8 +496,10 @@ func _popular() -> void:
 	_mercado(market)
 	# Puestos a los dos lados de la Calle del Tianguis
 	var colors := ["puesto_rosa", "puesto_azul", "puesto_naranja", "puesto_verde"]
+	# Los puestos van en la banqueta: en los cruces la otra calle quedaría debajo
 	_along_streets(tianguis_area, 4.2, 1.6, func(p: Vector2, yaw: float) -> void:
-		_prop(colors[_rng.randi() % colors.size()], p, yaw + PI * 0.5, 1.0, true), 0.0)
+		if StreetPlan.street_distance(p) >= StreetPlan.AVENIDA + 1.5:
+			_prop(colors[_rng.randi() % colors.size()], p, yaw + PI * 0.5, 1.0, true), 0.0)
 	_sign(Vector2(-136, 222), 0.0, "TIANGUIS DEL COBRE", "87253d")
 	for i in 60:
 		var p := Vector2(_rng.randf_range(area.position.x + 8, area.end.x - 8), _rng.randf_range(area.position.y + 8, area.end.y - 8))
@@ -488,9 +515,15 @@ func _mercado(m: Vector2) -> void:
 		for col in range(-5, 6):
 			if absf(row) < 8.0 and absi(col) < 2:
 				continue
-			_prop(colors[posmod(col + int(row), 4)], m + Vector2(col * 3.0, row), 0.0 if row < 0 else PI, 1.0, true)
-	for p: Vector2 in [m + Vector2(-16, 0), m + Vector2(16, 0), m + Vector2(0, -16)]:
-		_prop("carreta", p, _rng.randf() * TAU, 1.0, true)
+			# La lona del puesto sobresale casi 2 m: junto a la calle se queda fuera la hilera
+			var spot := m + Vector2(col * 3.0, row)
+			if StreetPlan.street_distance(spot) < StreetPlan.AVENIDA + 2.5:
+				continue
+			_prop(colors[posmod(col + int(row), 4)], spot, 0.0 if row < 0 else PI, 1.0, true)
+	for p: Vector2 in [m + Vector2(-16, 0), m + Vector2(16, 0), m + Vector2(0, -16), m + Vector2(0, 16)]:
+		# Una carreta junto al arroyo sacaba la lanza a la calle
+		if StreetPlan.street_distance(p) >= StreetPlan.AVENIDA + 2.5:
+			_prop("carreta", p, _rng.randf() * TAU, 1.0, true)
 	_sign(m + Vector2(-20, -18), PI * 0.25, "MERCADO DEL MINERO", "87253d")
 
 
@@ -574,7 +607,9 @@ func _dren() -> void:
 			if depth > 2.0 and fmod(t, 4.0) < 2.0:
 				for side: float in [-1.0, 1.0]:
 					var top := p + normal * side * (StreetLayouts.DREN_TOP + 0.8)
-					if CityGrid.deck_y(top.x, top.y) > -INF:
+					# El tramo mide 4 m: si su otra punta llega al puente, se metía a la calle de arriba
+					var reach := top + along * 4.0
+					if CityGrid.deck_y(top.x, top.y) > -INF or CityGrid.deck_y(reach.x, reach.y) > -INF or StreetPlan.street_distance(reach) < StreetPlan.AVENIDA + 0.5:
 						continue
 					var ty := CityGrid.ground_y(top.x, top.y)
 					var post := Transform3D(Basis(Vector3.UP, yaw), Vector3(top.x, ty, top.y))
@@ -642,10 +677,10 @@ func _lomas() -> void:
 		_palm(p), StreetPlan.CALLE)
 	for i in 40:
 		var p := Vector2(_rng.randf_range(392, 412), _rng.randf_range(170, 410))
-		if _free_ground(p, 2.0):
+		if _free_ground(p, 2.0) and StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 2.0:
 			_prop("roca_costa" if _rng.randf() < 0.3 else "roca_rock_largeC", p, _rng.randf() * TAU, _rng.randf_range(0.5, 0.9))
-	for p: Vector2 in StreetLayouts.culs_de_sac():
-		_prop("fuente_redonda", p, 0.0, 0.6, true)
+	# Los retornos van sin fuente: quedaba encima del asfalto, en medio del arroyo
+
 
 
 func _villa_scale(id: String) -> float:

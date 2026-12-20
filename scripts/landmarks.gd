@@ -115,6 +115,7 @@ func _park_life(center: Vector2, index: int, cart: Vector2, armory: bool) -> voi
 			var tree := center + offset + Vector2(rng.randf_range(-0.8, 0.8), rng.randf_range(-0.8, 0.8))
 			var id: String = SHADE_TREES[rng.randi() % SHADE_TREES.size()]
 			var where := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.1)), CityGrid.lift(Vector3(tree.x, 0.12, tree.y)))
+			where = KitBatch.settle(id, where)
 			_kits.add(id, where)
 			_kits.collider(Vector3(0.6, 3.0, 0.6), Transform3D(Basis.IDENTITY, where.origin + Vector3.UP * 1.5))
 	# Setos bajos por la orilla del parque, abiertos donde llegan los andadores
@@ -129,7 +130,7 @@ func _park_life(center: Vector2, index: int, cart: Vector2, armory: bool) -> voi
 			if p.distance_to(center + Vector2(14.4, -12.5)) < 2.6:
 				continue
 			var yaw := atan2(across.x, across.y)
-			_kits.add("seto", Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(Vector3(p.x, 0.12, p.y))))
+			_kits.add("seto", KitBatch.settle("seto", Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(Vector3(p.x, 0.12, p.y)))))
 	# Arriate de flores alrededor de la fuente
 	var flowers := ["arbusto_flores", "flor_redA", "flor_yellowA", "flor_purpleA", "arbusto_grande_flores"]
 	for i in 12:
@@ -227,6 +228,8 @@ func _pergola(at: Vector2, q: Vector2) -> void:
 		_geo.box(Vector3(7.8, 0.18, 0.18), base.translated_local(Vector3(0, 2.75, z)), wood)
 	for k in 10:
 		_geo.box(Vector3(0.12, 0.12, 6.4), base.translated_local(Vector3(-3.6 + k * 0.8, 2.9, 0)), wood)
+	# Las vigas y el enrejado son sólidos: las bugambilias se apoyan en ellos
+	_kits.collider(Vector3(7.8, 0.3, 6.4), base.translated_local(Vector3(0, 2.81, 0)))
 	# Bugambilias sobre las vigas
 	var bloom := ["arbusto_flores", "arbusto_grande_flores"]
 	for k in 6:

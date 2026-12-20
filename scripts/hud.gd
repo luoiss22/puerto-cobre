@@ -968,7 +968,10 @@ class CityMap extends Control:
 				tone = Color("a3b2a8")
 			draw_line(a, b, tone, maxf(1.5, half * 2.0 * scale_factor), true)
 			draw_circle(a, maxf(0.75, half * scale_factor), tone)
-		for flight: Array in StreetPlan.stairs:
+		var flights: Array = StreetPlan.stairs.duplicate()
+		if Isla.enabled:
+			flights.append_array(Isla.stairs)
+		for flight: Array in flights:
 			var from: Vector2 = flight[0]
 			var to: Vector2 = flight[1]
 			draw_dashed_line(to_map.call(from.x, from.y), to_map.call(to.x, to.y), Color("c9b48f"), 1.5, 3.0)

@@ -501,8 +501,8 @@ static func build_streets() -> void:
 	for degrees_stair: float in [170.0, 196.0, 232.0]:
 		stairs.append([polar(214.0 - 7.0, degrees_stair), polar(161.0 + 7.0, degrees_stair), 3.2])
 		stairs.append([polar(159.0 - 7.0, degrees_stair + 6.0), polar(109.0 + 7.0, degrees_stair + 6.0), 3.2])
-	for stair in stairs:
-		StreetPlan.stairs.append(stair)
+	# Las escalinatas de la isla las arma isla_mundo.gd con su propio estilo; no van en
+	# StreetPlan.stairs, que la ciudad arma con sus muros de concreto y su rampa de terreno
 	street_range = Vector2i(first, StreetPlan.segments.size())
 	_routes(outer, middle, inner, crown)
 
