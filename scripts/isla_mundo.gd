@@ -1,6 +1,6 @@
 extends Node3D
 
-## Construye Isla Plata, el estrecho y el Puente del Estrecho (ver scripts/isla.gd).
+## Construye Isla Plata, el estrecho y sus dos puentes (ver scripts/isla.gd).
 ## Cada barrio tiene su propio material: el distrito es de ladrillo y piedra con torres de
 ## oficinas, Los Almacenes son bodegas de ladrillo oscuro frente a los muelles, Las Terrazas
 ## son casas de colores que rodean el cerro a tres niveles y el Cerro del Mirador es bosque
@@ -13,6 +13,7 @@ const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const EDIFICIOS := "res://assets/isla/edificios/"
 const ARBOLES := "res://assets/isla/arboles/"
 const SECTOR := 104.0
+const ISLAND_NAV_X := 800.0
 ## Torres del distrito: modelo y medio frente
 const TOWERS := ["Building_Large_2", "Building_Medium_2_001", "Building_Small_1"]
 ## Ladrillo y cantera de cada fachada: [ladrillo, molduras]
@@ -46,7 +47,8 @@ func build() -> void:
 	_terrain()
 	_sea()
 	_skirt()
-	_bridge()
+	for z: float in Isla.BRIDGE_ROWS:
+		_bridge(z)
 	_district()
 	_docks()
 	_terraces()
@@ -62,7 +64,7 @@ func build() -> void:
 	_commit()
 	var navigation := CityNavigation.new()
 	navigation.name = "NavegacionIsla"
-	navigation.bounds = AABB(Vector3(800.0, Isla.SEA_Y - 0.4, -330.0), Vector3(680.0, 72.0, 660.0))
+	navigation.bounds = AABB(Vector3(ISLAND_NAV_X, Isla.SEA_Y - 0.4, -330.0), Vector3(680.0, 72.0, 660.0))
 	add_child(navigation)
 	call_deferred("_spawn_life")
 
@@ -88,7 +90,7 @@ func _spawn_life() -> void:
 		var route := PackedVector3Array()
 		for at in ring:
 			route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
-		var count := 2 if index in [0, 3] else 1
+		var count := 2 if index in [0, 1, 4] else 1
 		for k in count:
 			var start := (ring.size() * (k * 2 + 1)) / (count * 2)
 			var previous := route[(start - 1 + route.size()) % route.size()]
@@ -119,6 +121,14 @@ func _spawn_life() -> void:
 			parked += 1
 	# Peatones en las banquetas
 	var outfit := 3
+	for row: float in Isla.BRIDGE_ROWS:
+		for side: float in [-1.0, 1.0]:
+			var walker := Pedestrian.new()
+			walker.route = Isla.bridge_walk(Vector2(Isla.BRIDGE_START.x, row + side))
+			walker.outfit = outfit
+			walker.start_segment = int(walker.route.size() * (0.18 if side < 0 else 0.68))
+			world.add_child(walker)
+			outfit += 1
 	for walk in Isla.walks:
 		var route := PackedVector3Array()
 		for at in walk:
@@ -561,9 +571,9 @@ func _sea() -> void:
 	add_child(water)
 
 
-# --- Puente del Estrecho ------------------------------------------------------------------
+# --- Cruces del estrecho ------------------------------------------------------------------
 
-func _bridge() -> void:
+func _bridge(row: float) -> void:
 	var concrete := GeoBatch.new()
 	var steel := GeoBatch.new()
 	var gray := concrete.material(Color(0.78, 0.77, 0.74))
@@ -571,10 +581,10 @@ func _bridge() -> void:
 	var white := steel.material(Color(0.92, 0.93, 0.95), 0.4, 0.5)
 	var dark := steel.material(Color(0.24, 0.27, 0.3), 0.5, 0.5)
 	var lamp := steel.material(Color(1.0, 0.86, 0.6), 0.3, 0.0, 1.0)
-	var a := Isla.BRIDGE_START
-	var b := Isla.BRIDGE_END
+	var a := Vector2(Isla.BRIDGE_START.x, row)
+	var b := Vector2(Isla.BRIDGE_END.x, row)
 	var half := Isla.BRIDGE_HALF
-	var steps := 78
+	var steps := Isla.BRIDGE_STEPS
 	var deck := SurfaceTool.new()
 	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var road := SurfaceTool.new()
@@ -587,12 +597,12 @@ func _bridge() -> void:
 	var prev_r := Vector3.ZERO
 	for i in steps + 1:
 		var x := lerpf(a.x, b.x, float(i) / steps)
-		var y := Isla.bridge_y(x)
+		var y := Isla.deck_y(x, row) + CityTerrain.COLLISION_LIFT
 		var l := Vector3(x, y, a.y - half)
 		var r := Vector3(x, y, a.y + half)
 		if i > 0:
 			# Calzada de asfalto con UV en metros del mundo y rayas pintadas encima
-			var corners := [Vector3(prev_l.x, prev_l.y, a.y - half), Vector3(x, y, a.y - half), Vector3(x, y, a.y + half), Vector3(prev_l.x, prev_l.y, a.y + half)]
+			var corners := [prev_l, l, r, prev_r]
 			for index: int in [0, 1, 2, 0, 2, 3]:
 				var v: Vector3 = corners[index]
 				road.set_normal(Vector3.UP)
@@ -621,10 +631,17 @@ func _bridge() -> void:
 			for side: float in [-1.0, 1.0]:
 				var at := mid + Vector3(0, 0.55, side * (half - 0.3))
 				concrete.box(Vector3(0.45, 1.1, run.length() + 0.02), Transform3D(frame, at), curb, true)
-				# Banqueta elevada para peatones
-				concrete.box(Vector3(2.0, 0.22, run.length() + 0.02), Transform3D(frame, mid + Vector3(0, 0.11, side * (half - 1.5))), curb, true)
+				# Banqueta continua, con rebaje a ras de suelo en las dos orillas.
+				var start_h := 0.0 if i == 1 else 0.15
+				var end_h := 0.0 if i == steps else 0.15
+				var walk := run + Vector3.UP * (end_h - start_h)
+				var center := mid + Vector3(0, (start_h + end_h) / 2, side * Isla.WALK_OFFSET)
+				var path := Transform3D(Basis.looking_at(walk.normalized(), Vector3.UP), center)
+				concrete.box(Vector3(2, 0.16, walk.length() + 0.02), path.translated_local(Vector3.DOWN * 0.08), curb, true)
 		prev_l = l
 		prev_r = r
+	_approach(road, paint, Isla.bridge_city(row), a)
+	_approach(road, paint, b, Vector2(Isla.DISTRICT_X[0], row))
 	var road_mesh := road.commit()
 	var road_instance := MeshInstance3D.new()
 	road_instance.mesh = road_mesh
@@ -640,10 +657,9 @@ func _bridge() -> void:
 	lines_material.vertex_color_use_as_albedo = true
 	lines_material.roughness = 0.7
 	lines.material_override = lines_material
-	lines.position.y = CityTerrain.COLLISION_LIFT
 	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(lines)
-	road_instance.position.y = CityTerrain.COLLISION_LIFT
+	road_instance.position.y = 0.006
 	road_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(road_instance)
 	var deck_mesh := deck.commit()
@@ -659,16 +675,19 @@ func _bridge() -> void:
 	# Pilas bajo la losa hasta el fondo
 	var x := a.x + 30.0
 	while x < b.x - 10.0:
-		var y := Isla.bridge_y(x)
+		var y := Isla.bridge_y(x, row)
 		var floor_y := CityGrid.ground_y(x, a.y)
 		if y - floor_y > 3.0:
 			var height := y - 1.6 - floor_y + 1.0
 			concrete.box(Vector3(2.4, height, half * 1.4), Transform3D(Basis.IDENTITY, Vector3(x, floor_y - 1.0 + height * 0.5, a.y)), gray, true)
 			concrete.box(Vector3(3.2, 0.9, half * 2.0 + 0.8), Transform3D(Basis.IDENTITY, Vector3(x, y - 2.0, a.y)), gray)
 		x += 30.0
-	# Dos pilones atirantados en forma de A con sus tirantes
-	for tower_x: float in [lerpf(a.x, b.x, 0.32), lerpf(a.x, b.x, 0.68)]:
-		var deck_y := Isla.bridge_y(tower_x)
+	var towers := [lerpf(a.x, b.x, 0.32), lerpf(a.x, b.x, 0.68)]
+	if row == Isla.SOUTH_Z:
+		towers.clear()
+		_south_arches(steel, row, half, lamp)
+	for tower_x: float in towers:
+		var deck_y := Isla.bridge_y(tower_x, row)
 		var floor_y := CityGrid.ground_y(tower_x, a.y)
 		var top := Vector3(tower_x, deck_y + 46.0, a.y)
 		for side: float in [-1.0, 1.0]:
@@ -684,7 +703,7 @@ func _bridge() -> void:
 		for k in range(1, 9):
 			for dir: float in [-1.0, 1.0]:
 				var along := tower_x + dir * k * 13.0
-				var anchor := Vector3(along, Isla.bridge_y(along) + 0.6, a.y)
+				var anchor := Vector3(along, Isla.bridge_y(along, row) + 0.6, a.y)
 				for side: float in [-1.0, 1.0]:
 					var on_deck := anchor + Vector3(0, 0, side * (half - 0.6))
 					var on_tower := top + Vector3(dir * 0.8, -2.0 - k * 1.15, side * 0.9)
@@ -693,7 +712,7 @@ func _bridge() -> void:
 	var lamp_x := a.x + 12.0
 	var flip := 1.0
 	while lamp_x < b.x - 8.0:
-		var y := Isla.bridge_y(lamp_x)
+		var y := Isla.bridge_y(lamp_x, row)
 		var post := Vector3(lamp_x, y, a.y + flip * (half - 0.35))
 		steel.box(Vector3(0.18, 8.0, 0.18), Transform3D(Basis.IDENTITY, post + Vector3(0, 4.0, 0)), dark)
 		steel.box(Vector3(0.14, 0.14, 2.2), Transform3D(Basis.IDENTITY, post + Vector3(0, 8.0, -flip * 1.0)), dark)
@@ -702,7 +721,111 @@ func _bridge() -> void:
 		flip = -flip
 	var stone := concrete.commit(self, 0.0, true)
 	stone.material_override = _triplanar(EDIFICIOS + "T_Concrete_BaseColor.png", 3.0)
-	steel.commit(self, 420.0, true)
+	steel.commit(self, 610.0, true)
+	_crossing_signs(row)
+	_bridge_navigation(row)
+
+
+## Los accesos descansan sobre el terreno. Muestrear también los bordes
+## para seguir el desnivel en la transición de la avenida al tablero.
+func _approach(road: SurfaceTool, paint: SurfaceTool, start: Vector2, end: Vector2) -> void:
+	var steps := ceili(start.distance_to(end) / 2.0)
+	for i in steps:
+		var a := start.lerp(end, float(i) / steps)
+		var b := start.lerp(end, float(i + 1) / steps)
+		for stripe: float in [0.0, -0.17, 0.17, -6.35, 6.35]:
+			var asphalt := stripe == 0.0
+			var width := Isla.BRIDGE_HALF if asphalt else 0.07
+			var st := road if asphalt else paint
+			var color := Color("f5c047") if absf(stripe) < 1.0 else Color("faf8e8")
+			for index: int in [0, 1, 2, 0, 2, 3]:
+				var p := a if index == 0 or index == 3 else b
+				p.y += stripe + (-width if index < 2 else width)
+				var y := CityGrid.ground_y(p.x, p.y) + CityTerrain.COLLISION_LIFT
+				st.set_normal(Vector3.UP)
+				if asphalt:
+					st.set_uv(p / 7.0)
+				else:
+					st.set_color(color)
+					y += 0.03
+				st.add_vertex(Vector3(p.x, y, p.y))
+
+
+## Dos arcos de cobre con péndolas por fuera de las banquetas.
+func _south_arches(g: GeoBatch, row: float, half: float, lamp: String) -> void:
+	var copper := g.material(Color("ca5935"), 0.42, 0.55)
+	var wire := g.material(Color("d7dfd9"), 0.38, 0.6)
+	for center: float in [560.0, 710.0]:
+		for side: float in [-1.0, 1.0]:
+			var previous := Vector3.ZERO
+			for i in 21:
+				var t := i / 20.0
+				var x := center + (t - 0.5) * 150.0
+				var foot := Vector3(x, Isla.bridge_y(x, row), row + side * (half + 0.5))
+				var peak := foot + Vector3.UP * (34.0 * 4.0 * t * (1.0 - t))
+				if i > 0:
+					_beam(g, previous, peak, 1.35, copper, true)
+				if i > 0 and i < 20:
+					_beam(g, foot, peak, 0.16, wire)
+					_beam(g, foot, foot - Vector3.BACK * side * 1.15, 0.35, copper)
+				if side > 0 and i in [4, 8, 12, 16]:
+					_beam(g, peak, peak - Vector3.BACK * (half + 0.5) * 2, 0.76, copper, true)
+				if i % 2 == 0:
+					g.sphere(0.26, Transform3D(Basis.IDENTITY, peak + Vector3.UP * 0.8), lamp, 6)
+				previous = peak
+
+
+func _crossing_signs(row: float) -> void:
+	var g := GeoBatch.new()
+	var green := g.material(Color("105348"))
+	var frame := g.material(Color("c7d8d2"))
+	var letters := g.material(Color("fff2c8"), 0.3, 0.0, 1.0)
+	for eastbound: bool in [true, false]:
+		var x := Isla.BRIDGE_START.x + 20 if eastbound else Isla.BRIDGE_END.x - 20
+		var center := Vector3(x, Isla.bridge_y(x, row), row)
+		var gate := Transform3D(Basis(Vector3.UP, -PI / 2 if eastbound else PI / 2), center)
+		for side: float in [-1.0, 1.0]:
+			g.box(Vector3(0.22, 8.6, 0.22), gate.translated_local(Vector3(side * (Isla.BRIDGE_HALF - 0.28), 4.3, 0)), frame)
+		g.box(Vector3(17, 0.26, 0.22), gate.translated_local(Vector3(0, 8.54, 0)), frame)
+		g.box(Vector3(13.3, 2.84, 0.3), gate.translated_local(Vector3(0, 7.28, 0)), frame)
+		g.box(Vector3(13.04, 2.58, 0.32), gate.translated_local(Vector3(0, 7.28, 0.03)), green)
+		var destination := "ISLA PLATA" if eastbound else "PUERTO COBRE"
+		g.text(destination, 1.16, 0.03, gate.translated_local(Vector3(0, 7.74, 0.23)), letters)
+		g.text(Isla.bridge_name(row), 0.7, 0.03, gate.translated_local(Vector3(0, 6.65, 0.23)), letters)
+	g.commit(self, 305.0, false)
+
+
+## La región de la ciudad termina en x=456 y la de la isla empieza en x=800.
+## La franja intermedia sigue la curva de la losa. Los enlaces de las dos
+## banquetas entran varios metros en cada región para salvar su margen de horneado.
+func _bridge_navigation(row: float) -> void:
+	var region := NavigationRegion3D.new()
+	var mesh := NavigationMesh.new()
+	mesh.cell_size = 0.5
+	mesh.cell_height = 0.25
+	var vertices := PackedVector3Array()
+	var start := CityGrid.border() + 4.0
+	var end := ISLAND_NAV_X - 5.0
+	var steps := ceili((end - start) / 5.0)
+	for i in steps + 1:
+		var x := lerpf(start, end, float(i) / steps)
+		for side: float in [-1.0, 1.0]:
+			vertices.append(Vector3(x, Isla.deck_y(x, row) + CityTerrain.COLLISION_LIFT, row + side * 7.45))
+	mesh.set_vertices(vertices)
+	for i in steps:
+		var k := 2 * i
+		mesh.add_polygon(PackedInt32Array([k, k + 2, k + 3, k + 1]))
+	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, mesh.cell_size)
+	region.navigation_mesh = mesh
+	add_child(region)
+	for side: float in [-1.0, 1.0]:
+		var z := row + side * Isla.WALK_OFFSET
+		for pair: Vector2 in [Vector2(start - 10, start + 4), Vector2(end - 4, end + 10)]:
+			var link := NavigationLink3D.new()
+			link.bidirectional = true
+			link.start_position = Vector3(pair.x, Isla.deck_y(pair.x, z) + 0.19, z)
+			link.end_position = Vector3(pair.y, Isla.deck_y(pair.y, z) + 0.19, z)
+			add_child(link)
 
 
 func _beam(g: GeoBatch, from: Vector3, to: Vector3, width: float, key: String, solid := false) -> void:
@@ -725,8 +848,8 @@ func _district() -> void:
 		for j in zs.size() - 1:
 			var x0: float = xs[i] + 7.0 + 3.4
 			var x1: float = xs[i + 1] - 7.0 - 3.4
-			var z0: float = zs[j] + (7.0 if zs[j] == -52.0 else 5.0) + 3.4
-			var z1: float = zs[j + 1] - (7.0 if zs[j + 1] == -52.0 else 5.0) - 3.4
+			var z0: float = zs[j] + (7.0 if zs[j] in Isla.BRIDGE_ROWS else 5.0) + 3.4
+			var z1: float = zs[j + 1] - (7.0 if zs[j + 1] in Isla.BRIDGE_ROWS else 5.0) - 3.4
 			# La manzana frente al puente es la Plaza del Estrecho
 			if i == 0 and j == 2:
 				_plaza(Rect2(x0, z0, x1 - x0, z1 - z0))
@@ -1021,7 +1144,7 @@ func _malecon() -> void:
 	while z < 112.0:
 		var p := Vector2(rail_x, z)
 		# El estribo del puente corta el barandal
-		if absf(z - Isla.BRIDGE_START.y) > Isla.BRIDGE_HALF + 4.0 and Isla.shore(p) > 0.4:
+		if Isla.bridge_clearance(z) > 4.0 and Isla.shore(p) > 0.4:
 			var base := _on_ground(p)
 			g.cyl(0.05, 0.05, 1.05, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.52, 0)), iron, 6)
 			g.box(Vector3(0.08, 0.08, 2.0), Transform3D(Basis.IDENTITY, base + Vector3(0, 1.05, 1.0)), iron)
@@ -1032,11 +1155,11 @@ func _malecon() -> void:
 	z = -146.0
 	while z < 104.0:
 		var tree := Vector2(Isla.SEAWALL_X + 13.0, z)
-		if absf(z - Isla.BRIDGE_START.y) > Isla.BRIDGE_HALF + 8.0 and StreetPlan.street_distance(tree) > 7.5 and _free(tree, 2.0):
+		if Isla.bridge_clearance(z) > 8.0 and StreetPlan.street_distance(tree) > 7.5 and _free(tree, 2.0):
 			_tree(STREET_TREES[k % STREET_TREES.size()], tree, 0.95, 180.0)
 			k += 1
 			var seat := Vector2(Isla.SEAWALL_X + 5.0, z + 6.0)
-			if bench != null and absf(seat.y - Isla.BRIDGE_START.y) > Isla.BRIDGE_HALF + 6.0 and _free(seat, 1.0):
+			if bench != null and Isla.bridge_clearance(seat.y) > 6.0 and _free(seat, 1.0):
 				# La banca da la espalda al distrito y mira al estrecho
 				_place("banca_malecon", bench, Transform3D(Basis(Vector3.UP, -PI * 0.5), _on_ground(seat)), 100.0, false)
 				_take(seat, 1.0)
@@ -1393,8 +1516,9 @@ func _lamps() -> void:
 	for i in Isla.DISTRICT_X.size():
 		for j in Isla.DISTRICT_Z.size():
 			var c := Vector2(Isla.DISTRICT_X[i], Isla.DISTRICT_Z[j])
+			var setback := 9.4 if c.y in Isla.BRIDGE_ROWS else 7.4
 			for k in 2:
-				var corner := c + Vector2(8.4 if k == 0 else -8.4, 7.4 if k == 0 else -7.4)
+				var corner := c + Vector2(8.4, setback) * (1 if k == 0 else -1)
 				if signal_mesh != null and Isla.zone(corner) == Isla.DISTRITO:
 					_place("semaforo", signal_mesh, Transform3D(Basis(Vector3.UP, PI * 0.5 * (k * 2 + 1)), _on_ground(corner)), 140.0)
 			for k in 4:
@@ -1422,7 +1546,7 @@ func _signs() -> void:
 	welcome.modulate = Color("e9edf2")
 	welcome.outline_modulate = Color("2b2f3a")
 	welcome.outline_size = 12
-	var at := Vector2(838, -66)
+	var at := Vector2(838, -69)
 	welcome.position = _on_ground(at) + Vector3(0, 6.0, 0)
 	welcome.rotation.y = -PI * 0.5
 	add_child(welcome)

@@ -96,7 +96,7 @@ func _find_passenger(from: Vector3) -> bool:
 	phase = Phase.WAITING
 	# El punto de recogida es el carril pegado a la banqueta, frente al pasajero
 	_pickup = _passenger.global_position + _passenger.errand_face * 5.2
-	_pickup.y = CityGrid.ground_y(_pickup.x, _pickup.z)
+	_pickup.y = CityGrid.surface_y(_pickup.x, _pickup.z, _passenger.global_position.y)
 	remaining = _time_for(from, _pickup) * 1.3 + 25.0
 	global_position = _pickup
 	_set_ring(PICKUP_RADIUS, Color("ffd36c"))
@@ -107,7 +107,8 @@ func _find_passenger(from: Vector3) -> bool:
 
 
 func _toward_road(point: Vector3) -> Vector3:
-	if StreetPlan.zone(Vector2(point.x, point.z)) != StreetPlan.GRID:
+	var p := Vector2(point.x, point.z)
+	if Isla.on_crossing(p) or StreetPlan.zone(p) != StreetPlan.GRID:
 		var curb: Vector3 = CityGrid.snap_to_road(point)["position"]
 		return Vector3(curb.x - point.x, 0.0, curb.z - point.z).normalized()
 	var road_x := CityGrid.nearest_road(point.x)
@@ -242,26 +243,35 @@ func _drop_off(car: DriveableCar, arrived: bool) -> void:
 	var person := _passenger
 	_passenger = null
 	var spot := _curb_door(car) if car != null else person.global_position
-	var center := _nearest_block(spot)
-	var path := CityGrid.PITCH * 0.5 - CityGrid.CROSSWALK_OFFSET
-	# Del lado de la banqueta, un poco más adentro que la puerta
-	var outward := Vector3(spot.x - center.x, 0.0, spot.z - center.y)
-	if absf(outward.x) > absf(outward.z):
-		spot.x = center.x + signf(outward.x) * path
+	var pos := car.global_position if car != null else spot
+	var p := Vector2(pos.x, pos.z)
+	var route: PackedVector3Array
+	if Isla.on_crossing(p):
+		route = Isla.bridge_walk(p)
+		var axis := Isla.crossing_axis(p)
+		var z := axis + (-Isla.WALK_OFFSET if p.y < axis else Isla.WALK_OFFSET)
+		spot = CityGrid.lift(Vector3(p.x, 0.2, z))
 	else:
-		spot.z = center.y + signf(outward.z) * path
-	spot.y = CityGrid.ground_y(spot.x, spot.z) + 0.15
+		var center := _nearest_block(spot)
+		var path := CityGrid.PITCH * 0.5 - CityGrid.CROSSWALK_OFFSET
+		var outward := Vector3(spot.x - center.x, 0.0, spot.z - center.y)
+		if absf(outward.x) > absf(outward.z):
+			spot.x = center.x + signf(outward.x) * path
+		else:
+			spot.z = center.y + signf(outward.z) * path
+		spot.y = CityGrid.ground_y(spot.x, spot.z) + 0.15
+		route = PackedVector3Array([
+			CityGrid.lift(Vector3(center.x - path, 0.15, center.y - path)),
+			CityGrid.lift(Vector3(center.x + path, 0.15, center.y - path)),
+			CityGrid.lift(Vector3(center.x + path, 0.15, center.y + path)),
+			CityGrid.lift(Vector3(center.x - path, 0.15, center.y + path)),
+		])
 	person.global_position = spot
 	person.reset_physics_interpolation()
 	person.collision_layer = 4
 	person.process_mode = Node.PROCESS_MODE_PAUSABLE
 	person.show()
-	person.resume_route(PackedVector3Array([
-		CityGrid.lift(Vector3(center.x - path, 0.15, center.y - path)),
-		CityGrid.lift(Vector3(center.x + path, 0.15, center.y - path)),
-		CityGrid.lift(Vector3(center.x + path, 0.15, center.y + path)),
-		CityGrid.lift(Vector3(center.x - path, 0.15, center.y + path)),
-	]))
+	person.resume_route(route)
 	if not arrived and car != null:
 		person.flee_from(car.global_position, 3.0)
 

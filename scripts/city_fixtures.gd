@@ -396,7 +396,7 @@ func _beach(border: float) -> void:
 	var z := -border + 22.0
 	var i := 0
 	while z < border - 20.0:
-		if absf(z) > 14.0 and i % 2 == 0:
+		if absf(z) > 14.0 and i % 2 == 0 and (not Isla.enabled or Isla.bridge_clearance(z) > 4.0):
 			_zone = Vector2i(floori((border - 4.4) / ZONE), floori(z / ZONE))
 			frame = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(border - 4.4, 0.0, z))
 			if i % 4 == 0:

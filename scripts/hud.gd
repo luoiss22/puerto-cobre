@@ -856,6 +856,16 @@ class CityMap extends Control:
 			var to: Vector2 = flight[1]
 			draw_dashed_line(to_map.call(from.x, from.y), to_map.call(to.x, to.y), Color("c9b48f"), 1.5, 3.0)
 		var font: Font = GameHud.TITLE_FONT
+		if Isla.enabled:
+			for row: float in Isla.BRIDGE_ROWS:
+				var start: Vector2 = to_map.call(Isla.BRIDGE_START.x, row)
+				var end: Vector2 = to_map.call(Isla.BRIDGE_END.x, row)
+				draw_line(start, end, Color("ffc66e"), 2.5, true)
+				var label := Isla.bridge_name(row)
+				var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
+				var pos := (start + end) * 0.5 - Vector2(w * 0.5, 5)
+				draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color("182827"))
+				draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffdc98"))
 		for id in StreetPlan.active:
 			var bounds: Rect2 = StreetPlan.area(id)
 			var label: String = StreetPlan.area_name(id)

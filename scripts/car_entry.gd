@@ -42,7 +42,7 @@ func _seat() -> Vector3:
 func _door(side := _side) -> Vector3:
 	var half := car.definition.collision_size * 0.5
 	var door := car.to_global(Vector3(side * (half.x + 0.55), 0.0, -half.z * 0.08))
-	door.y = CityGrid.ground_y(door.x, door.z) + CityTerrain.COLLISION_LIFT
+	door.y = CityGrid.surface_y(door.x, door.z, car.global_position.y) + CityTerrain.COLLISION_LIFT
 	return door
 
 
@@ -81,7 +81,7 @@ func _start_sit() -> void:
 	_from = player.global_position
 	_to = _seat()
 	_driver_spot = _door(-1.0) + car.global_basis.z * 1.3
-	_driver_spot.y = CityGrid.ground_y(_driver_spot.x, _driver_spot.z) + CityGrid.SIDEWALK_Y
+	_driver_spot.y = CityGrid.surface_y(_driver_spot.x, _driver_spot.z, car.global_position.y) + CityGrid.SIDEWALK_Y
 	_yaw_from = _yaw_for(player.global_position - _seat()) if player.global_position.distance_to(_seat()) > 0.2 else car.rotation.y + PI * 0.5
 	_yaw_to = car.rotation.y
 	_duration = Ajustes.num("jugador", "segundos_subir") / _haste

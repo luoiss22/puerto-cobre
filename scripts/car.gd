@@ -189,6 +189,12 @@ func _ready() -> void:
 	# Los coches de las escenas se colocaron cuando la ciudad era plana: se suben al terreno
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
 	var slope := CityTerrain.normal_at(global_position.x, global_position.z)
+	var deck := Isla.deck_y(global_position.x, global_position.z)
+	if deck > ground and global_position.y >= deck - 0.1:
+		ground = deck
+		var left_y := CityGrid.surface_y(global_position.x - 0.5, global_position.z, deck)
+		var right_y := CityGrid.surface_y(global_position.x + 0.5, global_position.z, deck)
+		slope = Vector3(left_y - right_y, 1.0, 0.0).normalized()
 	var clearance := (absf(slope.dot(global_basis.x)) * size.x + absf(slope.dot(global_basis.z)) * size.z) * 0.5 / slope.y
 	global_position.y = maxf(global_position.y, ground + maxf(0.3, clearance + 0.08))
 	for index in traffic_route.size():
@@ -745,7 +751,7 @@ func rear_clearance() -> float:
 	if not space.intersect_shape(_rear_query, 1).is_empty():
 		return 0.0
 	var end := origin + global_basis.z * REACH
-	end.y += CityGrid.ground_y(end.x, end.z) - CityGrid.ground_y(origin.x, origin.z)
+	end.y += CityGrid.surface_y(end.x, end.z, origin.y) - CityGrid.surface_y(origin.x, origin.z, origin.y)
 	_rear_query.motion = end - origin
 	var fraction := space.cast_motion(_rear_query)[0]
 	return REACH * fraction if fraction < 1.0 else INF
@@ -934,7 +940,8 @@ func _crossing_gap(forward: Vector3, delta: float) -> float:
 		if not is_instance_valid(pedestrian) or not pedestrian.is_in_group("crossing_pedestrians"):
 			continue
 		var relative := pedestrian.global_position - global_position
-		var slope_rise := CityGrid.ground_y(pedestrian.global_position.x, pedestrian.global_position.z) - CityGrid.ground_y(global_position.x, global_position.z)
+		var at := pedestrian.global_position
+		var slope_rise := CityGrid.surface_y(at.x, at.z, global_position.y) - CityGrid.surface_y(global_position.x, global_position.z, global_position.y)
 		if absf(relative.y - slope_rise) > 2.0:
 			continue
 		var crossing := pedestrian.crossing_direction
@@ -1645,7 +1652,7 @@ func recover() -> bool:
 	for shift: float in [0.0, 6.0, -6.0, 12.0, -12.0]:
 		destination.origin = _spawn.origin + _spawn.basis.z * shift
 		var at := destination.origin
-		destination.origin.y = CityGrid.ground_y(at.x, at.z) + 0.65
+		destination.origin.y = CityGrid.surface_y(at.x, at.z, _spawn.origin.y) + 0.65
 		_clearance.transform = Transform3D(_spawn.basis, destination.origin + Vector3.UP * (definition.collision_size.y * 0.5 + 0.11))
 		if space.intersect_shape(_clearance, 1).is_empty():
 			found = true
