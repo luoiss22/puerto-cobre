@@ -491,6 +491,8 @@ func _records_text() -> String:
 
 
 func _toggle_map() -> void:
+	# Con Isla Plata el mapa es más ancho que alto; el menú se ensancha para que la clave quepa a los lados
+	_city_map.custom_minimum_size.x = 1100.0 if Isla.enabled else 690.0
 	_city_map.visible = not _city_map.visible
 	_help.visible = not _city_map.visible
 	_map_button.text = "VER CONTROLES" if _city_map.visible else "VER MAPA"
