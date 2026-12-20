@@ -188,7 +188,8 @@ func _ready() -> void:
 	global_position.y = maxf(global_position.y, ground + maxf(0.3, clearance + 0.08))
 	for index in traffic_route.size():
 		var point := traffic_route[index]
-		traffic_route[index] = Vector3(point.x, CityGrid.ground_y(point.x, point.z) + 0.05, point.z)
+		# Sobre un puente la ruta va en la losa, no en el fondo del agua
+		traffic_route[index] = CityGrid.lift(Vector3(point.x, 0.05, point.z))
 	_spawn = global_transform
 	_route_index = route_start_index
 	reset_physics_interpolation()

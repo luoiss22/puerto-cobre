@@ -1,0 +1,1043 @@
+extends Node3D
+
+## Construye Isla Plata, el estrecho y el Puente del Estrecho (ver scripts/isla.gd).
+## Cada barrio tiene su propio material: el distrito es de ladrillo y piedra con torres de
+## oficinas, Los Almacenes son bodegas de ladrillo oscuro frente a los muelles, Las Terrazas
+## son casas de colores que rodean el cerro a tres niveles y el Cerro del Mirador es bosque
+## con el observatorio en la cumbre y el faro en el acantilado.
+
+const TERRAIN_SHADER: Shader = preload("res://shaders/isla_terreno.gdshader")
+const SEA_SHADER: Shader = preload("res://shaders/isla_mar.gdshader")
+const TRIPLANAR: Shader = preload("res://shaders/isla_triplanar.gdshader")
+const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
+const EDIFICIOS := "res://assets/isla/edificios/"
+const ARBOLES := "res://assets/isla/arboles/"
+const SECTOR := 104.0
+## Torres del distrito: modelo y medio frente
+const TOWERS := ["Building_Large_2", "Building_Medium_2_001", "Building_Small_1"]
+## Ladrillo y cantera de cada fachada: [ladrillo, molduras]
+const FACADES := [
+	[Color(1.0, 1.0, 1.0), Color(1.0, 1.0, 1.0)],
+	[Color(0.62, 0.55, 0.53), Color(0.78, 0.8, 0.84)],
+	[Color(0.86, 0.66, 0.5), Color(1.0, 0.93, 0.8)],
+	[Color(0.5, 0.42, 0.4), Color(0.62, 0.62, 0.6)],
+]
+const STREET_TREES := ["CherryBlossom_1", "CherryBlossom_2", "CherryBlossom_3", "Birch_1", "Birch_2", "Birch_3", "Birch_4"]
+const FOREST := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "GiantPine_1",
+	"GiantPine_2", "GiantPine_3", "Pine_1", "Pine_2", "Pine_3", "Pine_4", "TwistedTree_1", "TwistedTree_3"]
+const BUSHES := ["Bush_Common", "Bush_Common_Flowers", "Bush_Large", "Bush_Large_Flowers", "Fern_1"]
+const ROCKS := ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
+
+var _rng := RandomNumberGenerator.new()
+var _meshes := {}
+var _batches := {}  # [sector, key] -> [mesh, Array[Transform3D], rango, sombra]
+var _shapes := {}
+var _body: StaticBody3D
+var _textures := {}
+## Plantas ocupadas, para no encimar edificios ni árboles: [centro, radio]
+var _taken: Array[Array] = []
+
+
+func build() -> void:
+	_rng.seed = 2412
+	_body = StaticBody3D.new()
+	_body.name = "IslaSolida"
+	add_child(_body)
+	_terrain()
+	_sea()
+	_skirt()
+	_bridge()
+	_district()
+	_docks()
+	_terraces()
+	_summit()
+	_lighthouse()
+	_nature()
+	_lamps()
+	_signs()
+	_commit()
+	var navigation := CityNavigation.new()
+	navigation.name = "NavegacionIsla"
+	navigation.bounds = AABB(Vector3(800.0, Isla.SEA_Y - 0.4, -330.0), Vector3(680.0, 72.0, 660.0))
+	add_child(navigation)
+	call_deferred("_spawn_life")
+
+
+# --- Vida: tráfico, estacionados, peatones y el agua ----------------------------------------
+
+const CIVILIAN_CARS: Array[VehicleDefinition] = [
+	preload("res://assets/vehicles/blue-sedan-car.tres"),
+	preload("res://assets/vehicles/brown-hatchback-car.tres"),
+	preload("res://assets/vehicles/compact-cargo-van.tres"),
+	preload("res://assets/vehicles/yellow-taxi-cab.tres"),
+]
+var _water_check := 0.0
+var _player: Node3D
+var _player_searched := false
+
+
+func _spawn_life() -> void:
+	var world := get_parent()
+	# Uno o dos coches por recorrido, repartidos a lo largo de la ruta
+	for index in Isla.traffic.size():
+		var ring: PackedVector2Array = Isla.traffic[index]
+		var route := PackedVector3Array()
+		for at in ring:
+			route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
+		var count := 2 if index in [0, 3] else 1
+		for k in count:
+			var start := (ring.size() * (k * 2 + 1)) / (count * 2)
+			var previous := route[(start - 1 + route.size()) % route.size()]
+			var direction := (route[start] - previous)
+			direction.y = 0.0
+			direction = direction.normalized()
+			var middle := previous.lerp(route[start], 0.5)
+			var car := CAR_SCENE.instantiate() as DriveableCar
+			car.definition = CIVILIAN_CARS[(index + k) % CIVILIAN_CARS.size()]
+			car.traffic_route = route
+			car.route_start_index = start
+			car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
+			world.add_child(car)
+	# Coches estacionados junto a la banqueta del distrito
+	var parked := 0
+	for i in Isla.DISTRICT_X.size():
+		for j in Isla.DISTRICT_Z.size() - 1:
+			if (i + j) % 2 == 1:
+				continue
+			var x: float = Isla.DISTRICT_X[i]
+			var z := lerpf(Isla.DISTRICT_Z[j], Isla.DISTRICT_Z[j + 1], 0.35 + 0.3 * float(j % 2))
+			var side := -1.0 if j % 2 == 0 else 1.0
+			var spot := Vector3(x + side * 5.6, 0.3, z)
+			var car := CAR_SCENE.instantiate() as DriveableCar
+			car.definition = CIVILIAN_CARS[(parked * 3 + 1) % CIVILIAN_CARS.size()]
+			car.transform = Transform3D(Basis(Vector3.UP, 0.0 if side > 0.0 else PI), CityGrid.lift(spot))
+			world.add_child(car)
+			parked += 1
+	# Peatones en las banquetas
+	var outfit := 3
+	for walk in Isla.walks:
+		var route := PackedVector3Array()
+		for at in walk:
+			route.append(Vector3(at.x, CityGrid.ground_y(at.x, at.y) + 0.15, at.y))
+		for k in 2:
+			var person := Pedestrian.new()
+			person.route = route
+			person.outfit = outfit
+			person.start_segment = (k * walk.size()) / 2 % walk.size()
+			person.start_fraction = 0.3 + 0.4 * k
+			world.add_child(person)
+			outfit += 1
+
+
+## Quien cae al mar se hunde: el coche se arruina y una persona se ahoga, como en el puerto
+func _physics_process(delta: float) -> void:
+	_water_check -= delta
+	if _water_check > 0.0:
+		return
+	_water_check = 0.25
+	var limit := Isla.SEA_Y - 0.9
+	for node in get_tree().get_nodes_in_group("driveable_cars"):
+		var car := node as DriveableCar
+		if car == null or car.is_destroyed:
+			continue
+		if car.global_position.y < limit and Isla.is_water(Vector2(car.global_position.x, car.global_position.z)):
+			car.apply_damage(car.max_health * 0.5, false)
+	if _player == null and not _player_searched:
+		_player_searched = true
+		var scene := get_tree().current_scene
+		if scene != null:
+			_player = scene.find_child("Player", true, false) as Node3D
+	var player := _player
+	if player != null and player.has_method("apply_damage") and player.global_position.y < limit - 0.4 \
+			and Isla.is_water(Vector2(player.global_position.x, player.global_position.z)):
+		player.apply_damage(45.0)
+
+
+# --- Utilidades ---------------------------------------------------------------------------
+
+func _tex(path: String) -> Texture2D:
+	if not _textures.has(path):
+		_textures[path] = load(path)
+	return _textures[path]
+
+
+func _triplanar(path: String, meters: float, rough := 0.85) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TRIPLANAR
+	m.set_shader_parameter("surface_tex", _tex(path))
+	m.set_shader_parameter("tile_meters", meters)
+	m.set_shader_parameter("roughness_value", rough)
+	return m
+
+
+## Junta las mallas de una escena importada en una sola, con una superficie por material
+func _mesh(path: String) -> ArrayMesh:
+	if _meshes.has(path):
+		return _meshes[path]
+	var scene := load(path) as PackedScene
+	if scene == null:
+		push_warning("No se pudo cargar " + path)
+		_meshes[path] = null
+		return null
+	var root := scene.instantiate()
+	var tools := {}
+	var order := []
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		var xform := Transform3D.IDENTITY
+		var walk: Node = node
+		while walk != null and walk != root.get_parent():
+			if walk is Node3D:
+				xform = (walk as Node3D).transform * xform
+			walk = walk.get_parent()
+		var mesh := node.mesh
+		for s in mesh.get_surface_count():
+			var source := node.get_active_material(s)
+			if source != null and source.resource_name in IslaFachadas.HIDDEN:
+				continue
+			var material := IslaFachadas.material(source, Color.WHITE) if source != null else null
+			if not tools.has(material):
+				var st := SurfaceTool.new()
+				st.begin(Mesh.PRIMITIVE_TRIANGLES)
+				tools[material] = st
+				order.append(material)
+			(tools[material] as SurfaceTool).append_from(mesh, s, xform)
+	var merged := ArrayMesh.new()
+	for material: Material in order:
+		var st: SurfaceTool = tools[material]
+		st.commit(merged)
+		merged.surface_set_material(merged.get_surface_count() - 1, material)
+	root.free()
+	_meshes[path] = merged
+	return merged
+
+
+## Copia de una torre con el ladrillo y las molduras teñidos
+func _tower(model: String, facade: int) -> ArrayMesh:
+	var key := model + str(facade)
+	if _meshes.has(key):
+		return _meshes[key]
+	var base := _mesh(EDIFICIOS + model + ".gltf")
+	if base == null:
+		return null
+	var copy := base.duplicate() as ArrayMesh
+	var tints: Array = FACADES[facade]
+	if facade > 0:
+		for s in copy.get_surface_count():
+			var material := copy.surface_get_material(s)
+			if not material is BaseMaterial3D:
+				continue
+			var name := material.resource_name
+			var tint: Color = tints[0] if name.contains("Brick") else (tints[1] if name.begins_with("MI_Trim") else Color.WHITE)
+			if tint != Color.WHITE:
+				var painted := (material as BaseMaterial3D).duplicate() as BaseMaterial3D
+				painted.albedo_color = painted.albedo_color * tint
+				copy.surface_set_material(s, painted)
+	_meshes[key] = copy
+	return copy
+
+
+func _place(key: String, mesh: Mesh, xform: Transform3D, draw := 160.0, shadow := true) -> void:
+	if mesh == null:
+		return
+	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
+	var id := [sector, key]
+	if not _batches.has(id):
+		_batches[id] = [mesh, [], draw, shadow]
+	(_batches[id][1] as Array).append(xform)
+
+
+func _solid(size: Vector3, xform: Transform3D) -> void:
+	var rounded := size.snapped(Vector3.ONE * 0.1)
+	if not _shapes.has(rounded):
+		var shape := BoxShape3D.new()
+		shape.size = rounded
+		_shapes[rounded] = shape
+	var collider := CollisionShape3D.new()
+	collider.shape = _shapes[rounded]
+	collider.transform = xform
+	_body.add_child(collider)
+
+
+func _free(p: Vector2, radius: float) -> bool:
+	for item: Array in _taken:
+		if p.distance_to(item[0]) < radius + float(item[1]):
+			return false
+	return true
+
+
+func _take(p: Vector2, radius: float) -> void:
+	_taken.append([p, radius])
+
+
+func _on_ground(p: Vector2, sink := 0.0) -> Vector3:
+	return Vector3(p.x, CityGrid.ground_y(p.x, p.y) - sink, p.y)
+
+
+## Coloca un edificio con el frente hacia `facing` y la planta centrada en p.
+## Devuelve la media planta en el sistema del lote (x a lo largo de la calle, z de fondo).
+func _building(key: String, mesh: Mesh, p: Vector2, facing: float, draw: float, front_base := false) -> Vector2:
+	if mesh == null:
+		return Vector2.ZERO
+	var box := mesh.get_aabb()
+	var center := box.get_center()
+	var basis := Basis(Vector3.UP, facing)
+	# El piso del lote toma la cota más baja de sus esquinas y el zócalo cubre la diferencia
+	var half := Vector2(box.size.x, box.size.z) * 0.5
+	var low := INF
+	var high := -INF
+	for corner: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		var world := basis * Vector3(corner.x * half.x, 0.0, corner.y * half.y)
+		var y := CityGrid.ground_y(p.x + world.x, p.y + world.z)
+		low = minf(low, y)
+		high = maxf(high, y)
+	if front_base:
+		# En la ladera la planta baja queda a nivel de la banqueta y el zócalo baja hasta el suelo
+		var front := basis * Vector3(0.0, 0.0, half.y + 1.0)
+		low = CityGrid.ground_y(p.x + front.x, p.y + front.z)
+	var origin := Vector3(p.x, low - box.position.y, p.y) - basis * Vector3(center.x, 0.0, center.z)
+	_place(key, mesh, Transform3D(basis, origin), draw)
+	# Zócalo de piedra cuando el terreno baja hacia un lado
+	if high - low > 0.15:
+		_plinth(p, half, facing, low, high)
+	_solid(Vector3(box.size.x, box.size.y, box.size.z), Transform3D(basis, Vector3(p.x, low + box.size.y * 0.5, p.y)))
+	if box.size.y > 14.0:
+		var occluder := OccluderInstance3D.new()
+		var shape := BoxOccluder3D.new()
+		shape.size = Vector3(box.size.x - 1.0, box.size.y - 1.0, box.size.z - 1.0)
+		occluder.occluder = shape
+		occluder.transform = Transform3D(basis, Vector3(p.x, low + box.size.y * 0.5, p.y))
+		add_child(occluder)
+	_take(p, maxf(half.x, half.y))
+	return half
+
+
+var _plinths: SurfaceTool
+
+
+func _plinth(p: Vector2, half: Vector2, facing: float, low: float, high: float) -> void:
+	if _plinths == null:
+		_plinths = SurfaceTool.new()
+		_plinths.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var basis := Basis(Vector3.UP, facing)
+	var corners: Array[Vector3] = []
+	for c: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+		corners.append(basis * Vector3(c.x * (half.x + 0.3), 0.0, c.y * (half.y + 0.3)) + Vector3(p.x, 0.0, p.y))
+	for i in 4:
+		var a := corners[i]
+		var b := corners[(i + 1) % 4]
+		var ya := CityGrid.ground_y(a.x, a.z) - 0.4
+		var yb := CityGrid.ground_y(b.x, b.z) - 0.4
+		CityTerrain.quad(_plinths, Vector3(a.x, ya, a.z), Vector3(b.x, yb, b.z), Vector3(b.x, low + 0.05, b.z), Vector3(a.x, low + 0.05, a.z), ((a + b) * 0.5 - Vector3(p.x, 0.0, p.y)).normalized())
+
+
+# --- Terreno ------------------------------------------------------------------------------
+
+func _terrain_material() -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = TERRAIN_SHADER
+	m.set_shader_parameter("asphalt", _tex(EDIFICIOS + "T_Concrete_Asphalt_BaseColor.png"))
+	m.set_shader_parameter("concrete", _tex(EDIFICIOS + "T_Concrete_BaseColor.png"))
+	m.set_shader_parameter("grass", _tex("res://assets/city/coast/grass_ground_diff_1k.jpg"))
+	m.set_shader_parameter("grass_relief", _tex("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
+	m.set_shader_parameter("sand", _tex("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
+	m.set_shader_parameter("rock", _tex(ARBOLES + "Rocks_Diffuse.png"))
+	m.set_shader_parameter("sea_level", Isla.SEA_Y)
+	m.set_shader_parameter("district_z", PackedFloat32Array(Isla.DISTRICT_Z))
+	return m
+
+
+func _terrain() -> void:
+	var heights := Isla.heights()
+	var count := Isla.cache_count()
+	var cell := Isla.CACHE_CELL
+	var origin := Isla.BOUNDS.position
+	# Colisión: la misma cuadrícula que la altura horneada
+	var data := PackedFloat32Array()
+	data.resize(heights.size())
+	for i in heights.size():
+		data[i] = (heights[i] + CityTerrain.COLLISION_LIFT) / cell
+	var shape := HeightMapShape3D.new()
+	shape.map_width = count.x
+	shape.map_depth = count.y
+	shape.map_data = data
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	collider.scale = Vector3.ONE * cell
+	collider.position = Vector3(origin.x + (count.x - 1) * cell * 0.5, 0.0, origin.y + (count.y - 1) * cell * 0.5)
+	_body.add_child(collider)
+	var material := _terrain_material()
+	var sector := roundi(SECTOR / cell)
+	var city := CityGrid.border() + 2.0
+	for row in range(0, count.y - 1, sector):
+		for col in range(0, count.x - 1, sector):
+			var cells := Vector2i(mini(sector, count.x - 1 - col), mini(sector, count.y - 1 - row))
+			var mesh := _terrain_sector(heights, count, Vector2i(col, row), cells, city)
+			if mesh == null:
+				continue
+			var tile := MeshInstance3D.new()
+			tile.mesh = mesh
+			tile.material_override = material
+			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			add_child(tile)
+
+
+func _terrain_sector(heights: PackedFloat32Array, count: Vector2i, start: Vector2i, cells: Vector2i, city: float) -> ArrayMesh:
+	var cell := Isla.CACHE_CELL
+	var origin := Isla.BOUNDS.position
+	var vertices := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var roads := PackedVector2Array()
+	var indices := PackedInt32Array()
+	var width := cells.x + 1
+	var deep := Isla.SEA_Y - 2.5
+	for row in cells.y + 1:
+		var rz := start.y + row
+		for col in width:
+			var cx := start.x + col
+			var x := origin.x + cx * cell
+			var z := origin.y + rz * cell
+			var i := rz * count.x + cx
+			var dx := heights[i + 1] - heights[i - 1] if cx > 0 and cx < count.x - 1 else 0.0
+			var dz := heights[i + count.x] - heights[i - count.x] if rz > 0 and rz < count.y - 1 else 0.0
+			vertices.append(Vector3(x, heights[i] + CityTerrain.COLLISION_LIFT, z))
+			normals.append(Vector3(-dx, 2.0 * cell, -dz).normalized())
+			var p := Vector2(x, z)
+			var area := Isla.zone(p)
+			roads.append(Vector2(StreetPlan.street_distance(p) if area >= 0 else 16.0, float(maxi(area, 0))))
+			if row == cells.y or col == cells.x:
+				continue
+			# La ciudad ya tiene su propio suelo y el fondo hondo no se ve bajo el agua
+			if x < city and absf(z) < city:
+				continue
+			var a := row * width + col
+			if heights[i] < deep and heights[i + 1] < deep and heights[i + count.x] < deep and heights[i + count.x + 1] < deep:
+				continue
+			indices.append_array([a, a + 1, a + width, a + 1, a + width + 1, a + width])
+	if indices.is_empty():
+		return null
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_TEX_UV2] = roads
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return mesh
+
+
+## Talud de roca y arena alrededor de la ciudad, del muro al fondo del mar
+func _skirt() -> void:
+	var b := CityGrid.border()
+	var cell := 4.0
+	var reach := b + 84.0
+	var count := ceili(reach * 2.0 / cell) + 1
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var inner := b + 1.5
+	for row in count - 1:
+		for col in count - 1:
+			var x0 := -reach + col * cell
+			var z0 := -reach + row * cell
+			var mid := Vector2(x0 + cell * 0.5, z0 + cell * 0.5)
+			if maxf(absf(mid.x), absf(mid.y)) < inner:
+				continue
+			if Isla.contains(mid) and mid.x > Isla.BOUNDS.position.x + cell:
+				continue
+			var corners: Array[Vector3] = []
+			for c: Vector2 in [Vector2(0, 0), Vector2(cell, 0), Vector2(cell, cell), Vector2(0, cell)]:
+				var x := x0 + c.x
+				var z := z0 + c.y
+				corners.append(Vector3(x, CityGrid.ground_y(x, z), z))
+			if corners[0].y < Isla.SEA_Y - 3.0 and corners[2].y < Isla.SEA_Y - 3.0:
+				continue
+			for index: int in [0, 1, 2, 0, 2, 3]:
+				var v := corners[index]
+				st.set_normal(CityTerrain.normal_at(v.x, v.z))
+				st.set_uv2(Vector2(16.0, 0.0))
+				st.add_vertex(v)
+	var tile := MeshInstance3D.new()
+	tile.mesh = st.commit()
+	tile.material_override = _terrain_material()
+	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(tile)
+
+
+func _sea() -> void:
+	var region := Rect2(-560, -560, 2120, 1120)
+	var step := 4.0
+	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
+	var image := Image.create(size.x, size.y, false, Image.FORMAT_L8)
+	for y in size.y:
+		for x in size.x:
+			var p := region.position + Vector2(x + 0.5, y + 0.5) * step
+			var depth := Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)
+			image.set_pixel(x, y, Color.from_hsv(0.0, 0.0, clampf(depth / 10.0, 0.0, 1.0)))
+	var material := ShaderMaterial.new()
+	material.shader = SEA_SHADER
+	material.set_shader_parameter("shore", ImageTexture.create_from_image(image))
+	material.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(9000, 9000)
+	plane.subdivide_width = 8
+	plane.subdivide_depth = 8
+	var water := MeshInstance3D.new()
+	water.name = "Mar"
+	water.mesh = plane
+	water.material_override = material
+	water.position = Vector3(500, Isla.SEA_Y, 0)
+	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(water)
+
+
+# --- Puente del Estrecho ------------------------------------------------------------------
+
+func _bridge() -> void:
+	var concrete := GeoBatch.new()
+	var steel := GeoBatch.new()
+	var gray := concrete.material(Color(0.78, 0.77, 0.74))
+	var curb := concrete.material(Color(0.9, 0.89, 0.86))
+	var white := steel.material(Color(0.92, 0.93, 0.95), 0.4, 0.5)
+	var dark := steel.material(Color(0.24, 0.27, 0.3), 0.5, 0.5)
+	var lamp := steel.material(Color(1.0, 0.86, 0.6), 0.3, 0.0, 1.0)
+	var a := Isla.BRIDGE_START
+	var b := Isla.BRIDGE_END
+	var half := Isla.BRIDGE_HALF
+	var steps := 78
+	var deck := SurfaceTool.new()
+	deck.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var road := SurfaceTool.new()
+	road.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var prev_l := Vector3.ZERO
+	var prev_r := Vector3.ZERO
+	for i in steps + 1:
+		var x := lerpf(a.x, b.x, float(i) / steps)
+		var y := Isla.bridge_y(x)
+		var l := Vector3(x, y, a.y - half)
+		var r := Vector3(x, y, a.y + half)
+		if i > 0:
+			# Calzada con sus rayas: cuatro franjas con la distancia al eje en UV2
+			for k in 4:
+				var z0 := -half + k * half * 0.5
+				var z1 := z0 + half * 0.5
+				var corners := [Vector3(prev_l.x, prev_l.y, a.y + z0), Vector3(x, y, a.y + z0), Vector3(x, y, a.y + z1), Vector3(prev_l.x, prev_l.y, a.y + z1)]
+				var ds := [absf(z0), absf(z0), absf(z1), absf(z1)]
+				for index: int in [0, 2, 1, 0, 3, 2]:
+					road.set_normal(Vector3.UP)
+					road.set_uv2(Vector2(ds[index], 11.0))
+					road.add_vertex(corners[index])
+			# Losa con su canto y su cara inferior
+			CityTerrain.quad(deck, prev_l + Vector3.DOWN * 1.6, prev_r + Vector3.DOWN * 1.6, r + Vector3.DOWN * 1.6, l + Vector3.DOWN * 1.6, Vector3.DOWN)
+			for side: float in [-1.0, 1.0]:
+				var p0 := prev_l if side < 0.0 else prev_r
+				var p1 := l if side < 0.0 else r
+				CityTerrain.quad(deck, p0 + Vector3.DOWN * 1.6, p1 + Vector3.DOWN * 1.6, p1, p0, Vector3(0, 0, side))
+			# Parapeto de concreto a cada lado
+			var mid := Vector3((x + prev_l.x) * 0.5, (y + prev_l.y) * 0.5, a.y)
+			var run := Vector3(x - prev_l.x, y - prev_l.y, 0.0)
+			var frame := Basis.looking_at(run.normalized(), Vector3.UP)
+			for side: float in [-1.0, 1.0]:
+				var at := mid + Vector3(0, 0.55, side * (half - 0.3))
+				concrete.box(Vector3(0.45, 1.1, run.length() + 0.02), Transform3D(frame, at), curb, true)
+				# Banqueta elevada para peatones
+				concrete.box(Vector3(2.0, 0.22, run.length() + 0.02), Transform3D(frame, mid + Vector3(0, 0.11, side * (half - 1.5))), curb, true)
+		prev_l = l
+		prev_r = r
+	var road_mesh := road.commit()
+	var road_instance := MeshInstance3D.new()
+	road_instance.mesh = road_mesh
+	road_instance.material_override = _terrain_material()
+	road_instance.position.y = 0.02
+	road_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(road_instance)
+	var deck_mesh := deck.commit()
+	var deck_instance := MeshInstance3D.new()
+	deck_instance.mesh = deck_mesh
+	deck_instance.material_override = _triplanar(EDIFICIOS + "T_Concrete_BaseColor.png", 4.0)
+	add_child(deck_instance)
+	var deck_body := StaticBody3D.new()
+	add_child(deck_body)
+	var deck_shape := CollisionShape3D.new()
+	deck_shape.shape = deck_mesh.create_trimesh_shape()
+	deck_body.add_child(deck_shape)
+	# Pilas bajo la losa hasta el fondo
+	var x := a.x + 30.0
+	while x < b.x - 10.0:
+		var y := Isla.bridge_y(x)
+		var floor_y := CityGrid.ground_y(x, a.y)
+		if y - floor_y > 3.0:
+			var height := y - 1.6 - floor_y + 1.0
+			concrete.box(Vector3(2.4, height, half * 1.4), Transform3D(Basis.IDENTITY, Vector3(x, floor_y - 1.0 + height * 0.5, a.y)), gray, true)
+			concrete.box(Vector3(3.2, 0.9, half * 2.0 + 0.8), Transform3D(Basis.IDENTITY, Vector3(x, y - 2.0, a.y)), gray)
+		x += 30.0
+	# Dos pilones atirantados en forma de A con sus tirantes
+	for tower_x: float in [lerpf(a.x, b.x, 0.32), lerpf(a.x, b.x, 0.68)]:
+		var deck_y := Isla.bridge_y(tower_x)
+		var floor_y := CityGrid.ground_y(tower_x, a.y)
+		var top := Vector3(tower_x, deck_y + 46.0, a.y)
+		for side: float in [-1.0, 1.0]:
+			# Las patas suben rectas fuera de la losa y se juntan arriba de los coches
+			var foot := Vector3(tower_x, floor_y - 1.0, a.y + side * (half + 2.8))
+			var knee := Vector3(tower_x, deck_y + 9.0, a.y + side * (half + 2.8))
+			_beam(concrete, foot, knee, 2.6, gray, true)
+			_beam(concrete, knee, top + Vector3(0, -6.0, side * 1.2), 2.4, gray, true)
+		concrete.box(Vector3(3.0, 9.0, 3.6), Transform3D(Basis.IDENTITY, top + Vector3(0, -2.0, 0)), gray)
+		concrete.box(Vector3(2.6, 1.6, half * 2.0 + 6.0), Transform3D(Basis.IDENTITY, Vector3(tower_x, deck_y - 2.2, a.y)), gray, true)
+		steel.box(Vector3(0.5, 0.5, 0.5), Transform3D(Basis.IDENTITY, top + Vector3(0, 2.8, 0)), lamp)
+		# Abanico de tirantes hacia los dos lados del pilón
+		for k in range(1, 9):
+			for dir: float in [-1.0, 1.0]:
+				var along := tower_x + dir * k * 13.0
+				var anchor := Vector3(along, Isla.bridge_y(along) + 0.6, a.y)
+				for side: float in [-1.0, 1.0]:
+					var on_deck := anchor + Vector3(0, 0, side * (half - 0.6))
+					var on_tower := top + Vector3(dir * 0.8, -2.0 - k * 1.15, side * 0.9)
+					_beam(steel, on_deck, on_tower, 0.16, white)
+	# Faroles cada 26 m
+	var lamp_x := a.x + 12.0
+	var flip := 1.0
+	while lamp_x < b.x - 8.0:
+		var y := Isla.bridge_y(lamp_x)
+		var post := Vector3(lamp_x, y, a.y + flip * (half - 0.35))
+		steel.box(Vector3(0.18, 8.0, 0.18), Transform3D(Basis.IDENTITY, post + Vector3(0, 4.0, 0)), dark)
+		steel.box(Vector3(0.14, 0.14, 2.2), Transform3D(Basis.IDENTITY, post + Vector3(0, 8.0, -flip * 1.0)), dark)
+		steel.box(Vector3(0.5, 0.18, 0.9), Transform3D(Basis.IDENTITY, post + Vector3(0, 7.9, -flip * 1.9)), lamp)
+		lamp_x += 26.0
+		flip = -flip
+	var stone := concrete.commit(self, 0.0, true)
+	stone.material_override = _triplanar(EDIFICIOS + "T_Concrete_BaseColor.png", 3.0)
+	steel.commit(self, 420.0, true)
+
+
+func _beam(g: GeoBatch, from: Vector3, to: Vector3, width: float, key: String, solid := false) -> void:
+	var axis := to - from
+	var up := Vector3.UP if absf(axis.normalized().y) < 0.98 else Vector3.BACK
+	var frame := Basis.looking_at(axis.normalized(), up)
+	g.box(Vector3(width, width, axis.length()), Transform3D(frame, (from + to) * 0.5), key, solid)
+
+
+# --- Distrito Plata -----------------------------------------------------------------------
+
+func _district() -> void:
+	var xs: Array = Isla.DISTRICT_X
+	var zs: Array = Isla.DISTRICT_Z
+	var draw := maxf(260.0, Ajustes.num("mapa", "distancia_dibujo") * 1.8)
+	var last := -1
+	var used := 0
+	for i in xs.size() - 1:
+		for j in zs.size() - 1:
+			var x0: float = xs[i] + 7.0 + 3.4
+			var x1: float = xs[i + 1] - 7.0 - 3.4
+			var z0: float = zs[j] + (7.0 if zs[j] == -52.0 else 5.0) + 3.4
+			var z1: float = zs[j + 1] - (7.0 if zs[j + 1] == -52.0 else 5.0) - 3.4
+			# La manzana frente al puente es la Plaza del Estrecho
+			if i == 0 and j == 2:
+				_plaza(Rect2(x0, z0, x1 - x0, z1 - z0))
+				continue
+			for row: int in 2:
+				var facing := PI if row == 0 else 0.0
+				var cursor := x0
+				while cursor < x1 - 10.0:
+					var pick := (used * 7 + i * 3 + j * 5 + row) % (TOWERS.size() + 2)
+					if pick == last:
+						pick = (pick + 1) % (TOWERS.size() + 2)
+					var facade := (used + j + row * 2) % FACADES.size()
+					var mesh: ArrayMesh
+					var key: String
+					if pick < TOWERS.size():
+						mesh = _tower(TOWERS[pick], facade)
+						key = TOWERS[pick] + str(facade)
+					else:
+						var variant := (used * 3 + j) % 8
+						mesh = _office(variant)
+						key = "oficina%d" % variant
+					var box := mesh.get_aabb()
+					if cursor + box.size.x > x1 + 0.5:
+						break
+					var depth := box.size.z
+					var front := z0 if row == 0 else z1
+					var p := Vector2(cursor + box.size.x * 0.5, front + depth * 0.5 if row == 0 else front - depth * 0.5)
+					_building(key, mesh, p, facing, draw)
+					cursor += box.size.x + 0.6
+					last = pick
+					used += 1
+
+
+func _office(variant: int) -> ArrayMesh:
+	var key := "oficina%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var bricks := [Color(1, 1, 1), Color(0.66, 0.62, 0.64), Color(0.92, 0.78, 0.6), Color(0.55, 0.45, 0.44)]
+	var trims := [Color(1, 1, 1), Color(0.8, 0.83, 0.88), Color(1.0, 0.93, 0.82), Color(0.66, 0.66, 0.66)]
+	var accents := [Color(0.2, 0.4, 0.3), Color(0.14, 0.14, 0.16), Color(0.45, 0.14, 0.16), Color(0.2, 0.26, 0.42)]
+	var mesh := IslaFachadas.build("oficina", 7 + variant % 3, 7, 4 + variant % 4, 700 + variant, bricks[variant % 4], trims[(variant + 1) % 4], accents[(variant + 2) % 4])
+	_meshes[key] = mesh
+	return mesh
+
+
+func _plaza(rect: Rect2) -> void:
+	var g := GeoBatch.new()
+	var stone := g.material(Color(0.86, 0.84, 0.8))
+	var bronze := g.material(Color(0.42, 0.36, 0.26), 0.4, 0.6)
+	var c := rect.get_center()
+	var base := _on_ground(c)
+	# Obelisco de la Plaza del Estrecho con su fuente
+	g.cyl(7.5, 7.8, 0.7, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.35, 0)), stone, 32, true)
+	g.cyl(6.6, 6.6, 0.3, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.62, 0)), g.material(Color(0.25, 0.55, 0.6), 0.2), 32)
+	g.box(Vector3(2.6, 2.4, 2.6), Transform3D(Basis.IDENTITY, base + Vector3(0, 1.6, 0)), stone, true)
+	g.prism(Vector3(1.6, 16.0, 1.6), Transform3D(Basis.IDENTITY, base + Vector3(0, 10.8, 0)), stone)
+	g.box(Vector3(1.6, 14.0, 1.6), Transform3D(Basis.IDENTITY, base + Vector3(0, 9.8, 0)), stone, true)
+	g.box(Vector3(0.9, 0.9, 0.9), Transform3D(Basis(Vector3.UP, PI * 0.25), base + Vector3(0, 17.3, 0)), bronze)
+	g.text("ISLA PLATA", 0.7, 0.05, Transform3D(Basis.IDENTITY, base + Vector3(0, 2.2, 1.33)), bronze)
+	var instance := g.commit(self, 300.0)
+	instance.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 2.0)
+	_take(c, 9.0)
+	# Cerezos en jardineras alrededor de la plaza
+	for k in 10:
+		var angle := TAU * k / 10.0
+		var p := c + Vector2.from_angle(angle) * Vector2(rect.size.x * 0.4, rect.size.y * 0.38)
+		_tree(STREET_TREES[k % 3], p, 0.9)
+
+
+# --- Los Almacenes ------------------------------------------------------------------------
+
+func _warehouse(variant: int) -> ArrayMesh:
+	var key := "bodega%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var bricks := [Color(0.62, 0.45, 0.4), Color(0.8, 0.62, 0.5), Color(0.5, 0.42, 0.42), Color(0.9, 0.78, 0.62)]
+	var accents := [Color(0.22, 0.3, 0.26), Color(0.35, 0.18, 0.14), Color(0.14, 0.16, 0.2), Color(0.4, 0.36, 0.3)]
+	var mesh := IslaFachadas.build("bodega", 10 + variant % 3, 7, 2 + variant % 2, 500 + variant, bricks[variant % 4], Color(0.85, 0.82, 0.78), accents[(variant + 1) % 4])
+	_meshes[key] = mesh
+	return mesh
+
+
+func _docks() -> void:
+	var draw := maxf(240.0, Ajustes.num("mapa", "distancia_dibujo") * 1.6)
+	# Bodegas de ladrillo con ventanas de arco a los dos lados de la calle de los muelles
+	var k := 0
+	for side: float in [-1.0, 1.0]:
+		var x := 892.0 if side < 0.0 else 1040.0
+		var stop := 1236.0 if side < 0.0 else 1230.0
+		while x < stop:
+			var variant := (k * 3 + (1 if side > 0.0 else 0)) % 6
+			var mesh := _warehouse(variant)
+			var box := mesh.get_aabb()
+			var road_z := -238.0
+			var p := Vector2(x + box.size.x * 0.5, road_z + side * (10.0 + box.size.z * 0.5))
+			x += box.size.x + 6.0
+			k += 1
+			if StreetPlan.street_distance(p) < 9.5 + box.size.z * 0.5 - 2.0 or not _free(p, box.size.z * 0.5):
+				continue
+			_building("bodega%d" % variant, mesh, p, 0.0 if side < 0.0 else PI, draw)
+	# Muelles de madera sobre pilotes hacia el norte
+	var wood := GeoBatch.new()
+	var plank := wood.material(Color(0.62, 0.48, 0.34))
+	var post := wood.material(Color(0.35, 0.27, 0.2))
+	for pier_x: float in [905.0, 985.0, 1065.0, 1145.0]:
+		var start := Vector3(pier_x, Isla.DOCK_LEVEL - 0.1, Isla.DOCK_Z + 2.0)
+		var length := 46.0
+		wood.box(Vector3(7.0, 0.4, length), Transform3D(Basis.IDENTITY, start + Vector3(0, 0, -length * 0.5)), plank, true)
+		for s: float in [-1.0, 1.0]:
+			for t in range(0, int(length), 6):
+				var pile := start + Vector3(s * 3.2, -3.5, -t - 2.0)
+				wood.cyl(0.22, 0.25, 8.0, Transform3D(Basis.IDENTITY, pile), post, 6, true)
+		# Bitas y cajas en la punta
+		for t in 3:
+			wood.box(Vector3(1.2, 1.0, 1.2), Transform3D(Basis(Vector3.UP, t * 0.4), start + Vector3(-1.6 + t * 1.4, 0.7, -length + 4.0)), plank, true)
+	var docks := wood.commit(self, 260.0)
+	docks.material_override = _triplanar(EDIFICIOS + "T_MetalConcrete_BaseColor.png", 2.5)
+
+
+# --- Las Terrazas -------------------------------------------------------------------------
+
+func _rowhouse(variant: int) -> ArrayMesh:
+	var key := "casa%d" % variant
+	if _meshes.has(key):
+		return _meshes[key]
+	var bricks := [Color(1, 1, 1), Color(0.72, 0.5, 0.42), Color(0.95, 0.82, 0.62), Color(0.7, 0.68, 0.7), Color(1.0, 0.97, 0.92) * 1.15, Color(0.58, 0.4, 0.36)]
+	var trims := [Color(1, 1, 1), Color(0.86, 0.9, 0.95), Color(1.0, 0.92, 0.8), Color(0.75, 0.78, 0.8)]
+	var accents := [Color(0.2, 0.42, 0.3), Color(0.18, 0.24, 0.42), Color(0.5, 0.16, 0.18), Color(0.12, 0.12, 0.14), Color(0.16, 0.45, 0.48), Color(0.7, 0.52, 0.16)]
+	var w := 3 + variant % 3
+	var floors := 2 + (variant / 3) % 2
+	var mesh := IslaFachadas.build("casa", w, 6, floors, 900 + variant, bricks[variant % bricks.size()], trims[variant % trims.size()], accents[(variant * 5 + 1) % accents.size()])
+	_meshes[key] = mesh
+	return mesh
+
+
+func _terraces() -> void:
+	var draw := maxf(200.0, Ajustes.num("mapa", "distancia_dibujo") * 1.3)
+	var variants := 14
+	var index := 0
+	for ring_index in Isla.rings.size():
+		var ring: PackedVector2Array = Isla.rings[ring_index]
+		for i in ring.size() - 1:
+			var a := ring[i]
+			var b := ring[i + 1]
+			var along := (b - a)
+			var length := along.length()
+			var dir := along / length
+			var normal := Vector2(-dir.y, dir.x)
+			for side: float in [-1.0, 1.0]:
+				var t := 3.0
+				while t < length - 3.0:
+					var variant := (index * 5 + ring_index * 3 + (1 if side > 0.0 else 0)) % variants
+					index += 1
+					var mesh := _rowhouse(variant)
+					var box := mesh.get_aabb()
+					var span := box.size.x
+					if t + span > length - 2.0:
+						break
+					var setback := 10.0 + box.size.z * 0.5
+					var p := a + dir * (t + span * 0.5) + normal * side * setback
+					t += span + 1.2
+					if not _free(p, maxf(span, box.size.z) * 0.42):
+						continue
+					if StreetPlan.street_distance(p) < setback - 1.5:
+						continue
+					# El frente mira a la calle
+					var facing := atan2(-normal.x * side, -normal.y * side)
+					_building("casa%d" % variant, mesh, p, facing, draw, true)
+			# Cerezos y abedules de banqueta entre las casas
+			var tree_p := a + dir * length * 0.5 + normal * 8.4 * (1.0 if i % 2 == 0 else -1.0)
+			if _free(tree_p, 2.0):
+				_tree(STREET_TREES[(i + ring_index) % STREET_TREES.size()], tree_p, 0.8)
+	# Escalinatas de piedra entre terrazas
+	var g := GeoBatch.new()
+	var stone := g.material(Color(0.8, 0.78, 0.74))
+	for flight: Array in Isla.stairs:
+		var from: Vector2 = flight[0]
+		var to: Vector2 = flight[1]
+		var width: float = flight[2]
+		var run := from.distance_to(to)
+		var steps := maxi(4, int(run / 0.45))
+		var dir := (to - from) / run
+		var yaw := atan2(dir.x, dir.y)
+		for s in steps:
+			var p := from.lerp(to, (s + 0.5) / steps)
+			var y := CityGrid.ground_y(p.x, p.y)
+			g.box(Vector3(width, 0.5, run / steps + 0.02), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y - 0.1, p.y)), stone, true)
+		_take((from + to) * 0.5, run * 0.5)
+	var stairs := g.commit(self, 160.0)
+	stairs.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 1.5)
+
+
+# --- Cumbre y faro ------------------------------------------------------------------------
+
+func _summit() -> void:
+	var g := GeoBatch.new()
+	var white := g.material(Color(0.95, 0.94, 0.9))
+	var dome := g.material(Color(0.82, 0.84, 0.86), 0.35, 0.6)
+	var dark := g.material(Color(0.2, 0.22, 0.25))
+	var base := _on_ground(Isla.SUMMIT)
+	# Observatorio: cilindro de piedra con cúpula de lámina y la ranura del telescopio
+	g.cyl(9.0, 9.4, 9.0, Transform3D(Basis.IDENTITY, base + Vector3(0, 4.5, 0)), white, 32, true)
+	g.cyl(9.6, 9.6, 0.6, Transform3D(Basis.IDENTITY, base + Vector3(0, 9.2, 0)), white, 32)
+	g.dome(9.2, 7.5, Transform3D(Basis.IDENTITY, base + Vector3(0, 9.5, 0)), dome, 32)
+	g.box(Vector3(2.4, 7.2, 9.6), Transform3D(Basis(Vector3.RIGHT, -0.5), base + Vector3(0, 13.4, 3.4)), dark)
+	g.box(Vector3(3.2, 3.6, 0.4), Transform3D(Basis.IDENTITY, base + Vector3(0, 1.8, 9.3)), dark)
+	# Antena de radio a un lado
+	var mast := base + Vector3(-18, 0, -10)
+	for s in 6:
+		var y := s * 6.0
+		g.box(Vector3(0.25, 6.0, 0.25), Transform3D(Basis.IDENTITY, mast + Vector3(-1.1, y + 3.0, -1.1)), dark, s == 0)
+		g.box(Vector3(0.25, 6.0, 0.25), Transform3D(Basis.IDENTITY, mast + Vector3(1.1, y + 3.0, -1.1)), dark)
+		g.box(Vector3(0.25, 6.0, 0.25), Transform3D(Basis.IDENTITY, mast + Vector3(0.0, y + 3.0, 1.1)), dark)
+		g.box(Vector3(2.6, 0.15, 0.15), Transform3D(Basis.IDENTITY, mast + Vector3(0, y + 6.0, -1.1)), dark)
+	g.box(Vector3(0.4, 0.4, 0.4), Transform3D(Basis.IDENTITY, mast + Vector3(0, 36.4, -0.4)), g.material(Color(1, 0.2, 0.15), 0.3, 0.0, 1.0))
+	var instance := g.commit(self, 520.0)
+	_take(Isla.SUMMIT, 26.0)
+	instance.material_override = null
+	# Barandal del mirador
+	var rail := GeoBatch.new()
+	var iron := rail.material(Color(0.18, 0.2, 0.22), 0.5, 0.5)
+	for k in 48:
+		var angle := TAU * k / 48.0
+		var p := Isla.SUMMIT + Vector2.from_angle(angle) * 39.0
+		var y := CityGrid.ground_y(p.x, p.y)
+		rail.box(Vector3(0.08, 1.1, 0.08), Transform3D(Basis.IDENTITY, Vector3(p.x, y + 0.55, p.y)), iron)
+	rail.commit(self, 140.0)
+
+
+func _lighthouse() -> void:
+	var g := GeoBatch.new()
+	var white := g.material(Color(0.95, 0.94, 0.9))
+	var red := g.material(Color(0.72, 0.18, 0.16))
+	var glass := g.material(Color(1.0, 0.92, 0.7), 0.3, 0.0, 1.5)
+	var base := _on_ground(Isla.LIGHTHOUSE)
+	# Torre octagonal de piedra, galería, linterna y casa del farero
+	for s in 5:
+		var r0 := 3.6 - s * 0.35
+		var r1 := 3.6 - (s + 1) * 0.35
+		g.cyl(r1, r0, 4.0, Transform3D(Basis.IDENTITY, base + Vector3(0, 2.0 + s * 4.0, 0)), white if s % 2 == 0 else red, 8, true)
+	g.cyl(2.6, 2.6, 0.4, Transform3D(Basis.IDENTITY, base + Vector3(0, 20.2, 0)), red, 8)
+	g.cyl(1.4, 1.4, 2.6, Transform3D(Basis.IDENTITY, base + Vector3(0, 21.7, 0)), glass, 8)
+	g.cyl(0.2, 1.8, 1.6, Transform3D(Basis.IDENTITY, base + Vector3(0, 23.8, 0)), red, 8)
+	g.box(Vector3(8, 4.2, 6), Transform3D(Basis.IDENTITY, base + Vector3(-7.5, 2.1, 0)), white, true)
+	g.prism(Vector3(8.6, 2.2, 6.6), Transform3D(Basis(Vector3.UP, PI * 0.5), base + Vector3(-7.5, 5.3, 0)), red)
+	var instance := g.commit(self, 600.0)
+	instance.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 2.0, 0.7)
+	instance.material_override.set_shader_parameter("roughness_value", 0.6)
+	_take(Isla.LIGHTHOUSE, 14.0)
+	var beam := OmniLight3D.new()
+	beam.light_color = Color(1.0, 0.9, 0.65)
+	beam.omni_range = 22.0
+	beam.light_energy = 1.5
+	beam.position = base + Vector3(0, 21.7, 0)
+	add_child(beam)
+
+
+# --- Árboles, rocas y faroles -------------------------------------------------------------
+
+func _tree(model: String, p: Vector2, scale := 1.0, draw := 130.0) -> void:
+	var mesh := _mesh(ARBOLES + model + ".gltf")
+	if mesh == null:
+		return
+	var s := scale * _rng.randf_range(0.85, 1.15)
+	var xform := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), _on_ground(p, 0.1))
+	_place(model, mesh, xform, draw, mesh.get_aabb().size.y > 2.5)
+	_take(p, 1.5)
+
+
+func _nature() -> void:
+	# Bosque en el cerro: más pinos arriba, más fresnos y abedules en la falda
+	var placed := 0
+	var tries := 0
+	var wanted := 520
+	while placed < wanted and tries < wanted * 8:
+		tries += 1
+		var p := Vector2(_rng.randf_range(1040, 1460), _rng.randf_range(-260, 320))
+		var s := Isla.shore(p)
+		if s < 10.0:
+			continue
+		var area := Isla.zone(p)
+		if area == Isla.DISTRITO or area == Isla.MUELLES:
+			continue
+		if StreetPlan.street_distance(p) < 11.0 or not _free(p, 2.0):
+			continue
+		var y := CityGrid.ground_y(p.x, p.y)
+		var n := CityTerrain.normal_at(p.x, p.y)
+		if n.y < 0.72:
+			continue
+		var high := smoothstep(14.0, 44.0, y)
+		var model: String
+		if area == Isla.TERRAZAS and _rng.randf() < 0.75:
+			continue
+		if _rng.randf() < 0.22:
+			model = BUSHES[_rng.randi() % BUSHES.size()]
+		elif _rng.randf() < high:
+			model = FOREST[5 + _rng.randi() % 7]
+		else:
+			model = FOREST[_rng.randi() % FOREST.size()]
+		_tree(model, p, 1.0 if model.begins_with("Giant") else 1.2)
+		placed += 1
+	# Rocas en el acantilado y en la playa
+	for k in 70:
+		var angle := _rng.randf_range(-1.4, 1.6)
+		var r := 290.0 + _rng.randf_range(0.0, 40.0)
+		var p := Isla.CENTER + Vector2.from_angle(angle) * r
+		var s := Isla.shore(p)
+		if s < -6.0 or s > 14.0 or StreetPlan.street_distance(p) < 10.0:
+			continue
+		var model: String = ROCKS[_rng.randi() % ROCKS.size()]
+		var mesh := _mesh(ARBOLES + model + ".gltf")
+		var size := _rng.randf_range(1.4, 3.2)
+		_place(model, mesh, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _on_ground(p, 0.6)), 220.0)
+
+
+func _lamps() -> void:
+	var mesh := _mesh("res://assets/isla/calle/Streetlight_Double.glb")
+	var single := _mesh("res://assets/isla/calle/Streetlight_Single.glb")
+	if mesh == null:
+		return
+	# Faroles dobles en el camellón del distrito y sencillos en las terrazas
+	for i in Isla.DISTRICT_X.size():
+		for j in Isla.DISTRICT_Z.size() - 1:
+			var x: float = Isla.DISTRICT_X[i]
+			var z := lerpf(Isla.DISTRICT_Z[j], Isla.DISTRICT_Z[j + 1], 0.5)
+			for side: float in [-1.0, 1.0]:
+				var p := Vector2(x + side * 8.0, z)
+				_place("farol_doble", mesh, Transform3D(Basis(Vector3.UP, PI * 0.5 * side), _on_ground(p)), 150.0)
+	if single == null:
+		return
+	for ring: PackedVector2Array in Isla.rings:
+		for i in range(0, ring.size() - 1, 2):
+			var a := ring[i]
+			var b := ring[i + 1]
+			var dir := (b - a).normalized()
+			var p := (a + b) * 0.5 + Vector2(-dir.y, dir.x) * 7.6
+			if _free(p, 1.2):
+				_place("farol_terraza", single, Transform3D(Basis(Vector3.UP, atan2(dir.y, -dir.x)), _on_ground(p)), 120.0)
+
+
+func _signs() -> void:
+	var welcome := Label3D.new()
+	welcome.text = "ISLA PLATA\nDISTRITO PLATA"
+	welcome.font_size = 64
+	welcome.pixel_size = 0.018
+	welcome.modulate = Color("e9edf2")
+	welcome.outline_modulate = Color("2b2f3a")
+	welcome.outline_size = 12
+	var at := Vector2(838, -66)
+	welcome.position = _on_ground(at) + Vector3(0, 6.0, 0)
+	welcome.rotation.y = -PI * 0.5
+	add_child(welcome)
+	var g := GeoBatch.new()
+	var board := g.material(Color(0.2, 0.22, 0.28))
+	var post := g.material(Color(0.55, 0.57, 0.6), 0.4, 0.5)
+	g.box(Vector3(0.25, 3.0, 10.4), Transform3D(Basis.IDENTITY, welcome.position + Vector3(0.15, 0, 0)), board)
+	for side: float in [-1.0, 1.0]:
+		g.box(Vector3(0.35, 7.6, 0.35), Transform3D(Basis.IDENTITY, _on_ground(at + Vector2(0.15, side * 5.4)) + Vector3(0, 3.5, 0)), post, true)
+	g.commit(self, 200.0)
+
+
+# --- Lotes --------------------------------------------------------------------------------
+
+func _commit() -> void:
+	if _plinths != null:
+		var plinth := MeshInstance3D.new()
+		plinth.mesh = _plinths.commit()
+		plinth.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 1.8)
+		add_child(plinth)
+	for id: Array in _batches:
+		var entry: Array = _batches[id]
+		var placements: Array = entry[1]
+		var batch := MultiMesh.new()
+		batch.transform_format = MultiMesh.TRANSFORM_3D
+		batch.mesh = entry[0]
+		batch.instance_count = placements.size()
+		for i in placements.size():
+			batch.set_instance_transform(i, placements[i])
+		var instance := MultiMeshInstance3D.new()
+		instance.multimesh = batch
+		instance.visibility_range_end = entry[2]
+		instance.visibility_range_end_margin = 12.0
+		if not entry[3]:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(instance)
+	_batches.clear()
+
+
+## Vistas para revisar la isla con _perf/isla_shots.tscn
+func views(set_name: String) -> Array:
+	var b := Isla.BRIDGE_START
+	match set_name:
+		"puente":
+			return [
+				["puente_desde_ciudad", Vector3(400, 14, -20), Vector3(700, 10, -52)],
+				["puente_lado", Vector3(620, 6, 60), Vector3(620, 12, -52)],
+				["puente_losa", Vector3(560, Isla.bridge_y(560) + 2.0, -46), Vector3(900, 8, -52)],
+				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
+			]
+		"barrios":
+			return [
+				["distrito_calle", _on_ground(Vector2(890, -40)) + Vector3(0, 1.7, 0), _on_ground(Vector2(890, -150)) + Vector3(0, 8, 0)],
+				["distrito_alto", Vector3(760, 70, -160), Vector3(950, 10, -20)],
+				["almacenes", _on_ground(Vector2(960, -238)) + Vector3(0, 2.0, 0), _on_ground(Vector2(1100, -238)) + Vector3(0, 4, 0)],
+				["terrazas", _on_ground(Isla.polar(160, 190)) + Vector3(0, 2.0, 0), _on_ground(Isla.polar(160, 230)) + Vector3(0, 3, 0)],
+				["terrazas_alto", Vector3(Isla.polar(320, 165).x, 95, Isla.polar(320, 165).y), Vector3(Isla.PEAK.x, 20, Isla.PEAK.y)],
+				["cumbre", _on_ground(Isla.polar(60, 200)) + Vector3(0, 3, 0), _on_ground(Isla.SUMMIT) + Vector3(0, 8, 0)],
+				["faro", _on_ground(Vector2(1380, -20)) + Vector3(0, 3, 0), _on_ground(Isla.LIGHTHOUSE) + Vector3(0, 10, 0)],
+				["playa", Vector3(1000, 6, 330), Vector3(1150, 4, 260)],
+			]
+	return []

@@ -200,6 +200,7 @@ const DEFAULTS := {
 		"segundos_reaparicion_objetos": 45.0,
 		"mobiliario_calles": true,
 		"rampas": true,
+		"isla": 1,
 	},
 }
 

@@ -1,0 +1,434 @@
+class_name Isla
+extends RefCounted
+
+## Isla Plata: la segunda isla, al oriente de Puerto Cobre, unida por el Puente del Estrecho.
+## Aquí viven el relieve natural de la isla y del estrecho, el trazo de sus calles y sus barrios.
+## CityGrid toma de aquí la altura fuera de la ciudad, y StreetPlan recibe las calles para el
+## radar, el mapa, el tráfico y la persecución. Las coordenadas son metros del mundo (X, Z).
+##
+## La isla solo se genera con el mapa completo de 16 manzanas por lado, porque el puente
+## sale de la avenida del borde oriente en z = -52 y cruza el estrecho hasta el muelle.
+
+## Nivel del mar y fondo del estrecho
+const SEA_Y := -1.6
+const SEABED := -12.0
+## Cima del Cerro del Mirador y radio de su falda
+const PEAK := Vector2(1300, 30)
+const PEAK_RISE := 54.0
+const PEAK_RADIUS := 250.0
+## Centro aproximado y radio medio de la costa
+const CENTER := Vector2(1125, 0)
+## Explanada ganada al mar donde está el distrito financiero
+const DISTRICT_LEVEL := 4.0
+## Cota de los muelles del norte
+const DOCK_LEVEL := 2.6
+## Malecón recto del oeste, frente a Puerto Cobre
+const SEAWALL_X := 815.0
+## Muelles rectos del norte
+const DOCK_Z := -300.0
+## Puente del Estrecho: de la avenida del borde oriente al muelle del distrito
+const BRIDGE_CITY := Vector2(416, -52)
+const BRIDGE_START := Vector2(440, -52)
+const BRIDGE_END := Vector2(830, -52)
+const BRIDGE_RISE := 13.0
+const BRIDGE_HALF := 8.6
+## Faro en la punta del acantilado oriente
+const LIGHTHOUSE := Vector2(1426, 36)
+## Observatorio de la cumbre
+const SUMMIT := Vector2(1300, 30)
+
+## Rectángulo que cubre la isla, el puente y el estrecho con fondo firme
+const BOUNDS := Rect2(440, -420, 1060, 840)
+const CACHE_CELL := 2.0
+
+## Cuadrícula del distrito financiero: avenidas norte-sur y calles oriente-poniente
+const DISTRICT_X := [850.0, 930.0, 1010.0]
+const DISTRICT_Z := [-150.0, -100.0, -52.0, 0.0, 50.0, 100.0]
+
+## Barrios: los ids siguen a los de StreetPlan
+enum { DISTRITO = 11, MUELLES, TERRAZAS, MIRADOR, COSTA }
+const AREAS := {
+	DISTRITO: Rect2(818, -172, 232, 296),
+	MUELLES: Rect2(840, -330, 470, 158),
+	TERRAZAS: Rect2(1050, -172, 200, 470),
+	MIRADOR: Rect2(1250, -172, 220, 450),
+	COSTA: Rect2(818, 124, 232, 220),
+}
+const NAMES := {
+	DISTRITO: "DISTRITO PLATA", MUELLES: "LOS ALMACENES", TERRAZAS: "LAS TERRAZAS",
+	MIRADOR: "CERRO DEL MIRADOR", COSTA: "PLAYA BRUMA",
+}
+const MAP_COLORS := {
+	DISTRITO: "6d6a72", MUELLES: "6a4b40", TERRAZAS: "6e5a4e", MIRADOR: "3f5a3c", COSTA: "a8987a",
+}
+
+static var enabled := false
+static var _cache := PackedFloat32Array()
+static var _cache_count := Vector2i.ZERO
+## Tramos de calle de la isla dentro de StreetPlan.segments: [primero, último + 1]
+static var street_range := Vector2i.ZERO
+## Recorridos del tráfico con el carril ya desplazado a la derecha
+static var traffic: Array[PackedVector2Array] = []
+## Recorridos de peatones
+static var walks: Array[PackedVector2Array] = []
+## Ejes de las calles con nombre, para letreros y para colocar edificios
+static var spiral: PackedVector2Array
+static var rings: Array[PackedVector2Array] = []
+static var docks_road: PackedVector2Array
+static var coast_road: PackedVector2Array
+## Escalinatas a pie entre terrazas: [desde, hasta, ancho]
+static var stairs: Array[Array] = []
+
+
+static func refresh() -> void:
+	enabled = CityGrid.blocks_per_side() == 16 and Ajustes.entero("mapa", "isla") != 0
+
+
+static func contains(p: Vector2) -> bool:
+	return enabled and BOUNDS.has_point(p)
+
+
+## Barrio de la isla en p, o -1
+static func zone(p: Vector2) -> int:
+	if not enabled:
+		return -1
+	for id: int in AREAS:
+		if (AREAS[id] as Rect2).has_point(p):
+			return id
+	return -1
+
+
+# --- Relieve ------------------------------------------------------------------------------
+
+## Distancia a la costa: positiva tierra adentro y negativa mar adentro
+static func shore(p: Vector2) -> float:
+	var r := p - CENTER
+	var a := r.angle()
+	var radius := 302.0 + 22.0 * sin(2.0 * a + 1.0) + 14.0 * sin(3.0 * a - 0.6) + 8.0 * sin(5.0 * a + 2.0)
+	var s := radius - r.length()
+	# El malecón del distrito es recto: tablestaca frente a Puerto Cobre
+	var west := (1.0 - smoothstep(150.0, 205.0, absf(p.y + 20.0))) * (1.0 - smoothstep(930.0, 1010.0, p.x))
+	s = lerpf(s, p.x - SEAWALL_X, west)
+	# Los muelles del norte también son rectos
+	var north := (1.0 - smoothstep(170.0, 240.0, absf(p.x - 1075.0))) * (1.0 - smoothstep(-200.0, -150.0, p.y))
+	s = lerpf(s, p.y - DOCK_Z, north)
+	return s
+
+
+## Cuánto de cada orilla es muro (malecón y muelles) en vez de playa o acantilado
+static func _seawall(p: Vector2) -> float:
+	var west := (1.0 - smoothstep(150.0, 205.0, absf(p.y + 20.0))) * (1.0 - smoothstep(930.0, 1010.0, p.x))
+	var north := (1.0 - smoothstep(170.0, 240.0, absf(p.x - 1075.0))) * (1.0 - smoothstep(-200.0, -150.0, p.y))
+	return maxf(west, north)
+
+
+static func _hill(p: Vector2) -> float:
+	var t := p.distance_to(PEAK) / PEAK_RADIUS
+	if t >= 1.0:
+		return 0.0
+	var bump := 1.0 - t * t
+	# Un lomo bajo baja hacia el sureste y deja una cañada antes de la playa
+	return PEAK_RISE * bump * bump
+
+
+## Relieve natural de la isla y del fondo del estrecho, sin calles
+static func natural_y(x: float, z: float) -> float:
+	var p := Vector2(x, z)
+	var s := shore(p)
+	var wall := _seawall(p)
+	# Fondo: baja rápido junto a los muros y en pendiente suave frente a las playas
+	if s < 0.0:
+		var slope := lerpf(0.09, 0.6, wall)
+		return maxf(SEABED, SEA_Y - 0.7 + s * slope)
+	var flat := DOCK_LEVEL if p.y < -170.0 else DISTRICT_LEVEL
+	var hill := _hill(p)
+	# Las ondulaciones solo fuera de las explanadas
+	var rolling := 1.6 * sin(x * 0.021 + 1.3) * sin(z * 0.017 - 0.4) * smoothstep(0.0, 18.0, hill)
+	var land := flat + hill + rolling
+	# El oriente cae en acantilado; el sur y el poniente en playa o muro
+	var east := smoothstep(0.15, 0.75, (p - CENTER).normalized().x) * smoothstep(8.0, 22.0, hill)
+	var reach := lerpf(lerpf(34.0, 3.0, wall), 6.0, east)
+	var edge := lerpf(SEA_Y - 0.5, flat if wall > 0.5 else SEA_Y + 0.9, wall)
+	return lerpf(edge, land, smoothstep(0.0, reach, s))
+
+
+## Altura alrededor de la ciudad: la orilla del muro baja hasta el fondo del mar
+static func outer_y(x: float, z: float, city_edge: float) -> float:
+	var b := CityGrid.border()
+	var out := maxf(absf(x), absf(z)) - b
+	var sea := lerpf(city_edge, SEABED, smoothstep(2.0, 70.0, out))
+	if enabled and x > b:
+		return maxf(sea, natural_y(x, z))
+	return sea
+
+
+# --- Altura horneada ----------------------------------------------------------------------
+
+static func bake(shaped: Callable) -> void:
+	_cache = PackedFloat32Array()
+	if not enabled:
+		return
+	var count := Vector2i(ceili(BOUNDS.size.x / CACHE_CELL) + 1, ceili(BOUNDS.size.y / CACHE_CELL) + 1)
+	var heights := PackedFloat32Array()
+	heights.resize(count.x * count.y)
+	for row in count.y:
+		var z := BOUNDS.position.y + row * CACHE_CELL
+		for column in count.x:
+			var x := BOUNDS.position.x + column * CACHE_CELL
+			heights[row * count.x + column] = shaped.call(x, z)
+	_cache = heights
+	_cache_count = count
+
+
+## Altura horneada en (x, z); NAN fuera de la isla
+static func cached_y(x: float, z: float) -> float:
+	if _cache.is_empty():
+		return NAN
+	var fx := (x - BOUNDS.position.x) / CACHE_CELL
+	var fz := (z - BOUNDS.position.y) / CACHE_CELL
+	var ix := floori(fx)
+	var iz := floori(fz)
+	if ix < 0 or iz < 0 or ix >= _cache_count.x - 1 or iz >= _cache_count.y - 1:
+		return NAN
+	var tx := fx - ix
+	var tz := fz - iz
+	var w := _cache_count.x
+	var i := iz * w + ix
+	# Misma diagonal que el HeightMapShape3D
+	if tx + tz <= 1.0:
+		return _cache[i] + (_cache[i + 1] - _cache[i]) * tx + (_cache[i + w] - _cache[i]) * tz
+	var far := _cache[i + w + 1]
+	return far + (_cache[i + w] - far) * (1.0 - tx) + (_cache[i + 1] - far) * (1.0 - tz)
+
+
+static func heights() -> PackedFloat32Array:
+	return _cache
+
+
+static func cache_count() -> Vector2i:
+	return _cache_count
+
+
+static func is_water(p: Vector2) -> bool:
+	return CityGrid.ground_y(p.x, p.y) < SEA_Y - 0.2
+
+
+# --- Puente -------------------------------------------------------------------------------
+
+## Nivel de la losa del puente en un punto del eje (x entre los estribos)
+static func bridge_y(x: float) -> float:
+	var t := clampf((x - BRIDGE_START.x) / (BRIDGE_END.x - BRIDGE_START.x), 0.0, 1.0)
+	var y0 := CityGrid.level_y(BRIDGE_START.x, BRIDGE_START.y)
+	var y1 := DISTRICT_LEVEL
+	# Curva vertical suave: sin quiebres en los estribos ni en la clave
+	var arch := sin(PI * t)
+	return lerpf(y0, y1, t) + BRIDGE_RISE * arch * (0.6 + 0.4 * arch)
+
+
+# --- Calles -------------------------------------------------------------------------------
+
+static func polar(r: float, degrees: float) -> Vector2:
+	return PEAK + Vector2.from_angle(deg_to_rad(degrees)) * r
+
+
+static func _graded(points: Array, half: float) -> void:
+	StreetPlan.link_graded(points, half, func(at: Vector2) -> float: return CityGrid.level_y(at.x, at.y))
+
+
+## Arco de calle alrededor del cerro, a radio fijo
+static func _arc(r: float, from_deg: float, to_deg: float, step := 12.0) -> PackedVector2Array:
+	var arc := PackedVector2Array()
+	var count := maxi(2, ceili(absf(to_deg - from_deg) / step))
+	for i in count + 1:
+		arc.append(polar(r, lerpf(from_deg, to_deg, float(i) / count)).round())
+	return arc
+
+
+## Agrega las calles de la isla a StreetPlan, después de los barrios de la ciudad
+static func build_streets() -> void:
+	traffic.clear()
+	walks.clear()
+	rings.clear()
+	stairs.clear()
+	if not enabled:
+		return
+	var first := StreetPlan.segments.size()
+	for id: int in AREAS:
+		StreetPlan.active.append(id)
+	# Estribo de la ciudad, losa del puente y llegada al malecón
+	StreetPlan.link([BRIDGE_CITY, BRIDGE_START], StreetPlan.AVENIDA)
+	var deck_nodes: Array[Vector2] = []
+	var spans := 20
+	for i in spans + 1:
+		deck_nodes.append(BRIDGE_START.lerp(BRIDGE_END, float(i) / spans).round())
+	for i in spans:
+		var a := deck_nodes[i]
+		var b := deck_nodes[i + 1]
+		StreetPlan.link([a, b], StreetPlan.AVENIDA, StreetPlan.DECK)
+		StreetPlan.decks.append([a, b, BRIDGE_HALF, Vector2(bridge_y(a.x), bridge_y(b.x))])
+	StreetPlan.link([BRIDGE_END, Vector2(DISTRICT_X[0], -52.0)], StreetPlan.AVENIDA)
+	# Distrito: avenidas largas norte-sur y calles cortas, como manzanas de oficinas
+	for i in DISTRICT_X.size():
+		for j in DISTRICT_Z.size():
+			var p := Vector2(DISTRICT_X[i], DISTRICT_Z[j])
+			if i > 0:
+				var half := StreetPlan.AVENIDA if DISTRICT_Z[j] == -52.0 else StreetPlan.CALLE
+				StreetPlan.link([Vector2(DISTRICT_X[i - 1], DISTRICT_Z[j]), p], half)
+			if j > 0:
+				StreetPlan.link([Vector2(DISTRICT_X[i], DISTRICT_Z[j - 1]), p], StreetPlan.AVENIDA)
+	# Los Almacenes: calle de los muelles a lo largo de la orilla norte
+	docks_road = PackedVector2Array([Vector2(850, -150), Vector2(856, -196), Vector2(878, -232), Vector2(930, -238),
+		Vector2(1010, -238), Vector2(1090, -238), Vector2(1170, -240), Vector2(1250, -234)])
+	StreetPlan.link(Array(docks_road), StreetPlan.CALLE)
+	for x: float in [930.0, 1010.0]:
+		StreetPlan.link([Vector2(x, -150), Vector2(x, -238)], StreetPlan.CALLE)
+	StreetPlan.link([Vector2(1090, -238), Vector2(1090, -190), Vector2(1074, -160)], StreetPlan.ANGOSTA)
+	# Circuito costero: rodea el cerro por el acantilado y vuelve por la playa
+	coast_road = PackedVector2Array([Vector2(1250, -234), Vector2(1318, -206), Vector2(1370, -156), Vector2(1398, -86),
+		Vector2(1408, -10), Vector2(1398, 70), Vector2(1362, 150), Vector2(1302, 222), Vector2(1214, 268),
+		Vector2(1120, 284), Vector2(1030, 276), Vector2(952, 244), Vector2(892, 186), Vector2(866, 140),
+		Vector2(DISTRICT_X[0], 100.0)])
+	_graded(Array(coast_road), StreetPlan.CALLE)
+	# Las Terrazas: tres calles a nivel que rodean el cerro y suben de una a otra en caracol
+	var outer := _arc(215.0, 150.0, 214.0)
+	var middle := _arc(160.0, 140.0, 279.0)
+	var inner := _arc(108.0, 152.0, 334.0)
+	rings = [outer, middle, inner]
+	# Calzada del Mirador: caracol que sube de la terraza baja a la cumbre
+	spiral = PackedVector2Array()
+	var degrees := 214.0
+	var r := 215.0
+	while degrees <= 420.0:
+		spiral.append(polar(r, degrees).round())
+		degrees += 12.0
+		r = maxf(30.0, 215.0 - (degrees - 214.0) * 0.9)
+	# Cada terraza empalma con el caracol donde el radio coincide
+	middle[-1] = _nearest(spiral, middle[-1])
+	inner[-1] = _nearest(spiral, inner[-1])
+	_graded(Array(spiral), StreetPlan.CALLE)
+	for ring in rings:
+		_graded(Array(ring), StreetPlan.CALLE)
+	# Entradas desde el distrito y bajadas a la playa
+	_graded([Vector2(1010, -52), Vector2(1050, -50), outer[outer.size() / 2]], StreetPlan.AVENIDA)
+	_graded([Vector2(1010, 50), Vector2(1052, 64), outer[1]], StreetPlan.CALLE)
+	_graded([Vector2(1010, 100), Vector2(1060, 118), outer[0]], StreetPlan.CALLE)
+	_graded([middle[0], Vector2(1180, 200), coast_road[8]], StreetPlan.CALLE)
+	_graded([outer[-1], Vector2(1080, -150), Vector2(1074, -160)], StreetPlan.ANGOSTA)
+	# Ramal al faro
+	_graded([coast_road[4], LIGHTHOUSE + Vector2(-26, -14)], StreetPlan.ANGOSTA)
+	# Anillo de la cumbre alrededor del observatorio
+	var top := spiral[-1]
+	var crown := _arc(30.0, 0.0, 360.0, 30.0)
+	crown[-1] = crown[0]
+	_graded(Array(crown), StreetPlan.ANGOSTA)
+	_graded([top, _nearest(crown, top)], StreetPlan.ANGOSTA)
+	# Escalinatas entre terrazas, a pie
+	for degrees_stair: float in [170.0, 196.0, 232.0]:
+		stairs.append([polar(214.0 - 7.0, degrees_stair), polar(161.0 + 7.0, degrees_stair), 3.2])
+		stairs.append([polar(159.0 - 7.0, degrees_stair + 6.0), polar(109.0 + 7.0, degrees_stair + 6.0), 3.2])
+	for stair in stairs:
+		StreetPlan.stairs.append(stair)
+	street_range = Vector2i(first, StreetPlan.segments.size())
+	_routes(outer, middle, inner, crown)
+
+
+static func _nearest(points: PackedVector2Array, p: Vector2) -> Vector2:
+	var best := points[0]
+	for q in points:
+		if q.distance_squared_to(p) < best.distance_squared_to(p):
+			best = q
+	return best
+
+
+## Desplaza una polilínea a su derecha (sentido de avance) para circular por el carril
+static func lane(points: PackedVector2Array, offset := 2.7, closed := true) -> PackedVector2Array:
+	var result := PackedVector2Array()
+	var n := points.size()
+	for i in n:
+		var prev := points[(i - 1 + n) % n] if closed or i > 0 else points[i] * 2.0 - points[i + 1]
+		var next := points[(i + 1) % n] if closed or i < n - 1 else points[i] * 2.0 - points[i - 1]
+		var d0 := (points[i] - prev).normalized()
+		var d1 := (next - points[i]).normalized()
+		var normal := Vector2(-(d0 + d1).y, (d0 + d1).x).normalized()
+		var miter := 1.0 / maxf(0.5, normal.dot(Vector2(-d1.y, d1.x)))
+		# En Godot -Z es el frente: la derecha de una dirección (x, z) es (-z, x)
+		result.append(points[i] - normal * offset * miter)
+	return result
+
+
+## Ida y vuelta por la misma calle: cada sentido en su carril
+static func there_and_back(path: PackedVector2Array) -> PackedVector2Array:
+	var back := path.duplicate()
+	back.reverse()
+	var loop := lane(path, 2.7, false)
+	loop.append_array(lane(back, 2.7, false))
+	return loop
+
+
+static func _routes(outer: PackedVector2Array, middle: PackedVector2Array, inner: PackedVector2Array, crown: PackedVector2Array) -> void:
+	var x0: float = DISTRICT_X[0]
+	var x1: float = DISTRICT_X[1]
+	var x2: float = DISTRICT_X[2]
+	# Del malecón de Puerto Cobre a la isla y de regreso
+	var crossing := PackedVector2Array([Vector2(380, -52), BRIDGE_CITY, BRIDGE_START, BRIDGE_START.lerp(BRIDGE_END, 0.5),
+		BRIDGE_END, Vector2(x0, -52), Vector2(x1, -52)])
+	traffic.append(there_and_back(crossing))
+	# Vuelta a las manzanas del distrito
+	traffic.append(lane(PackedVector2Array([Vector2(x0, -150), Vector2(x2, -150), Vector2(x2, 100), Vector2(x0, 100)])))
+	traffic.append(lane(PackedVector2Array([Vector2(x1, -100), Vector2(x1, 50), Vector2(x2, 50), Vector2(x2, -100)])))
+	# Circuito largo: muelles, acantilado, playa y malecón
+	var tour := docks_road.duplicate()
+	tour.append_array(coast_road.slice(1))
+	tour.append(Vector2(x0, 50))
+	tour.append(Vector2(x0, -100))
+	traffic.append(lane(tour))
+	traffic.append(lane(tour.slice(0, tour.size()), 2.7))
+	# Subida y bajada del caracol a la cumbre
+	var climb := PackedVector2Array([Vector2(x2, -52), Vector2(1050, -50), outer[outer.size() / 2]])
+	climb.append_array(outer.slice(outer.size() / 2 + 1))
+	climb.append_array(spiral.slice(1))
+	traffic.append(there_and_back(climb))
+	traffic.append(there_and_back(middle))
+	traffic.append(there_and_back(inner))
+	# Peatones: banquetas del distrito, la terraza media y el mirador
+	for i in 2:
+		for j in range(0, DISTRICT_Z.size() - 1, 2):
+			var a := Vector2(DISTRICT_X[i], DISTRICT_Z[j])
+			var b := Vector2(DISTRICT_X[i + 1], DISTRICT_Z[j + 1])
+			var inset := 8.6
+			walks.append(PackedVector2Array([a + Vector2(inset, inset), Vector2(b.x - inset, a.y + inset), b - Vector2(inset, inset), Vector2(a.x + inset, b.y - inset)]))
+	walks.append(lane(middle, 7.6, false))
+	walks.append(lane(outer, -7.6, false))
+	walks.append(lane(crown, -6.0))
+	walks.append(PackedVector2Array([Vector2(x0 - 9.5, -140), Vector2(x0 - 9.5, 90)]))
+
+
+static var _outline := PackedVector2Array()
+
+
+## Contorno de la costa para el mapa de pausa
+static func outline() -> PackedVector2Array:
+	if not _outline.is_empty() or not enabled:
+		return _outline
+	for i in 96:
+		var dir := Vector2.from_angle(TAU * i / 96.0)
+		var lo := 60.0
+		var hi := 520.0
+		for _step in 18:
+			var mid := (lo + hi) * 0.5
+			if shore(CENTER + dir * mid) > 0.0:
+				lo = mid
+			else:
+				hi = mid
+		_outline.append(CENTER + dir * lo)
+	return _outline
+
+
+## Nombre del barrio para el HUD, o "" fuera de la isla
+static func district(p: Vector2) -> String:
+	var id := zone(p)
+	if id >= 0:
+		return NAMES[id]
+	if enabled and p.x > CityGrid.border() and p.x < 1500.0 and absf(p.y) < 500.0:
+		return "EL ESTRECHO"
+	return ""

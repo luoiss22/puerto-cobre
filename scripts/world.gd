@@ -70,7 +70,9 @@ func _ready() -> void:
 	_border_wall(border)
 	var palm_z := -border + 12.0
 	while palm_z < border - 10.0:
-		_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
+		# El estribo del Puente del Estrecho deja libre la franja de arena
+		if not (Isla.enabled and absf(palm_z - Isla.BRIDGE_CITY.y) < Isla.BRIDGE_HALF + 6.0):
+			_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
 		if absf(palm_z) > 10.0:
 			_palm_bases.append(Vector3(-border + 14.0, 0.0, palm_z))
 		palm_z += 20.0
@@ -89,6 +91,11 @@ func _ready() -> void:
 	var iconic := preload("res://scripts/iconic_places.gd").new()
 	add_child(iconic)
 	iconic.build(specials, border)
+	if Isla.enabled:
+		var isla := preload("res://scripts/isla_mundo.gd").new()
+		isla.name = "Isla"
+		add_child(isla)
+		isla.build()
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"
 	welcome.font_size = 64
@@ -140,7 +147,15 @@ func _border_wall(border: float) -> void:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var corners: Array[Vector2] = [Vector2(-border, -border), Vector2(border, -border), Vector2(border, border), Vector2(-border, border)]
 	for side in 4:
-		CityTerrain.wall(st, corners[side], corners[(side + 1) % 4], 1.0, 1.5, 4.0)
+		var from := corners[side]
+		var to := corners[(side + 1) % 4]
+		# Paso del puente en el muro oriente
+		if Isla.enabled and side == 1:
+			var gap := Isla.BRIDGE_HALF + 0.4
+			CityTerrain.wall(st, from, Vector2(border, Isla.BRIDGE_CITY.y - gap), 1.0, 1.5, 4.0)
+			CityTerrain.wall(st, Vector2(border, Isla.BRIDGE_CITY.y + gap), to, 1.0, 1.5, 4.0)
+			continue
+		CityTerrain.wall(st, from, to, 1.0, 1.5, 4.0)
 	var mesh := st.commit()
 	var instance := MeshInstance3D.new()
 	instance.mesh = mesh

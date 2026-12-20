@@ -137,14 +137,29 @@ static func build(lines: Array[float]) -> void:
 				_link([Vector2(0, 364), oval[8]])
 				_link([Vector2(104, 156), oval[28]])
 				_link([Vector2(-104, 364), oval[12]])
+	# Isla Plata, al otro lado del estrecho
+	Isla.build_streets()
 
 
 static func zone(p: Vector2, inset := 0.0) -> int:
 	for id in active:
-		var rect: Rect2 = AREAS[id]
+		var rect := area(id)
 		if p.x > rect.position.x + inset and p.x < rect.end.x - inset and p.y > rect.position.y + inset and p.y < rect.end.y - inset:
 			return id
 	return GRID
+
+
+## Rectángulo de un barrio de la ciudad o de la isla
+static func area(id: int) -> Rect2:
+	return AREAS[id] if AREAS.has(id) else Isla.AREAS.get(id, Rect2())
+
+
+static func area_name(id: int) -> String:
+	return NAMES[id] if id < NAMES.size() else String(Isla.NAMES.get(id, ""))
+
+
+static func area_color(id: int) -> Color:
+	return Color(MAP_COLORS[id] if id < MAP_COLORS.size() else String(Isla.MAP_COLORS.get(id, "555555")))
 
 
 static func _grid_edge(a: Vector2, b: Vector2) -> void:

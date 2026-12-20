@@ -2,13 +2,16 @@ class_name CityNavigation
 extends NavigationRegion3D
 
 var is_ready: bool = false
+## Caja de horneado. Vacía, toma la ciudad completa; Isla Plata hornea la suya aparte
+var bounds := AABB()
 var _mesh := NavigationMesh.new()
 var _source := NavigationMeshSourceGeometryData3D.new()
 
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_to_group("city_navigation")
+	if bounds.size == Vector3.ZERO:
+		add_to_group("city_navigation")
 	_mesh.cell_size = 0.5
 	_mesh.cell_height = 0.25
 	_mesh.agent_radius = 0.5
@@ -19,7 +22,7 @@ func _ready() -> void:
 	var border := CityGrid.border()
 	# Incluir las cimas transitables y el espacio libre sobre la cabeza del agente.
 	var height := CityGrid.MAX_GROUND_Y + _mesh.agent_height + 2.0
-	_mesh.filter_baking_aabb = AABB(Vector3(-border, -1.0, -border), Vector3(border * 2.0, height, border * 2.0))
+	_mesh.filter_baking_aabb = AABB(Vector3(-border, -1.0, -border), Vector3(border * 2.0, height, border * 2.0)) if bounds.size == Vector3.ZERO else bounds
 	NavigationServer3D.map_set_cell_size(get_world_3d().navigation_map, _mesh.cell_size)
 	call_deferred("_bake")
 
