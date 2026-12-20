@@ -204,6 +204,11 @@ static func _banked(p: Vector2, natural: float) -> float:
 	# niveles según qué tan adentro de cada una queda el punto, sin escalones.
 	var inside_sum := 0.0
 	var inside_weight := 0.0
+	# En la isla las calles vienen en tramos de 8 m: un tramo vecino cuenta solo cerca de su
+	# extremo, porque su nivel ahí ya no cambia y aplanaba el centro de cada tramo en serrucho
+	var island := Isla.contains(p)
+	var loose_sum := 0.0
+	var loose_weight := 0.0
 	for index: int in _shape_bins[key]:
 		var shaper: Array = _shapers[index]
 		var a: Vector2 = shaper[0]
@@ -218,6 +223,14 @@ static func _banked(p: Vector2, natural: float) -> float:
 		var level := _shaper_level(shaper, closest)
 		if beyond < SHOULDER:
 			var depth := SHOULDER - beyond
+			if island and shaper.size() <= 4:
+				loose_sum += level * depth
+				loose_weight += depth
+				var length_sq := a.distance_squared_to(b)
+				if length_sq > 0.0001:
+					var t := (p - a).dot(b - a) / length_sq
+					var overshoot := maxf(-t, t - 1.0) * sqrt(length_sq)
+					depth *= clampf(1.0 - overshoot / 1.0, 0.0, 1.0)
 			inside_sum += level * depth
 			inside_weight += depth
 			continue
@@ -230,6 +243,10 @@ static func _banked(p: Vector2, natural: float) -> float:
 			high = level + BANK * run
 			high_level = level
 			high_run = run
+	if inside_weight > 0.05:
+		return inside_sum / inside_weight
+	if loose_weight > 0.0:
+		return loose_sum / loose_weight
 	if inside_weight > 0.0:
 		return inside_sum / inside_weight
 	if low <= high:

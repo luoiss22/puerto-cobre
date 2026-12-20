@@ -268,7 +268,8 @@ static func _graded(coarse: Array, half: float) -> void:
 	for p: Vector2 in points:
 		fixed.append(StreetPlan.node_levels.has(p))
 		known.append(StreetPlan.node_levels.has(p))
-		level.append(StreetPlan.node_levels.get(p, CityGrid.level_y(p.x, p.y)))
+		# Junto a la costa la calle nunca baja del agua: el relieve hace un terraplén bajo ella
+		level.append(StreetPlan.node_levels.get(p, maxf(CityGrid.level_y(p.x, p.y), SEA_Y + 2.4)))
 	var total := walked[count - 1]
 	if absf(level[count - 1] - level[0]) > ISLAND_GRADE * 0.9 * total:
 		# Los extremos piden más que el límite: pendiente pareja entre ellos
@@ -349,9 +350,11 @@ static func build_streets() -> void:
 	for x: float in [930.0, 1010.0]:
 		StreetPlan.link([Vector2(x, -150), Vector2(x, -238)], StreetPlan.CALLE)
 	# Circuito costero: rodea el cerro por el acantilado y vuelve por la playa
-	coast_road = PackedVector2Array([Vector2(1250, -234), Vector2(1318, -206), Vector2(1370, -156), Vector2(1404, -100),
-		Vector2(1422, -40), Vector2(1424, 14), Vector2(1412, 66), Vector2(1384, 130), Vector2(1352, 172), Vector2(1302, 222), Vector2(1214, 268),
-		Vector2(1120, 284), Vector2(1030, 276), Vector2(952, 244), Vector2(892, 186), Vector2(866, 140),
+	coast_road = PackedVector2Array([Vector2(1250, -234), Vector2(1306, -198), Vector2(1356, -150), Vector2(1394, -98),
+		Vector2(1422, -40), Vector2(1424, 14), Vector2(1412, 66), Vector2(1384, 130), Vector2(1352, 172), Vector2(1302, 222), Vector2(1214, 256),
+		# Frente a la playa va por la orilla de la explanada, a nivel 4, con la arena abajo
+		Vector2(1170, 240), Vector2(1120, 226), Vector2(1075, 218), Vector2(1030, 208), Vector2(990, 204), Vector2(952, 196),
+		Vector2(920, 184), Vector2(892, 168), Vector2(866, 140),
 		Vector2(DISTRICT_X[0], 100.0)])
 	_graded(Array(coast_road), StreetPlan.CALLE)
 	# Las Terrazas: tres calles a nivel que rodean el cerro y suben de una a otra en caracol
@@ -392,7 +395,8 @@ static func build_streets() -> void:
 	_graded([Vector2(1010, -52), Vector2(1050, -50), outer[outer.size() / 2]], StreetPlan.AVENIDA)
 	_graded([Vector2(1010, 50), Vector2(1052, 64), outer[1]], StreetPlan.CALLE)
 	_graded([Vector2(1010, 100), Vector2(1060, 118), outer[0]], StreetPlan.CALLE)
-	_graded([middle[0], Vector2(1180, 200), coast_road[10]], StreetPlan.CALLE)
+	# Del remate sur de la terraza media a la playa hay 19 m: baja en zigzag para no pasar de 12 %
+	_graded([middle[0], Vector2(1148, 152), Vector2(1194, 198), coast_road[10]], StreetPlan.CALLE)
 	_graded([outer[-1], Vector2(1092, -150), Vector2(1090, -238)], StreetPlan.CALLE)
 	# Anillo de la cumbre alrededor del observatorio
 	var top := spiral[-1]
