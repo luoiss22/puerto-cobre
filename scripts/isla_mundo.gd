@@ -54,6 +54,7 @@ func build() -> void:
 	_summit()
 	_lighthouse()
 	_beach()
+	_boats()
 	_nature()
 	_lamps()
 	_signs()
@@ -1097,6 +1098,59 @@ func _lighthouse() -> void:
 
 
 ## Playa Bruma: muelle de paseo, casetas de salvavidas y bancas frente al mar
+## Barcos del Ships Pack: un crucero atracado en el muelle de carga, lanchas en los muelles de madera
+## y botes varados en la playa
+func _boats() -> void:
+	const BARCOS := "res://assets/isla/barcos/"
+	var cruise := _mesh(BARCOS + "CruiseShip.glb")
+	if cruise != null:
+		# El crucero va de costado contra el muelle, con la proa hacia el oriente
+		var scale := 5.0
+		var beam := cruise.get_aabb().size.x * scale
+		var spot := Vector2(1206.0, Isla.DOCK_Z - beam * 0.5 - 3.0)
+		var ok := true
+		for dx: float in [-46.0, 0.0, 46.0]:
+			for dz: float in [-beam * 0.5, beam * 0.5]:
+				if not Isla.is_water(spot + Vector2(dx, dz)):
+					ok = false
+		if ok:
+			var basis := Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * scale)
+			var origin := Vector3(spot.x, Isla.SEA_Y - 3.2, spot.y) - basis * Vector3(0, 0, cruise.get_aabb().get_center().z)
+			_place("crucero", cruise, Transform3D(basis, origin), 1200.0)
+			var size := cruise.get_aabb().size * scale
+			_solid(Vector3(size.z, size.y, size.x), Transform3D(Basis.IDENTITY, Vector3(spot.x, Isla.SEA_Y + size.y * 0.5 - 3.2, spot.y)))
+	# Lanchas amarradas a los costados de los muelles de madera
+	var small := ["Boat", "BoatWSail", "Lifeboat"]
+	var sizes := {"Boat": 9.0, "BoatWSail": 8.0, "Lifeboat": 7.0}
+	var k := 0
+	for pier_x: float in [905.0, 985.0, 1065.0, 1145.0]:
+		for side: float in [-1.0, 1.0]:
+			for t: float in [-14.0, -32.0]:
+				k += 1
+				if (k * 7) % 5 == 0:
+					continue
+				var model: String = small[k % small.size()]
+				var mesh := _mesh(BARCOS + model + ".glb")
+				var spot := Vector2(pier_x + side * 7.4, Isla.DOCK_Z + t)
+				if mesh == null or not Isla.is_water(spot) or not _free(spot, 2.0):
+					continue
+				var yaw := _rng.randf_range(-0.08, 0.08) + (PI if k % 2 == 0 else 0.0)
+				var basis := Basis(Vector3.UP, yaw).scaled(Vector3.ONE * float(sizes[model]))
+				_place("lancha_" + model, mesh, Transform3D(basis, Vector3(spot.x, Isla.SEA_Y - 0.3, spot.y)), 260.0)
+				_take(spot, 2.0)
+	# Botes de remo varados en la arena de Playa Bruma
+	var rowboat := _mesh(BARCOS + "Boat.glb")
+	if rowboat != null:
+		for x: float in [884.0, 930.0, 948.0, 968.0, 1012.0, 1046.0, 1160.0, 1188.0, 1220.0]:
+			for z in range(220, 340, 2):
+				var p := Vector2(x, float(z))
+				if Isla.shore(p) < 6.0 and Isla.shore(p) > 2.0 and _free(p, 2.5) and StreetPlan.street_distance(p) > 10.0:
+					var basis := Basis(Vector3.UP, _rng.randf_range(-0.6, 0.6)).rotated(Vector3.FORWARD, 0.08).scaled(Vector3.ONE * 11.0)
+					_place("bote_playa", rowboat, Transform3D(basis, _on_ground(p, 0.1)), 160.0)
+					_take(p, 3.0)
+					break
+
+
 func _beach() -> void:
 	var g := GeoBatch.new()
 	var concrete := g.material(Color(0.86, 0.85, 0.82))
@@ -1198,6 +1252,9 @@ func _nature() -> void:
 		var p := Isla.CENTER + Vector2.from_angle(angle) * r
 		var s := Isla.shore(p)
 		if s < -6.0 or s > 14.0 or StreetPlan.street_distance(p) < 10.0:
+			continue
+		# El muelle y el malecón son de concreto, sin rocas encima
+		if Isla.zone(p) == Isla.MUELLES or Isla.zone(p) == Isla.DISTRITO or not _free(p, 3.0):
 			continue
 		var model: String = ROCKS[_rng.randi() % ROCKS.size()]
 		var mesh := _mesh(ARBOLES + model + ".gltf")
@@ -1305,7 +1362,7 @@ func views(set_name: String) -> Array:
 				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
 			]
 		"revision":
-			return [["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["gruas_lejos", Vector3(420, 30, -150), Vector3(1060, 20, -280)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
+			return [["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["crucero", Vector3(1150, 45, -210), Vector3(1206, 5, -330)], ["lanchas", Vector3(1000, 5, -290), Vector3(985, 0, -330)], ["botes_playa", Vector3(950, 22, 150), Vector3(990, 0, 240)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
 		"planta":
 			return [["planta_distrito", Vector3(960, 320, -20), Vector3(960, 0, -60)], ["planta_isla", Vector3(1140, 700, 40), Vector3(1140, 0, -10)]]
 		"losa":
