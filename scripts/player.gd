@@ -82,6 +82,9 @@ var _clip_speed := {}
 const RECLINE := 0.2
 ## Cadera respecto a los pies cuando está sentado, en el espacio de Visual
 var _seated_hip := Vector3(0.0, 0.5, 0.0)
+var _seated_head := Vector3(0.0, 1.25, 0.0)
+## Del hueso de la cabeza a la coronilla
+const HEAD_TOP := 0.22
 
 @onready var visual: Node3D = $Visual
 @onready var body_shape: CollisionShape3D = $CollisionShape3D
@@ -463,7 +466,9 @@ func sit_in_vehicle(car: Node3D = null, seat_offset := Vector3.ZERO) -> void:
 		return
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if _clips.has("Sitting"):
-		animator.play(_clips["Sitting"], 0.1)
+		# Sin mezcla: con la animación detenida la mezcla nunca termina y el conductor se
+		# quedaba a medio levantar, con la cabeza afuera del techo
+		animator.play(_clips["Sitting"], 0.0)
 		animator.seek(seated_time, true)
 		animator.speed_scale = 0.0
 		_active_animation = _clips["Sitting"]
@@ -484,13 +489,18 @@ func _measure_seated_hip() -> void:
 	animator.seek(seated_time, true)
 	var hip_world := skeleton.global_transform * skeleton.get_bone_global_pose(hips).origin
 	_seated_hip = visual.global_basis.inverse() * (hip_world - visual.global_position)
+	var head := skeleton.find_bone("Head")
+	if head >= 0:
+		var head_world := skeleton.global_transform * skeleton.get_bone_global_pose(head).origin
+		_seated_head = visual.global_basis.inverse() * (head_world - visual.global_position)
 	animator.play(_clips["Idle"] if _clips.has("Idle") else _clips["Sitting"])
 	_active_animation = &""
 
 
 ## Dónde van los pies (la raíz del personaje), en el espacio del coche, para que la cadera quede en el asiento del conductor
 func seat_root(car: Node3D) -> Vector3:
-	return cabin(car).hip - Basis(Vector3.RIGHT, RECLINE) * _seated_hip
+	var seat := cabin(car)
+	return seat.hip - Basis(Vector3.RIGHT, seat.recline) * _seated_hip
 
 
 ## Cadera y centro del volante del conductor en el espacio del coche.
@@ -512,10 +522,120 @@ func cabin(car: Node3D) -> Dictionary:
 			break
 		if String(part.name) == "Asiento izquierdo":
 			hip = Vector3(center.x, center.y - part.get_aabb().size.y * 0.3, center.z + 0.05)
-	if wheel == Vector3.INF:
+	var wheel_from_model := wheel != Vector3.INF
+	if not wheel_from_model:
 		wheel = hip + Vector3(0.0, 0.52, -0.46)
-	_cabins[key] = {"hip": hip, "wheel": wheel}
+	# En los coches bajos la cabeza del conductor salía por el techo. Primero se recarga más el
+	# respaldo, hasta 0.55 rad; si no alcanza baja la cadera hasta 12 cm sobre el piso de la
+	# cabina, y si aún falta se recarga hasta 0.85 rad, como en un coche de carreras, y baja hasta
+	# casi el piso. Entre la coronilla y el techo quedan 6 cm
+	var tris := _roof_triangles(car, hip)
+	var lean := RECLINE
+	var fits := func(r: float) -> bool:
+		var top := hip + Basis(Vector3.RIGHT, r) * (_seated_head - _seated_hip)
+		var roof := _roof_at(tris, top, hip.y + 0.3)
+		return roof == -INF or top.y + HEAD_TOP <= roof - 0.06
+	while not fits.call(lean) and lean < 0.55:
+		lean += 0.025
+	if not fits.call(lean):
+		var floor_y := _floor_under(car, hip)
+		var head := hip + Basis(Vector3.RIGHT, lean) * (_seated_head - _seated_hip)
+		var roof := _roof_at(tris, head, hip.y + 0.3)
+		var lower := minf(head.y + HEAD_TOP - (roof - 0.06), hip.y - maxf(0.12, floor_y + 0.12))
+		if lower > 0.0:
+			hip.y -= lower
+			if not wheel_from_model:
+				wheel.y -= lower
+		while not fits.call(lean) and lean < 0.85:
+			lean += 0.025
+		# Muy recargado, las piernas suben: la cadera ya puede ir casi sobre el piso
+		if not fits.call(lean):
+			head = hip + Basis(Vector3.RIGHT, lean) * (_seated_head - _seated_hip)
+			roof = _roof_at(tris, head, hip.y + 0.3)
+			lower = minf(head.y + HEAD_TOP - (roof - 0.06), hip.y - maxf(0.1, floor_y + 0.02))
+			if lower > 0.0:
+				hip.y -= lower
+				if not wheel_from_model:
+					wheel.y -= lower
+	_cabins[key] = {"hip": hip, "wheel": wheel, "recline": lean}
 	return _cabins[key]
+
+
+## Triángulos de la carrocería que pueden ser techo sobre el conductor (espacio del coche):
+## los que quedan arriba de los hombros y a menos de 90 cm de la cadera en planta
+func _roof_triangles(car: Node3D, hip: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null:
+			continue
+		var to_car := car.global_transform.affine_inverse() * part.global_transform
+		var box := to_car * part.get_aabb()
+		if box.end.y < hip.y + 0.3 or hip.x < box.position.x - 0.9 or hip.x > box.end.x + 0.9 or hip.z < box.position.z - 0.9 or hip.z > box.end.z + 0.9:
+			continue
+		var faces := part.mesh.get_faces()
+		for k in range(0, faces.size(), 3):
+			var a := to_car * faces[k]
+			var b := to_car * faces[k + 1]
+			var c := to_car * faces[k + 2]
+			if maxf(a.y, maxf(b.y, c.y)) < hip.y + 0.3:
+				continue
+			if minf(a.x, minf(b.x, c.x)) > hip.x + 0.9 or maxf(a.x, maxf(b.x, c.x)) < hip.x - 0.9:
+				continue
+			if minf(a.z, minf(b.z, c.z)) > hip.z + 0.9 or maxf(a.z, maxf(b.z, c.z)) < hip.z - 0.9:
+				continue
+			out.append_array([a, b, c])
+	return out
+
+
+## Piso de la cabina bajo la cadera (espacio del coche): la superficie más alta debajo de ella
+func _floor_under(car: Node3D, hip: Vector3) -> float:
+	var best := -INF
+	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
+		if part.mesh == null:
+			continue
+		var to_car := car.global_transform.affine_inverse() * part.global_transform
+		var box := to_car * part.get_aabb()
+		if hip.x < box.position.x or hip.x > box.end.x or hip.z < box.position.z or hip.z > box.end.z:
+			continue
+		var faces := part.mesh.get_faces()
+		for k in range(0, faces.size(), 3):
+			var hit := _height_in(Vector2(hip.x, hip.z + 0.35), to_car * faces[k], to_car * faces[k + 1], to_car * faces[k + 2])
+			if hit < hip.y - 0.05 and hit > best:
+				best = hit
+	return best
+
+
+## Altura del forro del techo sobre la cabeza, o -INF si no hay techo: la cara de afuera del
+## techo menos 4 cm, en el punto más bajo de cinco alrededor de la cabeza, porque el techo baja
+## hacia los lados
+static func _roof_at(tris: PackedVector3Array, head: Vector3, floor_y: float) -> float:
+	var lowest := INF
+	for d: Vector2 in [Vector2.ZERO, Vector2(0.1, 0), Vector2(-0.1, 0), Vector2(0, 0.1), Vector2(0, -0.1)]:
+		var sample := Vector2(head.x, head.z) + d
+		var over := -INF
+		for k in range(0, tris.size(), 3):
+			var hit := _height_in(sample, tris[k], tris[k + 1], tris[k + 2])
+			# El techo es la superficie más alta en ese punto; abajo pueden quedar cabeceras
+			if hit > floor_y and hit > over:
+				over = hit
+		if over > -INF:
+			lowest = minf(lowest, over - 0.04)
+	return lowest if lowest < INF else -INF
+
+
+## Altura del triángulo abc en el punto p de la planta, o NAN si p cae fuera
+static func _height_in(p: Vector2, a: Vector3, b: Vector3, c: Vector3) -> float:
+	var v0 := Vector2(b.x - a.x, b.z - a.z)
+	var v1 := Vector2(c.x - a.x, c.z - a.z)
+	var v2 := Vector2(p.x - a.x, p.y - a.z)
+	var den := v0.x * v1.y - v1.x * v0.y
+	if absf(den) < 1e-9:
+		return NAN
+	var u := (v2.x * v1.y - v1.x * v2.y) / den
+	var v := (v0.x * v2.y - v2.x * v0.y) / den
+	if u < 0.0 or v < 0.0 or u + v > 1.0:
+		return NAN
+	return a.y + u * (b.y - a.y) + v * (c.y - a.y)
 
 
 func _process(_delta: float) -> void:
@@ -528,9 +648,10 @@ func _process(_delta: float) -> void:
 
 func _follow_seat() -> void:
 	var seat := riding.get_global_transform_interpolated()
-	var lean := seat.basis.orthonormalized() * Basis(Vector3.RIGHT, RECLINE)
+	var recline: float = cabin(riding).recline
+	var lean := seat.basis.orthonormalized() * Basis(Vector3.RIGHT, recline)
 	visual.global_basis = lean
-	global_position = seat * (_ride_offset + Basis(Vector3.RIGHT, RECLINE) * _seated_hip) - lean * _seated_hip
+	global_position = seat * (_ride_offset + Basis(Vector3.RIGHT, recline) * _seated_hip) - lean * _seated_hip
 	if driving_pose != null:
 		driving_pose.wheel = seat * cabin(riding).wheel
 		driving_pose.wheel_basis = seat.basis.orthonormalized()
