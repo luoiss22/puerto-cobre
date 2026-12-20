@@ -70,8 +70,9 @@ const PADS := [
 	[HOSPITAL, Vector2(17, 17), 14.0],
 	[FAIR, Vector2(17, 17), 14.0],
 	[MINE, Vector2(17, 17), 12.0],
-	# Explanada del estadio, dentro del anillo vial
-	[Vector2(0, 260), Vector2(80, 66), 22.0],
+	# Explanada del estadio, dentro del anillo vial. Va hundida en la cresta a
+	# 23 m para que sus entradas desde la cuadrícula queden cerca de 20 %.
+	[Vector2(0, 260), Vector2(80, 66), 22.0, 23.0],
 ]
 
 

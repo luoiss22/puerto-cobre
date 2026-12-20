@@ -41,7 +41,19 @@ const SHOULDER := 0.8
 const SHAPE_BIN := 20.0
 static var _shapers: Array[Array] = []
 static var _shape_bins := {}
+## Para las calles que siguen al relieve: diferencia entre el nivel de cada
+## extremo (si ahí llega una calle de rasante fija) y el relieve, que se reparte
+## a lo largo del tramo para no dejar un escalón en el cruce.
+static var _shaper_offsets := PackedVector2Array()
+## Relieve a lo largo de esas mismas calles, muestreado cada PROFILE_STEP metros
+static var _shaper_profiles: Array[PackedFloat32Array] = []
+const PROFILE_STEP := 2.0
 static var _pads_by_row := {}
+## Explanadas con el margen ya ensanchado para que la orilla no pase de PAD_GRADE
+static var _pads: Array[Array] = []
+## Pendiente máxima de la rampa que une una explanada con el relieve
+const PAD_GRADE := 0.12
+const PAD_MARGIN_MAX := 52.0
 ## Tramos de escalinata entre dos calles: [desde, hasta, media anchura, Vector2(nivel desde, nivel hasta)]
 static var flights: Array[Array] = []
 
@@ -50,7 +62,8 @@ static func prepare_terrain() -> void:
 	_cache = PackedFloat32Array()
 	# Al hornear el relieve solo interesan las explanadas que alcanzan esta fila.
 	_pads_by_row.clear()
-	for pad: Array in StreetLayouts.PADS:
+	_prepare_pads()
+	for pad: Array in _pads:
 		var center: Vector2 = pad[0]
 		var half: Vector2 = pad[1]
 		var reach := half.y + float(pad[2])
@@ -64,6 +77,88 @@ static func prepare_terrain() -> void:
 	_pad_height = _natural_y(landing.x, landing.z)
 	_prepare_shapers()
 	_bake_heights(border() + 6.0)
+
+
+## Ensancha el margen de cada explanada hasta que su rampa hacia el relieve
+## natural quede bajo PAD_GRADE en todo el contorno. Una rampa smoothstep de
+## desnivel D en m metros tiene pendiente máxima 1.5·D/m.
+static func _prepare_pads() -> void:
+	_pads.clear()
+	for pad: Array in StreetLayouts.PADS:
+		var center: Vector2 = pad[0]
+		var half: Vector2 = pad[1]
+		# Cuarto elemento opcional: un punto de referencia cuyo relieve fija el
+		# nivel, o directamente el nivel en metros
+		var reference := center
+		var level := NAN
+		if pad.size() > 3 and pad[3] is float:
+			level = pad[3]
+		elif pad.size() > 3:
+			reference = pad[3]
+		var margin: float = pad[2]
+		# En los barrios con cerro las calles ya cortan la ladera a nivel; ensanchar
+		# ahí aplanaría la cumbre del Cerro de la Cruz.
+		var shaped := false
+		for id: int in SHAPED:
+			if (StreetPlan.AREAS[id] as Rect2).grow(-1.0).has_point(center):
+				shaped = true
+		if is_nan(level) and not shaped and pad.size() <= 3:
+			# En la cuadrícula la explanada queda al nivel medio de las calles que la
+			# rodean: así ninguna esquina queda muy por encima o por debajo del cruce.
+			var total := 0.0
+			for i in 32:
+				var ring := _pad_ring(center, half, 9.0, TAU * i / 32.0)
+				total += _natural_y(ring.x, ring.y)
+			level = total / 32.0
+		if is_nan(level):
+			level = _natural_y(reference.x, reference.y)
+		while not shaped and margin < PAD_MARGIN_MAX and not _pad_blend_ok(center, half, level, margin):
+			margin += 2.0
+		# Quinto elemento: nivel de la explanada, calculado una sola vez
+		var effective := [center, half, minf(margin, PAD_MARGIN_MAX), reference, level]
+		_pads.append(effective)
+
+
+## La rampa de la orilla no debe pasar de PAD_GRADE, salvo donde el cerro
+## ya es más empinado: ahí puede quedar a lo sumo un poco más inclinada que él.
+static func _pad_blend_ok(center: Vector2, half: Vector2, level: float, margin: float) -> bool:
+	for i in 24:
+		var angle := TAU * i / 24.0
+		var natural_max := 0.0
+		var blended_max := 0.0
+		var previous_n := _natural_y_at_ring(center, half, 0.0, angle)
+		var previous_h := level
+		var g := 1.0
+		while g <= margin + 2.0:
+			var n := _natural_y_at_ring(center, half, g, angle)
+			var h := lerpf(level, n, smoothstep(0.0, margin, g))
+			natural_max = maxf(natural_max, absf(n - previous_n))
+			blended_max = maxf(blended_max, absf(h - previous_h))
+			previous_n = n
+			previous_h = h
+			g += 1.0
+		if blended_max > maxf(PAD_GRADE, natural_max * 1.35):
+			return false
+	return true
+
+
+static func _natural_y_at_ring(center: Vector2, half: Vector2, gap: float, angle: float) -> float:
+	var p := _pad_ring(center, half, gap, angle)
+	return _natural_y(p.x, p.y)
+
+
+## Punto del contorno redondeado que queda a `gap` metros de la explanada
+static func _pad_ring(center: Vector2, half: Vector2, gap: float, angle: float) -> Vector2:
+	var direction := Vector2.from_angle(angle)
+	var corner := Vector2(signf(direction.x) * half.x, signf(direction.y) * half.y)
+	return center + corner + direction * gap
+
+
+## Distancia a la orilla de una explanada con esquinas redondeadas: sin el
+## pliegue diagonal que dejaba max(dx, dz) en las calles que pasan junto a ella
+static func _pad_gap(x: float, z: float, center: Vector2, half: Vector2) -> float:
+	var d := Vector2(absf(x - center.x) - half.x, absf(z - center.y) - half.y)
+	return Vector2(maxf(d.x, 0.0), maxf(d.y, 0.0)).length() + minf(maxf(d.x, d.y), 0.0)
 
 
 ## La altura final suma tres cosas al relieve natural: explanadas planas,
@@ -193,7 +288,7 @@ static func _banked(p: Vector2, natural: float) -> float:
 			beyond = maxf(absf(p.x - a.x) - half.x, absf(p.y - a.y) - half.y)
 		if beyond > BANK_REACH:
 			continue
-		var level := _shaper_level(shaper, closest)
+		var level := _shaper_level(shaper, closest, index)
 		if beyond < SHOULDER:
 			var depth := SHOULDER - beyond
 			inside_sum += level * depth
@@ -228,19 +323,31 @@ static func _bank_run(beyond: float) -> float:
 	return e - 0.75 + far * far * 18.0
 
 
-static func _shaper_level(shaper: Array, at: Vector2) -> float:
+static func _shaper_level(shaper: Array, at: Vector2, index: int) -> float:
 	var ends: Vector2 = shaper[3]
-	if is_nan(ends.x):
-		return _flat_y(at.x, at.y)
 	var a: Vector2 = shaper[0]
 	var b: Vector2 = shaper[1]
-	return lerpf(ends.x, ends.y, clampf(a.distance_to(at) / maxf(0.001, a.distance_to(b)), 0.0, 1.0))
+	var t := clampf(a.distance_to(at) / maxf(0.001, a.distance_to(b)), 0.0, 1.0)
+	if is_nan(ends.x):
+		var offset := _shaper_offsets[index]
+		var profile := _shaper_profiles[index]
+		var natural := 0.0
+		if profile.is_empty():
+			natural = _flat_y(at.x, at.y)
+		else:
+			var f := t * (profile.size() - 1)
+			var i := mini(floori(f), profile.size() - 2) if profile.size() > 1 else 0
+			natural = profile[i] if profile.size() == 1 else lerpf(profile[i], profile[i + 1], f - i)
+		return natural + lerpf(offset.x, offset.y, t)
+	return lerpf(ends.x, ends.y, t)
 
 
 ## Junta las calles que dan forma al relieve y parte las escalinatas en tramos
 ## entre calle y calle, cada uno con su propia rampa.
 static func _prepare_shapers() -> void:
 	_shapers.clear()
+	_shaper_offsets.clear()
+	_shaper_profiles.clear()
 	_shape_bins.clear()
 	flights.clear()
 	for index in StreetPlan.segments.size():
@@ -251,9 +358,11 @@ static func _prepare_shapers() -> void:
 		var b := Vector2(edge.z, edge.w)
 		var mid := (a + b) * 0.5
 		var area := StreetPlan.zone(mid)
-		if area not in SHAPED and _shape_weight(mid) <= 0.0:
+		# Una calle que sale de un barrio con cerro cruza su talud: también cuenta
+		if area not in SHAPED and maxf(_shape_weight(mid), maxf(_shape_weight(a), _shape_weight(b))) <= 0.0:
 			continue
 		_add_shaper([a, b, StreetPlan.half_widths[index], StreetPlan.levels[index]])
+	_link_free_roads()
 	var roads := _shapers.size()
 	for stair: Array in StreetPlan.stairs:
 		var from: Vector2 = stair[0]
@@ -278,20 +387,52 @@ static func _prepare_shapers() -> void:
 	for flight: Array in flights:
 		_add_shaper([flight[0], flight[1], float(flight[2]) + 0.6, flight[3]])
 	# Las explanadas también cuentan: así ninguna calle cercana les come la orilla
-	for pad: Array in StreetLayouts.PADS:
+	for pad: Array in _pads:
 		var center: Vector2 = pad[0]
 		if StreetPlan.zone(center) not in SHAPED:
 			continue
 		var half: Vector2 = pad[1]
-		var reference: Vector2 = pad[3] if pad.size() > 3 else center
-		var level := _natural_y(reference.x, reference.y)
+		var level: float = pad[4]
 		# Quinto elemento: media planta del rectángulo, para que las esquinas también queden planas
 		_add_shaper([center, center, maxf(half.x, half.y) * 1.42 + 1.0, Vector2(level, level), half + Vector2.ONE])
+
+
+## Las calles que siguen al relieve se enganchan al nivel de las calles de
+## rasante fija con las que se cruzan en sus extremos.
+static func _link_free_roads() -> void:
+	for index in _shapers.size():
+		var shaper: Array = _shapers[index]
+		if not is_nan((shaper[3] as Vector2).x):
+			continue
+		var offsets := Vector2.ZERO
+		for side in 2:
+			var end: Vector2 = shaper[side]
+			var key := Vector2i((end / SHAPE_BIN).floor())
+			for other_index: int in _shape_bins.get(key, []):
+				var other: Array = _shapers[other_index]
+				var levels: Vector2 = other[3]
+				if other_index == index or is_nan(levels.x):
+					continue
+				var closest := Geometry2D.get_closest_point_to_segment(end, other[0], other[1])
+				if closest.distance_to(end) < 0.05:
+					offsets[side] = _shaper_level(other, closest, other_index) - _flat_y(end.x, end.y)
+					break
+		_shaper_offsets[index] = offsets
+		var a: Vector2 = shaper[0]
+		var b: Vector2 = shaper[1]
+		var steps := maxi(1, ceili(a.distance_to(b) / PROFILE_STEP))
+		var profile := PackedFloat32Array()
+		for i in steps + 1:
+			var at := a.lerp(b, float(i) / steps)
+			profile.append(_flat_y(at.x, at.y))
+		_shaper_profiles[index] = profile
 
 
 static func _add_shaper(shaper: Array) -> void:
 	var index := _shapers.size()
 	_shapers.append(shaper)
+	_shaper_offsets.append(Vector2.ZERO)
+	_shaper_profiles.append(PackedFloat32Array())
 	var a: Vector2 = shaper[0]
 	var b: Vector2 = shaper[1]
 	var reach := Vector2.ONE * (float(shaper[2]) + BANK_REACH)
@@ -331,22 +472,23 @@ static func _road_surface(p: Vector2, count: int) -> float:
 		var beyond := closest.distance_to(p) - float(shaper[2])
 		if beyond < best:
 			best = beyond
-			level = _shaper_level(shaper, closest)
+			level = _shaper_level(shaper, closest, index)
 	return level
 
 
 ## Relieve natural con las explanadas de los barrios ya aplanadas
 static func _flat_y(x: float, z: float) -> float:
 	var height := _natural_y(x, z)
-	var pads: Array = StreetLayouts.PADS if _pads_by_row.is_empty() else _pads_by_row.get(floori(z / PITCH), [])
+	var pads: Array = _pads_by_row.get(floori(z / PITCH), [])
 	for pad: Array in pads:
 		var center: Vector2 = pad[0]
 		var half: Vector2 = pad[1]
 		var margin: float = pad[2]
-		var gap := maxf(absf(x - center.x) - half.x, absf(z - center.y) - half.y)
+		if absf(x - center.x) - half.x >= margin:
+			continue
+		var gap := _pad_gap(x, z, center, half)
 		if gap < margin:
-			var reference: Vector2 = pad[3] if pad.size() > 3 else center
-			height = lerpf(_natural_y(reference.x, reference.y), height, smoothstep(0.0, margin, gap))
+			height = lerpf(float(pad[4]), height, smoothstep(0.0, margin, gap))
 	return height
 
 
