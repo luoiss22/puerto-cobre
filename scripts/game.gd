@@ -119,7 +119,7 @@ func _ready() -> void:
 	camera_rig.follow(player, false)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		_notice("Pausa y VER MAPA: taller, armería, carrera, rampas y helipuerto", 6.0))
+		_notice("Pausa para ver el mapa: taller, armería, carrera, rampas y helipuerto", 6.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:

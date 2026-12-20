@@ -12,7 +12,11 @@ En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
 ## Para explorar la ciudad
 
-Al salir, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre. Desde ahí puedes orientarte con el mapa de pausa.
+Con Isla Plata activa, la partida empieza en la Plaza del Estrecho, frente a los dos puentes. Para empezar en el centro de Puerto Cobre, pon `inicio_en_isla=false` en `[mapa]` de `ajustes.cfg`. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
+
+En el centro, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre.
+
+Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti. Se acerca con la rueda del ratón o + y -, se mueve arrastrando o con las flechas y C lo vuelve a centrar. Z o Retroceso lleva al menú de pausa, y desde ahí VER MAPA lo vuelve a abrir.
 
 | Rumbo | Qué buscar |
 | --- | --- |
