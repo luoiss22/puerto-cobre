@@ -74,6 +74,8 @@ static var pad_half := Vector2(75.0, 30.0)
 static var pad_angle := 0.0
 static var pad_level := 0.0
 const PAD_MARGIN := 52.0
+## Del lado del cerro el corte se abre más, para que no quede una pared lisa detrás
+const PAD_CUT_MARGIN := 95.0
 ## Ejes de las carreteras, para el mapa y las revisiones
 static var ring := PackedVector2Array()
 static var climb := PackedVector2Array()
@@ -316,8 +318,9 @@ static func natural_y(x: float, z: float) -> float:
 		var land := _land(p)
 		if pad_center != Vector2.INF:
 			var gap := _pad_gap(p)
-			if gap < PAD_MARGIN:
-				land = lerpf(pad_level, land, smoothstep(0.0, PAD_MARGIN, gap))
+			var margin := PAD_CUT_MARGIN if land > pad_level else PAD_MARGIN
+			if gap < margin:
+				land = lerpf(pad_level, land, smoothstep(0.0, margin, gap))
 		var reach := lerpf(lerpf(16.0, 52.0, beach), 5.0, cliff)
 		# Las puntas de lava terminan en acantilado bajo; las calas en playa tendida
 		h = lerpf(SEA_Y - 0.6, land, smoothstep(0.0, reach, s))

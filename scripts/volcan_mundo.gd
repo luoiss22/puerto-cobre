@@ -16,7 +16,7 @@ const SECTOR := 64
 ## Paso en celdas de cada nivel de detalle y distancia a la que cambia
 const LOD_STEPS := [1, 2, 4]
 const LOD_RANGES := [0.0, 300.0, 720.0, 0.0]
-const SKIRT := 3.0
+const SKIRT := 6.0
 
 var _body: StaticBody3D
 ## Distancia a la calle (cuadrícula de 2 m) y máscaras de suelo (cuadrícula de 4 m)
@@ -182,6 +182,7 @@ func _material() -> ShaderMaterial:
 	m.set_shader_parameter("rock", _tex(ARBOLES + "Rocks_Diffuse.png"))
 	m.set_shader_parameter("sea_level", Volcan.SEA_Y)
 	m.set_shader_parameter("vent", Volcan.VENT)
+	m.set_shader_parameter("cinder", Vector3(Volcan.CINDER.x, Volcan.CINDER.y, Volcan.CINDER_R))
 	m.set_shader_parameter("road_map", _road_texture)
 	var texels := Vector2(_road_texture.get_width(), _road_texture.get_height())
 	m.set_shader_parameter("road_rect", Vector4(Volcan.BOUNDS.position.x, Volcan.BOUNDS.position.y, texels.x * ROAD_TEXEL, texels.y * ROAD_TEXEL))
@@ -343,5 +344,45 @@ func views(set_name: String) -> Array:
 			list.append(["crater_dentro", _on_ground(Volcan.crater_ring[12]) + Vector3(0, 3.0, 0), Vector3(v.x, Volcan.FLOOR_H, v.y)])
 			if Volcan.pad_center != Vector2.INF:
 				list.append(["hervideros", _on_ground(Volcan.pad_road[0]) + Vector3(0, 3.6, 0), _on_ground(Volcan.pad_center) + Vector3(0, 2, 0)])
+			return list
+		"volcan_union":
+			return views("volcan_revision").filter(func(v: Array) -> bool: return String(v[0]) in ["llegada_playa", "pie_explanada", "pie_cerrito", "pie_punta_lava", "union_desde_calzada"])
+		"volcan_revision":
+			# Recorrido largo para buscar defectos: carreteras cada tanto, a pie fuera de ellas,
+			# la unión con la ciudad y vistas hacia abajo para ver costuras entre niveles de detalle
+			var list := []
+			var b := CityGrid.border()
+			list.append(["union_muro", Vector3(Volcan.CAUSE_X - 30, 6, b - 30), _on_ground(Vector2(Volcan.CAUSE_X, b + 30))])
+			list.append(["union_desde_calzada", _on_ground(Vector2(Volcan.CAUSE_X + 3, b + 60)) + Vector3(0, 3.6, 0), _on_ground(Vector2(Volcan.CAUSE_X, b - 20)) + Vector3(0, 1.5, 0)])
+			list.append(["union_lado", Vector3(Volcan.CAUSE_X + 60, 8, b + 20), _on_ground(Vector2(Volcan.CAUSE_X, b + 10))])
+			var landing := Volcan.causeway[3]
+			list.append(["llegada_playa", _on_ground(landing + Vector2(-60, 20)) + Vector3(0, 1.7, 0), _on_ground(landing) + Vector3(0, 1.0, 0)])
+			for i in range(6, Volcan.ring.size() - 1, 20):
+				list.append(_chase(Volcan.ring, i, "costa_r%d" % i))
+			for i in range(8, Volcan.climb.size() - 1, 22):
+				list.append(_chase(Volcan.climb, i, "subida_r%d" % i))
+			for i in range(5, Volcan.coffee_road.size() - 1, 12):
+				list.append(_chase(Volcan.coffee_road, i, "cafetal_r%d" % i))
+			# A pie: malpaís, bancales, playa, cerrito, explanada
+			var spots := {
+				"pie_malpais_e": Volcan.VENT + Vector2.from_angle(deg_to_rad(26.0)) * 470.0,
+				"pie_malpais_o": Volcan.VENT + Vector2.from_angle(deg_to_rad(148.0)) * 520.0,
+				"pie_bancales": Volcan.VENT + Vector2.from_angle(deg_to_rad(215.0)) * 330.0,
+				"pie_cerrito": Volcan.CINDER + Vector2(-70, -40),
+				"pie_explanada": Volcan.pad_center,
+				"pie_playa_sur": Volcan.CENTER + Vector2.from_angle(1.78) * (Volcan.shore_radius(1.78) - 25.0),
+				"pie_punta_lava": Volcan.CENTER + Vector2.from_angle(0.45) * (Volcan.shore_radius(0.45) - 30.0),
+			}
+			for title: String in spots:
+				var p: Vector2 = spots[title]
+				var look := p + (Volcan.VENT - p).normalized().rotated(0.9) * 60.0
+				list.append([title, _on_ground(p) + Vector3(0, 1.7, 0), _on_ground(look) + Vector3(0, 1.5, 0)])
+			# Hacia abajo desde la ladera y el filo: ahí se notaría una rendija entre sectores
+			list.append(["abajo_filo", _on_ground(Volcan.VENT + Vector2(0, -Volcan.RIM_R)) + Vector3(0, 4, 0), _on_ground(Volcan.VENT + Vector2(60, -420))])
+			list.append(["abajo_ladera", _on_ground(Volcan.VENT + Vector2(-260, 60)) + Vector3(0, 30, 0), _on_ground(Volcan.VENT + Vector2(-520, 260))])
+			list.append(["abajo_este", _on_ground(Volcan.VENT + Vector2(200, 0)) + Vector3(0, 20, 0), _on_ground(Volcan.VENT + Vector2(560, 120))])
+			list.append(["union_arriba", Vector3(Volcan.CAUSE_X + 1, 90, b + 40), Vector3(Volcan.CAUSE_X, 0, b + 41)])
+			list.append(["llegada_arriba", Vector3(Volcan.CAUSE_X + 1, 110, Volcan.causeway[3].y), Vector3(Volcan.CAUSE_X, 0, Volcan.causeway[3].y + 1)])
+			list.append(["vista_desde_ciudad", Vector3(120, 40, 300), Vector3(170, 60, 1200)])
 			return list
 	return []

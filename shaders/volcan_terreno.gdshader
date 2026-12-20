@@ -11,6 +11,8 @@ uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float sea_level = -1.6;
 uniform vec2 vent = vec2(150.0, 1285.0);
+// El Cerrito: centro (x, z) y radio. Es un cono de escoria, rojizo y casi sin pasto
+uniform vec3 cinder = vec3(324.0, 1606.0, 88.0);
 // Distancia a la calle por pixel: textura de 1 m que cubre road_rect (origen x, z, ancho, largo)
 uniform sampler2D road_map : filter_linear, repeat_disable;
 uniform vec4 road_rect = vec4(0.0, 0.0, 1.0, 1.0);
@@ -68,6 +70,8 @@ void fragment() {
 	// Barrancas: el pasto se pierde más arriba en las laderas que miran al viento
 	float ash = smoothstep(96.0, 132.0, wp.y + (patch - 0.5) * 22.0);
 	ground = mix(ground, scoria, ash);
+	float cone_scoria = 1.0 - smoothstep(cinder.z * 0.55, cinder.z * 0.95, length(wp.xz - cinder.xy) + (patch - 0.5) * 18.0);
+	ground = mix(ground, scoria * vec3(1.15, 0.95, 0.88), cone_scoria);
 
 	// Cafetal: hileras de matas que siguen las curvas de nivel, con tierra rojiza entre ellas
 	float row_phase = length(wp.xz - vent) / 2.4 + noise(wp.xz / 9.0) * 0.6;
@@ -93,8 +97,11 @@ void fragment() {
 	ground = mix(ground, gravel, smoothstep(0.3, 0.8, pad) * (1.0 - smoothstep(0.35, 0.55, slope)));
 
 	// Arena negra en toda la orilla baja, más ancha en las calas
-	vec3 black_sand = vec3(dot(texture(sand, wp.xz / 6.0).rgb, vec3(0.33))) * vec3(0.3, 0.29, 0.3);
-	black_sand *= mix(0.9, 1.1, noise(wp.xz * 1.7));
+	// Arena negra: gris carbón con grano y algo de café, más clara que el asfalto para no confundirse
+	vec3 black_sand = vec3(dot(texture(sand, wp.xz / 4.0).rgb, vec3(0.33))) * vec3(0.44, 0.41, 0.39);
+	black_sand *= mix(0.82, 1.18, noise(wp.xz * 2.3)) * mix(0.9, 1.08, noise(wp.xz / 9.0));
+	// Franja mojada junto al agua
+	black_sand *= mix(0.72, 1.0, smoothstep(sea_level + 0.1, sea_level + 0.9, wp.y));
 	// La orilla de la arena ondula con el ruido para que no quede un renglón parejo
 	float shore_top = mix(sea_level + 1.9, sea_level + 3.0, cove) + (noise(wp.xz / 6.0) - 0.5) * 0.8;
 	ground = mix(black_sand, ground, smoothstep(shore_top - 1.0, shore_top + 0.8, wp.y));
@@ -104,10 +111,10 @@ void fragment() {
 	vec3 tint = ground;
 	if (d < 12.0) {
 		float aa = clamp(fwidth(d), 0.02, 0.4);
-		vec3 road = texture(asphalt, wp.xz / 7.0).rgb * vec3(0.7, 0.71, 0.74);
+		vec3 road = texture(asphalt, wp.xz / 7.0).rgb * vec3(0.62, 0.63, 0.67);
 		road *= mix(0.92, 1.04, grain(floor(wp.xz * 0.5)));
 		// Acotamiento de grava volcánica, sin banqueta
-		vec3 shoulder = mix(black_sand * 1.5, ground, 0.35);
+		vec3 shoulder = mix(black_sand * 1.25, ground, 0.35);
 		float side = smoothstep(6.92, 7.08, d);
 		float outer = smoothstep(8.4, 9.4, d);
 		tint = mix(road, mix(shoulder, ground, outer), side);
