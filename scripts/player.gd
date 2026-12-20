@@ -3,7 +3,7 @@ extends CharacterBody3D
 
 signal died
 
-@export var walk_speed: float = 4.3
+@export var walk_speed: float = 5.8
 @export var run_speed: float = 7.0
 @export var acceleration: float = 38.0
 @export var jump_speed: float = 6.0
@@ -355,7 +355,7 @@ func _update_animation(speed: float) -> void:
 		animator.speed_scale = 1.4
 	elif speed > (1.9 if _active_animation == _clips.get("Run") else 2.4):
 		_play_animation("Run", LOCOMOTION_BLEND)
-		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.5, 1.45)
+		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.5, 2.0)
 	elif speed > 0.2:
 		_play_animation("Walk", LOCOMOTION_BLEND)
 		animator.speed_scale = clampf(speed / maxf(_clip_speed["Walk"], 0.01), 0.5, 1.7)

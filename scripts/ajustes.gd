@@ -31,7 +31,8 @@ const DEFAULTS := {
 		"velocidad_huida": 4.5,
 	},
 	"jugador": {
-		"velocidad_correr": 9.2,
+		"velocidad_correr": 12.5,
+		"segundos_abrir_puerta": 0.35,
 		"velocidad_agachado": 0.45,
 		"segundos_golpe_recibido": 0.45,
 		"danio_para_sacudida": 4.0,

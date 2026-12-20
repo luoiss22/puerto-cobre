@@ -1,9 +1,9 @@
 extends Node
 ## Animación para subir y bajar del coche.
-## Al subir: camina a la puerta del conductor (lado izquierdo), saca al conductor si
-## lo hay, se sienta de espaldas al asiento y gira hacia el frente. Al bajar: se
-## levanta desde el asiento y sale hacia el lugar libre. Con estrellas va más rápido,
-## y moverte mientras caminas a la puerta lo cancela.
+## Al subir: camina a la puerta del conductor (lado izquierdo), abre la puerta, saca al
+## conductor si lo hay, se sienta de espaldas al asiento, gira hacia el frente y cierra.
+## Al bajar: abre la puerta desde el asiento, se levanta, sale hacia el lugar libre y la
+## cierra. Con estrellas va más rápido, y moverte mientras caminas a la puerta lo cancela.
 
 signal driver_pulled(car: DriveableCar, spot: Vector3)
 signal entered(car: DriveableCar)
@@ -25,6 +25,7 @@ var _yaw_to := 0.0
 var _haste := 1.0
 ## Lado por el que entra: -1 puerta del conductor, 1 puerta del copiloto
 var _side := -1.0
+var _stand_duration := 0.0
 
 
 func busy() -> bool:
@@ -65,7 +66,7 @@ func begin_enter(vehicle: DriveableCar, occupied: bool, stars: int) -> void:
 	_to.y = _from.y
 	var gap := Vector2(_to.x - _from.x, _to.z - _from.z).length()
 	if gap < 0.25:
-		_start_sit()
+		_start_open()
 		return
 	mode = "walk"
 	_time = 0.0
@@ -73,6 +74,16 @@ func begin_enter(vehicle: DriveableCar, occupied: bool, stars: int) -> void:
 	_duration = gap / speed
 	player.play_clip("Walk" if speed == player.walk_speed else "Run", clampf(speed / player.walk_speed, 0.8, 1.6) if speed == player.walk_speed else 1.0)
 	player.visual.rotation.y = _yaw_for(_to - _from)
+
+
+## Se para frente a la puerta y la abre
+func _start_open() -> void:
+	mode = "open"
+	_time = 0.0
+	_duration = Ajustes.num("jugador", "segundos_abrir_puerta") / _haste
+	player.visual.rotation.y = _yaw_for(_seat() - player.global_position)
+	player.play_clip("Idle", 1.0)
+	car.set_door(_side, true)
 
 
 func _start_sit() -> void:
@@ -111,6 +122,18 @@ func begin_exit(vehicle: DriveableCar, spot: Vector3, stars: int) -> void:
 	player.global_position = _from
 	player.visual.rotation.y = _yaw_from
 	player.reset_physics_interpolation()
+	# Primero abre la puerta del lado por el que sale, todavía sentado
+	_side = 1.0 if car.to_local(spot).x > 0.0 else -1.0
+	_stand_duration = _duration
+	mode = "unlatch"
+	_duration = Ajustes.num("jugador", "segundos_abrir_puerta") / _haste
+	car.set_door(_side, true)
+
+
+func _start_stand() -> void:
+	mode = "stand"
+	_time = 0.0
+	_duration = _stand_duration
 	player.play_clip("Standing", player.clip_length("Standing") / maxf(0.1, _duration))
 
 
@@ -118,8 +141,10 @@ func cancel() -> void:
 	if mode == "":
 		return
 	var vehicle := car
-	var was_exit := mode == "stand"
+	var was_exit := mode == "stand" or mode == "unlatch"
 	var spot := _to
+	if is_instance_valid(vehicle):
+		vehicle.set_door(_side, false)
 	mode = ""
 	car = null
 	if was_exit:
@@ -146,7 +171,13 @@ func _physics_process(delta: float) -> void:
 				return
 			player.global_position = _from.lerp(_to, t)
 			if t >= 1.0:
+				_start_open()
+		"open":
+			if t >= 1.0:
 				_start_sit()
+		"unlatch":
+			if t >= 1.0:
+				_start_stand()
 		"sit":
 			var eased := smoothstep(0.0, 1.0, clampf((t - 0.15) / 0.85, 0.0, 1.0))
 			var seat := _seat()
@@ -156,6 +187,8 @@ func _physics_process(delta: float) -> void:
 				var vehicle := car
 				mode = ""
 				car = null
+				# Ya sentado, jala la puerta; se cierra mientras arranca
+				vehicle.set_door(_side, false)
 				entered.emit(vehicle)
 		"stand":
 			var eased := smoothstep(0.0, 1.0, clampf(t / 0.8, 0.0, 1.0))
@@ -166,5 +199,7 @@ func _physics_process(delta: float) -> void:
 				var spot := _to
 				mode = ""
 				car = null
+				# Ya afuera, cierra la puerta de un empujón
+				vehicle.set_door(_side, false)
 				player.end_scripted(spot)
 				exited.emit(vehicle)

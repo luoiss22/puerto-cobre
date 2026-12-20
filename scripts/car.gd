@@ -323,6 +323,23 @@ func _chassis(size: Vector3) -> ConvexPolygonShape3D:
 	return shape
 
 
+## Puertas delanteras que se abren al subir y bajar. Se recortan de la carrocería la primera vez.
+var _doors: CarDoors
+
+
+func set_door(side: float, open: bool) -> void:
+	if _doors == null:
+		if not open or _body == null:
+			return
+		_doors = CarDoors.new(self, visual)
+	_doors.set_open(side, open)
+
+
+func _process(delta: float) -> void:
+	if _doors != null and _doors.is_moving():
+		_doors.update(delta)
+
+
 func _physics_process(delta: float) -> void:
 	_tick_cooldowns(delta)
 	_update_siren(delta)
