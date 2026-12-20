@@ -120,17 +120,25 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 ## Altura de la losa del puente que pasa por (x, z), o -INF si no hay
 static func deck_y(x: float, z: float) -> float:
 	var p := Vector2(x, z)
+	# Un puente de varios tramos: manda el tramo cuya proyección cae dentro, no el
+	# primero cuyo extremo quede cerca
+	var fallback := -INF
 	for deck: Array in StreetPlan.decks:
 		var a: Vector2 = deck[0]
 		var b: Vector2 = deck[1]
 		var at := Geometry2D.get_closest_point_to_segment(p, a, b)
 		if at.distance_to(p) <= float(deck[2]):
 			var t := a.distance_to(at) / a.distance_to(b)
+			var level := 0.0
 			if deck.size() > 3:
 				var ends: Vector2 = deck[3]
-				return lerpf(ends.x, ends.y, t)
-			return lerpf(_road_level(a), _road_level(b), t)
-	return -INF
+				level = lerpf(ends.x, ends.y, t)
+			else:
+				level = lerpf(_road_level(a), _road_level(b), t)
+			if t > 0.0001 and t < 0.9999:
+				return level
+			fallback = level
+	return fallback
 
 
 ## Nivel del suelo en un extremo de un puente, donde apoya en la orilla
