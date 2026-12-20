@@ -122,7 +122,12 @@ class Builder:
 			var st: SurfaceTool = tools[key]
 			st.index()
 			# El tinte va en el color de vértice (que en el kit traía manchas) y el material se comparte
-			var arrays := st.commit_to_arrays()
+			var raw := st.commit_to_arrays()
+			# Solo los canales que se usan: los extra del kit vienen en un formato que add_surface rechaza
+			var arrays := []
+			arrays.resize(Mesh.ARRAY_MAX)
+			for channel: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TANGENT, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_INDEX]:
+				arrays[channel] = raw[channel]
 			var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
 			var colors := PackedColorArray()
 			colors.resize(count)
