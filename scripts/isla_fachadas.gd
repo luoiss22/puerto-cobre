@@ -57,6 +57,24 @@ static func material(source: Material, tint: Color) -> Material:
 	return result
 
 
+## Material sin teñir que toma el tinte del color de vértice. Con él, casas, oficinas y bodegas
+## de colores distintos comparten material y se pueden juntar en una sola malla por sector.
+static func shared_material(source: Material) -> Material:
+	var name := source.resource_name if source != null else ""
+	var key := "comun:" + name
+	if _materials.has(key):
+		return _materials[key]
+	var base := material(source, Color.WHITE)
+	var result := base
+	if base is BaseMaterial3D:
+		var copy := (base as BaseMaterial3D).duplicate() as BaseMaterial3D
+		copy.vertex_color_use_as_albedo = true
+		copy.vertex_color_is_srgb = true
+		result = copy
+	_materials[key] = result
+	return result
+
+
 ## Niveles de detalle para que de lejos un edificio cueste menos triángulos
 static func with_lods(mesh: ArrayMesh) -> ArrayMesh:
 	var importer := ImporterMesh.new()
@@ -103,8 +121,15 @@ class Builder:
 		for key in order:
 			var st: SurfaceTool = tools[key]
 			st.index()
-			st.commit(mesh)
-			mesh.surface_set_material(mesh.get_surface_count() - 1, IslaFachadas.material(sources[key], tints.get(key, Color.WHITE)))
+			# El tinte va en el color de vértice (que en el kit traía manchas) y el material se comparte
+			var arrays := st.commit_to_arrays()
+			var count := (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size()
+			var colors := PackedColorArray()
+			colors.resize(count)
+			colors.fill(tints.get(key, Color.WHITE))
+			arrays[Mesh.ARRAY_COLOR] = colors
+			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+			mesh.surface_set_material(mesh.get_surface_count() - 1, IslaFachadas.shared_material(sources[key]))
 		return mesh
 
 

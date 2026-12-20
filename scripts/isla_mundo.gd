@@ -245,11 +245,33 @@ func _tower(model: String, facade: int) -> ArrayMesh:
 func _place(key: String, mesh: Mesh, xform: Transform3D, draw := 160.0, shadow := true) -> void:
 	if mesh == null:
 		return
+	# Los edificios armados con piezas comparten materiales: se juntan en una malla por sector
+	if key.begins_with("casa") or key.begins_with("hotel") or key.begins_with("oficina") or key.begins_with("bodega"):
+		_merge(mesh, xform, draw)
+		return
 	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
 	var id := [sector, key]
 	if not _batches.has(id):
 		_batches[id] = [mesh, [], draw, shadow]
 	(_batches[id][1] as Array).append(xform)
+
+
+var _merged := {}  # [sector, rango] -> {material: SurfaceTool}
+
+
+func _merge(mesh: Mesh, xform: Transform3D, draw: float) -> void:
+	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
+	var id := [sector, draw]
+	if not _merged.has(id):
+		_merged[id] = {}
+	var tools: Dictionary = _merged[id]
+	for s in mesh.get_surface_count():
+		var material := mesh.surface_get_material(s)
+		if not tools.has(material):
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			tools[material] = st
+		(tools[material] as SurfaceTool).append_from(mesh, s, xform)
 
 
 func _solid(size: Vector3, xform: Transform3D) -> void:
@@ -1355,6 +1377,18 @@ func _commit() -> void:
 		plinth.mesh = _plinths.commit()
 		plinth.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 1.8)
 		add_child(plinth)
+	for id: Array in _merged:
+		var merged := ArrayMesh.new()
+		var tools: Dictionary = _merged[id]
+		for material: Material in tools:
+			(tools[material] as SurfaceTool).commit(merged)
+			merged.surface_set_material(merged.get_surface_count() - 1, material)
+		var block := MeshInstance3D.new()
+		block.mesh = merged
+		block.visibility_range_end = float(id[1])
+		block.visibility_range_end_margin = 12.0
+		add_child(block)
+	_merged.clear()
 	for id: Array in _batches:
 		var entry: Array = _batches[id]
 		var placements: Array = entry[1]
