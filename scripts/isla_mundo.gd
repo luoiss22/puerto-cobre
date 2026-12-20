@@ -1136,7 +1136,7 @@ func views(set_name: String) -> Array:
 				["terrazas", _on_ground(Isla.polar(160, 190)) + Vector3(0, 2.0, 0), _on_ground(Isla.polar(160, 230)) + Vector3(0, 3, 0)],
 				["terrazas_alto", Vector3(Isla.polar(320, 165).x, 95, Isla.polar(320, 165).y), Vector3(Isla.PEAK.x, 20, Isla.PEAK.y)],
 				["cumbre", _on_ground(Isla.polar(60, 200)) + Vector3(0, 3, 0), _on_ground(Isla.SUMMIT) + Vector3(0, 8, 0)],
-				["faro", _on_ground(Vector2(1380, -20)) + Vector3(0, 3, 0), _on_ground(Isla.LIGHTHOUSE) + Vector3(0, 10, 0)],
+				["faro", _on_ground(Vector2(1395, 30)) + Vector3(0, 3, 0), _on_ground(Isla.LIGHTHOUSE) + Vector3(0, 10, 0)],
 				["playa", Vector3(1000, 6, 330), Vector3(1150, 4, 260)],
 				["inicio_ciudad", CityGrid.lift(Vector3(0, 1.7, 26)) + Vector3(0, 1.0, 0), CityGrid.lift(Vector3(0, 1.7, -60))],
 				["bodegas", _on_ground(Vector2(1120, -238)) + Vector3(0, 2.0, 6), _on_ground(Vector2(1180, -250)) + Vector3(0, 6, 0)],
