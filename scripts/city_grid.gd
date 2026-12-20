@@ -61,6 +61,8 @@ static func prepare_terrain() -> void:
 				_pads_by_row[row] = []
 			_pads_by_row[row].append(pad)
 	StreetPlan.build(roads())
+	# Isla Plata, al otro lado del estrecho
+	Isla.build_streets()
 	var landing := helipad()
 	_pad = Vector2(landing.x, landing.z)
 	_pad_height = _natural_y(landing.x, landing.z)

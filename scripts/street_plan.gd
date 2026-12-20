@@ -137,8 +137,6 @@ static func build(lines: Array[float]) -> void:
 				_link([Vector2(0, 364), oval[8]])
 				_link([Vector2(104, 156), oval[28]])
 				_link([Vector2(-104, 364), oval[12]])
-	# Isla Plata, al otro lado del estrecho
-	Isla.build_streets()
 
 
 static func zone(p: Vector2, inset := 0.0) -> int:
