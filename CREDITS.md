@@ -131,3 +131,16 @@ Texturas de [Poly Haven](https://polyhaven.com/license) con licencia [CC0](https
 Los paquetes de Kenney se descargaron de la copia pública [ETdoFresh/kenney.nl](https://github.com/ETdoFresh/kenney.nl), que reproduce los zip originales sin cambios y conserva el archivo de licencia de cada uno.
 
 El horneado cambia los colores de los materiales por una paleta común (cantera, teja, madera, follaje), pinta los muros con el color de cada lote, quita los postes de madera de estilo europeo de los muros del Fantasy Town Kit y genera los niveles de detalle. Las texturas de KayKit se convirtieron en color de vértice muestreando su paleta.
+
+## Isla Plata
+
+Modelos y texturas de Quaternius bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Las texturas se redujeron a 1024 px (color) y 512 px (normales y ORM).
+
+- [Downtown City MegaKit](https://quaternius.com/packs/downtowncitymegakit.html), versión gratuita. Las tres torres completas del Distrito Plata están en `assets/isla/edificios/`. Las piezas de muro, ventanas, puertas, cornisas, mansardas, escalinatas y azoteas en `assets/isla/piezas/` se arman por código en casas de vecindad, oficinas y bodegas (`scripts/isla_fachadas.gd`). Sus texturas también cubren el asfalto, las banquetas, el puente, el faro y los muelles. [Licencia](assets/isla/edificios/LICENSE.txt).
+- [Stylized Nature MegaKit](https://quaternius.com/packs/stylizednaturemegakit.html): fresnos, abedules, cerezos, pinos, arbustos, helechos y rocas de `assets/isla/arboles/`. [Licencia](assets/isla/arboles/LICENSE.txt).
+- [Modular Streets Pack](https://quaternius.com/packs/modularstreets.html): faroles de `assets/isla/calle/`.
+- [Ships Pack](https://quaternius.com/packs/ships.html): el crucero, las lanchas y los botes de remo de `assets/isla/barcos/`. [Licencia](assets/isla/barcos/LICENSE.txt).
+
+Los dos MegaKits se tomaron de la copia pública [tilakpatell/tilakverse-assets](https://github.com/tilakpatell/tilakverse-assets) y los faroles y barcos de [trebeljahr/quaternius-showcase](https://github.com/trebeljahr/quaternius-showcase). Las dos conservan los archivos y la licencia de Quaternius.
+
+El pasto y la arena del suelo de la isla reutilizan las texturas de Poly Haven del malecón. El Puente del Estrecho, el obelisco, el observatorio, el faro, el muelle de la playa, las casetas y las grúas del muelle se modelaron por código para Puerto Cobre.

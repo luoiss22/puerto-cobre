@@ -64,6 +64,8 @@ static var flights: Array[Array] = []
 
 static func prepare_terrain() -> void:
 	_cache = PackedFloat32Array()
+	_border_cache = border()
+	Isla.refresh()
 	# Al hornear el relieve solo interesan las explanadas que alcanzan esta fila.
 	_pads_by_row.clear()
 	_prepare_pads()
@@ -76,11 +78,14 @@ static func prepare_terrain() -> void:
 				_pads_by_row[row] = []
 			_pads_by_row[row].append(pad)
 	StreetPlan.build(roads())
+	# Isla Plata, al otro lado del estrecho
+	Isla.build_streets()
 	var landing := helipad()
 	_pad = Vector2(landing.x, landing.z)
 	_pad_height = _natural_y(landing.x, landing.z)
 	_prepare_shapers()
 	_bake_heights(border() + 6.0)
+	Isla.bake(func(x: float, z: float) -> float: return _shaped_y(x, z))
 
 
 ## Ensancha el margen de cada explanada hasta que su rampa hacia el relieve
@@ -197,6 +202,10 @@ static func ground_y(x: float, z: float) -> float:
 				return _cache[i] + (_cache[i + 1] - _cache[i]) * tx + (_cache[i + _cache_count] - _cache[i]) * tz
 			var far := _cache[i + _cache_count + 1]
 			return far + (_cache[i + _cache_count] - far) * (1.0 - tx) + (_cache[i + 1] - far) * (1.0 - tz)
+	if Isla.enabled:
+		var island := Isla.cached_y(x, z)
+		if not is_nan(island):
+			return island
 	return _shaped_y(x, z)
 
 
@@ -212,14 +221,25 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 ## Altura de la losa del puente que pasa por (x, z), o -INF si no hay
 static func deck_y(x: float, z: float) -> float:
 	var p := Vector2(x, z)
+	# Un puente de varios tramos: manda el tramo cuya proyección cae dentro, no el
+	# primero cuyo extremo quede cerca
+	var fallback := -INF
 	for deck: Array in StreetPlan.decks:
 		var a: Vector2 = deck[0]
 		var b: Vector2 = deck[1]
 		var at := Geometry2D.get_closest_point_to_segment(p, a, b)
 		if at.distance_to(p) <= float(deck[2]):
 			var t := a.distance_to(at) / a.distance_to(b)
-			return lerpf(_road_level(a), _road_level(b), t)
-	return -INF
+			var level := 0.0
+			if deck.size() > 3:
+				var ends: Vector2 = deck[3]
+				level = lerpf(ends.x, ends.y, t)
+			else:
+				level = lerpf(_road_level(a), _road_level(b), t)
+			if t > 0.0001 and t < 0.9999:
+				return level
+			fallback = level
+	return fallback
 
 
 ## Nivel del suelo en un extremo de un puente, donde apoya en la orilla
@@ -272,12 +292,14 @@ static func _shape_weight(p: Vector2) -> float:
 	for id: int in SHAPED:
 		if id not in StreetPlan.active:
 			continue
-		var outside := _outside(StreetPlan.AREAS[id], p)
+		var outside := _outside(StreetPlan.area(id), p)
 		weight = maxf(weight, 1.0 - smoothstep(4.0, 24.0, outside))
+	if Isla.contains(p):
+		return 1.0
 	if weight > 0.0:
 		for id: int in [StreetPlan.COAST, StreetPlan.ARENA]:
 			if id in StreetPlan.active:
-				weight *= smoothstep(0.0, 16.0, _outside(StreetPlan.AREAS[id], p))
+				weight *= smoothstep(0.0, 16.0, _outside(StreetPlan.area(id), p))
 	return weight
 
 
@@ -304,6 +326,11 @@ static func _banked(p: Vector2, natural: float) -> float:
 	# niveles según qué tan adentro de cada una queda el punto, sin escalones.
 	var inside_sum := 0.0
 	var inside_weight := 0.0
+	# En la isla las calles vienen en tramos de 8 m: un tramo vecino cuenta solo cerca de su
+	# extremo, porque su nivel ahí ya no cambia y aplanaba el centro de cada tramo en serrucho
+	var island := Isla.contains(p)
+	var loose_sum := 0.0
+	var loose_weight := 0.0
 	for index: int in _shape_bins[key]:
 		var shaper: Array = _shapers[index]
 		var a: Vector2 = shaper[0]
@@ -318,6 +345,14 @@ static func _banked(p: Vector2, natural: float) -> float:
 		var level := _shaper_level(shaper, closest, index)
 		if beyond < SHOULDER:
 			var depth := SHOULDER - beyond
+			if island and shaper.size() <= 4:
+				loose_sum += level * depth
+				loose_weight += depth
+				var length_sq := a.distance_squared_to(b)
+				if length_sq > 0.0001:
+					var t := (p - a).dot(b - a) / length_sq
+					var overshoot := maxf(-t, t - 1.0) * sqrt(length_sq)
+					depth *= clampf(1.0 - overshoot / 1.0, 0.0, 1.0)
 			inside_sum += level * depth
 			inside_weight += depth
 			continue
@@ -330,6 +365,10 @@ static func _banked(p: Vector2, natural: float) -> float:
 			high = level + BANK * run
 			high_level = level
 			high_run = run
+	if inside_weight > 0.05:
+		return inside_sum / inside_weight
+	if loose_weight > 0.0:
+		return loose_sum / loose_weight
 	if inside_weight > 0.0:
 		return inside_sum / inside_weight
 	if low <= high:
@@ -528,7 +567,18 @@ static func level_y(x: float, z: float) -> float:
 	return _flat_y(x, z)
 
 
+static var _border_cache := 456.0
+
+
 static func _natural_y(x: float, z: float) -> float:
+	var out := maxf(absf(x), absf(z)) - _border_cache
+	if out > 0.0:
+		var edge := _city_natural(clampf(x, -_border_cache, _border_cache), clampf(z, -_border_cache, _border_cache))
+		return Isla.outer_y(x, z, edge)
+	return _city_natural(x, z)
+
+
+static func _city_natural(x: float, z: float) -> float:
 	var west := smoothstep(2.0 * PITCH, 6.0 * PITCH, -x)
 	# Ensanchar la cumbre del sur para apoyar la cancha sobre una terraza.
 	var terrace := 1.0 - smoothstep(32.0, 130.0, absf(z - 260.0))
@@ -581,9 +631,11 @@ static func register_ground(parks: Array[Vector2]) -> void:
 
 
 static func near_loose_ground(point: Vector3) -> bool:
+	var p := Vector2(point.x, point.z)
+	if Isla.contains(p):
+		return StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.5
 	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
 		return true
-	var p := Vector2(point.x, point.z)
 	return _park_cells.has((p / PITCH).floor()) or StreetPlan.zone(p) != StreetPlan.GRID
 
 
@@ -593,6 +645,8 @@ static func ground_at(point: Vector3) -> Ground:
 	if zone != StreetPlan.GRID:
 		if StreetPlan.street_distance(position) <= 9.0:
 			return Ground.PAVEMENT
+		if zone >= Isla.DISTRITO:
+			return Ground.PAVEMENT if zone == Isla.DISTRITO else (Ground.DIRT if zone == Isla.COSTA else Ground.GRASS)
 		if zone in [StreetPlan.HILLS, StreetPlan.ARENA, StreetPlan.CERRO, StreetPlan.LOMAS]:
 			return Ground.GRASS
 		if zone == StreetPlan.POPULAR:
@@ -743,7 +797,10 @@ static func loop_route(center: Vector2) -> PackedVector3Array:
 static func district(point: Vector3) -> String:
 	var area := StreetPlan.zone(Vector2(point.x, point.z), -1.0)
 	if area != StreetPlan.GRID:
-		return StreetPlan.NAMES[area]
+		return StreetPlan.area_name(area)
+	var sea := Isla.district(Vector2(point.x, point.z))
+	if sea != "":
+		return sea
 	var limit := half_extent()
 	var third := limit / 3.0
 	if point.x > third * 1.2:

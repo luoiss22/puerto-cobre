@@ -1,0 +1,2 @@
+Ships Pack de Quaternius (https://quaternius.com/packs/ships.html), licencia CC0 1.0.
+Copiados de quaternius-showcase (public/glb/ships_pack).

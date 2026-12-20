@@ -491,6 +491,8 @@ func _records_text() -> String:
 
 
 func _toggle_map() -> void:
+	# Con Isla Plata el mapa es más ancho que alto; el menú se ensancha para que la clave quepa a los lados
+	_city_map.custom_minimum_size.x = 1100.0 if Isla.enabled else 690.0
 	_city_map.visible = not _city_map.visible
 	_help.visible = not _city_map.visible
 	_map_button.text = "VER CONTROLES" if _city_map.visible else "VER MAPA"
@@ -805,10 +807,20 @@ class CityMap extends Control:
 
 	func _draw() -> void:
 		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
-		var side := minf(size.x, size.y)
-		var scale_factor := side / (limit * 2.0)
-		var origin := Vector2((size.x - side) * 0.5, (size.y - side) * 0.5)
+		# Con Isla Plata el mapa se alarga hacia el oriente para mostrar el estrecho y la isla
+		var world := Rect2(-limit, -limit, limit * 2.0, limit * 2.0)
+		if Isla.enabled:
+			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
+		var scale_factor := minf(size.x / world.size.x, size.y / world.size.y)
+		var side := limit * 2.0 * scale_factor
+		var origin := Vector2((size.x - world.size.x * scale_factor) * 0.5, (size.y - world.size.y * scale_factor) * 0.5)
 		var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + limit, z + limit) * scale_factor
+		if Isla.enabled:
+			draw_rect(Rect2(origin, world.size * scale_factor), Color(0.13, 0.3, 0.36, 0.95))
+			var coast := PackedVector2Array()
+			for at in Isla.outline():
+				coast.append(to_map.call(at.x, at.y))
+			draw_colored_polygon(coast, Color(0.36, 0.42, 0.4, 0.95))
 		draw_rect(Rect2(origin, Vector2(side, side)), Color(0.42, 0.5, 0.52, 0.95))
 		var block := CityGrid.BLOCK_SIZE * scale_factor
 		for center: Vector2 in CityGrid.block_centers():
@@ -817,9 +829,18 @@ class CityMap extends Control:
 				color = Color("6b5a3e")
 			draw_rect(Rect2(to_map.call(center.x, center.y) - Vector2(block, block) * 0.5, Vector2(block, block)), color)
 		for id in StreetPlan.active:
-			var bounds: Rect2 = StreetPlan.AREAS[id]
+			var bounds: Rect2 = StreetPlan.area(id)
 			var corner: Vector2 = to_map.call(bounds.position.x, bounds.position.y)
-			draw_rect(Rect2(corner, bounds.size * scale_factor), Color(StreetPlan.MAP_COLORS[id]))
+			if id >= Isla.DISTRITO:
+				# Los barrios de la isla se recortan con la costa
+				var rect := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end, Vector2(bounds.position.x, bounds.end.y)])
+				for piece in Geometry2D.intersect_polygons(rect, Isla.outline()):
+					var shape := PackedVector2Array()
+					for at in piece:
+						shape.append(to_map.call(at.x, at.y))
+					draw_colored_polygon(shape, StreetPlan.area_color(id))
+				continue
+			draw_rect(Rect2(corner, bounds.size * scale_factor), StreetPlan.area_color(id))
 		for index in StreetPlan.segments.size():
 			var edge := StreetPlan.segments[index]
 			var a: Vector2 = to_map.call(edge.x, edge.y)
@@ -836,8 +857,8 @@ class CityMap extends Control:
 			draw_dashed_line(to_map.call(from.x, from.y), to_map.call(to.x, to.y), Color("c9b48f"), 1.5, 3.0)
 		var font: Font = GameHud.TITLE_FONT
 		for id in StreetPlan.active:
-			var bounds: Rect2 = StreetPlan.AREAS[id]
-			var label: String = StreetPlan.NAMES[id]
+			var bounds: Rect2 = StreetPlan.area(id)
+			var label: String = StreetPlan.area_name(id)
 			var center := bounds.get_center()
 			var at: Vector2 = to_map.call(center.x, center.y)
 			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
@@ -887,4 +908,4 @@ class CityMap extends Control:
 		var normal := Vector2(-direction.y, direction.x)
 		var me: Vector2 = to_map.call(player.x, player.z)
 		draw_colored_polygon(PackedVector2Array([me + direction * 11.0, me - direction * 7.0 + normal * 7.0, me - direction * 3.0, me - direction * 7.0 - normal * 7.0]), GameHud.CREAM)
-		draw_rect(Rect2(origin, Vector2(side, side)), GameHud.MINT, false, 2.0)
+		draw_rect(Rect2(origin, world.size * scale_factor), GameHud.MINT, false, 2.0)
