@@ -2,7 +2,9 @@ extends Node3D
 
 const PLAYER_SPAWN := Vector3(8.7, 0.15, 18.9)
 ## Con Isla Plata, la partida empieza en la Plaza del Estrecho, junto a donde llega el puente
-const ISLAND_SPAWN := Vector3(866.0, 0.15, -34.0)
+const ISLAND_SPAWN := Vector3(864.0, 0.15, -36.3)
+const Plata := preload("res://scripts/plata.gd")
+const PaintShop := preload("res://scripts/paint_shop.gd")
 const Controles := preload("res://scripts/controles.gd")
 
 var _current_vehicle: DriveableCar
@@ -25,7 +27,8 @@ var _fire_warned := false
 var _wanted: WantedSystem
 var _tracks := preload("res://scripts/tire_tracks.gd").new()
 var _delivery := preload("res://scripts/delivery.gd").new()
-var _paint_shop := preload("res://scripts/paint_shop.gd").new()
+var _paint_shop := PaintShop.new()
+var _port_shop: PaintShop
 var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _wallet := preload("res://scripts/wallet.gd").new()
 var _race := preload("res://scripts/street_race.gd").new()
@@ -41,6 +44,7 @@ var _station := 0
 const STATIONS := ["RADIO APAGADA", "BRISA 91.3", "NEÓN 104.7"]
 const SONGS := ["", "res://assets/radio/brisa.wav", "res://assets/radio/neon.wav"]
 
+@onready var _plata := get_node_or_null("World/Isla/Plata") as Plata
 @onready var player: PlayerController = $Player
 @onready var camera_rig: FollowCameraRig = $CameraRig
 @onready var hud: GameHud = $HUD
@@ -79,10 +83,19 @@ func _ready() -> void:
 	# La escena pone al jugador como si la ciudad fuera plana
 	if Isla.enabled and Ajustes.valor("mapa", "inicio_en_isla"):
 		_home = ISLAND_SPAWN
+		player.visual.rotation.y = -PI * 0.5
 	player.global_position = CityGrid.lift(_home)
 	player.reset_physics_interpolation()
 	add_child(_paint_shop)
 	_paint_shop.finished.connect(_notice)
+	if _plata != null:
+		_port_shop = PaintShop.new()
+		_port_shop.name = "TallerLonja"
+		_port_shop.wallet = _wallet
+		_port_shop.position = CityGrid.lift(Vector3(995, 0, -220))
+		_port_shop.basis = Basis(Quaternion(Vector3.UP, CityTerrain.normal_at(995, -215)))
+		_plata.add_child(_port_shop)
+		_port_shop.finished.connect(_notice)
 	_radio.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(_radio)
 	player.camera_rig = camera_rig
@@ -117,9 +130,14 @@ func _ready() -> void:
 	Sonidos.prewarm()
 	_spawn_heli()
 	camera_rig.follow(player, false)
+	if _home == ISLAND_SPAWN:
+		camera_rig.snap_to_target(0.12)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		_notice("Pausa para ver el mapa: taller, armería, carrera, rampas y helipuerto", 6.0))
+		if _home == ISLAND_SPAWN:
+			_notice("Isla Plata   ·   S en los aros turquesa   ·   F6 noche   ·   Pausa para ver el mapa", 6.0)
+		else:
+			_notice("Pausa para ver el mapa: taller, armería, carrera, rampas y helipuerto", 6.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -129,6 +147,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		_toggle_pause()
 	elif event.is_action_pressed("toggle_profile"):
 		_toggle_profile()
+	elif _plata != null and event.is_action_pressed("toggle_night") and not get_tree().paused:
+		_plata.toggle_night($WorldEnvironment, $Sun)
+		_notice("Noche en el estrecho" if _plata.night else "Atardecer en el estrecho")
 	elif event.is_action_pressed("toggle_fps"):
 		hud.toggle_fps()
 	else:
@@ -252,9 +273,11 @@ func _update_drive_actions(delta: float) -> void:
 		_show_fuse(_current_vehicle.fuse_left())
 	elif _fire_warned:
 		_clear_fuse()
-	var shop_message: String = _paint_shop.update(_current_vehicle, _wanted, delta)
-	if not shop_message.is_empty():
-		_notice(shop_message)
+	for shop: PaintShop in [_paint_shop, _port_shop]:
+		if shop != null:
+			var shop_message := shop.update(_current_vehicle, _wanted, delta)
+			if not shop_message.is_empty():
+				_notice(shop_message)
 
 
 ## Cuenta regresiva grande que parpadea cada vez más rápido en los últimos segundos
@@ -325,6 +348,12 @@ func _update_vehicle_interaction(delta: float) -> void:
 		return
 	if not pressed or not player.is_on_floor():
 		return
+	if _plata != null:
+		var stop := _plata.at(player.global_position)
+		if not stop.is_empty():
+			_notice(_plata.use(stop, player, _wallet, _wanted.stars, camera_rig, _standing_spot))
+			_prompt_remaining = 0.0
+			return
 	var pad: int = _armory.pad_at(player.global_position)
 	if pad >= 0:
 		_notice(_armory.buy(pad, player, _wallet, _wanted.stars))
@@ -614,6 +643,8 @@ func _return_on_foot(to_city := false) -> void:
 			var spot: Variant = _standing_spot(CityGrid.lift(base + Vector3(across, 0.0, along)))
 			if spot != null:
 				player.stand_at(spot)
+				if base == ISLAND_SPAWN:
+					player.visual.rotation.y = -PI * 0.5
 				return
 	player.stand_at(CityGrid.lift(base) + Vector3.UP * 2.8)
 
@@ -710,12 +741,13 @@ func _update_hud(delta: float) -> void:
 		_prompt_remaining -= delta
 		if _prompt_remaining <= 0.0:
 			_prompt_remaining = 0.08
-			var nearby := _nearest_vehicle()
-			_vehicle_prompt = ""
-			if _heli_in_reach():
-				_vehicle_prompt = "S   SUBIR AL " + FlyableHelicopter.TITLE
-			elif nearby != null:
-				_vehicle_prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
+			_vehicle_prompt = _plata.prompt(player.global_position) if _plata != null else ""
+			if _vehicle_prompt.is_empty():
+				var nearby := _nearest_vehicle()
+				if _heli_in_reach():
+					_vehicle_prompt = "S   SUBIR AL " + FlyableHelicopter.TITLE
+				elif nearby != null:
+					_vehicle_prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
 	var prompt := ""
 	if _entry.busy():
 		prompt = ""
@@ -785,7 +817,12 @@ func _radar_blips(center: Vector3) -> Array:
 	else:
 		blips.append({"position": _race.start_position(), "kind": "race"})
 	# Con estrellas el taller de pintura se marca en el borde del radar aunque esté lejos
-	blips.append({"position": _paint_shop.entrance(), "kind": "paint", "edge": _wanted.stars > 0 and _current_vehicle != null})
+	var nearest := _paint_shop
+	if _port_shop != null and center.distance_squared_to(_port_shop.entrance()) < center.distance_squared_to(_paint_shop.entrance()):
+		nearest = _port_shop
+	for shop: PaintShop in [_paint_shop, _port_shop]:
+		if shop != null:
+			blips.append({"position": shop.entrance(), "kind": "paint", "edge": shop == nearest and _wanted.stars > 0 and _current_vehicle != null})
 	for car in _wanted.police_cars():
 		if not car.is_destroyed:
 			var kind := "patrol" if _wanted.stars == 0 else "car"

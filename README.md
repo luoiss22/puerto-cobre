@@ -12,7 +12,7 @@ En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
 ## Para explorar la ciudad
 
-Con Isla Plata activa, la partida empieza en la Plaza del Estrecho, frente a los dos puentes. Para empezar en el centro de Puerto Cobre, pon `inicio_en_isla=false` en `[mapa]` de `ajustes.cfg`. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
+Con Isla Plata activa, la partida empieza en la Plaza del Estrecho, mirando hacia Aguja Plata. Para empezar en el centro de Puerto Cobre, pon `inicio_en_isla=false` en `[mapa]` de `ajustes.cfg`. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
 
 En el centro, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre.
 
@@ -69,25 +69,30 @@ Isla Plata está al oriente de Puerto Cobre. Dos puentes de 390 m conectan la av
 - El **Puente del Estrecho** sale de la costera (z = -52). Se reconoce por sus dos pilones atirantados y llega junto a la Plaza del Estrecho.
 - El **Puente del Sur** sale de Bahía Esmeralda (z = 104), pasa entre dos arcos de cobre y llega a la avenida sur del distrito (z = 100).
 
-La isla es lo contrario del puerto. Es un puerto frío de casas de tablas pintadas de colores, techos de pizarra y lámina, torres de fachada con basamento de sillares, naves de lámina y contenedores, con abedules dorados, abetos oscuros y árboles secos en el acantilado. Ningún edificio ni árbol de la isla sale de Puerto Cobre, y cada casa, hotel, nave y torre se arma con su propia semilla, así que no hay dos iguales. Las calles llevan doble raya amarilla y pasos de cebra.
+La partida empieza junto al obelisco de la **Plaza del Estrecho**. Sigue el paseo de palmeras hacia la torre de cristal con franjas turquesa. Entra por el lado que da a la plaza y usa el elevador para ver las dos islas desde la azotea. El acceso de subida se cierra durante las persecuciones.
 
-| Barrio | Dónde | Qué buscar |
+| Zona | Dónde | Qué buscar |
 | --- | --- | --- |
-| Distrito Plata | Frente al puente, en la explanada ganada al mar | Avenidas largas de norte a sur con 47 torres de 6 a 28 pisos, cada una con su alto, su fachada y sus remetimientos sobre un basamento de sillares con vitrinas, entre oficinas de ladrillo, cantera, aplanado o vidrio. Las más altas quedan del lado del puente. La Plaza del Estrecho recibe al puente con un obelisco y su fuente, rodeada de árboles. El malecón tiene barandal, abedules y bancas que miran a Puerto Cobre, y al oriente hay un parque de abedules y abetos. |
-| Los Almacenes | Orilla norte | Oficinas de navieras, naves de lámina clara, galvanizada u oxidada con techo de bóveda o de dos aguas, portones de cortina y escalera al techo, bodegas de ladrillo con ventanas de arco, pilas de contenedores de colores, dos grúas de pórtico, un crucero atracado y cuatro muelles de pilotes con lanchas. |
-| Las Terrazas | Falda poniente del cerro | Tres calles a nivel rodean el cerro a 8, 23 y 39 m. Unas 170 casas de tablas pintadas van pegadas en hileras de cinco a siete. Cada una cambia de ancho, pisos, color, techo (dos aguas, hastial a la calle, mansarda, azotea con cornisa o saltbox), miradores, buhardillas, chimenea y porche. Del lado de arriba la planta baja sube con una escalinata de sillares hasta la banqueta, y del lado de abajo el cimiento de mampostería baja hasta el suelo. Seis escalinatas de piedra con pasamanos suben a pie de una terraza a otra y se cortan en la banqueta de cada calle. De la terraza media a la playa se baja en zigzag. |
-| Cerro del Mirador | Cumbre y acantilado oriente | La Calzada del Mirador sube en caracol hasta el observatorio de sillares con pórtico de columnas, la cúpula de cobre verde con el telescopio asomado y una cúpula chica, y la antena de radio, entre abetos. Por el acantilado pasa el Circuito Costero, con el faro en la punta oriente. |
-| Playa Bruma | Costa sur | Hoteles de aplanado claro con balcones de barandal, marquesina y pérgola en la azotea, un parque frente a la arena, la carretera de la playa, el muelle de paseo con faroles, dos casetas de salvavidas y botes varados. |
+| Distrito Plata | Frente al Puente del Estrecho | Aguja Plata, Bolsa, Banco del Estrecho, oficinas antiguas y Club Órbita. El banco y la torre tienen helipuerto. |
+| Marina del Nácar | Malecón entre los puentes | Club náutico, cuatro yates, pasarela a los pantalanes y terrazas de mariscos frente a Puerto Cobre. |
+| Paseo Ámbar | Al sur de la plaza | Boutiques, Cine Luz con proyección animada, pasarela, deportivos de Vértice Motors, glorieta y estacionamiento subterráneo. La rampa entra por el poniente. |
+| Los Almacenes | Orilla norte | Mercado de La Lonja, taller de pintura, grúas que desplazan contenedores, bodegas, lanchas y crucero. |
+| Las Terrazas | Falda poniente del cerro | Casas de madera al pie de la ladera. En las curvas superiores aparecen villas con jardines, cocheras y albercas. Seis escalinatas conectan las calles. |
+| Cerro del Mirador | Cumbre y acantilado oriente | Rosa de los vientos y telescopios junto al observatorio de cúpula verde. El Circuito Costero lleva al faro. |
+| Playa Bruma | Costa sur | Casino Marea, resort escalonado, club de playa con pista, hoteles, muelle y casetas de salvavidas. |
 
-Las pendientes de la isla se calcularon con un máximo de 10.5 %. La más empinada mide 14.5 % y ninguna calle baja del nivel del mar.
+- **S o triángulo** sobre los aros turquesa para usar el elevador, consultar el saldo o comprar. Las comidas recuperan vida y Sastre 08 vende blindaje. Si ya estás al máximo, conservas tu dinero.
+- **F6** alterna entre atardecer y noche en las dos islas. Se iluminan las fachadas y se escucha música cerca de Órbita y Club Bruma. El volumen sigue los ajustes de radio y sonido general.
+- En **Vértice Motors** puedes subirte a los coches de exhibición. Para reparar y pintar, entra con el coche al taller junto a La Lonja y frena. Con estrellas, el radar señala el taller más cercano.
+- La Bolsa, las boutiques y las mesas del casino son escenografía. Los yates permanecen amarrados. Las albercas son decorativas.
 
-El tráfico tiene nueve recorridos propios. Dos forman un circuito que cruza por un puente y regresa por el otro, uno en cada sentido. También hay un circuito costero, una subida a la cumbre, coches estacionados en el distrito y peatones en las banquetas.
+El tráfico tiene diez recorridos propios, incluido un circuito de deportivos por la glorieta de Paseo Ámbar. Dos forman un circuito que cruza por un puente y regresa por el otro, uno en cada sentido. También hay un circuito costero, una subida a la cumbre, coches estacionados en el distrito y peatones en las banquetas.
 
 Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
 
-Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de 650 y 450 m de la cámara se congelan hasta que te acercas. La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, hoteles, naves, torres y el observatorio se arman en `scripts/isla_taller.gd`, y las oficinas y bodegas de ladrillo con las piezas modulares en `scripts/isla_fachadas.gd`. Las capturas se toman con `_perf/isla_shots.tscn` (la serie `juego` va a la altura de la cámara del coche) y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
+Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de 650 y 450 m de la cámara se congelan hasta que te acercas. La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, hoteles, naves, torres y el observatorio se arman en `scripts/isla_taller.gd`, y las oficinas y bodegas de ladrillo con las piezas modulares en `scripts/isla_fachadas.gd`. Los conjuntos diseñados por zona están en `scripts/plata_distrito.gd` y `scripts/plata_costa.gd`. Comparten las piezas de `scripts/plata_obra.gd` y registran las interacciones en `scripts/plata.gd`. Las capturas se toman con `_perf/isla_shots.tscn` (la serie `juego` va a la altura de la cámara del coche) y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
 
-`_perf/isla_barrido.tscn` revisa sin ventana todo lo que se colocó en la isla: cuenta los edificios, objetos, árboles o escalinatas que pisan una calzada, los puntos del perímetro de cada edificio donde la geometría queda más de 15 cm arriba del terreno y cuántas copias hay de cada modelo.
+`_perf/isla_barrido.tscn` revisa sin ventana las piezas que registra `isla_mundo.gd`, sin incluir los conjuntos de `plata_obra.gd`. El barrido cuenta los edificios, objetos, árboles o escalinatas que pisan una calzada, los puntos del perímetro de cada edificio donde la geometría queda más de 15 cm arriba del terreno y cuántas copias hay de cada modelo.
 
 `_perf/barrido.tscn` revisa las dos islas con lo que quedó en la escena, sin importar qué script lo puso. Lanza rayos sobre cada carril de cada calle cada 2 m y anota lo sólido a más de 30 cm del asfalto. Busca piezas de MultiMesh cuya planta cae en el arroyo y vértices de cualquier malla entre 35 cm y 2 m sobre él. Mide el hueco bajo el pie de cada pieza y anota los de más de 35 cm. Al final cuenta las copias de cada modelo en cada isla y su distancia mínima. Necesita el renderizador de verdad, porque sin ventana las posiciones de los MultiMesh salen vacías:
 
@@ -138,7 +143,7 @@ La parroquia, el zócalo y el mercado comparten una explanada a 12 m sobre el Ma
 
 **Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
 
-Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS y F4 para gráficos
+Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS, F4 para gráficos y F6 para alternar la noche con Isla Plata activa
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
 
 R queda bloqueada mientras tengas estrellas, una entrega o un turno de taxi activo

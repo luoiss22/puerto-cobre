@@ -885,21 +885,27 @@ class CityMap extends Control:
 			places["Plaza del Estrecho"] = Vector2(890.0, -26.0)
 			places["Observatorio del Mirador"] = Isla.SUMMIT
 			places["Faro de Isla Plata"] = Isla.LIGHTHOUSE
+			places.merge(Isla.PLACES)
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
 		var number := 0
+		var left_count := maxi(5, ceili((places.size() - LEGEND.size()) * 0.5))
+		var available := size.y - origin.y - 32.0
+		var left_step := minf(22.0, (available - LEGEND.size() * 22) / left_count)
+		var right_step := minf(22.0, available / maxi(1, places.size() - left_count))
 		for title: String in places:
 			number += 1
 			var p: Vector2 = places[title]
 			var spot: Vector2 = to_map.call(p.x, p.y)
 			if origin.x >= 120.0:
-				var row := Vector2(14, origin.y + 16 + LEGEND.size() * 22 + (number - 1) * 22)
-				if number > 5:
-					row = Vector2(size.x - origin.x + 19, origin.y + 16 + (number - 6) * 22)
+				var row := Vector2(14, origin.y + 16 + LEGEND.size() * 22 + (number - 1) * left_step)
+				if number > left_count:
+					row = Vector2(size.x - origin.x + 19, origin.y + 16 + (number - left_count - 1) * right_step)
 				_place_number(row, number, font)
 				draw_string(font, row + Vector2(14, 5), title, HORIZONTAL_ALIGNMENT_LEFT, origin.x - 30.0, 14, GameHud.CREAM)
-			_place_number(spot, number, font)
+			if not full or (spot.x > 245 and spot.x < size.x - 245):
+				_place_number(spot, number, font)
 
 	func _place_number(spot: Vector2, number: int, font: Font) -> void:
 		draw_circle(spot, 8.5, Color("142c35"))
