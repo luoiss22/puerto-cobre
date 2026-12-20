@@ -177,7 +177,49 @@ func _process(_delta: float) -> void:
 		boat.transform = Transform3D(tilt * rest.basis, rest.origin + Vector3(0, heave, 0))
 
 
+## Con dos islas cargadas, el tráfico y los peatones que quedan a más de 650 m de la cámara se
+## congelan: nadie los ve y cada coche gastaba física y su piloto automático en cada cuadro.
+const FREEZE_CARS := 650.0
+const FREEZE_PEOPLE := 450.0
+var _freeze_check := 0.0
+
+
+func _freeze_far(camera: Vector3) -> void:
+	for node in get_tree().get_nodes_in_group("driveable_cars"):
+		var car := node as DriveableCar
+		if car == null or car.is_player_driven or car.police_kind != "" or car.is_destroyed:
+			if car != null and car.process_mode == Node.PROCESS_MODE_DISABLED:
+				car.process_mode = Node.PROCESS_MODE_INHERIT
+			continue
+		var far := Vector2(car.global_position.x - camera.x, car.global_position.z - camera.z).length()
+		if car.process_mode == Node.PROCESS_MODE_DISABLED:
+			if far < FREEZE_CARS - 50.0:
+				car.process_mode = Node.PROCESS_MODE_INHERIT
+				car.visible = true
+		elif far > FREEZE_CARS:
+			car.process_mode = Node.PROCESS_MODE_DISABLED
+			car.visible = false
+	for node in get_tree().get_nodes_in_group("pedestrians"):
+		var person := node as Node3D
+		if person == null:
+			continue
+		var far := Vector2(person.global_position.x - camera.x, person.global_position.z - camera.z).length()
+		if person.process_mode == Node.PROCESS_MODE_DISABLED:
+			if far < FREEZE_PEOPLE - 40.0:
+				person.process_mode = Node.PROCESS_MODE_INHERIT
+				person.visible = true
+		elif far > FREEZE_PEOPLE:
+			person.process_mode = Node.PROCESS_MODE_DISABLED
+			person.visible = false
+
+
 func _physics_process(delta: float) -> void:
+	_freeze_check -= delta
+	if _freeze_check <= 0.0:
+		_freeze_check = 0.5
+		var view := get_viewport().get_camera_3d()
+		if view != null:
+			_freeze_far(view.global_position)
 	_water_check -= delta
 	if _water_check > 0.0:
 		return
@@ -290,7 +332,8 @@ func _place(key: String, mesh: Mesh, xform: Transform3D, draw := 160.0, shadow :
 	if mesh == null:
 		return
 	# Los edificios armados con piezas comparten materiales: se juntan en una malla por sector
-	if key.begins_with("casa") or key.begins_with("hotel") or key.begins_with("oficina") or key.begins_with("bodega"):
+	# Las oficinas, más altas y con más marcos, van aparte con niveles de detalle
+	if key.begins_with("casa") or key.begins_with("hotel") or key.begins_with("bodega"):
 		_merge(mesh, xform, draw)
 		return
 	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
@@ -858,9 +901,9 @@ func _district() -> void:
 				var facing := PI if row == 0 else 0.0
 				var cursor := x0
 				while cursor < x1 - 10.0:
-					var pick := (used * 7 + i * 3 + j * 5 + row) % (TOWERS.size() + 2)
+					var pick := (used * 7 + i * 3 + j * 5 + row) % (TOWERS.size() + 4)
 					if pick == last:
-						pick = (pick + 1) % (TOWERS.size() + 2)
+						pick = (pick + 1) % (TOWERS.size() + 4)
 					var facade := (used + j + row * 2) % FACADES.size()
 					var mesh: ArrayMesh
 					var key: String
@@ -868,7 +911,7 @@ func _district() -> void:
 						mesh = _tower(TOWERS[pick], facade)
 						key = TOWERS[pick] + str(facade)
 					else:
-						var variant := (used * 3 + j) % 8
+						var variant := (used * 3 + j) % 12
 						mesh = _office(variant)
 						key = "oficina%d" % variant
 					var box := mesh.get_aabb()
@@ -883,14 +926,40 @@ func _district() -> void:
 					used += 1
 
 
+## Colores de muro por acabado. El aplanado va en tonos pastel, como los barrios de casas pintadas
+const PASTELS := [Color(0.97, 0.92, 0.8), Color(0.78, 0.86, 0.74), Color(0.74, 0.84, 0.94), Color(0.96, 0.8, 0.78),
+	Color(0.96, 0.85, 0.58), Color(0.98, 0.97, 0.94), Color(0.84, 0.78, 0.9), Color(0.7, 0.82, 0.8)]
+const PAINTS := [Color(0.92, 0.92, 0.9), Color(0.48, 0.52, 0.56), Color(0.3, 0.42, 0.36), Color(0.28, 0.32, 0.44), Color(0.62, 0.3, 0.28)]
+const BRICKS := [Color(1, 1, 1), Color(0.72, 0.5, 0.42), Color(0.95, 0.82, 0.62), Color(0.7, 0.68, 0.7), Color(0.58, 0.4, 0.36)]
+const TRIMS := [Color(1, 1, 1), Color(0.86, 0.9, 0.95), Color(1.0, 0.92, 0.8), Color(0.75, 0.78, 0.8), Color(0.3, 0.3, 0.32)]
+const ACCENTS := [Color(0.2, 0.42, 0.3), Color(0.18, 0.24, 0.42), Color(0.5, 0.16, 0.18), Color(0.12, 0.12, 0.14), Color(0.16, 0.45, 0.48), Color(0.7, 0.52, 0.16)]
+
+
+## Color del muro según el acabado
+func _wall_color(finish: String, n: int) -> Color:
+	match finish:
+		"aplanado":
+			return PASTELS[n % PASTELS.size()]
+		"ladrillo_pintado":
+			return PAINTS[n % PAINTS.size()]
+		"cantera":
+			return [Color(1.0, 0.96, 0.88), Color(0.86, 0.84, 0.8), Color(0.95, 0.86, 0.76)][n % 3]
+	return BRICKS[n % BRICKS.size()]
+
+
 func _office(variant: int) -> ArrayMesh:
 	var key := "oficina%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
-	var bricks := [Color(1, 1, 1), Color(0.66, 0.62, 0.64), Color(0.92, 0.78, 0.6), Color(0.55, 0.45, 0.44)]
-	var trims := [Color(1, 1, 1), Color(0.8, 0.83, 0.88), Color(1.0, 0.93, 0.82), Color(0.66, 0.66, 0.66)]
-	var accents := [Color(0.2, 0.4, 0.3), Color(0.14, 0.14, 0.16), Color(0.45, 0.14, 0.16), Color(0.2, 0.26, 0.42)]
-	var mesh := IslaFachadas.build("oficina", 7 + variant % 3, 7, 4 + variant % 4, 700 + variant, bricks[variant % 4], trims[(variant + 1) % 4], accents[(variant + 2) % 4])
+	# Una de cada cuatro es de vidrio; las demás cambian de acabado y de alto
+	var style := "vidrio" if variant % 4 == 1 else "oficina"
+	var finish: String = ["ladrillo", "vidrio", "aplanado", "cantera", "ladrillo_pintado", "vidrio", "ladrillo", "aplanado", "cantera", "vidrio", "ladrillo_pintado", "aplanado"][variant % 12]
+	if style == "vidrio":
+		finish = "ladrillo_pintado"
+	var wall := _wall_color(finish, variant * 3 + 1)
+	if style == "vidrio":
+		wall = [Color(0.86, 0.88, 0.9), Color(0.35, 0.38, 0.42), Color(0.66, 0.7, 0.72)][variant % 3]
+	var mesh := IslaFachadas.with_lods(IslaFachadas.build(style, 6 + variant % 4, 7, 4 + (variant * 7) % 5, 700 + variant, wall, TRIMS[(variant + 1) % TRIMS.size()], ACCENTS[(variant + 2) % ACCENTS.size()], finish))
 	_meshes[key] = mesh
 	return mesh
 
@@ -925,9 +994,11 @@ func _warehouse(variant: int) -> ArrayMesh:
 	var key := "bodega%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
+	var finish := "ladrillo_pintado" if variant % 3 == 2 else "ladrillo"
 	var bricks := [Color(0.62, 0.45, 0.4), Color(0.8, 0.62, 0.5), Color(0.5, 0.42, 0.42), Color(0.9, 0.78, 0.62)]
+	var wall: Color = bricks[variant % 4] if finish == "ladrillo" else PAINTS[(variant + 1) % PAINTS.size()]
 	var accents := [Color(0.22, 0.3, 0.26), Color(0.35, 0.18, 0.14), Color(0.14, 0.16, 0.2), Color(0.4, 0.36, 0.3)]
-	var mesh := IslaFachadas.build("bodega", 10 + variant % 3, 7, 2 + variant % 2, 500 + variant, bricks[variant % 4], Color(0.85, 0.82, 0.78), accents[(variant + 1) % 4])
+	var mesh := IslaFachadas.build("bodega", 10 + variant % 3, 7, 2 + variant % 2, 500 + variant, wall, Color(0.85, 0.82, 0.78), accents[(variant + 1) % 4], finish)
 	_meshes[key] = mesh
 	return mesh
 
@@ -954,7 +1025,7 @@ func _docks() -> void:
 	var office_x := 862.0
 	var n := 0
 	while office_x < 1086.0:
-		var variant := (n * 5 + 3) % 8
+		var variant := (n * 5 + 3) % 12
 		var mesh := _office(variant)
 		var box := mesh.get_aabb()
 		var p := Vector2(office_x + box.size.x * 0.5, -150.0 - 10.4 - box.size.z * 0.5)
@@ -1170,10 +1241,8 @@ func _hotel(variant: int) -> ArrayMesh:
 	var key := "hotel%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
-	var bricks := [Color(1.0, 0.97, 0.92) * 1.15, Color(0.95, 0.86, 0.72), Color(0.8, 0.86, 0.9), Color(0.72, 0.52, 0.44)]
-	var trims := [Color(1, 1, 1), Color(0.86, 0.9, 0.95), Color(1.0, 0.92, 0.8)]
-	var accents := [Color(0.16, 0.45, 0.48), Color(0.18, 0.24, 0.42), Color(0.5, 0.16, 0.18), Color(0.2, 0.42, 0.3)]
-	var mesh := IslaFachadas.build("casa", 5 + variant % 3, 6, 3 + variant % 2, 1200 + variant, bricks[variant % 4], trims[variant % 3], accents[(variant + 1) % 4])
+	# Hoteles de playa de aplanado en colores claros
+	var mesh := IslaFachadas.build("casa", 5 + variant % 3, 6, 3 + variant % 2, 1200 + variant, PASTELS[(variant * 3) % PASTELS.size()], TRIMS[variant % 3], ACCENTS[(variant + 1) % ACCENTS.size()], "aplanado")
 	_meshes[key] = mesh
 	return mesh
 
@@ -1184,12 +1253,11 @@ func _rowhouse(variant: int) -> ArrayMesh:
 	var key := "casa%d" % variant
 	if _meshes.has(key):
 		return _meshes[key]
-	var bricks := [Color(1, 1, 1), Color(0.72, 0.5, 0.42), Color(0.95, 0.82, 0.62), Color(0.7, 0.68, 0.7), Color(1.0, 0.97, 0.92) * 1.15, Color(0.58, 0.4, 0.36)]
-	var trims := [Color(1, 1, 1), Color(0.86, 0.9, 0.95), Color(1.0, 0.92, 0.8), Color(0.75, 0.78, 0.8)]
-	var accents := [Color(0.2, 0.42, 0.3), Color(0.18, 0.24, 0.42), Color(0.5, 0.16, 0.18), Color(0.12, 0.12, 0.14), Color(0.16, 0.45, 0.48), Color(0.7, 0.52, 0.16)]
+	# Hilera de casas pintadas: la mitad de aplanado pastel, el resto ladrillo, ladrillo pintado o cantera
+	var finish: String = ["aplanado", "ladrillo", "aplanado", "ladrillo_pintado", "aplanado", "cantera", "ladrillo", "aplanado"][variant % 8]
 	var w := 3 + variant % 3
 	var floors := 2 + (variant / 3) % 2
-	var mesh := IslaFachadas.build("casa", w, 6, floors, 900 + variant, bricks[variant % bricks.size()], trims[variant % trims.size()], accents[(variant * 5 + 1) % accents.size()])
+	var mesh := IslaFachadas.build("casa", w, 6, floors, 900 + variant, _wall_color(finish, variant * 5 + 2), TRIMS[variant % 4], ACCENTS[(variant * 5 + 1) % ACCENTS.size()], finish)
 	_meshes[key] = mesh
 	return mesh
 
@@ -1438,13 +1506,26 @@ func _beach() -> void:
 
 # --- Árboles, rocas y faroles -------------------------------------------------------------
 
-func _tree(model: String, p: Vector2, scale := 1.0, draw := 130.0) -> void:
-	var mesh := _mesh(ARBOLES + model + ".gltf")
-	if mesh == null:
+## Los árboles y arbustos son los mismos modelos con textura de los barrios de la ciudad
+## (pinos y fresnos de Quaternius). Los del Stylized Nature MegaKit se veían como esponjas.
+var _kits := KitBatch.new()
+
+
+func _kit_tree(model: String) -> String:
+	var n := absi(hash(model)) + _rng.randi()
+	if model.begins_with("Bush") or model.begins_with("Fern"):
+		return ["arbusto", "arbusto_grande", "arbusto_chico", "arbusto_grande"][n % 4]
+	if model.contains("Pine"):
+		return ["pino_1", "pino_2", "pino_3", "pino_5"][n % 4]
+	return "fresno_%d" % (1 + n % 5)
+
+
+func _tree(model: String, p: Vector2, scale := 1.0, _draw := 130.0) -> void:
+	var id := _kit_tree(model)
+	if not KitCatalog.has(id):
 		return
-	var s := scale * _rng.randf_range(0.85, 1.15)
-	var xform := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), _on_ground(p, 0.1))
-	_place(model, mesh, xform, draw, mesh.get_aabb().size.y > 2.5)
+	var s := clampf(scale, 0.8, 1.35) * _rng.randf_range(0.85, 1.15)
+	_kits.add(id, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * s), _on_ground(p, 0.1)))
 	_take(p, 1.5)
 
 
@@ -1562,6 +1643,9 @@ func _signs() -> void:
 # --- Lotes --------------------------------------------------------------------------------
 
 func _commit() -> void:
+	_kits.sector_size = 104.0
+	# El bosque del cerro se ve desde lejos: los árboles de la isla llegan más lejos que los de la ciudad
+	_kits.commit(self, 230.0, 260.0)
 	if _plinths != null:
 		var plinth := MeshInstance3D.new()
 		plinth.mesh = _plinths.commit()
@@ -1609,6 +1693,8 @@ func views(set_name: String) -> Array:
 				["puente_losa", Vector3(560, Isla.bridge_y(560) + 2.0, -46), Vector3(900, 8, -52)],
 				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
 			]
+		"arboles":
+			return [["distrito_avenida", _on_ground(Vector2(936, 96)) + Vector3(0, 2.2, 0), _on_ground(Vector2(936, -140)) + Vector3(0, 10, 0)], ["distrito_avenida2", _on_ground(Vector2(1004, -96)) + Vector3(0, 2.2, 0), _on_ground(Vector2(1004, 90)) + Vector3(0, 10, 0)], ["arbol_parque", _on_ground(Vector2(1000, 0)) + Vector3(0, 3, 0), _on_ground(Vector2(1035, -8)) + Vector3(0, 4, 0)], ["arbol_cerro", _on_ground(Isla.polar(120, 20)) + Vector3(0, 3, 0), _on_ground(Isla.polar(80, 40)) + Vector3(0, 6, 0)], ["arbol_playa", _on_ground(Vector2(930, 150)) + Vector3(0, 2.5, 0), _on_ground(Vector2(960, 135)) + Vector3(0, 4, 0)]]
 		"revision":
 			return [["mar_cerca", Vector3(700, 6, 40), Vector3(760, 0, 0)], ["malecon", _on_ground(Vector2(826, 20)) + Vector3(0, 1.7, 0), _on_ground(Vector2(826, -40)) + Vector3(0, 2, 0)], ["malecon_ciudad", Vector3(560, 18, 60), Vector3(840, 8, -20)], ["gruas", Vector3(1060, 14, -250), Vector3(1070, 22, -320)], ["crucero", Vector3(1150, 45, -210), Vector3(1206, 5, -330)], ["lanchas", Vector3(1000, 5, -290), Vector3(985, 0, -330)], ["botes_playa", Vector3(950, 22, 150), Vector3(990, 0, 240)], ["norte_bajo", Vector3(960, 70, -340), Vector3(980, 0, -170)], ["cuna", Vector3(990, 45, 130), Vector3(1090, 0, -20)], ["sur", Vector3(900, 40, 200), Vector3(940, 0, 90)]]
 		"planta":

@@ -2,21 +2,20 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://lq0ut8trtsgo"
-path.s3tc="res://.godot/imported/Leaves_TwistedTree_C.png-ad9b13665e8ee39a9c879d00a7522428.s3tc.ctex"
+uid="uid://b1x3tojntsu0e"
+path="res://.godot/imported/distrito_avenida.jpg-13586ff52ab963bccb5171def8b66e9b.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/isla/arboles/Leaves_TwistedTree_C.png"
-dest_files=["res://.godot/imported/Leaves_TwistedTree_C.png-ad9b13665e8ee39a9c879d00a7522428.s3tc.ctex"]
+source_file="res://docs/capturas/isla/distrito_avenida.jpg"
+dest_files=["res://.godot/imported/distrito_avenida.jpg-13586ff52ab963bccb5171def8b66e9b.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
@@ -25,9 +24,9 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
-mipmaps/preserve_alpha_test_coverage=true
+mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5
 roughness/mode=0
 roughness/src_normal=""
