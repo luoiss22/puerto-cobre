@@ -271,6 +271,14 @@ func _free(p: Vector2, radius: float) -> bool:
 	return true
 
 
+func _free_until(p: Vector2, radius: float, count: int) -> bool:
+	for i in mini(count, _taken.size()):
+		var item: Array = _taken[i]
+		if p.distance_to(item[0]) < radius + float(item[1]):
+			return false
+	return true
+
+
 func _take(p: Vector2, radius: float) -> void:
 	_taken.append([p, radius])
 
@@ -979,39 +987,6 @@ func _terraces() -> void:
 	var draw := maxf(200.0, Ajustes.num("mapa", "distancia_dibujo") * 1.3)
 	var variants := 14
 	var index := 0
-	for ring_index in Isla.rings.size():
-		var ring: PackedVector2Array = Isla.rings[ring_index]
-		for i in ring.size() - 1:
-			var a := ring[i]
-			var b := ring[i + 1]
-			var along := (b - a)
-			var length := along.length()
-			var dir := along / length
-			var normal := Vector2(-dir.y, dir.x)
-			for side: float in [-1.0, 1.0]:
-				var t := 3.0
-				while t < length - 3.0:
-					var variant := (index * 5 + ring_index * 3 + (1 if side > 0.0 else 0)) % variants
-					index += 1
-					var mesh := _rowhouse(variant)
-					var box := mesh.get_aabb()
-					var span := box.size.x
-					if t + span > length - 2.0:
-						break
-					var setback := 10.0 + box.size.z * 0.5
-					var p := a + dir * (t + span * 0.5) + normal * side * setback
-					t += span + 1.2
-					if not _free(p, maxf(span, box.size.z) * 0.42):
-						continue
-					if StreetPlan.street_distance(p) < setback - 1.5:
-						continue
-					# El frente mira a la calle
-					var facing := atan2(-normal.x * side, -normal.y * side)
-					_building("casa%d" % variant, mesh, p, facing, draw, true)
-			# Cerezos y abedules de banqueta entre las casas
-			var tree_p := a + dir * length * 0.5 + normal * 8.4 * (1.0 if i % 2 == 0 else -1.0)
-			if _free(tree_p, 2.0):
-				_tree(STREET_TREES[(i + ring_index) % STREET_TREES.size()], tree_p, 0.8)
 	# Escalinatas de piedra entre terrazas
 	var g := GeoBatch.new()
 	var stone := g.material(Color(0.8, 0.78, 0.74))
@@ -1027,9 +1002,58 @@ func _terraces() -> void:
 			var p := from.lerp(to, (s + 0.5) / steps)
 			var y := CityGrid.ground_y(p.x, p.y)
 			g.box(Vector3(width, 0.5, run / steps + 0.02), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y - 0.1, p.y)), stone, true)
-		_take((from + to) * 0.5, run * 0.5)
+		# La escalinata aparta su franja, no un círculo de todo su largo
+		for k in int(run / 3.0) + 1:
+			_take(from.lerp(to, k * 3.0 / run), width * 0.5 + 2.0)
 	var stairs := g.commit(self, 160.0)
 	stairs.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 1.5)
+	# Las casas solo se cuidan de lo que ya estaba antes que ellas; entre vecinas van pegadas
+	var before := _taken.size()
+	for ring_index in Isla.rings.size():
+		var ring: PackedVector2Array = Isla.rings[ring_index]
+		# Largo acumulado de la terraza para caminarla de corrido, sin cortes en cada vértice
+		var marks := PackedFloat32Array([0.0])
+		for i in range(1, ring.size()):
+			marks.append(marks[i - 1] + ring[i - 1].distance_to(ring[i]))
+		var total := marks[marks.size() - 1]
+		for side: float in [-1.0, 1.0]:
+			var t := 4.0
+			var block := 0
+			while t < total - 4.0:
+				var variant := (index * 5 + ring_index * 3 + (1 if side > 0.0 else 0)) % variants
+				index += 1
+				var mesh := _rowhouse(variant)
+				var box := mesh.get_aabb()
+				var span := box.size.x
+				var mid := t + span * 0.5
+				var seg := 0
+				while seg < marks.size() - 2 and marks[seg + 1] < mid:
+					seg += 1
+				var a := ring[seg]
+				var b := ring[seg + 1]
+				var dir := (b - a).normalized()
+				var normal := Vector2(-dir.y, dir.x)
+				var setback := 10.0 + box.size.z * 0.5
+				var p := a + dir * (mid - marks[seg]) + normal * side * setback
+				# Casas pegadas en hileras de seis o siete, con un callejón entre hileras
+				block += 1
+				# En el lado de adentro de la curva las casas se juntan, así que se avanza un poco más
+				var squeeze := maxf(1.0, a.distance_to(Isla.PEAK) / maxf(p.distance_to(Isla.PEAK), 1.0))
+				t += (span + (0.15 if block % 7 != 0 else 5.0)) * squeeze
+				if not _free_until(p, minf(span, box.size.z) * 0.48, before):
+					continue
+				if StreetPlan.street_distance(p) < setback - 1.5:
+					continue
+				var facing := atan2(-normal.x * side, -normal.y * side)
+				_building("casa%d" % variant, mesh, p, facing, draw, true)
+		# Cerezos y abedules de banqueta entre las casas
+		for i in range(0, ring.size() - 1, 2):
+			var a := ring[i]
+			var b := ring[i + 1]
+			var dir := (b - a).normalized()
+			var tree_p := (a + b) * 0.5 + Vector2(-dir.y, dir.x) * 8.4 * (1.0 if i % 4 == 0 else -1.0)
+			if _free(tree_p, 2.0):
+				_tree(STREET_TREES[(i + ring_index) % STREET_TREES.size()], tree_p, 0.8)
 
 
 # --- Cumbre y faro ------------------------------------------------------------------------
