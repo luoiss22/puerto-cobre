@@ -331,8 +331,18 @@ func set_door(side: float, open: bool) -> void:
 	if _doors == null:
 		if not open or _body == null:
 			return
-		_doors = CarDoors.new(self, visual)
+		# Las puertas cuelgan de la carrocería para hundirse e inclinarse con ella
+		_doors = CarDoors.new(self, _body)
 	_doors.set_open(side, open)
+
+
+## Marco de la carrocería (incluye hundimiento e inclinación). El asiento y las puertas lo siguen
+func seat_frame() -> Transform3D:
+	return _body.global_transform if _body != null else global_transform
+
+
+func seat_frame_interpolated() -> Transform3D:
+	return _body.get_global_transform_interpolated() if _body != null else get_global_transform_interpolated()
 
 
 func _process(delta: float) -> void:
@@ -821,7 +831,7 @@ func _traffic_controls(delta: float) -> Vector2:
 	if _pull_over > 0.01:
 		offset = _pull_over_aim(offset)
 	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
-	var target_speed := 4.0 if passing else (6.0 if absf(heading) > 0.55 else 10.0)
+	var target_speed := 4.0 if passing else (7.0 if absf(heading) > 0.55 else 13.0)
 	if not passing and traffic_route.size() > 1:
 		var next_segment := traffic_route[(_route_index + 1) % traffic_route.size()] - traffic_route[_route_index]
 		next_segment.y = 0.0

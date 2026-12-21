@@ -12,5 +12,5 @@ detail_range = 45.0
 merge_distant = true
 collision_size = Vector3(1.973, 1.434, 4.6)
 wheel_radius = 0.34
-top_speed = 31.0
-acceleration = 16.0
+top_speed = 40.3
+acceleration = 20.0

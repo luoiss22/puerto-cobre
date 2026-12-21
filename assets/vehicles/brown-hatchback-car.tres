@@ -5,12 +5,12 @@
 
 [resource]
 script = ExtResource("1")
-title = "BAHÍA"
+title = "BAHÃA"
 mass_kg = 1110.0
 model = ExtResource("2")
 detail_range = 45.0
 merge_distant = true
 collision_size = Vector3(1.97, 1.487, 4.1)
 wheel_radius = 0.31
-top_speed = 27.0
-acceleration = 19.0
+top_speed = 35.1
+acceleration = 23.8

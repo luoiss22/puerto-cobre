@@ -37,7 +37,7 @@ static func _yaw_for(direction: Vector3) -> float:
 
 
 func _seat() -> Vector3:
-	return car.to_global(player.seat_root(car))
+	return car.seat_frame() * player.seat_root(car)
 
 
 func _door(side := _side) -> Vector3:
