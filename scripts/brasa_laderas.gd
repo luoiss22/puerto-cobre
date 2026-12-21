@@ -156,7 +156,7 @@ func _frente(w: float, barrio: int, nivel: int, i: int) -> void:
 	var marco: Color = _pick([VERDE, PATINA, HIERRO, Color("823734"), Color("264874")])
 	var mitad := w * 0.5
 	var numero := int(_locales_usados.get(barrio, 0))
-	var local := nivel == 0 and i % 2 == 0 and numero < LOCALES[barrio].size()
+	var local: bool = nivel == 0 and i % 2 == 0 and numero < LOCALES[barrio].size()
 	var textura := "tezontle" if barrio == FORJA and i % 2 else "aplanado"
 	block(textura, Vector3(0, 2.86, -3.26), Vector3(w, 6.48, 6.52), color if textura == "aplanado" else W)
 	box("pintura", Vector3(0, 0.44, 0.02), Vector3(w, 0.88, 0.07), marco)
