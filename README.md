@@ -25,7 +25,9 @@ Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti.
 | Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
 | Sur | El óvalo rodea el Estadio Cobre, con fachada de cobre y cristal, puertas cerradas y una cubierta ondulada. Al acercarte en helicóptero se cargan la cancha, los dos niveles de gradas y los marcadores. |
 
-El mapa de pausa marca los lugares con círculos numerados. En la ciudad de 16 manzanas por lado aparecen en este orden.
+El mapa de pausa es una carta de la bahía. El relieve sale de la altura del terreno cada 2 m, con sombra desde el noroeste y curvas de nivel cada 8 m. El mar se oscurece con la profundidad. Las calles llevan borde oscuro, en amarillo las avenidas y en blanco las calles. De cerca aparece el nombre de cada avenida de la cuadrícula y de las calles de Isla Plata. La franja izquierda dice en qué barrio estás y trae los símbolos; la derecha, la lista de lugares. Abajo están la escala y la rosa de los vientos. El relieve se arma por tandas la primera vez que abres el mapa, para que la pausa no se trabe.
+
+Los lugares se marcan con pines numerados. En la ciudad de 16 manzanas por lado aparecen en este orden.
 
 | Número | Lugar | Qué hacer |
 |---|---|---|
@@ -216,7 +218,7 @@ Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cua
 Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
 Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
 La cámara a pie permite mirar hasta 0.6 radianes hacia arriba y comprueba el espacio disponible con un barrido esférico
-A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse.
+A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse. Al manejar, el conductor se acomoda al techo de cada coche: `PlayerController.cabin` busca el techo sobre la cabeza y, si no cabe, recarga más el respaldo y baja la cadera sin pasar el piso de la cabina. `_perf/cabeza.tscn` mide la holgura entre la coronilla y el techo en los 8 modelos.
 
 A pie la cámara se acomoda detrás del personaje al avanzar y gira más rápido al correr. Mantener una dirección lateral o diagonal conserva el rumbo mientras gira la cámara. Si caminas hacia la cámara no gira, y después de mover el ratón espera 1.4 segundos antes de volver a seguirte
 
