@@ -261,6 +261,7 @@ func _parajes() -> void:
 			node.mesh = blade if item[1] == "aspas" else fan
 			node.transform = item[0]
 			node.visibility_range_end = 1600.0 if item[1] == "aspas" else 300.0
+			node.set_meta("movil", true)
 			add_child(node)
 			_rotors.append([node, Vector3.BACK if item[1] == "aspas" else Vector3.UP, 0.85 + 0.07 * _rotors.size() if item[1] == "aspas" else 4.0]))
 	# Lanchas amarradas al muelle y varadas en la arena negra

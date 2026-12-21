@@ -166,6 +166,7 @@ func _float(mesh: Mesh, rest: Transform3D, draw: float, sway: float) -> void:
 	boat.mesh = mesh
 	boat.transform = rest
 	boat.visibility_range_end = draw
+	boat.set_meta("mece", true)
 	add_child(boat)
 	_floating.append([boat, rest, rest.origin.x * 0.37 + rest.origin.z * 0.11, sway])
 

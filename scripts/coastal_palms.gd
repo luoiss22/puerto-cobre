@@ -78,7 +78,7 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		var far_palms := MeshLod.batch(distant_mesh, sector)
 		far_palms.custom_aabb = bounds
 		far_palms.visibility_range_begin = FLAT_RANGE
-		far_palms.visibility_range_end = 128.0
+		far_palms.visibility_range_end = 280.0
 		far_palms.visibility_range_end_margin = 8.0
 		add_child(far_palms)
 	source.free()

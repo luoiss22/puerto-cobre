@@ -13,7 +13,9 @@ uniform float cloud_start = 95.0;
 uniform float cloud_end = 300.0;
 // Copia de la niebla del entorno, que MegaTower actualiza al iniciar
 uniform vec3 fog_color : source_color = vec3(0.68, 0.78, 0.86);
-uniform float fog_density = 0.0026;
+uniform float fog_density = 0.0011;
+// Brillo del cielo: de noche la bruma de la punta se apaga con él
+uniform float sky_energy = 1.0;
 
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -102,7 +104,7 @@ void fragment() {
 	float drift = noise(vec2(angle * 3.0 + TIME * 0.03, y * 0.012)) * 0.6 + noise(vec2(angle * 9.0 - TIME * 0.05, y * 0.05)) * 0.4;
 	float haze = smoothstep(cloud_start, cloud_end, y + (drift - 0.5) * 120.0);
 	vec3 ray = normalize(world_position - CAMERA_POSITION_WORLD);
-	vec3 backdrop = mix(horizon_color, zenith_color, smoothstep(0.0, 0.75, ray.y));
+	vec3 backdrop = mix(horizon_color, zenith_color, smoothstep(0.0, 0.75, ray.y)) * sky_energy;
 	ALBEDO = albedo * (1.0 - haze);
 	EMISSION = mix(emission, backdrop, haze);
 	METALLIC = metallic * (1.0 - haze);

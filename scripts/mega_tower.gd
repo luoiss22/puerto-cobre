@@ -106,6 +106,7 @@ func match_fog() -> void:
 		return
 	for material in _materials:
 		material.set_shader_parameter("fog_color", environment.fog_light_color)
+		material.set_shader_parameter("sky_energy", environment.background_energy_multiplier)
 		material.set_shader_parameter("fog_density", environment.fog_density if environment.fog_enabled else 0.0)
 
 

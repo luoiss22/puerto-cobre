@@ -524,6 +524,7 @@ Los edificios conservan sus colisiones individuales y comparten las formas que t
 Las fachadas lejanas usan una sola malla por manzana. Al acercarte se activa la geometría de las ventanas, los letreros, los balcones y los escaparates
 Al alejarte se liberan esas piezas. Los edificios conservan su posición y estilo al volver
 El relieve, las máscaras del suelo de Isla Brasa y la profundidad del mar se calculan una vez y se guardan en `user://horneado/` (`scripts/horneado.gd`). Se recalculan solos cuando cambian los scripts del terreno o los ajustes que lo afectan. Borrar esa carpeta solo hace más lenta la siguiente carga
+Lo que se ve de lejos son maquetas (`scripts/maqueta.gd`, `shaders/maqueta.gdshader`): una versión de pocas caras de cada edificio, hecha a partir de sus propias mallas, que aparece a la distancia en que el edificio de verdad se apaga. De noche llevan ventanas prendidas. También se guardan en `user://horneado/` y, si la ciudad cambia, se rehacen en segundo plano mientras juegas; tarda unos 15 segundos. La cámara ve hasta 4.5 km y los coches y objetos sueltos se dejan de dibujar a 480 m
 Las texturas de color de calles y banquetas están disponibles desde el inicio. El relieve y la rugosidad se cargan en segundo plano
 Se mantiene un solo mapa de sombras direccionales
 

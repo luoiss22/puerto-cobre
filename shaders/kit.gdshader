@@ -19,6 +19,9 @@ uniform vec3 plaster_mean = vec3(0.449, 0.353, 0.234);
 uniform vec3 tiles_mean = vec3(0.57, 0.313, 0.169);
 uniform vec3 stone_mean = vec3(0.307, 0.275, 0.229);
 
+// 0 de día y 1 de noche; la cambia plata.gd
+global uniform float noche;
+
 varying vec3 paint;
 varying float height_m;
 varying vec3 world_p;
@@ -47,6 +50,9 @@ void fragment() {
 	vec3 n = normalize(world_n);
 	vec2 uv = face_uv(world_p, n);
 	float roughness = 0.88;
+	// Los vidrios del kit vienen como caras azuladas sin pintura del lote; los tinacos, casi negros, no cuentan
+	float dark = max(base.r, max(base.g, base.b));
+	bool glass = noche > 0.0 && !masonry && COLOR.a > 0.5 && abs(n.y) < 0.2 && height_m > 0.8 && dark > 0.24 && dark < 0.72 && base.b > base.r * 1.08 && base.b > base.g * 0.98;
 	bool painted = COLOR.a < 0.5 && dot(paint, paint) > 0.0001;
 	bool reddish = base.r > base.g * 1.25 && base.r > base.b * 1.45;
 	bool roof = n.y > 0.3 && n.y < 0.97 && reddish && !painted;
@@ -77,4 +83,9 @@ void fragment() {
 	base = clamp(base, vec3(0.0), vec3(1.0));
 	ALBEDO = OUTPUT_IS_SRGB ? base : pow(base, vec3(2.2));
 	ROUGHNESS = roughness;
+	if (glass) {
+		vec3 cell = floor(world_p / 3.0);
+		float lit = step(0.5, fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))) * 43758.55));
+		EMISSION = vec3(1.0, 0.72, 0.38) * lit * noche * 0.9;
+	}
 }

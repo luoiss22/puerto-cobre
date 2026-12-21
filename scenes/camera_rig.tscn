@@ -15,4 +15,4 @@ script = ExtResource("camera_script")
 current = true
 fov = 68.0
 near = 0.12
-far = 500.0
+far = 4500.0

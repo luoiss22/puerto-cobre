@@ -7,7 +7,10 @@ uniform sampler2D tiles : repeat_enable, filter_linear_mipmap;
 uniform float tiles_luma = 0.37;
 uniform vec3 paint_a : source_color;
 uniform vec3 paint_b : source_color;
+// 0 de día y 1 de noche; la cambia plata.gd
+global uniform float noche;
 varying vec2 surface_m;
+varying vec3 room;
 varying float tint;
 varying float slope_y;
 
@@ -19,6 +22,7 @@ void vertex() {
 	surface_m = n.y > 0.65 ? p.xz : vec2(n.x > n.z ? p.z : p.x, p.y);
 	tint = fract(dot(MODEL_MATRIX[3].xz, vec2(0.127, 0.351)));
 	slope_y = NORMAL.y;
+	room = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 float joint(float x, float width) {
@@ -30,6 +34,7 @@ float joint(float x, float width) {
 void fragment() {
 	vec3 base = COLOR.rgb;
 	float roughness = 0.86;
+	vec3 glow = vec3(0.0);
 	if (UV.x > 1.5) {
 		vec2 pane = vec2(UV.x - 2.0, UV.y);
 		float mullions = max(joint(pane.x * 2.0, 0.022), joint(pane.y, 0.042));
@@ -40,6 +45,10 @@ void fragment() {
 		base += vec3(0.16, 0.23, 0.26) * glare;
 		base = mix(base, vec3(0.028, 0.032, 0.033), mullions);
 		roughness = mix(0.18, 0.65, mullions);
+		// Un cuarto cada tres metros; unos prendidos y otros no
+		vec3 cell = floor(room / 3.0);
+		float lit = step(0.52, fract(sin(dot(cell, vec3(12.99, 78.23, 37.72))) * 43758.55));
+		glow = vec3(1.0, 0.72, 0.38) * lit * noche * (1.0 - mullions) * (1.0 - 0.3 * blinds);
 	} else if (slope_y > 0.3 && slope_y < 0.97 && UV.x < 0.7) {
 		// Techos inclinados: teja de barro con el tono del modelo
 		vec3 tile = texture(tiles, surface_m * vec2(0.42, 0.38)).rgb;
@@ -66,4 +75,5 @@ void fragment() {
 	}
 	ALBEDO = OUTPUT_IS_SRGB ? sqrt(max(base, vec3(0.0))) : base;
 	ROUGHNESS = roughness;
+	EMISSION = glow;
 }

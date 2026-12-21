@@ -236,6 +236,7 @@ func _prepare_traffic_mesh() -> void:
 	distant.name = "DistantCar"
 	distant.mesh = _traffic_meshes[definition.model]
 	distant.visibility_range_begin = definition.detail_range
+	distant.visibility_range_end = Maqueta.CORTE_CHICOS
 	distant.visibility_range_begin_margin = 2.0
 	visual.add_child(distant)
 	_has_merged_mesh = true
@@ -270,6 +271,7 @@ func _prepare_distant_meshes() -> void:
 		var distant := MeshInstance3D.new()
 		distant.mesh = simplified[part.mesh]
 		distant.visibility_range_begin = definition.detail_range
+		distant.visibility_range_end = Maqueta.CORTE_CHICOS
 		# De lejos basta la mancha de contacto, como en el tráfico.
 		distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.add_child(distant)

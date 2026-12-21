@@ -66,3 +66,27 @@ static func guardar(nombre: String, datos: Array, fuente := "") -> void:
 	archivo.store_var(datos)
 	archivo.close()
 	DirAccess.rename_absolute(ruta + ".tmp", ruta)
+
+
+## Sin sello: quien lo usa guarda su propia firma adentro y decide si todavía sirve
+static func leer_libre(nombre: String) -> Array:
+	var ruta := CARPETA + nombre + ".bin"
+	if not FileAccess.file_exists(ruta):
+		return []
+	var archivo := FileAccess.open_compressed(ruta, FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	if archivo == null:
+		return []
+	var datos: Variant = archivo.get_var()
+	return datos if datos is Array else []
+
+
+static func guardar_libre(nombre: String, datos: Array) -> void:
+	DirAccess.make_dir_recursive_absolute(CARPETA)
+	var ruta := CARPETA + nombre + ".bin"
+	var archivo := FileAccess.open_compressed(ruta + ".tmp", FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+	if archivo == null:
+		push_warning("No se pudo guardar " + ruta)
+		return
+	archivo.store_var(datos)
+	archivo.close()
+	DirAccess.rename_absolute(ruta + ".tmp", ruta)

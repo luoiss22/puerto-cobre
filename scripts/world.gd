@@ -125,6 +125,9 @@ func _ready() -> void:
 	_spawn_pickups()
 	add_child(CityNavigation.new())
 	call_deferred("_mark_parking")
+	var far_view := Maqueta.new()
+	far_view.name = "Maqueta"
+	add_child(far_view)
 
 
 ## Superficie que sigue el terreno, una por color, que _flush_surfaces convierte en malla
