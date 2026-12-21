@@ -1,7 +1,7 @@
 extends Node3D
 
 ## Arma el terreno de Isla Brasa (ver scripts/volcan.gd): relieve, colisión y carreteras
-## pintadas en el suelo. Solo terreno: no hay edificios, árboles ni objetos encima.
+## pintadas en el suelo. Al final llama a scripts/brasa.gd, que levanta todo lo construido.
 ##
 ## La isla mide cuatro veces Isla Plata, así que el suelo va en sectores de 128 m con tres
 ## niveles de detalle: celdas de 2 m cerca de la cámara, de 4 m a media distancia y de 8 m
@@ -32,17 +32,27 @@ const ROAD_TEXEL := 1.0
 ## llegara lejos, entre una celda de un lado y una vacía saldría una raya fantasma)
 const ROAD_FAR := 14.0
 var triangles := 0
+## Alturas que se dibujan: las de la colisión, con el cerro entero encima del túnel
+var _seen := PackedFloat32Array()
 
 
 func build() -> void:
 	_body = StaticBody3D.new()
 	_body.name = "VolcanSolido"
 	add_child(_body)
+	_seen = Volcan.heights().duplicate()
+	for i: int in Volcan.cover:
+		_seen[i] = Volcan.cover[i]
 	_paint_roads()
 	_paint_road_texture()
 	_paint_masks()
 	_collision()
+	_roof()
 	_terrain()
+	var brasa := preload("res://scripts/brasa.gd").new()
+	brasa.name = "Brasa"
+	add_child(brasa)
+	brasa.build()
 
 
 func _tex(path: String) -> Texture2D:
@@ -72,11 +82,18 @@ func _paint_roads() -> void:
 		for row in range(maxi(0, int(lo.y)), mini(count.y, int(hi.y) + 1)):
 			for col in range(maxi(0, int(lo.x)), mini(count.x, int(hi.x) + 1)):
 				var p := origin + Vector2(col, row) * cell
+				if _buried(index, p):
+					continue
 				var real := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
 				var d := real * StreetPlan.AVENIDA / half if real <= half else StreetPlan.AVENIDA + real - half
 				var i := row * count.x + col
 				if d < _roads[i]:
 					_roads[i] = d
+
+
+## La calle del túnel no se pinta en el cerro que tiene encima
+func _buried(index: int, p: Vector2) -> bool:
+	return StreetPlan.flags[index] & StreetPlan.TUNEL and Volcan.tunnel_at(p).x > Volcan.tunnel_mouths.x - 1.0 and Volcan.tunnel_at(p).x < Volcan.tunnel_mouths.y + 1.0
 
 
 func _paint_road_texture() -> void:
@@ -103,13 +120,16 @@ func _paint_road_texture() -> void:
 		for row in range(maxi(0, int(lo.y)), mini(size.y, int(hi.y) + 1)):
 			for col in range(maxi(0, int(lo.x)), mini(size.x, int(hi.x) + 1)):
 				var p := origin + Vector2(col, row) * ROAD_TEXEL
+				if _buried(index, p):
+					continue
 				var real := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
 				var d := real * StreetPlan.AVENIDA / half if real <= half else StreetPlan.AVENIDA + real - half
 				var i := row * size.x + col
 				if d < best[i]:
 					best[i] = d
 					pairs[i * 2] = d
-					pairs[i * 2 + 1] = clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
+					# En la bifurcación del túnel se enciman tres calles: ahí no se pinta raya central
+					pairs[i * 2 + 1] = 3.0 if p.distance_squared_to(Volcan.climb[-1]) < 1000.0 else clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
 	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, pairs.to_byte_array())
 	image.convert(Image.FORMAT_RGH)
 	_road_texture = ImageTexture.create_from_image(image)
@@ -133,6 +153,13 @@ func _paint_masks() -> void:
 				if Volcan.pad_center != Vector2.INF:
 					mask.b = 1.0 - smoothstep(-2.0, 6.0, Volcan._pad_gap(p))
 				mask.a = Volcan._beach_coast((p - Volcan.CENTER).angle())
+				# El patio del beneficio es de grava, sin surcos de cafetal
+				if Volcan.sites.has("beneficio"):
+					var yard: Array = Volcan.sites["beneficio"]
+					var q := (p - (yard[0] as Vector2)).rotated(-float(yard[2])).abs() - (yard[1] as Vector2)
+					var apron := 1.0 - smoothstep(-1.0, 7.0, maxf(q.x, q.y))
+					mask.b = maxf(mask.b, apron)
+					mask.g *= 1.0 - apron
 			# Pedraplén de la calzada: bloques de basalto, como el malpaís
 			if absf(p.x - Volcan.CAUSE_X) < 48.0 and p.y < Volcan.CENTER.y - Volcan.shore_radius(-1.45) + 20.0:
 				mask.r = 1.0
@@ -171,6 +198,51 @@ func _collision() -> void:
 	_body.add_child(collider)
 
 
+## Colisión del cerro sobre el túnel, para quien camine o aterrice arriba
+func _roof() -> void:
+	if Volcan.cover.is_empty():
+		return
+	var count := Volcan.cache_count()
+	var cell := Volcan.CACHE_CELL
+	var origin := Volcan.BOUNDS.position
+	var at := func(i: int) -> Vector3:
+		return Vector3(origin.x + (i % count.x) * cell, _seen[i] + CityTerrain.COLLISION_LIFT, origin.y + (i / count.x) * cell)
+	var faces := PackedVector3Array()
+	var done := {}
+	for i: int in Volcan.cover:
+		# Las cuatro celdas que tocan el vértice, para que la tapa alcance la ladera de los lados
+		for a: int in [i, i - 1, i - count.x, i - count.x - 1]:
+			if done.has(a) or _mouth(a, count.x):
+				continue
+			done[a] = true
+			var p: Vector3 = at.call(a)
+			var q: Vector3 = at.call(a + 1)
+			var r: Vector3 = at.call(a + count.x)
+			var s: Vector3 = at.call(a + count.x + 1)
+			faces.append_array([p, q, r, q, s, r])
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(faces)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	_body.add_child(collider)
+
+
+## Celda de 2 m que quedaría como una cortina tapando una boca del túnel
+func _mouth(i: int, width: int, step := 1) -> bool:
+	var covered := 0
+	var open := 0
+	for k: int in [i, i + step, i + width * step, i + (width + 1) * step]:
+		if Volcan.cover.has(k):
+			covered += 1
+			continue
+		var p := Volcan.BOUNDS.position + Vector2(k % width, k / width) * Volcan.CACHE_CELL
+		var at := Volcan.tunnel_at(p)
+		if absf(at.y) <= Volcan.TUNEL_HALF and (at.x <= Volcan.tunnel_mouths.x or at.x >= Volcan.tunnel_mouths.y):
+			open += 1
+	return covered > 0 and open > 0
+
+
 func _material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
@@ -182,6 +254,8 @@ func _material() -> ShaderMaterial:
 	m.set_shader_parameter("rock", _tex(ARBOLES + "Rocks_Diffuse.png"))
 	m.set_shader_parameter("sea_level", Volcan.SEA_Y)
 	m.set_shader_parameter("vent", Volcan.VENT)
+	m.set_shader_parameter("caldera", Vector3(Volcan.RIM_R - Volcan.RIM_FLAT, Volcan.FLOOR_R, Volcan.caldera_y()))
+	m.set_shader_parameter("paving", _tex("res://assets/isla_brasa/superficies/adoquin_diff.jpg"))
 	m.set_shader_parameter("cinder", Vector3(Volcan.CINDER.x, Volcan.CINDER.y, Volcan.CINDER_R))
 	m.set_shader_parameter("road_map", _road_texture)
 	var texels := Vector2(_road_texture.get_width(), _road_texture.get_height())
@@ -212,7 +286,7 @@ func _terrain() -> void:
 ## Un sector con celdas de `step` × 2 m. Devuelve null si todo queda en el fondo del mar o
 ## dentro de la ciudad.
 func _sector(start: Vector2i, cells: Vector2i, step: int) -> ArrayMesh:
-	var heights := Volcan.heights()
+	var heights := _seen
 	var count := Volcan.cache_count()
 	var cell := Volcan.CACHE_CELL
 	var origin := Volcan.BOUNDS.position
@@ -257,6 +331,8 @@ func _sector(start: Vector2i, cells: Vector2i, step: int) -> ArrayMesh:
 				continue
 			var mid := Vector2(vertices[a].x + vertices[a + width + 1].x, vertices[a].z + vertices[a + width + 1].z) * 0.5
 			if absf(mid.x) < city and mid.y < city:
+				continue
+			if step == 1 and not Volcan.cover.is_empty() and _mouth((start.y + r) * count.x + start.x + c, count.x):
 				continue
 			indices.append_array([a, a + 1, a + width, a + 1, a + width + 1, a + width])
 	if indices.is_empty():

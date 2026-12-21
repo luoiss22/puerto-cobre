@@ -155,3 +155,16 @@ Texturas de [ambientCG](https://ambientcg.com/) y [Poly Haven](https://polyhaven
 - Poly Haven [Large Sandstone Blocks](https://polyhaven.com/a/large_sandstone_blocks): sillares de escalinatas, basamentos de las torres, oficinas de cantera y el observatorio.
 
 El pasto y la arena del suelo de la isla reutilizan las texturas de Poly Haven del malecón. El Puente del Estrecho, el obelisco, el faro, el muelle de la playa, las casetas y las grúas del muelle se modelaron por código para Puerto Cobre.
+
+## Isla Brasa
+
+Los edificios, el túnel, la maquinaria y las plantas se modelaron por código para Puerto Cobre (`scripts/brasa_*.gd`). Las texturas son de [Poly Haven](https://polyhaven.com/license) bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), reducidas a 768 px en `assets/isla_brasa/superficies/` ([lista](assets/isla_brasa/superficies/LICENSE.txt)).
+
+- [Volcanic Rock Tiles](https://polyhaven.com/a/volcanic_rock_tiles): basalto de zócalos, muros y portales.
+- [Volcanic Herringbone 01](https://polyhaven.com/a/volcanic_herringbone_01): adoquín de La Caldera, plazas y banquetas.
+- [Rock Wall 10](https://polyhaven.com/a/rock_wall_10): piedra seca, bóveda del túnel y rocas del malpaís.
+- [Stacked Stone Wall](https://polyhaven.com/a/stacked_stone_wall): tezontle.
+- [Concrete Layers 02](https://polyhaven.com/a/concrete_layers_02): concreto aparente.
+- [Rust Coarse 01](https://polyhaven.com/a/rust_coarse_01): acero corten.
+
+Las rocas usan los modelos de Quaternius y las lanchas los del Ships Pack que ya estaban en Isla Plata. Las palmeras son las del malecón.

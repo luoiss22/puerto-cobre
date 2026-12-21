@@ -236,6 +236,10 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 	var deck := deck_y(x, z)
 	if deck > ground and absf(deck - near_y) < absf(ground - near_y):
 		return deck
+	# El anillo del cráter pasa por arriba del Túnel del Tizón
+	var roof := Volcan.roof_y(x, z) if Volcan.enabled else -INF
+	if roof > ground and absf(roof - near_y) < absf(ground - near_y):
+		return roof
 	return ground
 
 
@@ -444,7 +448,7 @@ static func _prepare_shapers() -> void:
 	_shape_bins.clear()
 	flights.clear()
 	for index in StreetPlan.segments.size():
-		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN):
+		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN | StreetPlan.TUNEL):
 			continue
 		var edge := StreetPlan.segments[index]
 		var a := Vector2(edge.x, edge.y)

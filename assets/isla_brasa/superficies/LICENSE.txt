@@ -1,0 +1,10 @@
+Texturas de Poly Haven (https://polyhaven.com), CC0 1.0
+https://creativecommons.org/publicdomain/zero/1.0/
+Descargadas en 1K y reducidas a 768 px.
+
+basalto    Volcanic Rock Tiles       https://polyhaven.com/a/volcanic_rock_tiles
+adoquin    Volcanic Herringbone 01   https://polyhaven.com/a/volcanic_herringbone_01
+seco       Rock Wall 10              https://polyhaven.com/a/rock_wall_10
+tezontle   Stacked Stone Wall        https://polyhaven.com/a/stacked_stone_wall
+hormigon   Concrete Layers 02        https://polyhaven.com/a/concrete_layers_02
+corten     Rust Coarse 01            https://polyhaven.com/a/rust_coarse_01

@@ -733,7 +733,7 @@ class CityMap extends Control:
 	var heading := Vector2(0.0, -1.0)
 	var blips: Array = []
 	## Mapa de pausa a pantalla completa: se acerca con la rueda o +/-, se mueve arrastrando o
-	## con las flechas y C lo vuelve a centrar en ti. zoom 1 muestra las dos islas completas.
+	## con las flechas y C lo vuelve a centrar en ti. zoom 1 muestra la bahía completa.
 	var full := false
 	var zoom := 1.0
 	var focus := Vector2.ZERO
@@ -743,6 +743,8 @@ class CityMap extends Control:
 	func open_at(where: Vector3) -> void:
 		zoom = 2.4
 		focus = Vector2(where.x, where.z)
+		_place_offset = 0
+		_show_brasa = Volcan.enabled and Volcan.AREA.has_point(focus)
 		_clamp_focus()
 		queue_redraw()
 
@@ -786,6 +788,11 @@ class CityMap extends Control:
 			return
 		if event is InputEventMouseButton:
 			var button := event as InputEventMouseButton
+			if button.pressed and button.position.x >= size.x - PANEL:
+				_dragging = false
+				_place_input(button)
+				accept_event()
+				return
 			if button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
 				_zoom_at(1.18, button.position)
 			elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
@@ -992,8 +999,10 @@ class CityMap extends Control:
 			places["Observatorio del Mirador"] = Isla.SUMMIT
 			places["Faro de Isla Plata"] = Isla.LIGHTHOUSE
 			places.merge(Isla.PLACES)
-		for title: String in Volcan.places():
-			places[title] = Volcan.places()[title]
+		if _show_brasa:
+			_place_offset = places.size()
+			_show_brasa = false
+		places.merge(Volcan.places())
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
@@ -1002,7 +1011,7 @@ class CityMap extends Control:
 		for title: String in places:
 			number += 1
 			var p: Vector2 = places[title]
-			spots.append([to_map.call(p.x, p.y), number, title])
+			spots.append([to_map.call(p.x, p.y), number, title, p])
 		# Pines en el mapa, dentro de la vista
 		for item: Array in spots:
 			var spot: Vector2 = item[0]
@@ -1010,20 +1019,45 @@ class CityMap extends Control:
 				_pin(spot, int(item[1]), font)
 		_place_list = spots
 
+	const PLACE_Y := 108.0
+	const ROW_HEIGHT := 21.0
 	var _place_list: Array = []
+	var _place_offset := 0
+	var _show_brasa := false
+
+	func _place_room() -> int:
+		return maxi(1, floori((size.y - PLACE_Y - 65.0) / ROW_HEIGHT))
+
+	func _place_input(button: InputEventMouseButton) -> void:
+		match button.button_index:
+			MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN:
+				_place_offset += 3 if button.button_index == MOUSE_BUTTON_WHEEL_DOWN else -3
+				_place_offset = clampi(_place_offset, 0, maxi(0, _place_list.size() - _place_room()))
+			MOUSE_BUTTON_LEFT:
+				var row := floori((button.position.y - PLACE_Y) / ROW_HEIGHT + 0.5)
+				if row < 0 or row >= _place_room() or row + _place_offset >= _place_list.size():
+					return
+				focus = _place_list[row + _place_offset][3]
+				zoom = maxf(zoom, 4.6)
+				_clamp_focus()
+		queue_redraw()
 
 	func _draw_place_list(font: Font) -> void:
-		var spots := _place_list
 		var x := size.x - PANEL + 18.0
-		var top := 86.0
-		_section_title(Vector2(x, top), "LUGARES", font)
-		var row := 21.0
-		var room := int((size.y - top - 70.0) / row)
-		for item: Array in spots:
+		var total := _place_list.size()
+		var room := _place_room()
+		_place_offset = clampi(_place_offset, 0, maxi(0, total - room))
+		var last := mini(total, _place_offset + room)
+		var title := "LUGARES"
+		if total > room:
+			title += "     %d–%d / %d" % [_place_offset + 1, last, total]
+		_section_title(Vector2(x, 86), title, font)
+		var hint := "Rueda para recorrer · Clic para ubicar" if total > room else "Clic para ubicar"
+		draw_string(GameHud.BODY_FONT, Vector2(x, size.y - 55), hint, HORIZONTAL_ALIGNMENT_LEFT, PANEL - 28.0, 12, GameHud.MINT)
+		for i in range(_place_offset, last):
+			var item: Array = _place_list[i]
 			var n: int = item[1]
-			if n > room:
-				break
-			var at := Vector2(x + 9.0, top + 22.0 + (n - 1) * row)
+			var at := Vector2(x + 9.0, PLACE_Y + (i - _place_offset) * ROW_HEIGHT)
 			_place_number(at, n, font)
 			draw_string(GameHud.BODY_FONT, at + Vector2(16, 5), String(item[2]), HORIZONTAL_ALIGNMENT_LEFT, PANEL - 54.0, 13, GameHud.CREAM)
 
@@ -1302,6 +1336,10 @@ class CityMap extends Control:
 				draw_string(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a3024"))
 				draw_set_transform(Vector2.ZERO)
 		if Volcan.enabled:
+			if zoom >= 3.0:
+				for title: String in Volcan.ramales:
+					var center: Vector2 = Volcan.sites[title][0]
+					_label(font, to_map.call(center.x, center.y) + Vector2(0, 14), title.to_upper(), 13, GameHud.CREAM, 4)
 			for name: String in Volcan.labels():
 				var spot: Vector2 = Volcan.labels()[name]
 				_label(font, to_map.call(spot.x, spot.y), name, 12, GameHud.CREAM, 4)
@@ -1376,7 +1414,9 @@ class CityMap extends Control:
 		var here := StreetPlan.area_name(StreetPlan.zone(Vector2(player.x, player.z)))
 		if here == "":
 			here = CityGrid.district(player)
-		if Isla.enabled and player.x > Isla.BRIDGE_START.x and player.x < Isla.BRIDGE_END.x:
+		if Volcan.enabled and Volcan.AREA.has_point(Vector2(player.x, player.z)):
+			here = Volcan.district(Vector2(player.x, player.z))
+		elif Isla.enabled and player.x > Isla.BRIDGE_START.x and player.x < Isla.BRIDGE_END.x:
 			here = Isla.bridge_name(player.z)
 		draw_string(font, Vector2(18, 140), here.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, PANEL - 36.0, 21, GameHud.MINT)
 		var land := "Puerto Cobre" if player.x < (Isla.BRIDGE_START.x if Isla.enabled else INF) else "Isla Plata"

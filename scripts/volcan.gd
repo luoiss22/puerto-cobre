@@ -2,8 +2,9 @@ class_name Volcan
 extends RefCounted
 
 ## Isla Brasa: tercera isla, al sur de Puerto Cobre, con el Volcán Tizón dormido al centro.
-## Aquí solo vive el terreno: relieve, costa, campos de lava, cafetales en bancales, la
-## explanada para la planta geotérmica y las carreteras. No hay edificios.
+## Aquí vive el terreno: relieve, costa, campos de lava, cafetales en bancales, las explanadas
+## de cada paraje, las carreteras y el túnel que entra a La Caldera, el pueblo de adentro del
+## cráter. Los edificios los levanta scripts/brasa.gd.
 ## Coordenadas en metros del mundo (X, Z); +Z es el sur, -Z el norte (hacia la ciudad).
 ##
 ## Se une a la ciudad por la Calzada del Tizón, un pedraplén bajo que sale de la avenida
@@ -17,12 +18,19 @@ const RADIUS := 640.0
 ## Centro del cráter, un poco al noroeste del centro de la isla
 const VENT := Vector2(150, 1285)
 ## Borde del cráter: radio del filo, media anchura de la cresta plana y altura media
-const RIM_R := 95.0
+const RIM_R := 152.0
 const RIM_FLAT := 9.0
-const RIM_H := 176.0
-## Fondo del cráter
-const FLOOR_R := 32.0
-const FLOOR_H := 138.0
+const RIM_H := 170.0
+## Fondo del cráter: la planta de La Caldera
+const FLOOR_R := 106.0
+const FLOOR_H := 108.0
+## Calle redonda de La Caldera y poza de lava al centro
+const RONDA_R := 74.0
+const POZA_R := 15.0
+const POZA_HONDO := 11.0
+## Media anchura del corte del túnel y cuánta roca debe quedar arriba para techarlo
+const TUNEL_HALF := 8.0
+const TUNEL_TAPA := 10.5
 ## Radio de la base del cono, donde empieza la planicie costera
 const BASE_R := 575.0
 ## Altura de la planicie costera
@@ -38,8 +46,8 @@ const CAUSE_Y := SEA_Y + 3.4
 const CAUSE_HALF := 11.0
 ## Coladas de lava: polilínea [ángulo en grados desde el cráter, distancia]
 const FLOWS := [
-	[[16.0, 122.0], [21.0, 200.0], [25.0, 280.0], [29.0, 380.0], [25.0, 470.0], [28.0, 580.0], [24.0, 680.0], [25.0, 780.0]],
-	[[156.0, 122.0], [152.0, 210.0], [149.0, 300.0], [145.0, 400.0], [149.0, 500.0], [146.0, 610.0], [147.0, 780.0]],
+	[[16.0, 176.0], [21.0, 226.0], [25.0, 280.0], [29.0, 380.0], [25.0, 470.0], [28.0, 580.0], [24.0, 680.0], [25.0, 780.0]],
+	[[156.0, 176.0], [152.0, 230.0], [149.0, 300.0], [145.0, 400.0], [149.0, 500.0], [146.0, 610.0], [147.0, 780.0]],
 ]
 ## Media anchura de cada colada arriba y en el mar
 const FLOW_HALF := Vector2(24.0, 105.0)
@@ -73,6 +81,18 @@ static var pad_center := Vector2.INF
 static var pad_half := Vector2(75.0, 30.0)
 static var pad_angle := 0.0
 static var pad_level := 0.0
+## Otras explanadas a nivel: nombre -> [centro, medio tamaño, giro, nivel, margen]
+static var sites := {}
+static var _site_list: Array[Array] = []
+## Túnel del Tizón: arranque del eje afuera, dirección hacia el cráter, distancias de las dos
+## bocas y nivel de la calzada al arranque y al final
+static var tunnel_from := Vector2.INF
+static var tunnel_dir := Vector2.ZERO
+static var tunnel_len := 0.0
+static var tunnel_mouths := Vector2.ZERO
+static var tunnel_levels := Vector2.ZERO
+## Altura del cerro sobre las celdas que el túnel vacía: [índice de la cuadrícula] -> altura
+static var cover := {}
 const PAD_MARGIN := 52.0
 ## Del lado del cerro el corte se abre más, para que no quede una pared lisa detrás
 const PAD_CUT_MARGIN := 95.0
@@ -83,13 +103,29 @@ static var crater_ring := PackedVector2Array()
 static var coffee_road := PackedVector2Array()
 static var causeway := PackedVector2Array()
 static var pad_road := PackedVector2Array()
+static var rim_road := PackedVector2Array()
+static var ronda := PackedVector2Array()
+static var tunnel_road := PackedVector2Array()
 static var street_range := Vector2i.ZERO
+## Los cuatro ramales vuelven a la costera por otra esquina.
+const BARRIOS := {
+	"Los Alfareros": -1.68,
+	"Viña del Sol": -0.34,
+	"Las Salinas": 1.30,
+	"Las Cometas": 2.94,
+}
+static var ramales: Dictionary = {}
 
 
 static func refresh() -> void:
 	enabled = Isla.enabled and Ajustes.entero("mapa", "volcan") != 0
 	_outline = PackedVector2Array()
 	pad_center = Vector2.INF
+	sites.clear()
+	ramales.clear()
+	_site_list.clear()
+	tunnel_from = Vector2.INF
+	cover.clear()
 	_flows.clear()
 	_flow_length = PackedFloat32Array()
 	if not enabled:
@@ -221,6 +257,8 @@ static func _rough(p: Vector2) -> float:
 
 
 static func coffee(p: Vector2, cone: float) -> float:
+	if p.distance_squared_to(VENT) < pow(RIM_R + 14.0, 2.0):
+		return 0.0
 	var deg := fposmod(rad_to_deg((p - VENT).angle()), 360.0)
 	var window := smoothstep(COFFEE_DEG.x, COFFEE_DEG.x + 14.0, deg) * (1.0 - smoothstep(COFFEE_DEG.y - 14.0, COFFEE_DEG.y, deg))
 	var band := smoothstep(COFFEE_BAND.x, COFFEE_BAND.x + 10.0, cone) * (1.0 - smoothstep(COFFEE_BAND.y - 12.0, COFFEE_BAND.y, cone))
@@ -239,10 +277,12 @@ static func cone(p: Vector2, with_gullies := true) -> float:
 	var a := v.angle()
 	var rim := rim_height(a)
 	if d < RIM_R - RIM_FLAT:
-		# Embudo: pared de escoria que se tiende hacia el fondo plano
-		var k := smoothstep(FLOOR_R, RIM_R - RIM_FLAT, d)
-		var bowl := 2.5 * pow(1.0 - clampf(d / FLOOR_R, 0.0, 1.0), 2.0)
-		return lerpf(FLOOR_H, rim, k * (0.35 + 0.65 * k)) - bowl
+		# Caldera: fondo plano, pared de roca con contrafuertes y la poza de lava al centro
+		if d < FLOOR_R:
+			return FLOOR_H - POZA_HONDO * (1.0 - smoothstep(POZA_R - 2.5, POZA_R + 0.5, d))
+		var k := (d - FLOOR_R) / (RIM_R - RIM_FLAT - FLOOR_R)
+		var ribs := 3.2 * sin(a * 17.0 + 1.1 * sin(a * 5.0)) + 1.6 * sin(a * 41.0 + 2.0)
+		return lerpf(FLOOR_H, rim, lerpf(k, smoothstep(0.0, 1.0, k), 0.35)) + ribs * sin(PI * k) * smoothstep(0.12, 0.45, k)
 	var out := d - RIM_R - RIM_FLAT
 	if out <= 0.0:
 		return rim
@@ -295,6 +335,78 @@ static func _land(p: Vector2, with_gullies := true) -> float:
 	return h
 
 
+## Nivel del piso de La Caldera
+static func caldera_y() -> float:
+	return FLOOR_H + PLAIN
+
+
+## Punto de La Caldera en polares: el ángulo cero es la boca del túnel y crece a la izquierda
+## de quien entra
+static func caldera(deg: float, r: float) -> Vector2:
+	return VENT + (-tunnel_dir).rotated(deg_to_rad(deg)) * r
+
+
+## Coordenadas sobre el eje del túnel: x = avance hacia el cráter, y = desvío lateral
+static func tunnel_at(p: Vector2) -> Vector2:
+	var v := p - tunnel_from
+	return Vector2(v.dot(tunnel_dir), v.dot(tunnel_dir.orthogonal()))
+
+
+static func tunnel_level(along: float) -> float:
+	return lerpf(tunnel_levels.x, tunnel_levels.y, clampf(along / maxf(tunnel_len, 1.0), 0.0, 1.0))
+
+
+static func in_tunnel(p: Vector2) -> bool:
+	if tunnel_from == Vector2.INF:
+		return false
+	var at := tunnel_at(p)
+	return at.x > tunnel_mouths.x and at.x < tunnel_mouths.y and absf(at.y) <= TUNEL_HALF
+
+
+## Vacía el corte del túnel en el relieve ya ajustado a las calles. Adentro queda la calzada con
+## paredes verticales; en las dos bocas el cerro se abre en un corte más parado que el de las calles.
+static func carve(p: Vector2, height: float) -> float:
+	if tunnel_from == Vector2.INF:
+		return height
+	var at := tunnel_at(p)
+	var side := absf(at.y)
+	if at.x < -14.0 or at.x > tunnel_len or side > 44.0:
+		return height
+	var level := tunnel_level(at.x)
+	if at.x > tunnel_mouths.x and at.x < tunnel_mouths.y:
+		return level if side <= TUNEL_HALF else height
+	var cut := minf(height, level + maxf(0.0, side - TUNEL_HALF + 0.6) * 1.5)
+	if side <= TUNEL_HALF - 1.0:
+		cut = level
+	# En el arranque el corte nace de la curva de la carretera, sin escalón
+	return lerpf(height, cut, smoothstep(-10.0, 4.0, at.x))
+
+
+## Devuelve al cerro la roca que el talud de la carretera le quita junto a la boca: sin esto
+## el suelo quedaba más bajo que la bóveda en los primeros metros del túnel
+static func _over_tunnel(p: Vector2, height: float) -> float:
+	if tunnel_from == Vector2.INF:
+		return height
+	var at := tunnel_at(p)
+	var side := absf(at.y)
+	if at.x <= tunnel_mouths.x or at.x >= tunnel_mouths.y or side > 30.0:
+		return height
+	var wanted := tunnel_level(at.x) + TUNEL_TAPA + 1.5 - maxf(0.0, side - TUNEL_HALF) * 0.6
+	return maxf(height, minf(wanted, natural_y(p.x, p.y)))
+
+
+static func _add_site(name: String, center: Vector2, half: Vector2, angle: float, level: float, margin: float) -> void:
+	sites[name] = [center, half, angle, level, margin]
+	_site_list.append([center, half, angle, level, margin, pow(half.length() + margin, 2.0)])
+
+
+## Marco de una explanada: origen en su centro, el frente mira a `angle`
+static func site_frame(name: String) -> Transform3D:
+	var site: Array = sites[name]
+	var c: Vector2 = site[0]
+	return Transform3D(Basis(Vector3.UP, -float(site[2])), Vector3(c.x, site[3], c.y))
+
+
 ## Distancia con signo al borde de la explanada (negativa adentro)
 static func _pad_gap(p: Vector2) -> float:
 	var local := (p - pad_center).rotated(-pad_angle)
@@ -321,6 +433,13 @@ static func natural_y(x: float, z: float) -> float:
 			var margin := PAD_CUT_MARGIN if land > pad_level else PAD_MARGIN
 			if gap < margin:
 				land = lerpf(pad_level, land, smoothstep(0.0, margin, gap))
+		for site: Array in _site_list:
+			if p.distance_squared_to(site[0]) > float(site[5]):
+				continue
+			var q := (p - (site[0] as Vector2)).rotated(-float(site[2])).abs() - (site[1] as Vector2)
+			var gap := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length() + minf(maxf(q.x, q.y), 0.0)
+			if gap < float(site[4]):
+				land = lerpf(float(site[3]), land, smoothstep(0.0, float(site[4]), gap))
 		var reach := lerpf(lerpf(16.0, 52.0, beach), 5.0, cliff)
 		# Las puntas de lava terminan en acantilado bajo; las calas en playa tendida
 		h = lerpf(SEA_Y - 0.6, land, smoothstep(0.0, reach, s))
@@ -335,6 +454,7 @@ static func natural_y(x: float, z: float) -> float:
 
 static func bake(shaped: Callable) -> void:
 	_cache = PackedFloat32Array()
+	cover.clear()
 	if not enabled:
 		return
 	var count := Vector2i(ceili(BOUNDS.size.x / CACHE_CELL) + 1, ceili(BOUNDS.size.y / CACHE_CELL) + 1)
@@ -343,7 +463,11 @@ static func bake(shaped: Callable) -> void:
 	for row in count.y:
 		var z := BOUNDS.position.y + row * CACHE_CELL
 		for column in count.x:
-			heights[row * count.x + column] = shaped.call(BOUNDS.position.x + column * CACHE_CELL, z)
+			var p := Vector2(BOUNDS.position.x + column * CACHE_CELL, z)
+			var h: float = _over_tunnel(p, shaped.call(p.x, z))
+			if in_tunnel(p):
+				cover[row * count.x + column] = h
+			heights[row * count.x + column] = carve(p, h)
 	_cache = heights
 	_cache_count = count
 
@@ -367,6 +491,19 @@ static func cached_y(x: float, z: float) -> float:
 	return far + (_cache[i + w] - far) * (1.0 - tx) + (_cache[i + 1] - far) * (1.0 - tz)
 
 
+## Altura del cerro que pasa por encima del túnel, o -INF fuera de él
+static func roof_y(x: float, z: float) -> float:
+	if cover.is_empty() or not in_tunnel(Vector2(x, z)):
+		return -INF
+	var f := (Vector2(x, z) - BOUNDS.position) / CACHE_CELL
+	var i := floori(f.y) * _cache_count.x + floori(f.x)
+	var t := f - f.floor()
+	var w := _cache_count.x
+	var top := lerpf(cover.get(i, _cache[i]), cover.get(i + 1, _cache[i + 1]), t.x)
+	var low := lerpf(cover.get(i + w, _cache[i + w]), cover.get(i + w + 1, _cache[i + w + 1]), t.x)
+	return lerpf(top, low, t.y)
+
+
 static func heights() -> PackedFloat32Array:
 	return _cache
 
@@ -379,7 +516,7 @@ static func cache_count() -> Vector2i:
 
 ## Rasante propia (igual que en Isla Plata): nodos cada 8 m, relieve suavizado, pendiente
 ## limitada a GRADE y puntas a nivel con las calles a las que llegan.
-static func _graded(coarse: Array, half: float) -> void:
+static func _graded(coarse: Array, half: float, flag := 0) -> void:
 	var points: Array = [coarse[0]]
 	for i in range(1, coarse.size()):
 		var a: Vector2 = coarse[i - 1]
@@ -422,7 +559,7 @@ static func _graded(coarse: Array, half: float) -> void:
 	for i in count:
 		if not StreetPlan.node_levels.has(points[i]):
 			StreetPlan.node_levels[points[i]] = level[i]
-	StreetPlan.link_graded(points, half, func(at: Vector2) -> float: return CityGrid.level_y(at.x, at.y))
+	StreetPlan.link_graded(points, half, func(at: Vector2) -> float: return CityGrid.level_y(at.x, at.y), flag)
 
 
 ## Suaviza una polilínea (Chaikin) conservando sus puntas
@@ -532,6 +669,9 @@ static func build_streets() -> void:
 	coffee_road = PackedVector2Array()
 	causeway = PackedVector2Array()
 	pad_road = PackedVector2Array()
+	rim_road = PackedVector2Array()
+	ronda = PackedVector2Array()
+	tunnel_road = PackedVector2Array()
 	if not enabled:
 		return
 	var first := StreetPlan.segments.size()
@@ -558,20 +698,41 @@ static func build_streets() -> void:
 	_graded(Array(causeway), StreetPlan.AVENIDA)
 	_graded(Array(ring), StreetPlan.CALLE)
 	# Camino al Cráter: sale de la costa al oriente de la calzada y sube en sentido horario
-	# siguiendo el relieve hasta el filo
+	# siguiendo el relieve hasta la altura del piso de La Caldera
 	var foot := ring[4]
 	var walk := _contour_walk(foot, 0.082, 1.0, func(p: Vector2, level: float) -> bool:
-		return p.distance_to(VENT) < RIM_R + RIM_FLAT + 3.0 or level > rim_height((p - VENT).angle()) - 1.0)
+		return p.distance_to(VENT) < RIM_R + 50.0 or level > caldera_y() + 0.6)
 	climb = _resample(_smooth(_relax(walk, 14), 2), 12.0)
 	climb[0] = foot
+	_graded(Array(climb), StreetPlan.CALLE)
+	_tunnel(climb[-1], (climb[-1] - climb[-3]).normalized())
+	# Camino del Filo: sigue subiendo desde la entrada del túnel hasta el anillo de la cresta
+	var fork := climb[-1]
+	var onward := (climb[-1] - climb[-3]).normalized()
+	var outward := (fork - VENT).normalized()
+	# Se abre hacia afuera para dejarle lugar a la curva que entra al túnel
+	var aside := fork + onward * 34.0 + outward * 8.0
+	var high := _contour_walk(aside, 0.085, 1.0, func(p: Vector2, level: float) -> bool:
+		return p.distance_to(VENT) < RIM_R + RIM_FLAT + 3.0 or level > rim_height((p - VENT).angle()) + PLAIN - 1.0,
+		600, onward)
+	var opening := PackedVector2Array([fork, fork + onward * 16.0 + outward * 3.0])
+	opening.append_array(_relax(high, 10))
+	rim_road = _resample(_smooth(opening, 2), 12.0)
+	rim_road[0] = fork
 	# Anillo del cráter, sobre la cresta plana
 	crater_ring = PackedVector2Array()
-	for i in 25:
-		crater_ring.append((VENT + Vector2.from_angle(TAU * i / 24.0) * RIM_R).round())
+	for i in 49:
+		crater_ring.append((VENT + Vector2.from_angle(TAU * i / 48.0) * RIM_R).round())
 	crater_ring[-1] = crater_ring[0]
-	var top := _nearest_index(crater_ring, climb[-1])
-	climb.append(crater_ring[top])
-	_graded(Array(climb), StreetPlan.CALLE)
+	var top := _nearest_index(crater_ring, rim_road[-1] + (rim_road[-1] - rim_road[-2]).normalized() * 16.0)
+	rim_road.append(crater_ring[top])
+	# Los primeros metros van casi a nivel con la curva del túnel, para que las dos calzadas
+	# se separen sin escalón entre ellas
+	var gone := 0.0
+	for i in range(1, mini(5, rim_road.size() - 1)):
+		gone += rim_road[i].distance_to(rim_road[i - 1])
+		StreetPlan.node_levels[rim_road[i]] = float(StreetPlan.node_levels[fork]) + gone * 0.025
+	_graded(Array(rim_road), StreetPlan.CALLE)
 	_graded(Array(crater_ring), StreetPlan.ANGOSTA)
 	# Los Hervideros: explanada junto al camino a unos 45 m, del lado del cerro
 	var pad_node := climb[0]
@@ -615,7 +776,147 @@ static func build_streets() -> void:
 		else:
 			coffee_road.append(farm_end)
 	_graded(Array(coffee_road), StreetPlan.CALLE)
+	_level_sites()
+	for barrio: String in BARRIOS:
+		_barrio(barrio, BARRIOS[barrio])
 	street_range = Vector2i(first, StreetPlan.segments.size())
+
+
+## El eje X sigue la fachada del barrio y +Z mira al mar. Se busca un tramo
+## de costa libre de cruces, con entradas ancladas a nodos de la carretera.
+static func _barrio(title: String, angle: float) -> void:
+	var n := ring.size() - 1
+	var anchor := _nearest_index(ring, CENTER + Vector2.from_angle(angle) * (shore_radius(angle) - 60.0))
+	# Buscar alternadamente a cada lado hasta unos 220 m de la ubicación ideal.
+	for step in 29:
+		var delta := ceili(step * 0.5) * (-1 if step % 2 else 1)
+		var i := posmod(anchor + delta, n)
+		var first := posmod(i - 5, n)
+		var last := posmod(i + 5, n)
+		if first in [0, 4] or last in [0, 4] or ring[first] in coffee_road or ring[last] in coffee_road:
+			continue
+		var x := (ring[first] - ring[last]).normalized()
+		var sea := Vector2(-x.y, x.x)
+		var deep := 61.0 if title == "Viña del Sol" else 52.0
+		var center := ring[i] - sea * deep
+		var ok := center.distance_to(pad_center) > pad_half.length() + 78.0
+		for site: Array in _site_list:
+			if center.distance_to(site[0]) < (site[1] as Vector2).length() + 68.0:
+				ok = false
+		if not ok:
+			continue
+		for u in range(-48, 49, 8):
+			for v in range(-32, 33, 8):
+				var p := center + x * u + sea * v
+				if StreetPlan.street_distance(p) < 14.0 or shore(p) < 22.0:
+					ok = false
+					break
+			if not ok:
+				break
+		if not ok:
+			continue
+		var local: Array
+		match title:
+			"Los Alfareros":
+				local = [Vector2(43, 23), Vector2(42, -26), Vector2(-17, -32), Vector2(-43, -26), Vector2(-46, 22)]
+			"Viña del Sol":
+				local = [Vector2(50, 12), Vector2(35, -29), Vector2(-33, -30), Vector2(-46, -14), Vector2(-49, 14)]
+			"Las Salinas":
+				local = [Vector2(47, 18), Vector2(47, -12), Vector2(34, -27), Vector2(-42, -27), Vector2(-42, 21)]
+			_:
+				local = [Vector2(47, 6), Vector2(42, -27), Vector2(-6, -37), Vector2(-42, -27), Vector2(-48, 11)]
+		var path := PackedVector2Array([ring[first]])
+		for q: Vector2 in local:
+			path.append(center + x * q.x + sea * q.y)
+		path.append(ring[last])
+		# En calles cortas se recortan sólo los últimos metros de la esquina.
+		var curve := PackedVector2Array([path[0]])
+		for j in range(1, path.size() - 1):
+			curve.append(path[j].move_toward(path[j - 1], 9.0))
+			curve.append(path[j])
+			curve.append(path[j].move_toward(path[j + 1], 9.0))
+		curve.append(path[-1])
+		path = _smooth(curve, 1)
+		path[0] = ring[first]
+		path[-1] = ring[last]
+		# Evitar que el redondeo de la curva coma esquinas de la plaza.
+		for j in range(1, path.size() - 1):
+			var rel := path[j] - center
+			if absf(rel.dot(x)) < 35.0 and absf(rel.dot(sea)) < 21.0:
+				ok = false
+				break
+			if j > 2 and j < path.size() - 3 and StreetPlan.street_distance(path[j]) < 10.0:
+				ok = false
+				break
+		if not ok:
+			continue
+		var entry := float(StreetPlan.node_levels[ring[first]])
+		var exit := float(StreetPlan.node_levels[ring[last]])
+		var level := clampf(_land(center), minf(entry, exit), maxf(entry, exit) + 4.0)
+		_add_site(title, center, Vector2(31, 17), x.angle(), level, 22.0)
+		_graded(Array(path), StreetPlan.CALLE)
+		ramales[title] = {"camino": path, "inicio": first, "fin": last, "fondo": deep}
+		return
+
+
+## Entrada a La Caldera: una curva que deja la ladera y se mete derecho hacia el centro del
+## cráter. Las bocas quedan donde ya hay roca suficiente encima para techar la calzada.
+static func _tunnel(start: Vector2, heading: Vector2) -> void:
+	var elbow := start + heading * 21.0
+	tunnel_dir = (VENT - elbow).normalized()
+	tunnel_from = elbow + tunnel_dir * 20.0
+	tunnel_len = tunnel_from.distance_to(VENT) - RONDA_R
+	tunnel_levels = Vector2(float(StreetPlan.node_levels.get(start, caldera_y() + 0.6)), caldera_y())
+	tunnel_mouths = Vector2(tunnel_len * 0.5, tunnel_len * 0.5)
+	var s := 0.0
+	while s < tunnel_len and _land(tunnel_from + tunnel_dir * s, false) - tunnel_level(s) < TUNEL_TAPA:
+		s += 1.0
+	tunnel_mouths.x = s
+	s = tunnel_len
+	while s > 0.0 and _land(tunnel_from + tunnel_dir * s, false) - tunnel_level(s) < TUNEL_TAPA:
+		s -= 1.0
+	tunnel_mouths.y = s
+	# Ronda de La Caldera: circunferencia a nivel, con un nodo justo en la salida del túnel
+	for i in 41:
+		ronda.append((VENT + (-tunnel_dir).rotated(TAU * i / 40.0) * RONDA_R).round())
+	ronda[-1] = ronda[0]
+	for p in ronda:
+		StreetPlan.node_levels[p] = caldera_y()
+	var curve := _smooth(PackedVector2Array([start, start + heading * 5.0, elbow, tunnel_from]), 3)
+	var axis := PackedVector2Array()
+	for i in range(1, 13):
+		axis.append(tunnel_from + tunnel_dir * tunnel_len * i / 12.0)
+	axis[-1] = ronda[0]
+	for q in curve:
+		StreetPlan.node_levels[q] = tunnel_levels.x
+	_graded(Array(curve), StreetPlan.CALLE)
+	tunnel_road = curve.duplicate()
+	tunnel_road.append_array(axis)
+	var inside := [tunnel_from]
+	inside.append_array(Array(axis))
+	_graded(inside, StreetPlan.CALLE, StreetPlan.TUNEL)
+	_graded(Array(ronda), StreetPlan.CALLE)
+
+
+## Explanadas de los parajes, junto a las carreteras ya trazadas
+static func _level_sites() -> void:
+	# Termas de Basalto: entre la carretera y el agua, en la cala del poniente
+	var cove := 3.4
+	_add_site("termas", CENTER + Vector2.from_angle(cove) * (shore_radius(cove) - 38.0), Vector2(17.0, 36.0), cove, SEA_Y + 4.0, 11.0)
+	# Faro y casas burbuja sobre la punta de lava del oriente
+	_add_site("faro", CENTER + Vector2.from_angle(0.45) * (shore_radius(0.45) - 30.0), Vector2(13.0, 13.0), 0.45, 5.2, 14.0)
+	var bubbles := 0.27
+	_add_site("burbujas", CENTER + Vector2.from_angle(bubbles) * (shore_radius(bubbles) - 34.0), Vector2(15.0, 27.0), bubbles, 5.0, 14.0)
+	# Beneficio de café: al final del camino, entre los bancales
+	var last := coffee_road[-1]
+	var ahead := (last - coffee_road[-3]).normalized()
+	_add_site("beneficio", last + ahead * 34.0, Vector2(38.0, 25.0), ahead.angle(), float(StreetPlan.node_levels.get(last, 70.0)), 30.0)
+	# Plaza y muelle de Puerto Ceniza, al poniente de la llegada de la calzada
+	_add_site("puerto", Vector2(150.0, 725.0), Vector2(34.0, 13.0), 0.03, SEA_Y + 5.0, 9.0)
+	# Azufrera: en la falda de El Cerrito, del lado de afuera del Camino al Cráter
+	var node := climb[_nearest_index(climb, CINDER)]
+	var out := (CINDER - node).normalized()
+	_add_site("azufrera", node + out * 31.0, Vector2(20.0, 24.0), out.angle(), float(StreetPlan.node_levels.get(node, 50.0)), 26.0)
 
 
 # --- Mapa y nombres -----------------------------------------------------------------------
@@ -639,8 +940,23 @@ static func district(p: Vector2) -> String:
 	if shore(p) < -20.0:
 		return "MAR DE BRASA"
 	var d := p.distance_to(VENT)
-	if d < RIM_R + 60.0:
-		return "CRÁTER DEL TIZÓN"
+	if in_tunnel(p):
+		return "TÚNEL DEL TIZÓN"
+	if d < RIM_R - RIM_FLAT - 4.0:
+		return "LA CALDERA"
+	if d < RIM_R + 40.0:
+		return "FILO DEL TIZÓN"
+	for title: String in ramales:
+		if p.distance_squared_to(sites[title][0]) < 78.0 * 78.0:
+			return title.to_upper()
+	if sites.has("termas") and p.distance_to(sites["termas"][0]) < 60.0:
+		return "TERMAS DE BASALTO"
+	if sites.has("beneficio") and p.distance_to(sites["beneficio"][0]) < 60.0:
+		return "BENEFICIO LA CENIZA"
+	if sites.has("azufrera") and p.distance_to(sites["azufrera"][0]) < 48.0:
+		return "LA AZUFRERA"
+	if ring.size() > 1 and shore(p) < 150.0 and absf(angle_difference((p - CENTER).angle(), (ring[0] - CENTER).angle())) < 0.36:
+		return "PUERTO CENIZA"
 	if pad_center != Vector2.INF and _pad_gap(p) < 30.0:
 		return "LOS HERVIDEROS"
 	if p.distance_to(CINDER) < CINDER_R + 20.0:
@@ -659,6 +975,8 @@ static func ground(p: Vector2) -> CityGrid.Ground:
 	if StreetPlan.street_distance(p) <= 9.0:
 		return CityGrid.Ground.PAVEMENT
 	if lava(p) > 0.4 or CityGrid.ground_y(p.x, p.y) < SEA_Y + 3.4 or p.distance_to(VENT) < RIM_R + 40.0:
+		if p.distance_to(VENT) < FLOOR_R + 2.0:
+			return CityGrid.Ground.PAVEMENT
 		return CityGrid.Ground.DIRT
 	return CityGrid.Ground.GRASS
 
@@ -672,6 +990,8 @@ static func labels() -> Dictionary:
 		"EL MALPAÍS": VENT + Vector2.from_angle(deg_to_rad(40.0)) * 470.0,
 		"PLAYA NEGRA": Vector2(CAUSE_X - 150.0, CENTER.y - shore_radius(-1.6) + 60.0),
 		"EL CERRITO": CINDER + Vector2(0, 60),
+		"LA CALDERA": VENT,
+		"PUERTO CENIZA": ring[0] + Vector2(-70, 40),
 	}
 
 
@@ -684,8 +1004,18 @@ static func flows() -> Array[PackedVector2Array]:
 static func places() -> Dictionary:
 	if not enabled:
 		return {}
-	return {
-		"Cráter del Tizón": VENT,
+	var points := {
+		"La Caldera": VENT,
+		"Puerto Ceniza": ring[0] + Vector2(-60, 0),
 		"Los Hervideros": pad_center,
+		"Beneficio La Ceniza": sites["beneficio"][0],
+		"Termas de Basalto": sites["termas"][0],
+		"Faro del Malpaís": sites["faro"][0],
+		"La Azufrera": sites["azufrera"][0],
 		"Calzada del Tizón": Vector2(CAUSE_X, (CityGrid.border() + CENTER.y - shore_radius(-1.45)) * 0.5),
+		"Elevador del Filo": caldera(-30, 100),
+		"Las Burbujas": sites["burbujas"][0],
 	}
+	for title: String in ramales:
+		points[title] = sites[title][0]
+	return points

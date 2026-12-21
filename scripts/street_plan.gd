@@ -29,6 +29,8 @@ const CALLEJON := 3.2
 const GRID_EDGE := 1
 const DECK := 2
 const SUNKEN := 4
+## Calle bajo un cerro: el relieve de arriba no se corta para ella
+const TUNEL := 8
 ## Pendiente máxima de las calles con rasante propia
 const GRADE := 0.15
 static var active: Array[int] = []

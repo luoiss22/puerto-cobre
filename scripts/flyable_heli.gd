@@ -145,8 +145,10 @@ func _physics_process(delta: float) -> void:
 		climb -= 9.8 * delta
 	else:
 		var goal := lift * CLIMB_SPEED
-		if global_position.y > CEILING:
-			goal = minf(goal, (CEILING - global_position.y) * 0.5)
+		# Sobre Isla Brasa el techo sube para poder librar el filo del volcán y bajar a La Caldera
+		var ceiling := CEILING + (90.0 if Volcan.contains(Vector2(global_position.x, global_position.z)) else 0.0)
+		if global_position.y > ceiling:
+			goal = minf(goal, (ceiling - global_position.y) * 0.5)
 		# Con el rotor a medias no sostiene todo el peso
 		goal = lerpf(-6.0, goal, power) if not is_on_floor() else maxf(goal, 0.0) * power
 		climb = lerpf(climb, goal, 1.0 - exp(-2.5 * delta))

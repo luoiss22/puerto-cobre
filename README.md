@@ -106,15 +106,54 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 640x360 res:/
 
 ## Isla Brasa
 
-Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Por ahora es solo terreno, sin edificios, árboles ni objetos encima, para decidir después qué va en cada lugar. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²).
+Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²). Al centro está el Volcán Tizón, con el filo a unos 183 m sobre el mar, y adentro del cráter hay un pueblo, La Caldera. Se construye con basalto, tezontle, concreto aparente, acero corten y cal, y ningún edificio sale del catálogo de las otras dos islas. Las casas son fachadas. Puedes recorrer a pie los portales de los talleres y cruzar la bodega entre las barricas.
 
-Al centro está el Volcán Tizón, dormido, con la cresta del cráter a unos 189 m sobre el mar y un fondo plano a unos 140 m. Las laderas son cóncavas y tienen barrancas que bajan en abanico. Dos coladas de lava viejas bajan al oriente y al poniente y entraron al mar como puntas de acantilado negro (El Malpaís). En la falda sureste hay un cono chico, El Cerrito. Toda la orilla baja es de arena negra, más ancha en las calas del norte, del sur y del poniente. La falda poniente tiene bancales para cafetales, y en la ladera noreste hay una explanada de grava a nivel, Los Hervideros, pensada para una planta geotérmica. Abajo queda una planicie costera de unos 3.6 m de alto alrededor de toda la isla.
+Se llega por la Calzada del Tizón, un pedraplén de 360 m que sale de la avenida x = 260 de la calle del borde sur. Desemboca en Puerto Ceniza. De ahí salen la Carretera de la Costa (3.9 km, vuelta completa) y, unos 70 m al oriente, el Camino al Cráter.
 
-Se llega por la Calzada del Tizón, un pedraplén de 360 m con taludes de basalto que sale de la avenida x = 260 de la calle del borde sur y cruza el estrecho a unos 3.4 m sobre el agua. El muro sur de la ciudad tiene una abertura en ese punto. Las carreteras son la Carretera de la Costa (vuelta completa, 3.9 km), el Camino al Cráter (2.3 km, sube siguiendo el relieve y entra y sale de las barrancas en curvas hasta el anillo del cráter), el Camino de los Cafetales (0.5 km entre los bancales) y la entrada a Los Hervideros. Se calcularon con una pendiente máxima de 9.5 %. La más empinada mide 12.5 %, en el empalme del Camino al Cráter con el anillo, la curva más cerrada tiene 15 m de radio y ninguna calle baja del nivel del mar. Llevan doble raya amarilla continua y acotamiento de grava, sin banqueta. Los nombres de lugares son inventados.
+| Lugar | Dónde | Qué buscar |
+| --- | --- | --- |
+| La Caldera | Adentro del cráter, por el Túnel del Tizón (110 m) | La pasarela del Crisol sobre la poza de lava, la fundición La Fragua con tres chimeneas, casas cueva en cuatro niveles de la pared, Hotel Caldera, Museo del Fuego, Mercado del Azufre, teatro y Café Burbuja. |
+| Filo del Tizón | Camino que sigue subiendo desde la entrada del túnel | Observatorio vulcanológico volado sobre el cráter, tres miradores y el puente del elevador. |
+| Puerto Ceniza | Al llegar por la calzada | Casas de seis tipos, plaza con lonja de velas de concreto, muelle, capilla de San Lorenzo y gasolinera Tizón. |
+| Los Alfareros | Norte, cerca de Puerto Ceniza | Talleres de barro bajo pérgolas, hornos de tezontle y gorditas en el Comal de Lupe. |
+| Viña del Sol | Oriente | Bodega de tres bóvedas, parras, barricas y jugo de uva con queso en El Lagar. |
+| Las Salinas | Sur | Estanques rosados y turquesa, montones de sal y tostadas de pulpo al pie del tanque elevado. |
+| Las Cometas | Poniente | Escuela de papalotes, velas de colores y pan de elote en Viento Sur. |
+| Los Hervideros | Primer tramo del Camino al Cráter | Planta geotérmica con torres de enfriamiento, tubería y cuatro pozos de vapor en la subida. |
+| Beneficio La Ceniza | Final del Camino de los Cafetales | Casa de portales, patios de secado, tostador y cafetos en los bancales. |
+| La Azufrera | En El Cerrito, junto al Camino al Cráter | Mina abandonada con castillete, banda, vagonetas y montones de azufre. |
+| Termas de Basalto | Cala del poniente | Rotonda con óculo, cuatro albercas con vapor, vestidores y escollera. |
+| Faro del Malpaís y Las Burbujas | Punta de lava del oriente | Torre torcida de 30 m y casas de cáscara con ventanas redondas. |
 
-El suelo va en sectores de 128 m con tres niveles de detalle: celdas de 2 m hasta 300 m de la cámara, de 4 m hasta 720 m y de 8 m más lejos. Las rayas de la carretera se leen de una textura de 1 m por pixel. En la máquina de prueba, sin tarjeta de video, la isla agrega unos 7 s a la carga: 4.5 s para hornear el relieve y 2.6 s para armar la malla. No tiene tráfico ni peatones. La niebla del juego era más clara que el cielo y de lejos dejaba el volcán blanco, como un cerro nevado; ahora es azul gris, del tono del horizonte, y lo lejano se funde con el cielo.
+Los desvíos de los cuatro barrios vuelven a la costera. También puedes dejar el coche y seguir los andadores hasta las plazas. En el mapa de pausa, mueve la rueda sobre la lista de lugares y haz clic en un nombre para centrarlo.
 
-La isla solo aparece con Isla Plata activa. Para quitarla, pon `volcan=0` en la sección `[mapa]` de `ajustes.cfg`. El relieve y las carreteras están en `scripts/volcan.gd`, la malla y la colisión en `scripts/volcan_mundo.gd` y el suelo en `shaders/volcan_terreno.gdshader`. `_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo, las curvas y los picos o pozos del terreno. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`.
+A pie, usa **S o triángulo** sobre un aro turquesa. La comida recupera vida. También hay ceviche en la lonja de Puerto Ceniza y café de olla en el Café Burbuja. El elevador comunica La Caldera con el puente del Filo del Tizón. Durante una persecución se cierra el acceso de subida.
+
+Al salir del túnel hacia **La Caldera**, sigue la cenefa de cobre que cruza el sol de mosaico. Pasa por el letrero de **El Crisol** y sube las escaleras. En la pasarela puedes accionar la palanca con **S o triángulo** para ver caer el cobre sobre la lava. La fundición también hace coladas automáticas de vez en cuando. En la plaza hay un carrito de nieves de garrafa junto al camino al mercado.
+
+En la costa del poniente giran seis aerogeneradores y en el llano del oriente hay viñas en zocos, hoyos de ceniza con media barda de piedra seca. La vegetación es de dragos, tabaibas, agaves y nopales. Las orillas con barranco llevan piedras encaladas, sin colisión.
+
+El tráfico recorre la costa en los dos sentidos, entra en los barrios, sube de la costa a La Caldera y recorre el Camino de los Cafetales. Quien cae a la poza de lava se quema, también en coche. Con **F6** se encienden las ventanas, los focos y los faroles. El helicóptero sube 90 m más sobre esta isla, para librar el filo y bajar al cráter. La isla no hornea malla de navegación, así que los agentes a pie usan ahí el desvío simple.
+
+Las carreteras se trazan con una pendiente objetivo de hasta 9.5 %. Puede haber tramos más empinados en las conexiones con otras calles. El Túnel del Tizón se excava en la cuadrícula de colisión, y la malla visible y una tapa con colisión conservan el cerro encima; el anillo del cráter pasa por ahí. `CityGrid.surface_y` decide si un coche va por la tapa o por el túnel.
+
+El suelo va en sectores de 128 m con tres niveles de detalle: celdas de 2 m hasta 300 m de la cámara, de 4 m hasta 720 m y de 8 m más lejos.
+
+La isla solo aparece con Isla Plata activa. Para quitarla, pon `volcan=0` en la sección `[mapa]` de `ajustes.cfg`.
+
+| Archivo | Contenido |
+| --- | --- |
+| `scripts/volcan.gd` | Relieve, carreteras, túnel y explanadas de cada paraje |
+| `scripts/volcan_mundo.gd`, `shaders/volcan_terreno.gdshader` | Malla, colisión y suelo |
+| `scripts/brasa.gd` | Reparte casas, vegetación, faroles, tráfico, peatones, vapor y lava |
+| `scripts/brasa_caldera.gd` | La Caldera, la pasarela, el túnel y el filo |
+| `scripts/brasa_crisol.gd`, `shaders/brasa_colada.gdshader` | Mecanismo del crisol, caída del metal y chispas |
+| `scripts/brasa_costa.gd` | Los parajes de afuera |
+| `scripts/brasa_barrios.gd` | Plazas, andadores, paradas de carretera y puntos de interacción |
+| `scripts/brasa_casas.gd` | Los seis tipos de casa y las casas cueva |
+| `scripts/brasa_taller.gd` | Materiales y piezas: bóvedas, cascarones, tubos, arcos y vanos |
+
+`_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`.
 
 ## Controles
 
