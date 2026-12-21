@@ -96,6 +96,11 @@ func _ready() -> void:
 		isla.name = "Isla"
 		add_child(isla)
 		isla.build()
+	if Volcan.enabled:
+		var volcan := preload("res://scripts/volcan_mundo.gd").new()
+		volcan.name = "Volcan"
+		add_child(volcan)
+		volcan.build()
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"
 	welcome.font_size = 64
@@ -155,6 +160,11 @@ func _border_wall(border: float) -> void:
 			for z: float in Isla.BRIDGE_ROWS:
 				CityTerrain.wall(st, from, Vector2(border, z - gap), 1.0, 1.5, 4.0)
 				from = Vector2(border, z + gap)
+		# Abertura del muro sur para la Calzada del Tizón
+		if Volcan.enabled and side == 2:
+			var opening := Volcan.CAUSE_HALF + 0.8
+			CityTerrain.wall(st, from, Vector2(Volcan.CAUSE_X + opening, border), 1.0, 1.5, 4.0)
+			from = Vector2(Volcan.CAUSE_X - opening, border)
 		CityTerrain.wall(st, from, to, 1.0, 1.5, 4.0)
 	var mesh := st.commit()
 	var instance := MeshInstance3D.new()

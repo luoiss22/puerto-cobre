@@ -751,6 +751,8 @@ class CityMap extends Control:
 		var world := Rect2(-limit, -limit, limit * 2.0, limit * 2.0)
 		if Isla.enabled:
 			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
+		if Volcan.enabled:
+			world = world.merge(Volcan.AREA.grow(30.0))
 		return world
 
 	func _fit() -> float:
@@ -989,6 +991,8 @@ class CityMap extends Control:
 			places["Plaza del Estrecho"] = Vector2(890.0, -26.0)
 			places["Observatorio del Mirador"] = Isla.SUMMIT
 			places["Faro de Isla Plata"] = Isla.LIGHTHOUSE
+		for title: String in Volcan.places():
+			places[title] = Volcan.places()[title]
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
@@ -1030,6 +1034,37 @@ class CityMap extends Control:
 		draw_circle(head, 8.4, Color("ffbc66"))
 		draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -2.5), head + Vector2(-6.0, 4.5), head + Vector2(6.0, 4.5)]), Color("ffbc66"))
 		draw_string(font, head + Vector2(-8, 4.5), str(number), HORIZONTAL_ALIGNMENT_CENTER, 16, 11 if number >= 10 else 13, INK)
+
+	## Lava y cráter de Isla Brasa sobre el relieve: las coladas se ensanchan hacia el mar
+	func _draw_lava(to_map: Callable) -> void:
+		var scale_px := (to_map.call(1.0, 0.0) as Vector2).x - (to_map.call(0.0, 0.0) as Vector2).x
+		for flow in Volcan.flows():
+			var total := 0.0
+			for i in range(1, flow.size()):
+				total += flow[i - 1].distance_to(flow[i])
+			var walked := 0.0
+			for i in range(1, flow.size()):
+				var piece := flow[i - 1].distance_to(flow[i])
+				var pieces := ceili(piece / 12.0)
+				for k in pieces:
+					var from := flow[i - 1].lerp(flow[i], float(k) / pieces)
+					var to := flow[i - 1].lerp(flow[i], float(k + 1) / pieces)
+					# Solo sobre tierra: en el mapa la colada termina en la costa
+					if Volcan.shore(to) < 0.0:
+						continue
+					var t := (walked + piece * (k + 1) / pieces) / total
+					var width := lerpf(Volcan.FLOW_HALF.x, Volcan.FLOW_HALF.y, t * t) * 1.25 * scale_px
+					var a: Vector2 = to_map.call(from.x, from.y)
+					var b: Vector2 = to_map.call(to.x, to.y)
+					draw_line(a, b, Color("231d1b"), maxf(2.0, width), true)
+					draw_circle(b, maxf(1.0, width * 0.5), Color("231d1b"))
+				walked += piece
+		var crater := PackedVector2Array()
+		for i in 25:
+			var at := Volcan.VENT + Vector2.from_angle(TAU * i / 24.0) * Volcan.RIM_R
+			crater.append(to_map.call(at.x, at.y))
+		draw_colored_polygon(crater, Color("2d2522"))
+		draw_polyline(crater, Color("b9653f"), 2.0, true)
 
 	func _place_number(spot: Vector2, number: int, font: Font) -> void:
 		draw_circle(spot, 8.5, INK)
@@ -1161,6 +1196,9 @@ class CityMap extends Control:
 			var bounds: Rect2 = StreetPlan.area(id)
 			var tint := StreetPlan.area_color(id)
 			tint.a = 0.26
+			if id == Volcan.ZONE:
+				# La isla ya sale en el relieve; la lava y el cráter van encima, más abajo
+				continue
 			if id >= Isla.DISTRITO:
 				var rect := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end, Vector2(bounds.position.x, bounds.end.y)])
 				for piece in Geometry2D.intersect_polygons(rect, Isla.outline()):
@@ -1170,6 +1208,8 @@ class CityMap extends Control:
 					draw_colored_polygon(shape, tint)
 				continue
 			draw_rect(Rect2(to_map.call(bounds.position.x, bounds.position.y), bounds.size * scale_factor), tint)
+		if Volcan.enabled:
+			_draw_lava(to_map)
 		# Manzanas de la cuadrícula: construidas, parques y plazas
 		var block := CityGrid.BLOCK_SIZE * scale_factor
 		for center: Vector2 in CityGrid.block_centers():
@@ -1260,10 +1300,18 @@ class CityMap extends Control:
 				draw_string_outline(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color(1.0, 0.97, 0.9, 0.85))
 				draw_string(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a3024"))
 				draw_set_transform(Vector2.ZERO)
+		if Volcan.enabled:
+			for name: String in Volcan.labels():
+				var spot: Vector2 = Volcan.labels()[name]
+				_label(font, to_map.call(spot.x, spot.y), name, 12, GameHud.CREAM, 4)
 		# Barrios con su nombre
 		for id in StreetPlan.active:
+			if id == Volcan.ZONE:
+				continue
 			var center := StreetPlan.area(id).get_center()
 			_label(font, to_map.call(center.x, center.y) + Vector2(0, 5), StreetPlan.area_name(id), 14 if zoom < 3.0 else 17, GameHud.CREAM, 4, 1.5)
+		if Volcan.enabled:
+			_label(font, to_map.call(Volcan.CENTER.x, Volcan.AREA.end.y + 26.0), Volcan.NAME, 14 if zoom < 3.0 else 17, GameHud.CREAM, 4, 1.5)
 		var labels := LABELS
 		if StreetPlan.active.size() == 5:
 			labels = {"LA LOMA": Vector2(-0.82, 0.6), "EL MALECÓN": Vector2(0.89, 0.65),
@@ -1317,7 +1365,12 @@ class CityMap extends Control:
 		draw_line(Vector2(PANEL, 0), Vector2(PANEL, size.y), Color(1.0, 0.74, 0.4, 0.4), 2.0)
 		draw_line(Vector2(size.x - PANEL, 0), Vector2(size.x - PANEL, size.y), Color(1.0, 0.74, 0.4, 0.4), 2.0)
 		draw_string(font, Vector2(18, 46), "PUERTO COBRE", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, GameHud.CREAM)
-		draw_string(font, Vector2(18, 70), "e Isla Plata  ·  carta de la bahía" if Isla.enabled else "carta de la bahía", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.94, 0.83, 0.65))
+		var subtitle := "carta de la bahía"
+		if Isla.enabled:
+			subtitle = "e Isla Plata  ·  carta de la bahía"
+		if Volcan.enabled:
+			subtitle = "Isla Plata e Isla Brasa  ·  carta de la bahía"
+		draw_string(font, Vector2(18, 70), subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.94, 0.83, 0.65))
 		_section_title(Vector2(18, 110), "ESTÁS EN", font)
 		var here := StreetPlan.area_name(StreetPlan.zone(Vector2(player.x, player.z)))
 		if here == "":
@@ -1325,7 +1378,10 @@ class CityMap extends Control:
 		if Isla.enabled and player.x > Isla.BRIDGE_START.x and player.x < Isla.BRIDGE_END.x:
 			here = Isla.bridge_name(player.z)
 		draw_string(font, Vector2(18, 140), here.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, PANEL - 36.0, 21, GameHud.MINT)
-		draw_string(GameHud.BODY_FONT, Vector2(18, 164), "Puerto Cobre" if player.x < (Isla.BRIDGE_START.x if Isla.enabled else INF) else "Isla Plata", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.83, 0.6))
+		var land := "Puerto Cobre" if player.x < (Isla.BRIDGE_START.x if Isla.enabled else INF) else "Isla Plata"
+		if Volcan.enabled and Volcan.AREA.has_point(Vector2(player.x, player.z)):
+			land = "Isla Brasa"
+		draw_string(GameHud.BODY_FONT, Vector2(18, 164), land, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.83, 0.6))
 		_draw_legend(font)
 		_draw_place_list(font)
 		var hint := "Rueda o + / -  acercar   ·   Arrastra o flechas  mover   ·   C  centrar en ti   ·   Z  menú   ·   Espacio  seguir"

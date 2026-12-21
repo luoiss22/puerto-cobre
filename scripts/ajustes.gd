@@ -202,6 +202,7 @@ const DEFAULTS := {
 		"mobiliario_calles": true,
 		"rampas": true,
 		"isla": 1,
+		"volcan": 1,
 		"inicio_en_isla": true,
 	},
 }

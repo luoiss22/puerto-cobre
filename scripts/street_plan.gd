@@ -154,14 +154,20 @@ static func zone(p: Vector2, inset := 0.0) -> int:
 
 ## Rectángulo de un barrio de la ciudad o de la isla
 static func area(id: int) -> Rect2:
+	if id == Volcan.ZONE:
+		return Volcan.AREA
 	return AREAS[id] if AREAS.has(id) else Isla.AREAS.get(id, Rect2())
 
 
 static func area_name(id: int) -> String:
+	if id == Volcan.ZONE:
+		return Volcan.NAME
 	return NAMES[id] if id < NAMES.size() else String(Isla.NAMES.get(id, ""))
 
 
 static func area_color(id: int) -> Color:
+	if id == Volcan.ZONE:
+		return Color(Volcan.MAP_COLOR)
 	return Color(MAP_COLORS[id] if id < MAP_COLORS.size() else String(Isla.MAP_COLORS.get(id, "555555")))
 
 
