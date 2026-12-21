@@ -15,7 +15,7 @@ const KEYS := {
 	"dpad_down": [KEY_KP_2], "horn": [KEY_KP_2],
 	"pause": [KEY_SPACE, KEY_ESCAPE, KEY_P],
 	"look_back": [KEY_V], "crouch": [KEY_V], "recover": [KEY_R],
-	"toggle_fps": [KEY_F3], "toggle_profile": [KEY_F4],
+	"toggle_night": [KEY_F6], "toggle_fps": [KEY_F3], "toggle_profile": [KEY_F4],
 	"weapon_1": [KEY_1], "weapon_2": [KEY_2], "weapon_3": [KEY_3],
 	"weapon_4": [KEY_4], "weapon_5": [KEY_5],
 	"wanted_up": [KEY_PLUS, KEY_EQUAL, KEY_KP_ADD, KEY_PAGEUP],

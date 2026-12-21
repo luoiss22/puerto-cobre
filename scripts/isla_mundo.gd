@@ -13,14 +13,16 @@ const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const EDIFICIOS := "res://assets/isla/edificios/"
 const ARBOLES := "res://assets/isla/arboles/"
 const SECTOR := 104.0
-const ISLAND_NAV_X := 800.0
-## Torres del distrito: modelo y medio frente
+const ISLAND_NAV_X := 780.0
+
 const STREET_TREES := ["CherryBlossom_1", "CherryBlossom_2", "CherryBlossom_3", "Birch_1", "Birch_2", "Birch_3", "Birch_4"]
 const FOREST := ["CommonTree_1", "CommonTree_2", "CommonTree_3", "CommonTree_4", "CommonTree_5", "GiantPine_1",
 	"GiantPine_2", "GiantPine_3", "Pine_1", "Pine_2", "Pine_3", "Pine_4", "TwistedTree_1", "TwistedTree_3"]
 const BUSHES := ["Bush_Common", "Bush_Common_Flowers", "Bush_Large", "Bush_Large_Flowers", "Fern_1"]
 const ROCKS := ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 
+var _plata := preload("res://scripts/plata.gd").new()
+var _costa := preload("res://scripts/plata_costa.gd").new(_plata)
 var _rng := RandomNumberGenerator.new()
 var _meshes := {}
 var _batches := {}  # [sector, key] -> [mesh, Array[Transform3D], rango, sombra]
@@ -41,6 +43,18 @@ func build() -> void:
 	_skirt()
 	for z: float in Isla.BRIDGE_ROWS:
 		_bridge(z)
+	_plata.name = "Plata"
+	add_child(_plata)
+	preload("res://scripts/plata_distrito.gd").new(_plata).build()
+	_costa.build()
+	# Reservas previas a la distribución de naves, árboles y mobiliario.
+	for p: Vector2 in [Vector2(953, -211), Vector2(970, -211), Vector2(987, -211)]:
+		_take(p, 15)
+	for p: Vector2 in [Vector2(959, 151), Vector2(1000, 153), Vector2(1064, 240)]:
+		_take(p, 24)
+	_take(Vector2(1034, -8), 20)
+	for z in range(-25, 90, 10):
+		_take(Vector2(830, z), 15)
 	_district()
 	_docks()
 	_terraces()
@@ -53,10 +67,11 @@ func build() -> void:
 	_nature()
 	_lamps()
 	_signs()
+	_plata.finish()
 	_commit()
 	var navigation := CityNavigation.new()
 	navigation.name = "NavegacionIsla"
-	navigation.bounds = AABB(Vector3(ISLAND_NAV_X, Isla.SEA_Y - 0.4, -330.0), Vector3(680.0, 72.0, 660.0))
+	navigation.bounds = AABB(Vector3(ISLAND_NAV_X, Isla.SEA_Y - 0.4, -330.0), Vector3(700.0, 140.0, 660.0))
 	add_child(navigation)
 	call_deferred("_spawn_life")
 
@@ -76,6 +91,7 @@ var _player_searched := false
 
 func _spawn_life() -> void:
 	var world := get_parent()
+	_plata.park(world)
 	# Uno o dos coches por recorrido, repartidos a lo largo de la ruta
 	for index in Isla.traffic.size():
 		var ring: PackedVector2Array = Isla.traffic[index]
@@ -92,6 +108,10 @@ func _spawn_life() -> void:
 			var middle := previous.lerp(route[start], 0.5)
 			var car := CAR_SCENE.instantiate() as DriveableCar
 			car.definition = CIVILIAN_CARS[(index + k) % CIVILIAN_CARS.size()]
+			if index == Isla.traffic.size() - 1:
+				car.definition = preload("res://assets/vehicles/cobre_gt.tres")
+			elif index == 2 or index == 3:
+				car.definition = preload("res://assets/vehicles/grand-tourer.tres") if index == 2 else preload("res://assets/vehicles/muscle-coupe.tres")
 			car.traffic_route = route
 			car.route_start_index = start
 			car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
@@ -951,6 +971,9 @@ func _district() -> void:
 			if i == 0 and j == 2:
 				_plaza(Rect2(x0, z0, x1 - x0, z1 - z0))
 				continue
+			# Solo la calle entre la Bolsa y la plaza conserva la hilera de oficinas históricas.
+			if j != 1:
+				continue
 			for row: int in 2:
 				var facing := PI if row == 0 else 0.0
 				var cursor := x0
@@ -1043,14 +1066,8 @@ func _plaza(rect: Rect2) -> void:
 	g.box(Vector3(1.6, 14.0, 1.6), Transform3D(Basis.IDENTITY, base + Vector3(0, 9.8, 0)), stone, true)
 	g.box(Vector3(0.9, 0.9, 0.9), Transform3D(Basis(Vector3.UP, PI * 0.25), base + Vector3(0, 17.3, 0)), bronze)
 	g.text("ISLA PLATA", 0.7, 0.05, Transform3D(Basis.IDENTITY, base + Vector3(0, 2.2, 1.33)), bronze)
-	var instance := g.commit(self, 300.0)
-	instance.material_override = _triplanar(EDIFICIOS + "T_Trim_BaseColor.png", 2.0)
+	g.commit(self, 300.0)
 	_take(c, 9.0)
-	# Cerezos en jardineras alrededor de la plaza
-	for k in 10:
-		var angle := TAU * k / 10.0
-		var p := c + Vector2.from_angle(angle) * Vector2(rect.size.x * 0.4, rect.size.y * 0.38)
-		_tree(STREET_TREES[k % 3], p, 0.9)
 
 
 # --- Los Almacenes ------------------------------------------------------------------------
@@ -1251,11 +1268,30 @@ func _crane(g: GeoBatch, foot: Vector2) -> void:
 		_beam(g, apex + Vector3(sx * 0.5, 0, 0), o + Vector3(sx, deck + 4.2, tip + 4.0), 0.12, dark)
 		_beam(g, apex + Vector3(sx * 0.5, 0, 0), o + Vector3(sx, deck + 4.2, tip + 22.0), 0.12, dark)
 		_beam(g, apex + Vector3(sx * 0.5, 0, 0), o + Vector3(sx, deck + 4.2, tail - 2.0), 0.12, dark)
-	# Spreader y cables colgando sobre el agua
-	var trolley := tip + 14.0
+	# El carro recorre la pluma. Los cables se acortan antes de cruzar el muelle.
+	var rig := Node3D.new()
+	add_child(rig)
+	rig.position = o + Vector3(0, deck, tip + 14)
+	var cables := GeoBatch.new()
 	for sx: float in [-1.2, 1.2]:
-		_beam(g, o + Vector3(sx, deck + 0.6, trolley), o + Vector3(sx, deck - 12.0, trolley), 0.06, dark)
-	g.box(Vector3(5.0, 0.6, 2.4), Transform3D(Basis.IDENTITY, o + Vector3(0, deck - 12.3, trolley)), red)
+		cables.box(Vector3(0.08, 1, 0.08), Transform3D(Basis.IDENTITY, Vector3(sx, -0.5, 0)), dark)
+	var lines := cables.commit(rig, 440)
+	var cargo := GeoBatch.new()
+	cargo.box(Vector3(5.0, 0.6, 2.4), Transform3D.IDENTITY, red)
+	cargo.box(Vector3(6.1, 2.6, 2.44), Transform3D(Basis.IDENTITY, Vector3(0, -1.6, 0)), cargo.material(Color("bc7229") if foot.x < 1050 else Color("297784")))
+	for i in 15:
+		cargo.box(Vector3(0.1, 2.5, 2.52), Transform3D(Basis.IDENTITY, Vector3(-2.8 + 0.4 * i, -1.6, 0)), dark)
+	var load_mesh := cargo.commit(rig, 440)
+	var hoist := func(length: float) -> void:
+		lines.scale.y = length
+		load_mesh.position.y = -length
+	hoist.call(14.0)
+	var cycle := rig.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+	cycle.tween_interval(1.0 if foot.x < 1050 else 4.0)
+	for z: float in [12.0, tip + 14.0]:
+		cycle.tween_method(hoist, 14.0, 6.0, 3.5)
+		cycle.tween_property(rig, "position:z", o.z + z, 8.5)
+		cycle.tween_method(hoist, 6.0, 14.0, 3.5)
 	_take(foot, 12.0)
 
 
@@ -1323,7 +1359,7 @@ func _malecon() -> void:
 	while z < 112.0:
 		var p := Vector2(rail_x, z)
 		# El estribo del puente corta el barandal
-		if Isla.bridge_clearance(z) > 4.0 and Isla.shore(p) > 0.4:
+		if absf(z - 24) > 4.0 and Isla.bridge_clearance(z) > 4.0 and Isla.shore(p) > 0.4:
 			var base := _on_ground(p)
 			g.cyl(0.05, 0.05, 1.05, Transform3D(Basis.IDENTITY, base + Vector3(0, 0.52, 0)), iron, 6)
 			g.box(Vector3(0.08, 0.08, 2.0), Transform3D(Basis.IDENTITY, base + Vector3(0, 1.05, 1.0)), iron)
@@ -1435,7 +1471,8 @@ func _terraces() -> void:
 				index += 1
 				var seed_value := 7000 + index * 37 + ring_index * 1009 + (1 if side > 0.0 else 0)
 				_rng.seed = seed_value
-				var span := _rng.randf_range(5.0, 8.6)
+				var villa := ring_index == 2 or (ring_index == 1 and block % 4 == 0)
+				var span := _rng.randf_range(19.0, 23.0) if villa else _rng.randf_range(5.0, 8.6)
 				var depth := _rng.randf_range(9.0, 11.5)
 				var mid := t + span * 0.5
 				var seg := 0
@@ -1452,12 +1489,19 @@ func _terraces() -> void:
 				# En el lado de adentro de la curva las casas se juntan, así que se avanza un poco más
 				var squeeze := maxf(1.0, a.distance_to(Isla.PEAK) / maxf(p.distance_to(Isla.PEAK), 1.0))
 				var gap := 0.12 if block % (5 + index % 3) != 0 else 4.5
-				t += (span + gap) * squeeze
-				if not _free_until(p, minf(span, depth) * 0.48, before):
+				t += (span + (3.6 if villa else gap)) * squeeze
+				if not _free_until(p, span * 0.53 if villa else minf(span, depth) * 0.48, before):
 					continue
 				if StreetPlan.street_distance(p) < setback - 1.5:
 					continue
 				var facing := atan2(-normal.x * side, -normal.y * side)
+				if villa:
+					var tangent := dir * (span * 0.5)
+					if mid + span * 0.5 > total or minf(StreetPlan.street_distance(p + tangent), StreetPlan.street_distance(p - tangent)) < 13.0:
+						continue
+					_costa.villa(p, facing, span, index)
+					_take(p, span * 0.55)
+					continue
 				# Del lado de arriba la planta baja sube con escalinata hasta media ladera
 				var back := p - normal * side * depth * 0.5
 				var front := p + normal * side * (depth * 0.5 + 1.2)

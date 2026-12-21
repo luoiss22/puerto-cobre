@@ -79,7 +79,7 @@ func _refresh_exclude() -> void:
 	_view_query.exclude = rids
 
 
-func snap_to_target() -> void:
+func snap_to_target(foot_pitch := -0.15) -> void:
 	_move_axis = Vector2.ZERO
 	_rear_view = false
 	_look_delay = 0.0
@@ -93,7 +93,7 @@ func snap_to_target() -> void:
 		_desired_shoulder = 0.0
 	else:
 		_yaw = (_target as PlayerController).visual.global_rotation.y
-		_pitch = -0.15
+		_pitch = foot_pitch
 		_desired_shoulder = 0.0
 	_desired_distance = _vehicle_distances()[_camera_mode] if _driving else FOOT_DISTANCES[_camera_mode]
 	global_position = _target.global_position + Vector3.UP * _focus_height

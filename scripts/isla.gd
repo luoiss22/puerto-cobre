@@ -46,7 +46,20 @@ const SUMMIT := Vector2(1300, 30)
 const BOUNDS := Rect2(440, -420, 1060, 840)
 const CACHE_CELL := 2.0
 
-## Cuadrícula del distrito financiero: avenidas norte-sur y calles oriente-poniente
+## Destinos y glorieta del acceso sur.
+const ROTONDA := Vector2(970, 75)
+const PLACES := {
+	"Marina del Nácar": Vector2(800, 24),
+	"Bolsa de Plata": Vector2(970, -126),
+	"Aguja Plata · H": Vector2(971, -25),
+	"Paseo Ámbar": Vector2(890, 25),
+	"Vértice Motors": Vector2(991, 25),
+	"Club Órbita": Vector2(1034, -8),
+	"Estacionamiento": Vector2(874, 74),
+	"Mercado de la Lonja": Vector2(970, -210),
+	"Casino Marea": Vector2(959, 151),
+	"Club Bruma": Vector2(1064, 240),
+}
 const DISTRICT_X := [850.0, 930.0, 1010.0]
 const DISTRICT_Z := [-150.0, -100.0, -52.0, 0.0, 50.0, 100.0]
 
@@ -195,7 +208,17 @@ static func bake(shaped: Callable) -> void:
 		var z := BOUNDS.position.y + row * CACHE_CELL
 		for column in count.x:
 			var x := BOUNDS.position.x + column * CACHE_CELL
-			heights[row * count.x + column] = shaped.call(x, z)
+			var h: float = shaped.call(x, z)
+			# El estacionamiento y la rampa comparten malla, mapa de colisión y altura de las ruedas.
+			if x >= 860 and x <= 918 and z >= 60 and z <= 88:
+				var ramp := clampf((x - 860.0) / 24.0, 0.0, 1.0)
+				var inset := minf(918.0 - x, 14.0 - absf(z - 74.0))
+				h = lerpf(h, 0.0, ramp * clampf(inset / 2.0, 0.0, 1.0))
+			# Arena compactada bajo la tarima del club, con transición antes de la carretera.
+			elif absf(x - 1064) <= 24 and absf(z - 240) <= 14:
+				var edge := maxf(absf(x - 1064) - 17.0, absf(z - 240) - 8.0)
+				h = lerpf(3.0, h, smoothstep(0.0, 6.0, edge))
+			heights[row * count.x + column] = h
 	_cache = heights
 	_cache_count = count
 
@@ -434,6 +457,14 @@ static func build_streets() -> void:
 				StreetPlan.link([Vector2(DISTRICT_X[i - 1], DISTRICT_Z[j]), p], half)
 			if j > 0:
 				StreetPlan.link([Vector2(DISTRICT_X[i], DISTRICT_Z[j - 1]), p], StreetPlan.AVENIDA)
+	# Dos diagonales enlazan las esquinas opuestas con la glorieta del puente sur.
+	var circle: Array[Vector2] = []
+	for i in 16:
+		circle.append((ROTONDA + Vector2.from_angle(i * TAU / 16) * 12.0).round())
+	circle.append(circle[0])
+	StreetPlan.link(circle, StreetPlan.ANGOSTA)
+	StreetPlan.link([Vector2(930, 50), circle[9]], StreetPlan.CALLE)
+	StreetPlan.link([circle[1], Vector2(1010, 100)], StreetPlan.CALLE)
 	# Los Almacenes: calle de los muelles a lo largo de la orilla norte
 	docks_road = PackedVector2Array([Vector2(850, -150), Vector2(856, -196), Vector2(878, -232), Vector2(930, -238),
 		Vector2(1010, -238), Vector2(1090, -238), Vector2(1170, -240), Vector2(1250, -234)])
@@ -507,6 +538,12 @@ static func build_streets() -> void:
 	# StreetPlan.stairs, que la ciudad arma con sus muros de concreto y su rampa de terreno
 	street_range = Vector2i(first, StreetPlan.segments.size())
 	_routes(outer, middle, inner, crown)
+	# El recorrido comparte los vértices de la glorieta con la malla vial.
+	var paseo := PackedVector2Array([Vector2(930, 50)])
+	for i in range(9, 0, -1):
+		paseo.append(circle[i])
+	paseo.append_array(PackedVector2Array([Vector2(1010, 100), Vector2(930, 100)]))
+	traffic.append(lane(paseo, 1.8))
 
 
 static func _nearest(points: PackedVector2Array, p: Vector2) -> Vector2:
@@ -578,6 +615,19 @@ static func _routes(outer: PackedVector2Array, middle: PackedVector2Array, inner
 			var b := Vector2(DISTRICT_X[i + 1], DISTRICT_Z[j + 1])
 			var inset := 8.6
 			walks.append(PackedVector2Array([a + Vector2(inset, inset), Vector2(b.x - inset, a.y + inset), b - Vector2(inset, inset), Vector2(a.x + inset, b.y - inset)]))
+	# Paseos interiores, mercado y malecón. El paso elevado deja libre la banqueta.
+	for path: Array in [
+		[Vector2(862, -38), Vector2(917, -38)],
+		[Vector2(874, 20), Vector2(911, 20)],
+		[Vector2(873, 30), Vector2(909, 30)],
+		[Vector2(818.5, -31), Vector2(818.5, 9)],
+		[Vector2(818.5, 34), Vector2(818.5, 83)],
+		[Vector2(952, -201), Vector2(989, -201)],
+		[Vector2(935, 174), Vector2(1015, 174)],
+		[Vector2(1030, -12), Vector2(1036, -12), Vector2(1036, -4), Vector2(1030, -4)],
+		[Vector2(1069, 237), Vector2(1076, 237), Vector2(1076, 241), Vector2(1069, 241)],
+	]:
+		walks.append(PackedVector2Array(path))
 	walks.append(lane(middle, 7.6, false))
 	walks.append(lane(outer, -7.6, false))
 	walks.append(lane(crown, -6.0))
@@ -609,6 +659,13 @@ static func outline() -> PackedVector2Array:
 static func district(p: Vector2) -> String:
 	if on_crossing(p):
 		return bridge_name(BRIDGE_START.y if crossing_axis(p) == BRIDGE_START.y else SOUTH_Z)
+	if enabled:
+		if Rect2(766, -34, 78, 125).has_point(p):
+			return "MARINA DEL NÁCAR"
+		if Rect2(854, 4, 152, 91).has_point(p):
+			return "PASEO ÁMBAR"
+		if Rect2(1049, 224, 120, 95).has_point(p):
+			return "PLAYA BRUMA"
 	var id := zone(p)
 	if id >= 0:
 		return NAMES[id]

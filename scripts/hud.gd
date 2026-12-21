@@ -991,6 +991,7 @@ class CityMap extends Control:
 			places["Plaza del Estrecho"] = Vector2(890.0, -26.0)
 			places["Observatorio del Mirador"] = Isla.SUMMIT
 			places["Faro de Isla Plata"] = Isla.LIGHTHOUSE
+			places.merge(Isla.PLACES)
 		for title: String in Volcan.places():
 			places[title] = Volcan.places()[title]
 		for site: Vector2 in StreetLayouts.SIGHTS:
