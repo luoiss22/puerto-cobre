@@ -40,6 +40,8 @@ func _views() -> Array:
 	match set_name:
 		"mapa":
 			views = [["mapa", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
+		"mapa_cerca":
+			views = [["mapa_cerca", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
 		"mapa_lejos":
 			zoom_out = true
 			views = [["mapa_lejos", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
@@ -74,6 +76,9 @@ func _process(_d: float) -> void:
 			if zoom_out:
 				var map: Control = hud.get("_city_map")
 				map.call("_zoom_at", 0.01, map.size * 0.5)
+			elif set_name == "mapa_cerca":
+				var map: Control = hud.get("_city_map")
+				map.call("_zoom_at", 2.2, map.size * 0.5)
 		else:
 			main.get_node("HUD").visible = false
 	if frames < 40:
