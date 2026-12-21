@@ -191,10 +191,11 @@ func _process(_delta: float) -> void:
 		boat.transform = Transform3D(tilt * rest.basis, rest.origin + Vector3(0, heave, 0))
 
 
-## Con dos islas cargadas, el tráfico y los peatones que quedan a más de 650 m de la cámara se
+## Con dos islas cargadas, el tráfico y los peatones que ya no se dibujan se
 ## congelan: nadie los ve y cada coche gastaba física y su piloto automático en cada cuadro.
-const FREEZE_CARS := 650.0
-const FREEZE_PEOPLE := 450.0
+const FREEZE_CARS := 500.0
+## La gente se deja de dibujar a 150 m (Pedestrian.MODEL_RANGE)
+const FREEZE_PEOPLE := 175.0
 var _freeze_check := 0.0
 
 
@@ -207,19 +208,21 @@ func _freeze_far(camera: Vector3) -> void:
 			continue
 		var far := Vector2(car.global_position.x - camera.x, car.global_position.z - camera.z).length()
 		if car.process_mode == Node.PROCESS_MODE_DISABLED:
-			if far < FREEZE_CARS - 50.0:
+			if far < FREEZE_CARS - 15.0:
 				car.process_mode = Node.PROCESS_MODE_INHERIT
 				car.visible = true
 		elif far > FREEZE_CARS:
 			car.process_mode = Node.PROCESS_MODE_DISABLED
 			car.visible = false
+		elif not car.is_physics_processing() and not car.velocity.is_zero_approx():
+			car.wake()
 	for node in get_tree().get_nodes_in_group("pedestrians"):
 		var person := node as Node3D
 		if person == null:
 			continue
 		var far := Vector2(person.global_position.x - camera.x, person.global_position.z - camera.z).length()
 		if person.process_mode == Node.PROCESS_MODE_DISABLED:
-			if far < FREEZE_PEOPLE - 40.0:
+			if far < FREEZE_PEOPLE - 12.0:
 				person.process_mode = Node.PROCESS_MODE_INHERIT
 				person.visible = true
 		elif far > FREEZE_PEOPLE:

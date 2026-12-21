@@ -527,6 +527,20 @@ El relieve, las máscaras del suelo de Isla Brasa y la profundidad del mar se ca
 Lo que se ve de lejos son maquetas (`scripts/maqueta.gd`, `shaders/maqueta.gdshader`): una versión de pocas caras de cada edificio, hecha a partir de sus propias mallas, que aparece a la distancia en que el edificio de verdad se apaga. De noche llevan ventanas prendidas. También se guardan en `user://horneado/` y, si la ciudad cambia, se rehacen en segundo plano mientras juegas; tarda unos 15 segundos. La cámara ve hasta 4.5 km y los coches y objetos sueltos se dejan de dibujar a 480 m
 Las texturas de color de calles y banquetas están disponibles desde el inicio. El relieve y la rugosidad se cargan en segundo plano
 Se mantiene un solo mapa de sombras direccionales
+Los coches estacionados se duermen y no gastan física hasta que algo los toca. El tráfico a más de 100 m y los peatones a más de 35 m hacen su cálculo completo cada 3 o 5 pasos y en los demás solo avanzan. A más de 500 m los coches se congelan, y la gente a más de 175 m
+
+### Reglas para lugares nuevos
+
+Con esto un lugar nuevo no baja los cuadros:
+
+- Junta la decoración fija en pocas mallas por sector (`GeoBatch`, `KitBatch`, `IslaTaller`). Una malla por objeto cuesta una llamada de dibujo cada una
+- Pon `visibility_range_end` a todo lo visible: 60 a 120 m para mobiliario, 150 a 400 m para edificios. Entre 140 y 1500 m, y con 3.5 m de alto o más, la maqueta lejana se hace sola
+- Lo que gire o se mueva y tenga alcance de 140 m o más lleva `set_meta("movil", true)`, o la maqueta lo deja fijo donde estaba
+- Las luces `OmniLight3D` van a `plata.lights` para que solo existan de noche, sin sombra salvo que haga falta
+- Nada de `_process` o `_physics_process` por objeto si puede ir en uno solo que revise la distancia a la cámara
+- Quien mueva un coche ajeno por código llama a `car.wake()`
+
+`python _perf/perfil.py` mide función por función en cuatro sitios de la ciudad. Úsalo antes y después de agregar algo grande
 
 ## Daño de los coches
 
