@@ -129,7 +129,12 @@ func _varied(id: String, pool: Array, p: Vector2, lot: Vector2) -> String:
 	var choice := id
 	if _near_same(choice, p):
 		var options := pool.duplicate()
-		options.shuffle()
+		# Con la semilla del mapa: Array.shuffle() usa el azar global y las casas cambiaban en cada partida
+		for i in range(options.size() - 1, 0, -1):
+			var j := _rng.randi_range(0, i)
+			var kept: Variant = options[i]
+			options[i] = options[j]
+			options[j] = kept
 		for other: String in options:
 			var size := _kit_size(other)
 			if other != id and size.x <= lot.x + 0.05 and size.y <= lot.y + 0.05 and not _near_same(other, p):

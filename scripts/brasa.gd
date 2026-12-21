@@ -1,0 +1,1169 @@
+extends Node3D
+
+## Levanta Isla Brasa sobre el terreno de scripts/volcan.gd: La Caldera adentro del cráter
+## (brasa_caldera.gd), los parajes de afuera (brasa_costa.gd), las casas de Puerto Ceniza y las
+## fincas (brasa_casas.gd), y lo que se repite o se mueve: vegetación, zocos, faroles, piedras
+## encaladas de la carretera, tráfico, peatones, vapor, aspas y la lava, que sí quema.
+##
+## Armarla tarda varios segundos y la partida empieza lejos, así que se hace en segundo plano: un
+## hilo calcula las mallas mientras ya se juega y entrega cada pieza con `en_turno`; el hilo
+## principal las agrega a la escena de a poco. Solo el hilo principal toca nodos y física. El
+## suelo, la colisión y las calles de la isla ya están desde el arranque (volcan_mundo.gd).
+
+const Taller := preload("res://scripts/brasa_taller.gd")
+const Casas := preload("res://scripts/brasa_casas.gd")
+const Caldera := preload("res://scripts/brasa_caldera.gd")
+const Laderas := preload("res://scripts/brasa_laderas.gd")
+const Costa := preload("res://scripts/brasa_costa.gd")
+const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
+const CARS: Array[VehicleDefinition] = [
+	preload("res://assets/vehicles/boxy-off-roader.tres"),
+	preload("res://assets/vehicles/compact-cargo-van.tres"),
+	preload("res://assets/vehicles/brown-hatchback-car.tres"),
+	preload("res://assets/vehicles/blue-sedan-car.tres"),
+	preload("res://assets/vehicles/muscle-coupe.tres"),
+]
+const SECTOR := 128.0
+
+var _barrios := preload("res://scripts/brasa_barrios.gd").new()
+var _paseos_altos: Array[PackedVector3Array] = []
+var _rng := RandomNumberGenerator.new()
+## Reservas de casas, paseos y vegetación por cuadrante.
+const CELL := 48.0
+var _taken: Dictionary = {}
+var _batches := {}
+var _rotors: Array[Array] = []
+var _steam_mesh: QuadMesh
+var _check := 0.0
+var _player: Node3D
+var _hilo: Thread
+var _candado := Mutex.new()
+## Pasos que esperan al hilo principal, en orden
+var _turnos: Array[Callable] = []
+var _cancelado := false
+## Verdadero cuando ya no falta nada por agregar
+var lista := false
+var _rocas: Array[ArrayMesh] = []
+var _crisol: Node3D
+## Tiempo por cuadro para agregar piezas, en microsegundos: lejos de la isla y cerca de ella
+const PRESUPUESTO := 2500
+const PRESUPUESTO_CERCA := 9000
+const CERCA := 500.0
+## Lejos de la isla, después de un paso pesado (un coche tarda unos 35 ms) se descansa este múltiplo
+## de lo que tardó, así los tirones quedan separados y casi no se notan
+const DESCANSO := 8
+var _hasta := 0
+
+
+func build() -> void:
+	Taller.prepare()
+	_cargar_rocas()
+	if Ajustes.valor("mapa", "brasa_en_segundo_plano"):
+		_hilo = Thread.new()
+		_hilo.start(_levantar, Thread.PRIORITY_LOW)
+		return
+	_levantar()
+	_noche()
+	call_deferred("_vida")
+	lista = true
+
+
+## Todo lo construido, en orden: las reservas de terreno de un paso las respeta el siguiente
+func _levantar() -> void:
+	for paso: Callable in [_caldera, _laderas, _parajes, _plazas, _pueblo, _caserios, _carreteras, _vegetacion, _commit]:
+		if _cancelado:
+			return
+		paso.call()
+	_taken.clear()
+	if _hilo != null:
+		en_turno(_noche)
+		en_turno(_vida)
+
+
+## Deja un paso para el hilo principal. Sin hilo se hace en el momento.
+func en_turno(paso: Callable) -> void:
+	if _hilo == null:
+		paso.call()
+		return
+	_candado.lock()
+	_turnos.append(paso)
+	_candado.unlock()
+
+
+func _atender_turnos() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var near := camera != null and Volcan.AREA.grow(CERCA).has_point(Vector2(camera.global_position.x, camera.global_position.z))
+	var start := Time.get_ticks_usec()
+	var limit := start + (PRESUPUESTO_CERCA if near else PRESUPUESTO)
+	if not near and start < _hasta:
+		return
+	while Time.get_ticks_usec() < limit:
+		_candado.lock()
+		var paso: Callable = _turnos.pop_front() if not _turnos.is_empty() else Callable()
+		_candado.unlock()
+		if not paso.is_valid():
+			break
+		paso.call()
+	var spent := Time.get_ticks_usec() - start
+	if spent > PRESUPUESTO * 2:
+		_hasta = start + spent * (DESCANSO + 1)
+	if _hilo.is_alive():
+		return
+	_candado.lock()
+	var pending := not _turnos.is_empty()
+	_candado.unlock()
+	if not pending:
+		_hilo.wait_to_finish()
+		_hilo = null
+		lista = true
+
+
+## Reiniciar la partida o salir a media obra: el hilo para en el siguiente paso. Puede estar
+## esperando una respuesta del servidor de dibujo, que solo se atiende desde aquí.
+func _exit_tree() -> void:
+	_cancelado = true
+	if _hilo != null:
+		while _hilo.is_alive():
+			RenderingServer.force_sync()
+			OS.delay_msec(1)
+		_hilo.wait_to_finish()
+		_hilo = null
+	_turnos.clear()
+	if _crisol != null and not _crisol.is_inside_tree() and _crisol.get_parent() == null:
+		_crisol.free()
+
+
+func _plazas() -> void:
+	for title: String in Volcan.ramales:
+		_barrios.barrio(title)
+		_raise(_barrios, 420.0)
+		var plaza := Volcan.site_frame(title)
+		for z in range(30, int(Volcan.ramales[title].fondo) - 6, 5):
+			var p := plaza * Vector3(0, 0, z)
+			_take(Vector2(p.x, p.z), 4.5)
+
+
+func _take(p: Vector2, r: float) -> void:
+	var lo := Vector2i(((p - Vector2.ONE * r) / CELL).floor())
+	var hi := Vector2i(((p + Vector2.ONE * r) / CELL).floor())
+	var item := [p, r]
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			var key := Vector2i(x, z)
+			if not _taken.has(key):
+				_taken[key] = []
+			_taken[key].append(item)
+
+
+func _free(p: Vector2, r: float) -> bool:
+	var lo := Vector2i(((p - Vector2.ONE * r) / CELL).floor())
+	var hi := Vector2i(((p + Vector2.ONE * r) / CELL).floor())
+	for x in range(lo.x, hi.x + 1):
+		for z in range(lo.y, hi.y + 1):
+			for item: Array in _taken.get(Vector2i(x, z), []):
+				var gap := r + float(item[1])
+				if p.distance_squared_to(item[0]) < gap * gap:
+					return false
+	return true
+
+
+func _ground(p: Vector2) -> Vector3:
+	return Vector3(p.x, CityGrid.ground_y(p.x, p.y), p.y)
+
+
+## Coloca un paraje en su propia malla y recoge sus luces, vapores y aspas
+func _raise(t: Taller, distance: float) -> void:
+	t.raise(self, distance)
+	for item: Array in t.get("lamps"):
+		en_turno(_lamp.bind(item))
+	for item: Array in t.get("steam"):
+		en_turno(_steam.bind(item))
+	t.lamps.clear()
+	t.steam.clear()
+
+
+func _caldera() -> void:
+	var c := Caldera.new()
+	for part: Array in [[c.poza, 420.0], [c.pasarela, 320.0], [c.fragua, 460.0], [c.hotel_caldera, 420.0], [c.museo, 340.0],
+			[c.mercado, 320.0], [c.teatro, 320.0], [c.cafe, 280.0], [c.elevador, 460.0], [c.plaza, 330.0], [c.tunel, 380.0], [c.observatorio_filo, 900.0]]:
+		if _cancelado:
+			return
+		(part[0] as Callable).call()
+		_raise(c, part[1])
+	_take(Volcan.VENT, Volcan.RIM_R + 12.0)
+	var lava := MeshInstance3D.new()
+	var pool := CylinderMesh.new()
+	pool.top_radius = Volcan.POZA_R + 0.4
+	pool.bottom_radius = pool.top_radius
+	pool.height = 0.2
+	pool.radial_segments = 40
+	lava.mesh = pool
+	var heat := ShaderMaterial.new()
+	heat.shader = preload("res://shaders/brasa_lava.gdshader")
+	lava.material_override = heat
+	lava.position = Vector3(Volcan.VENT.x, Volcan.caldera_y() - 5.0, Volcan.VENT.y)
+	lava.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_crisol = preload("res://scripts/brasa_crisol.gd").new()
+	var hub: Transform3D = c.hub
+	en_turno(func() -> void:
+		add_child(lava)
+		add_child(_crisol)
+		_crisol.construir(hub, heat, lava.position.y + pool.height * 0.5 - hub.origin.y))
+	_barrios.servicios_crater(c, _crisol.activar)
+	_raise(_barrios, 220.0)
+
+
+func _laderas() -> void:
+	var ladera := Laderas.new()
+	for datos: Array in Laderas.CALLES:
+		if _cancelado:
+			return
+		ladera.calle(datos)
+		_raise(ladera, 420)
+	_paseos_altos = ladera.paseos
+	_barrios.pie_de_ladera(ladera)
+	_raise(_barrios, 340)
+	_barrios.patios(ladera)
+	_raise(_barrios, 320)
+	ladera.campanario()
+	_raise(ladera, 640)
+	# Entregar por grupos de manzanas para repartir la carga de malla y colisiones.
+	for fila: Array in Laderas.ALTOS:
+		var tramos: Array = fila[2]
+		for j in tramos.size():
+			if _cancelado:
+				return
+			ladera.altos(fila[0], fila[1], tramos[j])
+			if j % 3 == 2 or j == tramos.size() - 1:
+				_raise(ladera, 520)
+
+
+func _parajes() -> void:
+	_barrios.lonja()
+	_raise(_barrios, 180)
+	var c := Costa.new()
+	for part: Array in [[c.bienvenida, 420.0], [c.puerto, 420.0], [c.hervideros, 720.0], [c.beneficio, 520.0], [c.azufrera, 480.0], [c.termas, 460.0], [c.faro, 1100.0], [c.burbujas, 460.0]]:
+		if _cancelado:
+			return
+		(part[0] as Callable).call()
+		_raise(c, part[1])
+	for name: String in Volcan.sites:
+		var site: Array = Volcan.sites[name]
+		_take(site[0], (site[1] as Vector2).length() + 4.0)
+	_take(Volcan.pad_center, Volcan.pad_half.x + 4.0)
+	# Capilla en la loma, arriba del pueblo, y gasolinera junto a la subida al cráter
+	for spot: Array in [["capilla", 206, 1.0, 26.0, 15.0], ["gasolinera", 8, 1.0, 17.5, 19.0]]:
+		var place := _beside(int(spot[1]), float(spot[2]), float(spot[3]))
+		c.call(spot[0], place[0], place[1])
+		_raise(c, 460.0)
+		_take((place[0] as Vector2) - (place[2] as Vector2) * 4.0, spot[4])
+	# Pozos de vapor a lo largo de la subida
+	var tints := [Color("b4532f"), Color("2f7f86"), Color("d9a24c"), Color("24506e")]
+	var k := 0
+	for i: int in [17, 25, 33, 42]:
+		var a := Volcan.climb[i]
+		var dir := (Volcan.climb[i + 1] - a).normalized()
+		var p := a + Vector2(-dir.y, dir.x) * (17.0 if k % 2 == 0 else -18.0)
+		c.pozo(p, atan2(a.x - p.x, a.y - p.y), tints[k])
+		_raise(c, 420.0)
+		_take(p, 9.0)
+		k += 1
+	# Aerogeneradores en la costa del poniente, donde pega el viento
+	k = 0
+	for deg: float in [118.0, 129.0, 140.0, 151.0, 162.0, 173.0]:
+		var a := deg_to_rad(deg)
+		var p := Volcan.CENTER + Vector2.from_angle(a) * (Volcan.shore_radius(a) - 26.0)
+		if not _free(p, 6.0) or StreetPlan.street_distance(p) < 14.0:
+			continue
+		c.aerogenerador(p, [40.0, 46.0, 43.0, 48.0, 41.0, 45.0][k % 6], -0.9)
+		_raise(c, 1600.0)
+		_take(p, 7.0)
+		k += 1
+	var blade: ArrayMesh = c.aspas(19.0)
+	var fan: ArrayMesh = c.ventilador()
+	var rotors: Array = c.rotors
+	en_turno(func() -> void:
+		for item: Array in rotors:
+			var node := MeshInstance3D.new()
+			node.mesh = blade if item[1] == "aspas" else fan
+			node.transform = item[0]
+			node.visibility_range_end = 1600.0 if item[1] == "aspas" else 300.0
+			node.set_meta("movil", true)
+			add_child(node)
+			_rotors.append([node, Vector3.BACK if item[1] == "aspas" else Vector3.UP, 0.85 + 0.07 * _rotors.size() if item[1] == "aspas" else 4.0]))
+	# Lanchas amarradas al muelle y varadas en la arena negra
+	var site: Transform3D = Volcan.site_frame("puerto")
+	var sizes := {"Boat": 9.0, "BoatWSail": 8.0, "Lifeboat": 7.0}
+	for item: Array in [["BoatWSail", 6.2, -44.0, 0.1], ["Boat", -6.0, -36.0, 3.0], ["Lifeboat", 5.8, -62.0, 0.05], ["BoatWSail", -20.5, -72.0, 1.7], ["Boat", 6.0, -78.0, 3.2]]:
+		var at := site * Vector3(item[1], 0, item[2])
+		en_turno(_boat.bind(item[0], Transform3D(Basis(Vector3.UP, item[3]).scaled(Vector3.ONE * float(sizes[item[0]])), Vector3(at.x, Volcan.SEA_Y - 0.3, at.z))))
+	for item: Array in [[-24.0, -26.0, 0.4], [-15.0, -28.0, -0.3], [15.0, -27.0, 0.2], [26.0, -29.0, 2.8]]:
+		var at := site * Vector3(item[0], 0, item[1])
+		var p := _ground(Vector2(at.x, at.z))
+		en_turno(_boat.bind("Boat", Transform3D((Basis(Vector3.UP, item[2]) * Basis(Vector3.FORWARD, 0.1)).scaled(Vector3.ONE * 9.0), p - Vector3(0, 0.3, 0))))
+
+
+func _boat(model: String, xform: Transform3D) -> void:
+	var scene := load("res://assets/isla/barcos/%s.glb" % model) as PackedScene
+	if scene == null:
+		return
+	var boat := scene.instantiate() as Node3D
+	boat.transform = xform
+	for mesh: GeometryInstance3D in boat.find_children("*", "GeometryInstance3D", true, false):
+		mesh.visibility_range_end = 320.0
+	add_child(boat)
+
+
+## Punto junto a la Carretera de la Costa: [frente del lote, giro, dirección hacia la calle].
+## `side` 1 es tierra adentro y -1 es el lado del mar.
+func _beside(index: int, side: float, gap: float) -> Array:
+	var ring := Volcan.ring
+	var n := ring.size() - 1
+	var a := ring[posmod(index, n)]
+	var b := ring[posmod(index + 1, n)]
+	var mid := (a + b) * 0.5
+	var out := (mid - Volcan.CENTER).normalized()
+	var along := (b - a).normalized()
+	var normal := Vector2(-along.y, along.x)
+	if normal.dot(out) > 0.0:
+		normal = -normal
+	normal *= side
+	var p := mid + normal * gap
+	return [p, atan2(-normal.x, -normal.y), -normal]
+
+
+# --- Puerto Ceniza y fincas -----------------------------------------------------------------
+
+func _casa(front: Vector2, yaw: float, w: float, d: float, kind: int, seed_value: int, t: Casas) -> bool:
+	var basis := Basis(Vector3.UP, yaw)
+	var high := -INF
+	var low := INF
+	for x: float in [-0.5, 0.0, 0.5]:
+		for z: float in [0.12, 0.0, -0.5, -1.0]:
+			var q := basis * Vector3(x * w, 0, z * d)
+			var p := front + Vector2(q.x, q.z)
+			if StreetPlan.street_distance(p) < 8.6 or Volcan.shore(p) < 20.0:
+				return false
+			var y := CityGrid.ground_y(p.x, p.y)
+			high = maxf(high, y)
+			low = minf(low, y)
+	if high - low > 4.2:
+		return false
+	var step := basis * Vector3(0, 0, 1.4)
+	var floor_y := CityGrid.ground_y(front.x + step.x, front.y + step.z) + 0.4
+	var frame := Transform3D(basis, Vector3(front.x, floor_y, front.y))
+	t.frame = frame
+	t.vivienda(seed_value, kind, w, d, func(x: float, z: float) -> float:
+		var p := frame * Vector3(x, 0, z)
+		return CityGrid.ground_y(p.x, p.z) - floor_y)
+	return true
+
+
+func _pueblo() -> void:
+	var t := Casas.new()
+	var ring := Volcan.ring
+	var n := ring.size() - 1
+	var last := -1
+	var count := 0
+	for side: float in [1.0, -1.0]:
+		var i := -27.0
+		while i < 14.0 and not _cancelado:
+			_rng.seed = 9000 + int(i * 10.0) * 7 + (3 if side > 0.0 else 0)
+			var kinds := [Casas.CUBOS, Casas.BOVEDAS, Casas.PATIO, Casas.HORNO, Casas.BALCON, Casas.CUBOS, Casas.BALCON]
+			if side < 0.0:
+				kinds = [Casas.VARADERO, Casas.CUBOS, Casas.VARADERO, Casas.HORNO, Casas.BOVEDAS]
+			var kind: int = kinds[_rng.randi() % kinds.size()]
+			if kind == last:
+				kind = kinds[(kinds.find(kind) + 1) % kinds.size()]
+			var w := _rng.randf_range(8.0, 13.0) if kind != Casas.VARADERO else _rng.randf_range(6.2, 8.2)
+			if kind == Casas.PATIO:
+				w = _rng.randf_range(12.5, 16.0)
+			var d := _rng.randf_range(8.5, 11.5) if kind != Casas.PATIO else _rng.randf_range(13.0, 16.0)
+			# Apretadas cerca de la plaza y más sueltas hacia las orillas del pueblo
+			var spread := absf(i + 5.0) / 20.0
+			var step := (w + _rng.randf_range(0.5, 2.2) + 6.0 * spread * _rng.randf()) / 17.5
+			var spot := _along(i + step * 0.5, side, _rng.randf_range(10.4, 12.4 + 3.0 * spread))
+			i += step
+			var front: Vector2 = spot[0]
+			var back: Vector2 = -(spot[2] as Vector2)
+			var center := front + back * d * 0.5
+			var r := maxf(w, d) * 0.46
+			if not _free(center, r * 0.76):
+				continue
+			if not _casa(front, float(spot[1]) + _rng.randf_range(-0.05, 0.05), w, d, kind, 9100 + count * 71, t):
+				continue
+			_take(center, r)
+			last = kind
+			count += 1
+			# Una malla por cada cinco casas: se apagan por tramos de calle
+			if count % 5 == 0:
+				t.raise(self, 340.0)
+	if not t.order.is_empty():
+		t.raise(self, 340.0)
+	_banqueta(t)
+	# Segunda hilera en la loma, sin calle: se llega por los huecos entre las casas
+	for k in 26:
+		_rng.seed = 9900 + k * 13
+		var i := -25.0 + k * 1.45
+		var w := _rng.randf_range(7.5, 11.0)
+		var d := _rng.randf_range(7.5, 10.0)
+		var spot := _along(i, 1.0, _rng.randf_range(27.0, 37.0))
+		var front: Vector2 = spot[0]
+		var center := front - (spot[2] as Vector2) * d * 0.5
+		var kind: int = [Casas.CUBOS, Casas.HORNO, Casas.BOVEDAS, Casas.CUBOS][k % 4]
+		if _free(center, maxf(w, d) * 0.5) and _casa(front, float(spot[1]) + _rng.randf_range(-0.3, 0.3), w, d, kind, 9950 + k * 37, t):
+			_take(center, maxf(w, d) * 0.5)
+	if not t.order.is_empty():
+		t.raise(self, 380.0)
+	# Fincas sueltas alrededor de la isla
+	var k := 0
+	for item: Array in [[22, 1.0], [31, 1.0], [40, 1.0], [48, 1.0], [70, 1.0], [80, 1.0], [87, -1.0], [128, 1.0], [146, 1.0], [156, 1.0], [170, 1.0], [180, 1.0]]:
+		_rng.seed = 9700 + k * 19
+		var kind: int = [Casas.PATIO, Casas.BOVEDAS, Casas.HORNO, Casas.CUBOS][k % 4]
+		var w := _rng.randf_range(11.0, 16.0)
+		var d := _rng.randf_range(11.0, 14.0)
+		var spot := _along(float(item[0]), item[1], _rng.randf_range(16.0, 26.0))
+		var center := (spot[0] as Vector2) - (spot[2] as Vector2) * d * 0.5
+		if _free(center, 9.0) and _casa(spot[0], spot[1], w, d, kind, 9800 + k * 41, t):
+			_take(center, 11.0)
+			t.raise(self, 340.0)
+		k += 1
+
+
+## Caseríos discontinuos: se deja ver el agua entre grupos y se vuelve a abrir
+## el campo delante del faro, las turbinas y las salidas de la colada.
+func _caserios() -> void:
+	var t := Casas.new()
+	var n := Volcan.ring.size() - 1
+	var rnd := RandomNumberGenerator.new()
+	rnd.seed = 89037
+	var k := 0
+	var i := 15
+	while i < n - 28 and not _cancelado:
+		var a := (Volcan.ring[i] - Volcan.CENTER).angle()
+		var fish := a > 0.7 and a < 2.4
+		var side := -1.0 if fish or rnd.randf() < 0.32 else 1.0
+		var kinds := [Casas.HORNO, Casas.BOVEDAS, Casas.CUBOS, Casas.PATIO]
+		if fish:
+			kinds = [Casas.VARADERO, Casas.BALCON, Casas.CUBOS]
+		elif a < 0:
+			kinds = [Casas.PATIO, Casas.HORNO, Casas.BALCON]
+		var count := rnd.randi_range(2, 5)
+		for j in count:
+			var front := _along(i + 1.12 * j, side, rnd.randf_range(12, 18))
+			var kind: int = kinds[(j + k) % kinds.size()]
+			var w := rnd.randf_range(8.2, 11.4) if kind != Casas.PATIO else 14.0
+			var d := rnd.randf_range(9, 11) if kind != Casas.PATIO else 14.0
+			var center := (front[0] as Vector2) - (front[2] as Vector2) * d * 0.5
+			var r := Vector2(w, d).length() * 0.51
+			if not _free(center, r):
+				continue
+			if _casa(front[0], float(front[1]) + rnd.randf_range(-0.13, 0.13), w, d, kind, 41000 + i * 31 + j, t):
+				_take(center, r)
+		if not t.order.is_empty():
+			t.raise(self, 355.0)
+		i += count + rnd.randi_range(3, 7)
+		k += 1
+	# Señales para los dos sentidos en las bocas del desvío.
+	for title: String in Volcan.ramales:
+		var branch: Dictionary = Volcan.ramales[title]
+		for at: float in [float(branch.inicio) - 1.5, float(branch.fin) + 0.5]:
+			for side: float in [1.0, -1.0]:
+				var spot := _along(at, side, 10.5)
+				var p: Vector2 = spot[0]
+				if StreetPlan.street_distance(p) > 10.0 and _free(p, 3):
+					_barrios.desvio(p, spot[1] + 1.15, title)
+					_take(p, 3)
+					break
+		if not _barrios.order.is_empty():
+			_raise(_barrios, 230)
+	# Las paradas se buscan por tramos dando preferencia al lado del paisaje.
+	var stops := [
+		[0, "VISTA AL MALPAÍS"], [1, "LAS TUNAS"], [2, "LA LUZ DEL MAR"],
+		[0, "LOS ARCOS"], [1, "EL ANZUELO"], [0, "PUNTA DEL VIENTO"],
+		[2, "SAN TELMO"], [1, "LA MILPA"], [0, "LAS AGUJAS"],
+	]
+	for j in stops.size():
+		var at := roundi(lerpf(18, n - 30, float(j) / (stops.size() - 1)))
+		for offset: int in [0, 1, -1, 2, -2, 3, -3, 4, -4]:
+			var spot := _beside(at + offset, -1.0, 18.0)
+			if _parada(spot[0], spot[1], stops[j][0], stops[j][1]):
+				break
+	for road: PackedVector2Array in [Volcan.climb, Volcan.rim_road, Volcan.coffee_road]:
+		var posted := 0
+		for j in range(6, road.size() - 3, 2):
+			var a := road[j]
+			var dir := (road[j + 1] - road[j - 1]).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			if side.dot(a - Volcan.VENT) < 0:
+				side = -side
+			var style := 1 if posted == 0 and road != Volcan.rim_road else 0
+			var title := "EL CAFETAL" if road == Volcan.coffee_road else "LA SUBIDA"
+			if _parada(a + side * 18, atan2(-side.x, -side.y), style, title if style == 1 else "MIRADOR  %02d" % (j + 1)):
+				posted += 1
+				if posted == 2:
+					break
+
+
+func _parada(p: Vector2, yaw: float, style: int, title: String) -> bool:
+	if not _free(p, 10) or Volcan.shore(p) < 18.0:
+		return false
+	var h := CityGrid.ground_y(p.x, p.y)
+	for x in [-7, 0, 7]:
+		for z in [-5, 0, 5, 8]:
+			var q := p + Vector2(x, z).rotated(-yaw)
+			var rise := CityGrid.ground_y(q.x, q.y) - h
+			if StreetPlan.street_distance(q) < 9.0 or Volcan.shore(q) < 9.0:
+				return false
+			if absf(rise) > (1.65 if style == 0 else 0.48):
+				return false
+	_barrios.parada(p, yaw, style, title)
+	_raise(_barrios, 290)
+	_take(p, 10)
+	return true
+
+
+## Banqueta de adoquín con cordón de cal a los dos lados de la calle del pueblo
+func _banqueta(t: Taller) -> void:
+	t.frame = Transform3D.IDENTITY
+	for side: float in [1.0, -1.0]:
+		for part: Array in [[-27, -14], [-14, 0], [0, 14]]:
+			for i in range(int(part[0]) * 4, int(part[1]) * 4):
+				var rows := []
+				for f: float in [i / 4.0, (i + 1) / 4.0]:
+					var row := []
+					for gap: float in [5.5, 5.75, 8.7, 9.1]:
+						var spot := _along(f, side, gap)
+						var p: Vector2 = spot[0]
+						row.append(_ground(p) + Vector3(0, 0.17 if gap < 9.0 else -0.35, 0))
+					rows.append(row)
+				var mid: Vector3 = (rows[0][1] + rows[1][2]) * 0.5
+				# Se corta donde entra otra calle, la plaza o la calzada
+				var center := (_along((i + 0.5) / 4.0, side, 0.0)[0] as Vector2)
+				var blocked := false
+				for q: Vector3 in [rows[0][3], rows[1][3], mid]:
+					if StreetPlan.street_distance(Vector2(q.x, q.z)) < (8.6 if q != mid else 7.0):
+						blocked = true
+				if blocked or center == Vector2.INF:
+					continue
+				for k in 3:
+					t.face("aplanado" if k == 0 else "adoquin", [rows[0][k], rows[0][k + 1], rows[1][k + 1], rows[1][k]], Taller.CAL if k == 0 else Color.WHITE, Vector3.UP)
+				var curb: Vector3 = rows[0][0]
+				var next: Vector3 = rows[1][0]
+				var toward := Vector3(center.x, 0, center.y) - Vector3(curb.x, 0, curb.z)
+				t.face("aplanado", [curb, next, next - Vector3(0, 0.4, 0), curb - Vector3(0, 0.4, 0)], Taller.CAL, toward)
+			t.raise(self, 260.0, false)
+
+
+func _along(i: float, side: float, gap: float) -> Array:
+	var n := Volcan.ring.size() - 1
+	var base := floori(i)
+	var a := _beside(base, side, gap)
+	var b := _beside(base + 1, side, gap)
+	var f := i - base
+	return [(a[0] as Vector2).lerp(b[0], f), lerp_angle(a[1], b[1], f), ((a[2] as Vector2).lerp(b[2], f)).normalized()]
+
+
+# --- Lo que se repite ------------------------------------------------------------------------
+
+func _add(key: String, mesh: Mesh, xform: Transform3D, distance: float, shadow := true) -> void:
+	var sector := Vector2i(floori(xform.origin.x / SECTOR), floori(xform.origin.z / SECTOR))
+	var id := [sector, key]
+	if not _batches.has(id):
+		_batches[id] = [mesh, [], distance, shadow]
+	(_batches[id][1] as Array).append(xform)
+
+
+func _commit() -> void:
+	for id: Array in _batches:
+		var entry: Array = _batches[id]
+		var places: Array = entry[1]
+		# Las posiciones van de un jalón: renglones de la matriz 3x4 de cada copia
+		var rows := PackedFloat32Array()
+		rows.resize(places.size() * 12)
+		for i in places.size():
+			var x: Transform3D = places[i]
+			for k in 3:
+				var at := i * 12 + k * 4
+				rows[at] = x.basis.x[k]
+				rows[at + 1] = x.basis.y[k]
+				rows[at + 2] = x.basis.z[k]
+				rows[at + 3] = x.origin[k]
+		en_turno(_sembrar.bind(entry[0], rows, entry[2], entry[3]))
+	_batches.clear()
+
+
+func _sembrar(mesh: Mesh, rows: PackedFloat32Array, distance: float, shadow: bool) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = rows.size() / 12
+	batch.buffer = rows
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = batch
+	node.visibility_range_end = distance
+	node.visibility_range_end_margin = 12.0
+	if not shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+## Piedras encaladas en la orilla del camino, faroles de corten y señales
+func _carreteras() -> void:
+	var t := Taller.new()
+	t.extrude("aplanado", PackedVector2Array([Vector2(-0.5, -0.28), Vector2(0.45, -0.32), Vector2(0.55, 0.2), Vector2(-0.4, 0.33)]), -0.5, 0.62, Taller.CAL, "aplanado", Taller.CAL)
+	t.extrude("basalto", PackedVector2Array([Vector2(-0.53, -0.31), Vector2(0.48, -0.35), Vector2(0.58, 0.23), Vector2(-0.43, 0.36)]), -0.6, 0.2, Color.WHITE)
+	var stone := t.commit()
+	t = Taller.new()
+	t.beam("corten", Vector3(0, -0.3, 0), Vector3(0, 5.2, 0), 0.2, Color.WHITE, 0.3)
+	t.beam("corten", Vector3(0, 5.2, -0.1), Vector3(0, 5.7, 1.9), 0.18, Color.WHITE, 0.26)
+	t.box("luz_ambar", Vector3(0, 5.5, 1.5), Vector3(0.3, 0.08, 1.0), Color.WHITE, Basis(Vector3.RIGHT, -0.24), false)
+	t.box("basalto", Vector3(0, 0.15, 0), Vector3(0.7, 0.7, 0.7), Color.WHITE)
+	var post := t.commit()
+	for road: PackedVector2Array in [Volcan.climb, Volcan.rim_road, Volcan.coffee_road, Volcan.crater_ring]:
+		var reach := 6.7 if road != Volcan.crater_ring else 5.9
+		for i in range(2, road.size() - 1):
+			var a := road[i]
+			var b := road[i + 1]
+			var dir := (b - a).normalized()
+			var side := Vector2(-dir.y, dir.x)
+			var pieces := maxi(1, roundi(a.distance_to(b) / 4.4))
+			for s: float in [-1.0, 1.0]:
+				# Solo del lado del barranco
+				var probe := a + side * s * 16.0
+				if CityGrid.ground_y(probe.x, probe.y) > CityGrid.ground_y(a.x, a.y) - 0.9:
+					continue
+				for k in pieces:
+					var p := a.lerp(b, float(k) / pieces) + side * s * reach
+					if StreetPlan.street_distance(p) < 8.3 or Volcan.in_tunnel(p):
+						continue
+					_add("mojon", stone, Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y) + PI * 0.5 + 0.13 * sin(p.x * 3.0)), _ground(p)), 190.0, false)
+	# Faroles: la ronda, el pueblo y el acceso al túnel
+	for i in 24:
+		var a := (-Volcan.tunnel_dir).rotated(TAU * (i + 0.5) / 24.0)
+		var p := Volcan.VENT + a * (Volcan.RONDA_R - 7.2)
+		_add("farol", post, Transform3D(Basis(Vector3.UP, atan2(a.x, a.y)), _ground(p)), 240.0)
+		if i % 3 == 0:
+			en_turno(_lamp.bind([_ground(p + a * 1.5) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false]))
+	for i in range(-26, 15, 2):
+		for side: float in ([1.0] if i % 4 == 0 else [-1.0]):
+			var spot := _beside(i, side, 7.6)
+			var p: Vector2 = spot[0]
+			if StreetPlan.street_distance(p) > 9.0:
+				_add("farol", post, Transform3D(Basis(Vector3.UP, spot[1]), _ground(p)), 240.0)
+				_take(p, 0.8)
+				if i % 4 == 0:
+					en_turno(_lamp.bind([_ground(p) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false]))
+
+
+# --- Vegetación ------------------------------------------------------------------------------
+
+func _hojas(t: Taller, at: Vector3, count: int, length: float, wide: float, lift: Vector2, color: Color, tip: Color) -> void:
+	for k in count:
+		var a := TAU * k * 0.381966
+		var f := float(k) / count
+		var up := lerpf(lift.x, lift.y, f)
+		var dir := Vector3(cos(a) * cos(up), sin(up), sin(a) * cos(up))
+		var side := Vector3(-sin(a), 0, cos(a))
+		var size := length * lerpf(1.0, 0.7, f)
+		var mid := at + dir * size * 0.5 + Vector3(0, size * 0.06, 0)
+		var end := at + dir * size - Vector3(0, size * 0.1 * (1.0 - f), 0)
+		var n := side.cross(dir).normalized()
+		if n.y < 0.0:
+			n = -n
+		var tint := color.lerp(tip, _rng.randf() * 0.6)
+		t.face("hoja", [at - side * wide * 0.5, at + side * wide * 0.5, mid + side * wide * 0.42, mid - side * wide * 0.42], tint, n)
+		t.face("hoja", [mid - side * wide * 0.42, mid + side * wide * 0.42, end], tint.lightened(0.08), n)
+
+
+func _agave(tint: Color) -> ArrayMesh:
+	var t := Taller.new()
+	_hojas(t, Vector3(0, 0.05, 0), 26, 1.25, 0.24, Vector2(0.18, 1.35), tint, Color("b7c49a"))
+	return t.commit()
+
+
+func _drago(seed_value: int) -> ArrayMesh:
+	_rng.seed = seed_value
+	var t := Taller.new()
+	var bark := Color("9a8672")
+	var h := _rng.randf_range(2.0, 3.0)
+	t.revolve("tablas_viejas", Vector3.ZERO, [Vector2(0.46, -0.4), Vector2(0.32, 0.5), Vector2(0.3, h)], bark, 9)
+	var arms := 6
+	for k in arms:
+		var a := TAU * k / arms + _rng.randf_range(-0.25, 0.25)
+		var spread := _rng.randf_range(1.0, 1.6)
+		var elbow := Vector3(cos(a) * spread * 0.55, h + 0.75, sin(a) * spread * 0.55)
+		var top := Vector3(cos(a) * spread, h + _rng.randf_range(1.5, 2.1), sin(a) * spread)
+		t.tube("tablas_viejas", [Vector3(0, h - 0.25, 0), elbow, top], 0.15, bark, 6)
+		_hojas(t, top, 20, 1.15, 0.13, Vector2(-0.35, 1.2), Color("5d7a5a"), Color("8a9c6c"))
+		for s: float in [-0.6, 0.6]:
+			var twig := top + Vector3(cos(a + s) * 0.75, _rng.randf_range(-0.1, 0.35), sin(a + s) * 0.75)
+			t.tube("tablas_viejas", [elbow, twig], 0.1, bark, 5)
+			_hojas(t, twig, 16, 1.0, 0.12, Vector2(-0.35, 1.2), Color("54715a"), Color("8a9c6c"))
+	_hojas(t, Vector3(0, h + 1.9, 0), 22, 1.2, 0.13, Vector2(-0.2, 1.3), Color("5d7a5a"), Color("93a374"))
+	return t.commit()
+
+
+func _nopal(seed_value: int) -> ArrayMesh:
+	_rng.seed = seed_value
+	var t := Taller.new()
+	var stack := [[Vector3(0, 0, 0), Vector3.UP, 0.62, 0]]
+	while not stack.is_empty():
+		var pad: Array = stack.pop_back()
+		var root: Vector3 = pad[0]
+		var up: Vector3 = pad[1]
+		var size: float = pad[2]
+		var level: int = pad[3]
+		var face_dir := Vector3(cos(level * 1.3 + root.x * 5.0), 0, sin(level * 1.3 + root.x * 5.0))
+		var side := up.cross(face_dir).normalized()
+		var n := side.cross(up).normalized()
+		var c := root + up * size
+		var green := Color("6d8a4e").lightened(_rng.randf() * 0.14)
+		var ring := []
+		for k in 12:
+			var a := TAU * k / 12.0
+			ring.append(c + side * cos(a) * size * 0.72 + up * sin(a) * size)
+		for s: float in [-1.0, 1.0]:
+			for k in 12:
+				t.face("hoja", [c + n * s * 0.11, ring[k], ring[(k + 1) % 12]], green, n * s + (ring[k] - c) * 0.4)
+		if level >= 3:
+			for k in 3:
+				t.box("pintura", c + up * size * 0.98 + side * (k - 1) * size * 0.35, Vector3.ONE * 0.12, Color("b8324a"))
+			continue
+		for k in 2 if level > 0 else 3:
+			var lean := (k - (0.5 if level > 0 else 1.0)) * 1.15 + _rng.randf_range(-0.2, 0.2)
+			var next := (up * cos(lean) + side * sin(lean)).normalized()
+			stack.append([c + next * size * 0.8, next, size * 0.86, level + 1])
+	return t.commit()
+
+
+## Tabaiba: mata redonda de tallos cortos, la que crece donde solo hay ceniza
+func _tabaiba(seed_value: int, tint: Color) -> ArrayMesh:
+	_rng.seed = seed_value
+	var t := Taller.new()
+	for k in 8:
+		var a := k * 2.4
+		var r := 0.0 if k == 0 else _rng.randf_range(0.45, 0.8)
+		var at := Vector3(cos(a) * r, _rng.randf_range(0.4, 0.62) - r * 0.3, sin(a) * r)
+		var size := _rng.randf_range(0.34, 0.5)
+		t.revolve("hoja", at, [Vector2(0.0, -size * 0.8), Vector2(size * 0.75, -size * 0.45), Vector2(size, 0.0), Vector2(size * 0.72, size * 0.5), Vector2(0.0, size * 0.75)], tint.lightened(_rng.randf() * 0.15), 7)
+	return t.commit()
+
+
+func _cafeto() -> ArrayMesh:
+	var t := Taller.new()
+	for item: Array in [[Vector3(0, 0.5, 0), 0.85, 1.0], [Vector3(0.25, 1.1, 0.1), 0.62, 0.8], [Vector3(-0.2, 1.3, -0.15), 0.5, 0.75]]:
+		t.shell("hoja", item[0], item[1], item[2], Color("33552c").lightened(float(item[2]) * 0.06), 9)
+	for k in 14:
+		var a := k * 2.4
+		t.box("pintura", Vector3(cos(a) * 0.72, 0.65 + (k % 5) * 0.22, sin(a) * 0.72) * Vector3(1.0 - (k % 5) * 0.1, 1, 1.0 - (k % 5) * 0.1), Vector3.ONE * 0.09, Color("b5281f"))
+	return t.commit()
+
+
+## Zoco: hoyo de ceniza con media luna de piedra seca que tapa el viento y una parra adentro
+func _zoco() -> ArrayMesh:
+	var t := Taller.new()
+	t.revolve("basalto", Vector3.ZERO, [Vector2(0.0, 0.02), Vector2(2.2, 0.05), Vector2(4.4, 0.16), Vector2(5.4, 0.02), Vector2(5.8, -0.3)], Color(0.42, 0.4, 0.4), 20)
+	t.extrude("seco", Taller.sector(-1.75, 1.75, 3.7, 4.35, 14), -0.3, 0.95, Color(0.8, 0.8, 0.82), "seco", Color(0.9, 0.9, 0.9))
+	for item: Array in [[Vector3(0.2, 0, 0.1), 1.05, 0.7], [Vector3(-0.7, 0, 0.6), 0.7, 0.5], [Vector3(0.6, 0, -0.7), 0.75, 0.55]]:
+		t.shell("hoja", item[0], item[1], item[2], Color("7c9a3e"), 9)
+	return t.commit()
+
+
+func _vegetacion() -> void:
+	_rng.seed = 4242
+	var agaves := [_agave(Color("7d9c8b")), _agave(Color("8fa663"))]
+	var dragos := [_drago(1), _drago(2), _drago(3)]
+	var nopales := [_nopal(4), _nopal(5)]
+	var bushes := [_tabaiba(6, Color("8a9a4a")), _tabaiba(7, Color("6f8a52")), _tabaiba(8, Color("a08a48"))]
+	var cafeto := _cafeto()
+	var zoco := _zoco()
+	_rng.seed = 4243
+	# Dragos de la plaza y del interior del cráter, puestos a mano
+	var hub := func(deg: float, r: float) -> Vector2: return Volcan.caldera(deg, r)
+	for item: Array in [[17.0, 42.5], [-18.5, 53.0], [14.0, 58.0], [-15.0, 62.0], [93.0, 56.0], [92.0, 34.0], [-84.0, 55.0], [-150.0, 50.0], [-160.0, 34.0], [158.0, 45.0], [165.0, 62.0], [-88.0, 63.0]]:
+		_plant("drago", dragos, hub.call(item[0], item[1]), 1.15, 260.0)
+	for k in 26:
+		var p: Vector2 = hub.call(_rng.randf_range(-170.0, 170.0), _rng.randf_range(60.0, 65.0))
+		var rumbo := rad_to_deg((-Volcan.tunnel_dir).angle_to(p - Volcan.VENT))
+		if (58 < rumbo and rumbo < 92) or (-82 < rumbo and rumbo < -58):
+			continue
+		_plant("agave", agaves, p, 1.0, 150.0)
+	# Parcelas de viña en abanico con pasillos para la vendimia.
+	for row in 15:
+		for col in 24:
+			if row == 6 or col == 10 or (row < 4 and col > 19):
+				continue
+			var p := Vector2(640.0 - row * 11.8, 985.0 + col * 11.5 + (row % 2) * 5.7)
+			p += Vector2(sin(col * 0.24) * 13.0, cos(row * 0.32) * 6.0)
+			var s := Volcan.shore(p)
+			if s < 92.0 or s > 250.0 or Volcan.lava(p) > 0.05 or not _free(p, 5.5) or StreetPlan.street_distance(p) < 16.0:
+				continue
+			var n := CityTerrain.normal_at(p.x, p.y)
+			if n.y < 0.985:
+				continue
+			_add("zoco", zoco, Transform3D(Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, 0.7 + sin(col * 0.9) * 0.15), _ground(p) + Vector3(0, 0.04, 0)), 260.0)
+			_take(p, 5.2)
+	# Cafetos en hileras por los bancales, cerca del camino
+	var placed := 0
+	for i in range(18, Volcan.coffee_road.size()):
+		var a := Volcan.coffee_road[i]
+		for ring in range(-9, 26):
+			for j in 4:
+				var toward := (Volcan.VENT - a).normalized()
+				var p := a + toward * (ring * 3.4) + toward.orthogonal() * (j * 3.1 - 6.0)
+				if StreetPlan.street_distance(p) < 10.5 or Volcan.coffee(p, Volcan.cone(p, false)) < 0.2 or not _free(p, 1.0):
+					continue
+				_add("cafeto", cafeto, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.15)), _ground(p) - Vector3(0, 0.1, 0)), 130.0, false)
+				placed += 1
+	# Monte: dragos sueltos, nopales y agaves. En el malpaís solo agaves y roca
+	var rocks := _rocas
+	var tries := 0
+	var trees := 0
+	while tries < 11000 and not _cancelado:
+		tries += 1
+		var a := _rng.randf() * TAU
+		var p := Volcan.CENTER + Vector2.from_angle(a) * sqrt(_rng.randf()) * 720.0
+		var s := Volcan.shore(p)
+		if s < 7.0 or StreetPlan.street_distance(p) < 11.0 or not _free(p, 2.4):
+			continue
+		var y := CityGrid.ground_y(p.x, p.y)
+		var lava := Volcan.lava(p)
+		var n := CityTerrain.normal_at(p.x, p.y)
+		if n.y < 0.8:
+			continue
+		var roll := _rng.randf()
+		if lava > 0.4 or s < 24.0:
+			if roll < 0.45:
+				var k := _rng.randi() % rocks.size()
+				var size := _rng.randf_range(0.8, 2.6)
+				_add("roca%d" % k, rocks[k], Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _ground(p) - Vector3(0, 0.35 * size, 0)), 230.0)
+			elif roll < 0.7:
+				_plant("agave", agaves, p, _rng.randf_range(0.7, 1.2), 140.0)
+			continue
+		if y > 118.0 or Volcan.coffee(p, Volcan.cone(p, false)) > 0.2:
+			continue
+		# El sur deja claros hacia el mar. En el norte los dragos forman bosquetes.
+		var grove := sin(p.x * 0.043) + cos(p.y * 0.059)
+		var shade := 0.04 if a > 0.7 and a < 2.4 else 0.12
+		if a > PI and grove > 0.75:
+			shade = 0.31
+		if roll < shade and trees < 460:
+			_plant("drago", dragos, p, _rng.randf_range(0.8, 1.5), 270.0)
+			trees += 1
+			_take(p, 2.0)
+		elif roll < shade + (0.24 if a > 2.4 and a < 3.6 else 0.1):
+			_plant("nopal", nopales, p, _rng.randf_range(0.8, 1.5), 170.0)
+		elif roll < 0.4:
+			_plant("agave", agaves, p, _rng.randf_range(0.8, 1.5), 140.0)
+		elif roll < 0.95:
+			# Tabaibas en manchones, no parejas
+			for j in 1 + _rng.randi() % 4:
+				var q := p + Vector2.from_angle(_rng.randf() * TAU) * j * 1.9
+				if StreetPlan.street_distance(q) > 12.0 and _free(q, 1.0):
+					_plant("tabaiba", bushes, q, _rng.randf_range(0.7, 1.7), 210.0)
+	# Palmeras solo donde hay playa y sombra que buscar
+	var palms: Array[Vector3] = []
+	var none: Array[Vector2] = []
+	for spot: Array in [["puerto", [Vector3(-32, 0, 10), Vector3(-24, 0, 10.5), Vector3(32.0, 0, -9), Vector3(30.0, 0, 5), Vector3(-40, 0, -14), Vector3(41, 0, -12), Vector3(48, 0, -9), Vector3(-48, 0, -10)]],
+			["termas", [Vector3(-9, 0, 9), Vector3(14, 0, -34), Vector3(15.5, 0, 12.5), Vector3(-14, 0, -18), Vector3(-15, 0, -34), Vector3(15, 0, 27), Vector3(20, 0, -42), Vector3(18, 0, 43)]]]:
+		var frame := Volcan.site_frame(spot[0])
+		for q: Vector3 in spot[1]:
+			var p := frame * q
+			palms.append(Vector3(p.x, -0.08, p.z))
+	en_turno(func() -> void:
+		var coast := preload("res://scripts/coastal_palms.gd").new()
+		add_child(coast)
+		coast.build(none, palms))
+
+
+func _plant(key: String, meshes: Array, p: Vector2, size: float, distance: float) -> void:
+	var k := _rng.randi() % meshes.size()
+	_add(key + str(k), meshes[k], Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _ground(p) - Vector3(0, 0.06, 0)), distance)
+
+
+## Abrir escenas importadas se queda en el hilo principal, antes de soltar el otro
+func _cargar_rocas() -> void:
+	var rock_mat := ShaderMaterial.new()
+	rock_mat.shader = preload("res://shaders/isla_triplanar.gdshader")
+	rock_mat.set_shader_parameter("surface_tex", load(Taller.SB + "seco_diff.jpg"))
+	rock_mat.set_shader_parameter("tile_meters", 5.0)
+	rock_mat.set_shader_parameter("roughness_value", 0.95)
+	for name: String in ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]:
+		_rocas.append(_rock(name, rock_mat))
+
+
+func _rock(name: String, material: Material) -> ArrayMesh:
+	var root := (load("res://assets/isla/arboles/%s.gltf" % name) as PackedScene).instantiate()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for node: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
+		for s in node.mesh.get_surface_count():
+			st.append_from(node.mesh, s, node.transform)
+	root.free()
+	var plain := ArrayMesh.new()
+	# Sin color de vértice: el shader lo multiplica y las rocas originales no lo traen parejo
+	var arrays := st.commit_to_arrays()
+	var colors := PackedColorArray()
+	colors.resize((arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array).size())
+	colors.fill(Color(0.62, 0.66, 0.74))
+	arrays[Mesh.ARRAY_COLOR] = colors
+	plain.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	plain.surface_set_material(0, material)
+	return plain
+
+
+# --- Luz y vapor -----------------------------------------------------------------------------
+
+var _night_lamps: Array[OmniLight3D] = []
+
+func _lamp(item: Array) -> void:
+	var light := OmniLight3D.new()
+	light.position = item[0]
+	light.light_color = item[1]
+	light.omni_range = item[2]
+	light.light_energy = item[3]
+	light.distance_fade_enabled = true
+	light.distance_fade_begin = 150.0 if float(item[2]) > 30.0 else 70.0
+	light.distance_fade_length = 30.0
+	light.visible = item[4]
+	if not item[4]:
+		_night_lamps.append(light)
+	add_child(light)
+
+
+func _steam(item: Array) -> void:
+	if _steam_mesh == null:
+		var fall := Gradient.new()
+		fall.set_color(0, Color(1, 1, 1, 0.9))
+		fall.set_color(1, Color(1, 1, 1, 0))
+		var puff := GradientTexture2D.new()
+		puff.gradient = fall
+		puff.fill = GradientTexture2D.FILL_RADIAL
+		puff.fill_from = Vector2(0.5, 0.5)
+		puff.fill_to = Vector2(1.0, 0.5)
+		var m := StandardMaterial3D.new()
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.vertex_color_use_as_albedo = true
+		m.albedo_texture = puff
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.billboard_keep_scale = true
+		_steam_mesh = QuadMesh.new()
+		_steam_mesh.material = m
+	var size: float = item[1]
+	var rise: float = item[2]
+	var tint: Color = item[3]
+	var cloud := CPUParticles3D.new()
+	cloud.mesh = _steam_mesh
+	cloud.position = item[0]
+	cloud.amount = 16 if size > 2.5 else 10
+	cloud.lifetime = 7.0
+	cloud.preprocess = 7.0
+	cloud.randomness = 0.4
+	cloud.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	cloud.emission_sphere_radius = size * 0.35
+	cloud.direction = Vector3(0.22, 1.0, 0.1)
+	cloud.spread = 9.0
+	cloud.gravity = Vector3(0.25, 0.0, 0.12)
+	cloud.initial_velocity_min = rise / 9.0
+	cloud.initial_velocity_max = rise / 6.0
+	cloud.angle_min = 0.0
+	cloud.angle_max = 360.0
+	cloud.scale_amount_min = size * 1.3
+	cloud.scale_amount_max = size * 2.1
+	var grow := Curve.new()
+	grow.add_point(Vector2(0, 0.35))
+	grow.add_point(Vector2(1, 1.0))
+	cloud.scale_amount_curve = grow
+	var fade := Gradient.new()
+	fade.offsets = PackedFloat32Array([0.0, 0.15, 1.0])
+	fade.colors = PackedColorArray([Color(tint, 0.0), tint, Color(tint, 0.0)])
+	cloud.color_ramp = fade
+	cloud.visibility_range_end = item[4]
+	cloud.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(cloud)
+
+
+## Las ventanas y los focos se suman al cambio de noche de Isla Plata (F6)
+func _noche() -> void:
+	for material in Taller.accents:
+		material.emission_energy_multiplier = 0.55
+	var plata := get_node_or_null("../../Isla/Plata")
+	if plata == null:
+		return
+	plata.stops.append_array(_barrios.stops)
+	for material in Taller.accents:
+		(plata.accents as Array[StandardMaterial3D]).append(material)
+	for light in _night_lamps:
+		(plata.lights as Array[OmniLight3D]).append(light)
+	# La isla puede terminar de armarse cuando ya es de noche
+	if plata.night:
+		for material in Taller.accents:
+			material.emission_energy_multiplier = 1.55
+		for light in _night_lamps:
+			light.visible = true
+
+
+# --- Vida ------------------------------------------------------------------------------------
+
+func _vida() -> void:
+	var world := get_parent().get_parent()
+	if world == null or not world.has_method("release_driver"):
+		return
+	var ring := Volcan.ring.slice(0, Volcan.ring.size() - 1)
+	var reverse := ring.duplicate()
+	reverse.reverse()
+	# De la costa a La Caldera: se sube por el camino, se da la vuelta a la ronda y se baja
+	var up := Volcan.climb.duplicate()
+	up.append_array(Volcan.tunnel_road.slice(1))
+	var down := up.duplicate()
+	down.reverse()
+	var circle := Volcan.ronda.slice(0, Volcan.ronda.size() - 1)
+	circle.reverse()
+	var trip := Isla.lane(up, 2.6, false)
+	trip.append_array(Isla.lane(circle, 2.6).slice(1))
+	trip.append_array(Isla.lane(down, 2.6, false))
+	var index := 0
+	var trips := [[Isla.lane(ring), 5], [Isla.lane(reverse), 5], [trip, 5], [Isla.there_and_back(Volcan.coffee_road), 2]]
+	# Un coche de cada barrio entra por un extremo y vuelve por la costera.
+	for title: String in Volcan.ramales:
+		var branch: Dictionary = Volcan.ramales[title]
+		var tour := (branch.camino as PackedVector2Array).duplicate()
+		var coast_length := posmod(int(branch.fin) - int(branch.inicio), ring.size())
+		for step in range(1, coast_length):
+			tour.append(ring[posmod(int(branch.fin) - step, ring.size())])
+		trips.append([Isla.lane(tour, 2.15), 1])
+	for item: Array in trips:
+		var path: PackedVector2Array = item[0]
+		var route := PackedVector3Array()
+		for at in path:
+			route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
+		for k in int(item[1]):
+			var start := (path.size() * (k * 2 + 1)) / (int(item[1]) * 2 + 1)
+			var before := route[(start - 1 + route.size()) % route.size()]
+			var dir := route[start] - before
+			var middle := before.lerp(route[start], 0.5)
+			var model := CARS[index % CARS.size()]
+			var pose := Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
+			# Uno por turno: poner un coche es de lo que más pesa en un cuadro
+			en_turno(func() -> void:
+				var car := CAR_SCENE.instantiate() as DriveableCar
+				car.definition = model
+				car.traffic_route = route
+				car.route_start_index = start
+				car.transform = pose
+				world.add_child(car))
+			index += 1
+	# Estacionados: patio del beneficio, la planta, las termas, el pueblo y La Caldera
+	var parked: Array[Transform3D] = _barrios.parked.duplicate()
+	for item: Array in [["beneficio", Vector3(-28, 0, -18), 0.1], ["beneficio", Vector3(-31.5, 0, -18), 0.05], ["puerto", Vector3(-3, 0, 10.6), 1.57], ["puerto", Vector3(-27, 0, 8.0), 0.2], ["azufrera", Vector3(-16, 0, 4), 0.6]]:
+		var p := Volcan.site_frame(item[0]) * (item[1] as Vector3)
+		parked.append(Transform3D(Basis(Vector3.UP, item[2]), Vector3(p.x, 0, p.z)))
+	var pad := Transform3D(Basis(Vector3.UP, -Volcan.pad_angle), Vector3(Volcan.pad_center.x, 0, Volcan.pad_center.y))
+	for x: float in [12.0, 16.0, 20.0]:
+		var p := pad * Vector3(x, 0, 25.0)
+		parked.append(Transform3D(Basis(Vector3.UP, -Volcan.pad_angle), p))
+	for deg: float in [30.0, 33.5, -22.0, -51.0, -136.0, 152.0]:
+		var p := Volcan.caldera(deg, Volcan.RONDA_R + 8.0)
+		var out := (p - Volcan.VENT).normalized()
+		parked.append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.y) + 0.35), Vector3(p.x, 0, p.y)))
+	var lined: Array[Node] = []
+	for spot in parked:
+		var model := CARS[(index * 2 + 1) % CARS.size()]
+		en_turno(func() -> void:
+			var car := CAR_SCENE.instantiate() as DriveableCar
+			car.definition = model
+			car.transform = Transform3D(spot.basis, CityGrid.lift(Vector3(spot.origin.x, 0.3, spot.origin.z)))
+			world.add_child(car)
+			lined.append(car))
+		index += 1
+	# En la carga normal la ciudad raya todos los cajones al final; aquí ya pasó ese momento
+	if _hilo != null:
+		en_turno(func() -> void: world.call("_mark_parking", lined))
+	# Gente: plaza y banqueta del pueblo, La Caldera, termas y beneficio
+	var walks: Array[PackedVector2Array] = _barrios.walks.duplicate()
+	for item: Array in [["puerto", [Vector3(-31, 0, 7), Vector3(20, 0, 9), Vector3(28, 0, -8), Vector3(-1, 0, -9)]], ["termas", [Vector3(-13, 0, -14), Vector3(13, 0, -12), Vector3(14, 0, 12), Vector3(-13, 0, 10)]], ["beneficio", [Vector3(13.5, 0, -19), Vector3(13.5, 0, 18)]]]:
+		var path := PackedVector2Array()
+		for q: Vector3 in item[1]:
+			var p := Volcan.site_frame(item[0]) * q
+			path.append(Vector2(p.x, p.z))
+		walks.append(path)
+	for tramo: Vector2 in [Vector2(14, 52), Vector2(53, 104), Vector2(105, 154), Vector2(-61, -37), Vector2(-155, -137)]:
+		var foot := PackedVector2Array()
+		for deg in range(int(tramo.x), int(tramo.y), 4):
+			foot.append(Volcan.caldera(deg, 93.3))
+		for j in range(foot.size() - 2, 0, -1):
+			foot.append(foot[j])
+		walks.append(foot)
+	var garden := PackedVector2Array()
+	for deg in range(0, 360, 12):
+		garden.append(Volcan.caldera(deg, 27.2))
+	var outer := PackedVector2Array()
+	for deg in range(-40, -11, 4):
+		outer.append(Volcan.caldera(deg, 87.5))
+	for j in range(outer.size() - 2, 0, -1):
+		outer.append(outer[j])
+	walks.append_array([garden, outer])
+	var street := PackedVector2Array()
+	for i in range(-18, 6, 2):
+		street.append(_beside(i, 1.0, 8.6)[0])
+	walks.append(street)
+	var outfit := 5
+	for walk in walks:
+		var route := PackedVector3Array()
+		for p in walk:
+			route.append(Vector3(p.x, CityGrid.ground_y(p.x, p.y) + 0.15, p.y))
+		# Un paseo abierto se camina de ida y vuelta
+		if walk[0].distance_to(walk[-1]) > 60.0 and walk.size() > 4:
+			for i in range(walk.size() - 2, 0, -1):
+				route.append(route[i])
+		_vecinos(world, route, outfit, 3, false)
+		outfit += 3
+	for ruta in _paseos_altos:
+		_vecinos(world, ruta, outfit, 2, true)
+		outfit += 2
+
+
+func _vecinos(world: Node, ruta: PackedVector3Array, traje: int, cantidad: int, terraza: bool) -> void:
+	for k in cantidad:
+		en_turno(func() -> void:
+			var person := Pedestrian.new()
+			person.route = ruta
+			person.outfit = traje + k
+			person.start_segment = (k * ruta.size()) / cantidad
+			person.start_fraction = 0.2 + 0.25 * k
+			person.raised_walkway = terraza
+			world.add_child(person))
+
+
+func _process(delta: float) -> void:
+	if _hilo != null:
+		_atender_turnos()
+	var camera := get_viewport().get_camera_3d()
+	if camera == null:
+		return
+	for item: Array in _rotors:
+		var node: MeshInstance3D = item[0]
+		if camera.global_position.distance_squared_to(node.global_position) < 1690000.0:
+			node.rotate_object_local(item[1], float(item[2]) * delta)
+
+
+## Caer en la poza de lava quema: el coche no aguanta y a pie tampoco se sale
+func _physics_process(delta: float) -> void:
+	_check -= delta
+	if _check > 0.0:
+		return
+	_check = 0.2
+	for node in get_tree().get_nodes_in_group("driveable_cars"):
+		var car := node as DriveableCar
+		if car != null and not car.is_destroyed and _burning(car.global_position):
+			car.apply_damage(car.max_health * 0.5, false)
+	if _player == null and get_tree().current_scene != null:
+		_player = get_tree().current_scene.find_child("Player", true, false) as Node3D
+	if _player != null and _player.has_method("apply_damage") and _burning(_player.global_position):
+		_player.apply_damage(45.0)
+
+
+func _burning(p: Vector3) -> bool:
+	return Vector2(p.x, p.z).distance_squared_to(Volcan.VENT) < Volcan.POZA_R * Volcan.POZA_R and p.y < Volcan.caldera_y() - 3.6

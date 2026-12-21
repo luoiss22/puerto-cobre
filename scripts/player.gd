@@ -514,8 +514,10 @@ func cabin(car: Node3D) -> Dictionary:
 	var size: Vector3 = car.definition.collision_size
 	var hip := Vector3(-size.x * 0.19, clampf(size.y * 0.25, 0.25, 0.62), size.z * 0.02)
 	var wheel := Vector3.INF
+	# Se mide en el marco de la carrocería para que un coche inclinado o hundido no desplace el asiento
+	var to_car := _body_inverse(car)
 	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
-		var center := car.to_local(part.global_transform * part.get_aabb().get_center())
+		var center := to_car * (part.global_transform * part.get_aabb().get_center())
 		if String(part.name).begins_with("Steering"):
 			wheel = center
 			hip = center + Vector3(0.0, -0.52, 0.46)
@@ -561,6 +563,11 @@ func cabin(car: Node3D) -> Dictionary:
 	return _cabins[key]
 
 
+static func _body_inverse(car: Node3D) -> Transform3D:
+	var frame: Transform3D = car.seat_frame() if car.has_method("seat_frame") else car.global_transform
+	return frame.affine_inverse()
+
+
 ## Triángulos de la carrocería que pueden ser techo sobre el conductor (espacio del coche):
 ## los que quedan arriba de los hombros y a menos de 90 cm de la cadera en planta
 func _roof_triangles(car: Node3D, hip: Vector3) -> PackedVector3Array:
@@ -568,7 +575,7 @@ func _roof_triangles(car: Node3D, hip: Vector3) -> PackedVector3Array:
 	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
 		if part.mesh == null:
 			continue
-		var to_car := car.global_transform.affine_inverse() * part.global_transform
+		var to_car := _body_inverse(car) * part.global_transform
 		var box := to_car * part.get_aabb()
 		if box.end.y < hip.y + 0.3 or hip.x < box.position.x - 0.9 or hip.x > box.end.x + 0.9 or hip.z < box.position.z - 0.9 or hip.z > box.end.z + 0.9:
 			continue
@@ -593,7 +600,7 @@ func _floor_under(car: Node3D, hip: Vector3) -> float:
 	for part: MeshInstance3D in car.find_children("*", "MeshInstance3D", true, false):
 		if part.mesh == null:
 			continue
-		var to_car := car.global_transform.affine_inverse() * part.global_transform
+		var to_car := _body_inverse(car) * part.global_transform
 		var box := to_car * part.get_aabb()
 		if hip.x < box.position.x or hip.x > box.end.x or hip.z < box.position.z or hip.z > box.end.z:
 			continue
@@ -647,7 +654,7 @@ func _process(_delta: float) -> void:
 
 
 func _follow_seat() -> void:
-	var seat := riding.get_global_transform_interpolated()
+	var seat: Transform3D = riding.seat_frame_interpolated() if riding.has_method("seat_frame_interpolated") else riding.get_global_transform_interpolated()
 	var recline: float = cabin(riding).recline
 	var lean := seat.basis.orthonormalized() * Basis(Vector3.RIGHT, recline)
 	visual.global_basis = lean

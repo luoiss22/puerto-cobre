@@ -106,15 +106,59 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 640x360 res:/
 
 ## Isla Brasa
 
-Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Por ahora es solo terreno, sin edificios, árboles ni objetos encima, para decidir después qué va en cada lugar. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²).
+Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²). Al centro está el Volcán Tizón, con el filo a unos 183 m sobre el mar, y adentro del cráter hay un pueblo, La Caldera. Se construye con basalto, tezontle, concreto aparente, acero corten y cal, y ningún edificio sale del catálogo de las otras dos islas. Las casas son fachadas. Puedes recorrer a pie los portales de los talleres y cruzar la bodega entre las barricas.
 
-Al centro está el Volcán Tizón, dormido, con la cresta del cráter a unos 189 m sobre el mar y un fondo plano a unos 140 m. Las laderas son cóncavas y tienen barrancas que bajan en abanico. Dos coladas de lava viejas bajan al oriente y al poniente y entraron al mar como puntas de acantilado negro (El Malpaís). En la falda sureste hay un cono chico, El Cerrito. Toda la orilla baja es de arena negra, más ancha en las calas del norte, del sur y del poniente. La falda poniente tiene bancales para cafetales, y en la ladera noreste hay una explanada de grava a nivel, Los Hervideros, pensada para una planta geotérmica. Abajo queda una planicie costera de unos 3.6 m de alto alrededor de toda la isla.
+Se llega por la Calzada del Tizón, un pedraplén de 360 m que sale de la avenida x = 260 de la calle del borde sur. Desemboca en Puerto Ceniza. De ahí salen la Carretera de la Costa (3.9 km, vuelta completa) y, unos 70 m al oriente, el Camino al Cráter.
 
-Se llega por la Calzada del Tizón, un pedraplén de 360 m con taludes de basalto que sale de la avenida x = 260 de la calle del borde sur y cruza el estrecho a unos 3.4 m sobre el agua. El muro sur de la ciudad tiene una abertura en ese punto. Las carreteras son la Carretera de la Costa (vuelta completa, 3.9 km), el Camino al Cráter (2.3 km, sube siguiendo el relieve y entra y sale de las barrancas en curvas hasta el anillo del cráter), el Camino de los Cafetales (0.5 km entre los bancales) y la entrada a Los Hervideros. Se calcularon con una pendiente máxima de 9.5 %. La más empinada mide 12.5 %, en el empalme del Camino al Cráter con el anillo, la curva más cerrada tiene 15 m de radio y ninguna calle baja del nivel del mar. Llevan doble raya amarilla continua y acotamiento de grava, sin banqueta. Los nombres de lugares son inventados.
+| Lugar | Dónde | Qué buscar |
+| --- | --- | --- |
+| La Caldera | Adentro del cráter, por el Túnel del Tizón (110 m) | La pasarela del Crisol sobre la poza de lava, la fundición La Fragua con tres chimeneas, barrios escalonados en la pared y el campanario del reloj, Hotel Caldera, Museo del Fuego, Mercado del Azufre, teatro y Café Burbuja. |
+| Filo del Tizón | Camino que sigue subiendo desde la entrada del túnel | Observatorio vulcanológico volado sobre el cráter, tres miradores y el puente del elevador. |
+| Puerto Ceniza | Al llegar por la calzada | Casas de seis tipos, plaza con lonja de velas de concreto, muelle, capilla de San Lorenzo y gasolinera Tizón. |
+| Los Alfareros | Norte, cerca de Puerto Ceniza | Talleres de barro bajo pérgolas, hornos de tezontle y gorditas en el Comal de Lupe. |
+| Viña del Sol | Oriente | Bodega de tres bóvedas, parras, barricas y jugo de uva con queso en El Lagar. |
+| Las Salinas | Sur | Estanques rosados y turquesa, montones de sal y tostadas de pulpo al pie del tanque elevado. |
+| Las Cometas | Poniente | Escuela de papalotes, velas de colores y pan de elote en Viento Sur. |
+| Los Hervideros | Primer tramo del Camino al Cráter | Planta geotérmica con torres de enfriamiento, tubería y cuatro pozos de vapor en la subida. |
+| Beneficio La Ceniza | Final del Camino de los Cafetales | Casa de portales, patios de secado, tostador y cafetos en los bancales. |
+| La Azufrera | En El Cerrito, junto al Camino al Cráter | Mina abandonada con castillete, banda, vagonetas y montones de azufre. |
+| Termas de Basalto | Cala del poniente | Rotonda con óculo, cuatro albercas con vapor, vestidores y escollera. |
+| Faro del Malpaís y Las Burbujas | Punta de lava del oriente | Torre torcida de 30 m y casas de cáscara con ventanas redondas. |
 
-El suelo va en sectores de 128 m con tres niveles de detalle: celdas de 2 m hasta 300 m de la cámara, de 4 m hasta 720 m y de 8 m más lejos. Las rayas de la carretera se leen de una textura de 1 m por pixel. En la máquina de prueba, sin tarjeta de video, la isla agrega unos 7 s a la carga: 4.5 s para hornear el relieve y 2.6 s para armar la malla. No tiene tráfico ni peatones. La niebla del juego era más clara que el cielo y de lejos dejaba el volcán blanco, como un cerro nevado; ahora es azul gris, del tono del horizonte, y lo lejano se funde con el cielo.
+Los desvíos de los cuatro barrios vuelven a la costera. También puedes dejar el coche y seguir los andadores hasta las plazas. En el mapa de pausa, mueve la rueda sobre la lista de lugares y haz clic en un nombre para centrarlo.
 
-La isla solo aparece con Isla Plata activa. Para quitarla, pon `volcan=0` en la sección `[mapa]` de `ajustes.cfg`. El relieve y las carreteras están en `scripts/volcan.gd`, la malla y la colisión en `scripts/volcan_mundo.gd` y el suelo en `shaders/volcan_terreno.gdshader`. `_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo, las curvas y los picos o pozos del terreno. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`.
+A pie, usa **S o triángulo** sobre un aro turquesa. La comida recupera vida. También hay ceviche en la lonja de Puerto Ceniza y café de olla en el Café Burbuja. El elevador comunica La Caldera con el puente del Filo del Tizón. Durante una persecución se cierra el acceso de subida.
+
+Al salir del túnel hacia **La Caldera**, sigue la cenefa de cobre que cruza el sol de mosaico. Pasa por el letrero de **El Crisol** y sube las escaleras. En la pasarela puedes accionar la palanca con **S o triángulo** para ver caer el cobre sobre la lava. La fundición también hace coladas automáticas de vez en cuando. En la plaza hay un carrito de nieves de garrafa junto al camino al mercado.
+
+Desde la ronda de La Caldera, entra por los callejones entre los portales y las casas cueva. Las escalinatas de Los Telares y El Azahar llevan a las terrazas con ropa tendida y jardineras. Bajo el campanario, la escalinata del Reloj sube hasta la primera calle. Sigue por las otras dos escaleras para llegar a **Pan de Nube** y comprar una concha de nata. Del lado del hotel están La Forja y Las Huertas. En los patios del fondo del cráter hay un taller de cobre y una cocina de tamales.
+
+En la costa del poniente giran seis aerogeneradores y en el llano del oriente hay viñas en zocos, hoyos de ceniza con media barda de piedra seca. La vegetación es de dragos, tabaibas, agaves y nopales. Las orillas con barranco llevan piedras encaladas, sin colisión.
+
+El tráfico recorre la costa en los dos sentidos, entra en los barrios, sube de la costa a La Caldera y recorre el Camino de los Cafetales. Quien cae a la poza de lava se quema, también en coche. Con **F6** se encienden las ventanas, los focos y los faroles. El helicóptero sube 90 m más sobre esta isla, para librar el filo y bajar al cráter. La isla no hornea malla de navegación, así que los agentes a pie usan ahí el desvío simple.
+
+Las carreteras se trazan con una pendiente objetivo de hasta 9.5 %. Puede haber tramos más empinados en las conexiones con otras calles. El Túnel del Tizón se excava en la cuadrícula de colisión, y la malla visible y una tapa con colisión conservan el cerro encima; el anillo del cráter pasa por ahí. `CityGrid.surface_y` decide si un coche va por la tapa o por el túnel.
+
+El suelo va en sectores de 128 m con tres niveles de detalle: celdas de 2 m hasta 300 m de la cámara, de 4 m hasta 720 m y de 8 m más lejos.
+
+La isla solo aparece con Isla Plata activa. Para quitarla, pon `volcan=0` en la sección `[mapa]` de `ajustes.cfg`.
+
+El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edificios, la vegetación, el tráfico y la gente se arman en segundo plano durante los primeros 10 segundos de juego: un hilo calcula las mallas y el hilo principal las agrega de a poco, más rápido si ya estás a menos de 500 m. Con `brasa_en_segundo_plano=false` en `[mapa]` todo queda listo durante la carga.
+
+| Archivo | Contenido |
+| --- | --- |
+| `scripts/volcan.gd` | Relieve, carreteras, túnel y explanadas de cada paraje |
+| `scripts/volcan_mundo.gd`, `shaders/volcan_terreno.gdshader` | Malla, colisión y suelo |
+| `scripts/brasa.gd` | Reparte casas, vegetación, faroles, tráfico, peatones, vapor y lava |
+| `scripts/brasa_caldera.gd` | La Caldera, la pasarela, el túnel y el filo |
+| `scripts/brasa_laderas.gd` | Calles en terrazas, escalinatas, casas de la pared y campanario |
+| `scripts/brasa_crisol.gd`, `shaders/brasa_colada.gdshader` | Mecanismo del crisol, caída del metal y chispas |
+| `scripts/brasa_costa.gd` | Los parajes de afuera |
+| `scripts/brasa_barrios.gd` | Plazas, andadores, paradas de carretera y puntos de interacción |
+| `scripts/brasa_casas.gd` | Los seis tipos de casa y las casas cueva |
+| `scripts/brasa_taller.gd` | Materiales y piezas: bóvedas, cascarones, tubos, arcos y vanos |
+
+`_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`.
 
 ## Controles
 
@@ -415,7 +459,7 @@ Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --headl
 
 Cada calle de `scripts/street_layouts.gd` es una polilínea con su media anchura de avenida (7 m), calle (5 m), angosta (4.2 m) o callejón (3.2 m). Las que llegan al borde de un barrio parten la avenida de la cuadrícula en ese punto, así la persecución y la navegación las encuentran conectadas. El tráfico solo recorre las calles de dos carriles. Los puentes a Isla Plata tienen sus propios recorridos en `scripts/isla.gd`.
 
-El relieve se calcula una vez al cargar en una cuadrícula de 2 m, la misma de la colisión. Sobre el relieve natural se suman el Cerro de la Cruz y la punta de las Lomas, se aplanan la plaza, la cima, el mercado y la punta, y cada calle de un barrio queda a nivel de lado a lado aunque cruce la ladera. Junto a cada calle el cerro baja o sube en un talud de unos 30 grados (`CityGrid.BANK`), así se puede caminar por la ladera y bajar del coche en ella. Las calles con rasante propia siguen el relieve suavizado sin pasar de 15 % (`StreetPlan.GRADE`). Las escalinatas se parten en tramos entre calle y calle; cada tramo es una rampa recta en el relieve con peldaños encima y una rampa sólida que pisa el jugador. La malla visible del suelo usa la misma diagonal que la colisión de Jolt, para que lo que se ve coincida con lo que se pisa. El dren se excava al final; los puentes son losas aparte y `CityGrid.surface_y` decide si un coche va arriba o abajo.
+El relieve se calcula en una cuadrícula de 2 m, la misma de la colisión. Sobre el relieve natural se suman el Cerro de la Cruz y la punta de las Lomas, se aplanan la plaza, la cima, el mercado y la punta, y cada calle de un barrio queda a nivel de lado a lado aunque cruce la ladera. Junto a cada calle el cerro baja o sube en un talud de unos 30 grados (`CityGrid.BANK`), así se puede caminar por la ladera y bajar del coche en ella. Las calles con rasante propia siguen el relieve suavizado sin pasar de 15 % (`StreetPlan.GRADE`). Las escalinatas se parten en tramos entre calle y calle; cada tramo es una rampa recta en el relieve con peldaños encima y una rampa sólida que pisa el jugador. La malla visible del suelo usa la misma diagonal que la colisión de Jolt, para que lo que se ve coincida con lo que se pisa. El dren se excava al final; los puentes son losas aparte y `CityGrid.surface_y` decide si un coche va arriba o abajo.
 
 `scripts/barrios_nuevos.gd` coloca las fachadas con `scripts/lot_planner.gd`: cada lote mira a su calle, respeta la banqueta y no pisa otra calle ni otro lote. Las casas de La Loma se asientan en el punto más alto de su planta y un zócalo de piedra baja hasta el más bajo; en los demás barrios la casa se entierra un poco cuesta arriba.
 
@@ -482,8 +526,24 @@ Cada manzana agrupa sus cuatro techos y los cuatro bloques sólidos detrás de l
 Los edificios conservan sus colisiones individuales y comparten las formas que tienen las mismas dimensiones
 Las fachadas lejanas usan una sola malla por manzana. Al acercarte se activa la geometría de las ventanas, los letreros, los balcones y los escaparates
 Al alejarte se liberan esas piezas. Los edificios conservan su posición y estilo al volver
+El relieve, las máscaras del suelo de Isla Brasa y la profundidad del mar se calculan una vez y se guardan en `user://horneado/` (`scripts/horneado.gd`). Se recalculan solos cuando cambian los scripts del terreno o los ajustes que lo afectan. Borrar esa carpeta solo hace más lenta la siguiente carga
+Lo que se ve de lejos son maquetas (`scripts/maqueta.gd`, `shaders/maqueta.gdshader`): una versión de pocas caras de cada edificio, hecha a partir de sus propias mallas, que aparece a la distancia en que el edificio de verdad se apaga. De noche llevan ventanas prendidas. También se guardan en `user://horneado/` y, si la ciudad cambia, se rehacen en segundo plano mientras juegas; tarda unos 15 segundos. La cámara ve hasta 4.5 km y los coches y objetos sueltos se dejan de dibujar a 480 m
 Las texturas de color de calles y banquetas están disponibles desde el inicio. El relieve y la rugosidad se cargan en segundo plano
 Se mantiene un solo mapa de sombras direccionales
+Los coches estacionados se duermen y no gastan física hasta que algo los toca. El tráfico a más de 100 m y los peatones a más de 35 m hacen su cálculo completo cada 3 o 5 pasos y en los demás solo avanzan. A más de 500 m los coches se congelan, y la gente a más de 175 m
+
+### Reglas para lugares nuevos
+
+Con esto un lugar nuevo no baja los cuadros:
+
+- Junta la decoración fija en pocas mallas por sector (`GeoBatch`, `KitBatch`, `IslaTaller`). Una malla por objeto cuesta una llamada de dibujo cada una
+- Pon `visibility_range_end` a todo lo visible: 60 a 120 m para mobiliario, 150 a 400 m para edificios. Entre 140 y 1500 m, y con 3.5 m de alto o más, la maqueta lejana se hace sola
+- Lo que gire o se mueva y tenga alcance de 140 m o más lleva `set_meta("movil", true)`, o la maqueta lo deja fijo donde estaba
+- Las luces `OmniLight3D` van a `plata.lights` para que solo existan de noche, sin sombra salvo que haga falta
+- Nada de `_process` o `_physics_process` por objeto si puede ir en uno solo que revise la distancia a la cámara
+- Quien mueva un coche ajeno por código llama a `car.wake()`
+
+`python _perf/perfil.py` mide función por función en cuatro sitios de la ciudad. Úsalo antes y después de agregar algo grande
 
 ## Daño de los coches
 

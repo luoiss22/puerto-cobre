@@ -9,6 +9,7 @@ extends Node3D
 const TERRAIN_SHADER: Shader = preload("res://shaders/isla_terreno.gdshader")
 const SEA_SHADER: Shader = preload("res://shaders/isla_mar.gdshader")
 const TRIPLANAR: Shader = preload("res://shaders/isla_triplanar.gdshader")
+const Horneado := preload("res://scripts/horneado.gd")
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const EDIFICIOS := "res://assets/isla/edificios/"
 const ARBOLES := "res://assets/isla/arboles/"
@@ -165,6 +166,7 @@ func _float(mesh: Mesh, rest: Transform3D, draw: float, sway: float) -> void:
 	boat.mesh = mesh
 	boat.transform = rest
 	boat.visibility_range_end = draw
+	boat.set_meta("mece", true)
 	add_child(boat)
 	_floating.append([boat, rest, rest.origin.x * 0.37 + rest.origin.z * 0.11, sway])
 
@@ -189,10 +191,11 @@ func _process(_delta: float) -> void:
 		boat.transform = Transform3D(tilt * rest.basis, rest.origin + Vector3(0, heave, 0))
 
 
-## Con dos islas cargadas, el tráfico y los peatones que quedan a más de 650 m de la cámara se
+## Con dos islas cargadas, el tráfico y los peatones que ya no se dibujan se
 ## congelan: nadie los ve y cada coche gastaba física y su piloto automático en cada cuadro.
-const FREEZE_CARS := 650.0
-const FREEZE_PEOPLE := 450.0
+const FREEZE_CARS := 500.0
+## La gente se deja de dibujar a 150 m (Pedestrian.MODEL_RANGE)
+const FREEZE_PEOPLE := 175.0
 var _freeze_check := 0.0
 
 
@@ -205,19 +208,21 @@ func _freeze_far(camera: Vector3) -> void:
 			continue
 		var far := Vector2(car.global_position.x - camera.x, car.global_position.z - camera.z).length()
 		if car.process_mode == Node.PROCESS_MODE_DISABLED:
-			if far < FREEZE_CARS - 50.0:
+			if far < FREEZE_CARS - 15.0:
 				car.process_mode = Node.PROCESS_MODE_INHERIT
 				car.visible = true
 		elif far > FREEZE_CARS:
 			car.process_mode = Node.PROCESS_MODE_DISABLED
 			car.visible = false
+		elif not car.is_physics_processing() and not car.velocity.is_zero_approx():
+			car.wake()
 	for node in get_tree().get_nodes_in_group("pedestrians"):
 		var person := node as Node3D
 		if person == null:
 			continue
 		var far := Vector2(person.global_position.x - camera.x, person.global_position.z - camera.z).length()
 		if person.process_mode == Node.PROCESS_MODE_DISABLED:
-			if far < FREEZE_PEOPLE - 40.0:
+			if far < FREEZE_PEOPLE - 12.0:
 				person.process_mode = Node.PROCESS_MODE_INHERIT
 				person.visible = true
 		elif far > FREEZE_PEOPLE:
@@ -666,12 +671,18 @@ func _sea() -> void:
 		region = region.merge(Volcan.BOUNDS)
 	var step := 4.0
 	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
-	var image := Image.create(size.x, size.y, false, Image.FORMAT_L8)
-	for y in size.y:
-		for x in size.x:
-			var p := region.position + Vector2(x + 0.5, y + 0.5) * step
-			var depth := Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)
-			image.set_pixel(x, y, Color.from_hsv(0.0, 0.0, clampf(depth / 10.0, 0.0, 1.0)))
+	var image: Image
+	var saved := Horneado.leer("mar", "res://scripts/isla_mundo.gd")
+	if saved.size() == 1:
+		image = Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, saved[0])
+	else:
+		image = Image.create(size.x, size.y, false, Image.FORMAT_L8)
+		for y in size.y:
+			for x in size.x:
+				var p := region.position + Vector2(x + 0.5, y + 0.5) * step
+				var depth := Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)
+				image.set_pixel(x, y, Color.from_hsv(0.0, 0.0, clampf(depth / 10.0, 0.0, 1.0)))
+		Horneado.guardar("mar", [image.get_data()], "res://scripts/isla_mundo.gd")
 	var material := ShaderMaterial.new()
 	material.shader = SEA_SHADER
 	material.set_shader_parameter("shore", ImageTexture.create_from_image(image))

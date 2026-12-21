@@ -43,8 +43,10 @@ func _ready() -> void:
 		for i in steps:
 			var p0 := a.lerp(b, float(i) / steps)
 			var p1 := a.lerp(b, float(i + 1) / steps)
-			var y0 := CityGrid.ground_y(p0.x, p0.y)
-			var y1 := CityGrid.ground_y(p1.x, p1.y)
+			# El anillo del cráter cruza por encima del túnel: ahí cuenta la tapa, no el fondo
+			var tunnel := StreetPlan.flags[index] & StreetPlan.TUNEL != 0
+			var y0 := CityGrid.ground_y(p0.x, p0.y) if tunnel else maxf(CityGrid.ground_y(p0.x, p0.y), Volcan.roof_y(p0.x, p0.y))
+			var y1 := CityGrid.ground_y(p1.x, p1.y) if tunnel else maxf(CityGrid.ground_y(p1.x, p1.y), Volcan.roof_y(p1.x, p1.y))
 			var grade := (y1 - y0) / p0.distance_to(p1)
 			max_grade = maxf(max_grade, absf(grade))
 			if not is_nan(last_grade):
@@ -69,7 +71,7 @@ func _ready() -> void:
 	print("LADEO maximo %.1f%% en %s" % [tilt_max * 100.0, tilt_at])
 	print("CALLE MOJADA %d muestras" % wet)
 	# Radio de curva más cerrado de cada carretera, con tres nodos seguidos
-	var roads := {"costa": Volcan.ring, "crater": Volcan.climb, "cafetales": Volcan.coffee_road, "calzada": Volcan.causeway}
+	var roads := {"costa": Volcan.ring, "crater": Volcan.climb, "filo": Volcan.rim_road, "tunel": Volcan.tunnel_road, "cafetales": Volcan.coffee_road, "calzada": Volcan.causeway}
 	for road: String in roads:
 		var line: PackedVector2Array = roads[road]
 		var tightest := INF

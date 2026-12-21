@@ -12,6 +12,9 @@ uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_
 uniform float sea_level = -1.6;
 uniform vec2 vent = vec2(150.0, 1285.0);
 // El Cerrito: centro (x, z) y radio. Es un cono de escoria, rojizo y casi sin pasto
+// La Caldera: radio donde empieza la pared por dentro, radio del piso y nivel del piso
+uniform vec3 caldera = vec3(143.0, 106.0, 111.6);
+uniform sampler2D paving : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform vec3 cinder = vec3(324.0, 1606.0, 88.0);
 // Distancia a la calle por pixel: textura de 1 m que cubre road_rect (origen x, z, ancho, largo)
 uniform sampler2D road_map : filter_linear, repeat_disable;
@@ -70,6 +73,24 @@ void fragment() {
 	// Barrancas: el pasto se pierde más arriba en las laderas que miran al viento
 	float ash = smoothstep(96.0, 132.0, wp.y + (patch - 0.5) * 22.0);
 	ground = mix(ground, scoria, ash);
+	// Adentro del cráter: pared de basalto en capas, con vetas de óxido y azufre, y piso de
+	// adoquín negro que se vuelve ceniza al pie de la pared
+	float from_vent = length(wp.xz - vent);
+	float inside = 1.0 - smoothstep(caldera.x - 3.0, caldera.x + 5.0, from_vent + (patch - 0.5) * 5.0);
+	if (inside > 0.0) {
+		float layer = wp.y / 3.4 + noise(wp.xz / 11.0) * 1.3;
+		vec3 wall = basalt * mix(0.82, 1.3, grain(vec2(floor(layer), 3.0)));
+		wall *= mix(0.6, 1.0, smoothstep(0.0, 0.14, abs(fract(layer) - 0.5) * 2.0));
+		wall = mix(wall, vec3(0.34, 0.16, 0.1), smoothstep(0.6, 0.85, noise(vec2(atan(wp.z - vent.y, wp.x - vent.x) * 9.0, wp.y / 26.0))) * 0.5);
+		wall = mix(wall, vec3(0.62, 0.54, 0.2), smoothstep(0.8, 0.95, noise(vec2(atan(wp.z - vent.y, wp.x - vent.x) * 13.0, wp.y / 12.0) + 31.0)) * 0.4);
+		vec3 dust = vec3(dot(texture(sand, wp.xz / 5.0).rgb, vec3(0.33))) * vec3(0.5, 0.45, 0.42);
+		vec3 stones = texture(paving, wp.xz / 3.4).rgb * vec3(1.35, 1.3, 1.28) * mix(0.85, 1.1, noise(wp.xz / 7.0));
+		vec3 plaza = mix(stones, dust, smoothstep(caldera.y - 9.0, caldera.y - 1.0, from_vent + (patch - 0.5) * 8.0));
+		vec3 inner = mix(plaza, wall, smoothstep(0.12, 0.35, slope));
+		// La repisa de arriba, bajo el filo, sigue siendo escoria
+		inner = mix(inner, scoria, smoothstep(caldera.y + 8.0, caldera.y + 16.0, from_vent) * (1.0 - smoothstep(0.12, 0.35, slope)));
+		ground = mix(ground, inner, inside);
+	}
 	float cone_scoria = 1.0 - smoothstep(cinder.z * 0.55, cinder.z * 0.95, length(wp.xz - cinder.xy) + (patch - 0.5) * 18.0);
 	ground = mix(ground, scoria * vec3(1.15, 0.95, 0.88), cone_scoria);
 

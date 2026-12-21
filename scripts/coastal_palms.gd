@@ -10,6 +10,10 @@ const MODEL_BOTTOM := -0.9594723
 const SIDE_OFFSET := 18.05
 
 
+## Versión simplificada, compartida por la ciudad y las islas
+static var _middle: Mesh
+
+
 func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 	var source := PALM_SCENE.instantiate()
 	var mesh_instance := _find_mesh(source)
@@ -45,7 +49,9 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		collision.shape = trunk
 		body.add_child(collision)
 		add_child(body)
-	var middle_mesh := MeshLod.simplified(mesh, 0.0, [], 3)
+	if _middle == null:
+		_middle = MeshLod.simplified(mesh, 0.0, [], 3)
+	var middle_mesh := _middle
 	var distant_mesh := QuadMesh.new()
 	distant_mesh.size = Vector2.ONE * BILLBOARD_SIZE
 	var leaves := ShaderMaterial.new()
@@ -72,7 +78,7 @@ func build(centers: Array[Vector2], bases: Array[Vector3]) -> void:
 		var far_palms := MeshLod.batch(distant_mesh, sector)
 		far_palms.custom_aabb = bounds
 		far_palms.visibility_range_begin = FLAT_RANGE
-		far_palms.visibility_range_end = 128.0
+		far_palms.visibility_range_end = 280.0
 		far_palms.visibility_range_end_margin = 8.0
 		add_child(far_palms)
 	source.free()

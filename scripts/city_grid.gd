@@ -62,6 +62,9 @@ const PAD_MARGIN_MAX := 52.0
 static var flights: Array[Array] = []
 
 
+const Horneado := preload("res://scripts/horneado.gd")
+
+
 static func prepare_terrain() -> void:
 	_cache = PackedFloat32Array()
 	_border_cache = border()
@@ -87,9 +90,27 @@ static func prepare_terrain() -> void:
 	_pad = Vector2(landing.x, landing.z)
 	_pad_height = _natural_y(landing.x, landing.z)
 	_prepare_shapers()
+	# Hornear el relieve tarda unos 14 s y siempre da lo mismo: se guarda y solo se repite si
+	# cambian los scripts del terreno o los ajustes del mapa
+	Horneado.sellar([_shapers, _shaper_offsets, _shaper_profiles, _pads, _arena_ramps, _pad, _pad_height, border(),
+		Isla.enabled, Volcan.enabled, Volcan.sites, Volcan.pad_center, Volcan.pad_half, Volcan.pad_angle, Volcan.pad_level,
+		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels])
+	var saved := Horneado.leer("relieve")
+	if saved.size() == 8:
+		_cache_origin = saved[0]
+		_cache_count = saved[1]
+		_cache = saved[2]
+		Isla._cache = saved[3]
+		Isla._cache_count = saved[4]
+		Volcan._cache = saved[5]
+		Volcan._cache_count = saved[6]
+		Volcan.cover = saved[7]
+		return
 	_bake_heights(border() + 6.0)
 	Isla.bake(func(x: float, z: float) -> float: return _shaped_y(x, z))
 	Volcan.bake(_volcan_y)
+	Horneado.guardar("relieve", [_cache_origin, _cache_count, _cache, Isla._cache, Isla._cache_count,
+		Volcan._cache, Volcan._cache_count, Volcan.cover])
 
 
 ## Altura para hornear Isla Brasa. Lejos de las carreteras y del muro de la ciudad el
@@ -236,6 +257,10 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 	var deck := deck_y(x, z)
 	if deck > ground and absf(deck - near_y) < absf(ground - near_y):
 		return deck
+	# El anillo del cráter pasa por arriba del Túnel del Tizón
+	var roof := Volcan.roof_y(x, z) if Volcan.enabled else -INF
+	if roof > ground and absf(roof - near_y) < absf(ground - near_y):
+		return roof
 	return ground
 
 
@@ -444,7 +469,7 @@ static func _prepare_shapers() -> void:
 	_shape_bins.clear()
 	flights.clear()
 	for index in StreetPlan.segments.size():
-		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN):
+		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN | StreetPlan.TUNEL):
 			continue
 		var edge := StreetPlan.segments[index]
 		var a := Vector2(edge.x, edge.y)

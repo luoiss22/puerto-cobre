@@ -50,7 +50,7 @@ func park(world: Node3D) -> void:
 
 
 func at(pos: Vector3) -> Dictionary:
-	if pos.x > 760.0:
+	if pos.x > 760.0 or (Volcan.enabled and Volcan.AREA.has_point(Vector2(pos.x, pos.z))):
 		for stop in stops:
 			var p: Vector3 = stop.pos
 			if absf(p.y - pos.y) < 0.95 and Vector2(p.x - pos.x, p.z - pos.z).length_squared() < 2.9:
@@ -66,15 +66,20 @@ func prompt(pos: Vector3) -> String:
 
 
 func use(stop: Dictionary, player: PlayerController, wallet: Wallet, stars: int, camera: FollowCameraRig, standing: Callable) -> String:
+	if stop.action == "colada":
+		return stop.activar.call()
 	if stop.action == "lift":
 		var target: Vector3 = stop.destination
 		if stars > 0 and target.y > player.global_position.y:
 			return "El acceso al mirador está cerrado durante la persecución"
+		# El puente de Brasa es angosto. Los destinos alternos siguen su eje.
+		var yaw: float = stop.get("yaw", PI * 0.5)
+		var forward := Vector3.FORWARD.rotated(Vector3.UP, yaw)
 		for dx: float in [0.0, 1.4, -1.4, 2.8, -2.8]:
-			var spot: Variant = standing.call(target + Vector3(dx, 0, 0))
+			var spot: Variant = standing.call(target + forward * dx)
 			if spot != null:
 				player.stand_at(spot)
-				player.visual.rotation.y = PI * 0.5
+				player.visual.rotation.y = yaw
 				camera.snap_to_target()
 				return stop.title
 		return "Hay algo frente al elevador"
@@ -94,6 +99,11 @@ func use(stop: Dictionary, player: PlayerController, wallet: Wallet, stars: int,
 	return "%s   ·   −$%d" % [stop.title, stop.price]
 
 
+## Reiniciar la partida empieza de día aunque se haya dejado de noche
+func _enter_tree() -> void:
+	RenderingServer.global_shader_parameter_set("noche", 0.0)
+
+
 func toggle_night(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
 	if _day == null:
 		_day = sky.environment
@@ -102,7 +112,7 @@ func toggle_night(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
 		_evening = _day.duplicate() as Environment
 		_evening.background_energy_multiplier = 0.075
 		_evening.fog_light_color = Color("15233c")
-		_evening.fog_density = 0.0018
+		_evening.fog_density = 0.0008
 		_evening.ambient_light_color = Color("89a4d3")
 		_evening.ambient_light_energy = 0.24
 	night = not night
@@ -118,4 +128,6 @@ func toggle_night(sky: WorldEnvironment, sun: DirectionalLight3D) -> void:
 		material.emission_energy_multiplier = 1.55 if night else 0.38
 	for lamp in lights:
 		lamp.visible = night
+	RenderingServer.global_shader_parameter_set("noche", 1.0 if night else 0.0)
+	get_tree().call_group("torre_cobre", "match_fog")
 

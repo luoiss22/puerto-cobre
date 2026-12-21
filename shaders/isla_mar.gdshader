@@ -44,6 +44,14 @@ void fragment() {
 	// Destellos chicos y muchos; con las ondas grandes salían manchas claras repartidas en retícula
 	float sparkle = noise(p * 0.7 + vec2(TIME * 0.9, TIME * 0.4)) * noise(p * 1.3 - vec2(TIME * 0.5, -TIME * 0.8));
 	float glint = smoothstep(0.55, 0.8, sparkle) * (1.0 - smoothstep(15.0, 70.0, length(VERTEX))) * 0.45;
+	// A lo lejos las olas caben varias en un pixel y formaban rayas: se calman y queda una mancha amplia
+	float calm = 1.0 - smoothstep(60.0, 620.0, length(VERTEX));
+	float drift = noise(p * 0.011 + vec2(TIME * 0.02, TIME * 0.013)) - 0.5;
+	wave *= calm;
+	a *= mix(0.12, 1.0, calm);
+	b *= mix(0.12, 1.0, calm);
+	c *= calm;
+	tint *= 1.0 + drift * 0.22 * (1.0 - calm);
 	ALBEDO = tint * (1.0 + 0.06 * wave) + vec3(0.35, 0.45, 0.45) * glint;
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(a * 0.06 + c * 0.03, 0.0, b * 0.07));
 	ROUGHNESS = 0.18;

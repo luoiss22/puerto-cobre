@@ -29,8 +29,8 @@ static func _volume(kind: String) -> float:
 	return master * clampf(float(settings.num("sonido", kind)), 0.0, 1.0)
 
 
-static func _create_spatial(parent: Node, kind: String, unit_size: float) -> AudioStreamPlayer3D:
-	var volume := _volume(kind)
+static func _create_spatial(parent: Node, kind: String, unit_size: float, channel := "") -> AudioStreamPlayer3D:
+	var volume := _volume(kind if channel.is_empty() else channel)
 	if volume <= 0.0:
 		return null
 	var player := AudioStreamPlayer3D.new()
@@ -43,6 +43,11 @@ static func _create_spatial(parent: Node, kind: String, unit_size: float) -> Aud
 	player.max_distance = unit_size * 8.0
 	parent.add_child(player)
 	return player
+
+
+## La palanca y la colada comparten el volumen de efectos de impacto.
+static func sonido_crisol(parent: Node3D, vapor: bool) -> AudioStreamPlayer3D:
+	return _create_spatial(parent, "hervor" if vapor else "polea", 14.0, "golpes")
 
 
 static func start_loop(parent: Node3D, kind: String, unit_size: float) -> AudioStreamPlayer3D:
@@ -148,8 +153,10 @@ static func _stream(kind: String) -> AudioStreamWAV:
 		"sirena":
 			duration = 4.0
 			looped = true
-		"motor", "helicoptero", "derrape":
+		"motor", "helicoptero", "derrape", "hervor":
 			looped = true
+		"polea":
+			duration = 1.7
 		"disparos":
 			duration = 0.22
 		"explosiones":
@@ -205,6 +212,16 @@ static func _stream(kind: String) -> AudioStreamWAV:
 				sample += (rattle * 0.09 + noise * 0.16) * exp(-time * 9.0)
 			"golpes":
 				sample = (0.55 * sin(TAU * 125.0 * time) + 0.5 * filtered_noise) * exp(-time * 38.0)
+			"polea":
+				# Golpe de bronce seguido del trinquete al recoger la cadena.
+				var ring := sin(TAU * 246.0 * time) + 0.52 * sin(TAU * 643.0 * time) + 0.27 * sin(TAU * 1133.0 * time)
+				var tooth := fposmod(time, 0.14)
+				sample = 0.26 * ring * exp(-time * 2.8)
+				sample += (0.35 * filtered_noise + 0.16 * sin(TAU * 154.0 * tooth)) * exp(-tooth * 48.0) * minf(1.0, tooth * 600.0)
+			"hervor":
+				var seam := minf(1.0, minf(time, duration - time) / 0.012)
+				var bubble := 0.62 + 0.21 * sin(TAU * time * 3.0) + 0.14 * sin(TAU * time * 7.0)
+				sample = (0.07 * noise + filtered_noise * 0.91 + 0.088 * sin(TAU * 57.0 * time)) * bubble * seam
 			"paso_pavimento":
 				sample = (0.42 * sin(TAU * 105.0 * time) + 0.32 * filtered_noise + 0.12 * noise) * exp(-time * 32.0)
 			"paso_pasto":

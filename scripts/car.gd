@@ -62,7 +62,10 @@ var is_destroyed: bool = false
 var police_kind: String = ""
 var pursuit_target: Node3D
 ## Coche que huye de este nodo por la cuadrícula (misión de vigilante)
-var flee_from: Node3D
+var flee_from: Node3D:
+	set(value):
+		flee_from = value
+		wake()
 var _flee_target := Vector3.ZERO
 var _flee_repick := 0.0
 ## Mientras sea verdadero el conductor no puede mover el coche, por ejemplo en el taller
@@ -236,6 +239,7 @@ func _prepare_traffic_mesh() -> void:
 	distant.name = "DistantCar"
 	distant.mesh = _traffic_meshes[definition.model]
 	distant.visibility_range_begin = definition.detail_range
+	distant.visibility_range_end = Maqueta.CORTE_CHICOS
 	distant.visibility_range_begin_margin = 2.0
 	visual.add_child(distant)
 	_has_merged_mesh = true
@@ -270,6 +274,7 @@ func _prepare_distant_meshes() -> void:
 		var distant := MeshInstance3D.new()
 		distant.mesh = simplified[part.mesh]
 		distant.visibility_range_begin = definition.detail_range
+		distant.visibility_range_end = Maqueta.CORTE_CHICOS
 		# De lejos basta la mancha de contacto, como en el tráfico.
 		distant.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		part.add_child(distant)
@@ -331,8 +336,18 @@ func set_door(side: float, open: bool) -> void:
 	if _doors == null:
 		if not open or _body == null:
 			return
-		_doors = CarDoors.new(self, visual)
+		# Las puertas cuelgan de la carrocería para hundirse e inclinarse con ella
+		_doors = CarDoors.new(self, _body)
 	_doors.set_open(side, open)
+
+
+## Marco de la carrocería (incluye hundimiento e inclinación). El asiento y las puertas lo siguen
+func seat_frame() -> Transform3D:
+	return _body.global_transform if _body != null else global_transform
+
+
+func seat_frame_interpolated() -> Transform3D:
+	return _body.get_global_transform_interpolated() if _body != null else get_global_transform_interpolated()
 
 
 func _process(delta: float) -> void:
@@ -340,7 +355,64 @@ func _process(delta: float) -> void:
 		_doors.update(delta)
 
 
+## Pasos de física entre cálculos completos. El tráfico lejano piensa cada 3 o 5 pasos y en los
+## de en medio solo avanza con la velocidad que ya traía, así se mueve igual de suave.
+var _stride := 1
+var _lag := 0.0
+var _glide := Vector3.ZERO
+const LEJOS := 100.0
+const MUY_LEJOS := 220.0
+
+
 func _physics_process(delta: float) -> void:
+	if _stride > 1:
+		_lag += delta
+		if (Engine.get_physics_frames() + get_instance_id()) % _stride != 0:
+			global_position += _glide * delta
+			return
+		delta = _lag
+	_lag = 0.0
+	_step(delta)
+	_stride = _next_stride()
+	if _stride > 1:
+		# Solo lo horizontal: la vertical real trae el jalón con que el cuerpo se pega al piso. La
+		# altura sigue la pendiente que hay hasta el próximo cálculo completo.
+		var pace := get_real_velocity()
+		_glide = Vector3(pace.x, 0.0, pace.z).limit_length(Vector2(velocity.x, velocity.z).length())
+		var span := get_physics_process_delta_time() * _stride
+		var at := global_position
+		_glide.y = (CityGrid.surface_y(at.x + _glide.x * span, at.z + _glide.z * span, at.y) - CityGrid.surface_y(at.x, at.z, at.y)) / span
+
+
+func _next_stride() -> int:
+	if (_driver_active or police_kind != "" or burning or is_destroyed or stopping_for_entry or traffic_route.is_empty()
+			or is_instance_valid(flee_from) or not _hit_cooldowns.is_empty() or _grip_recovery > 0.0 or not is_on_floor()):
+		return 1
+	var view := get_viewport().get_camera_3d()
+	if view == null:
+		return 1
+	var gap := global_position.distance_squared_to(view.global_position)
+	if gap > MUY_LEJOS * MUY_LEJOS:
+		return 5
+	return 3 if gap > LEJOS * LEJOS else 1
+
+
+## Un estacionado quieto deja de gastar física. Lo despiertan un golpe, un daño o quien se suba;
+## por si algo más lo empuja, isla_mundo.gd revisa cada medio segundo que siga en cero.
+func _sleep() -> void:
+	if _hit_cooldowns.is_empty() and not _player_siren and velocity.length_squared() < 0.0001:
+		velocity = Vector3.ZERO
+		_set_brake_lights(false)
+		set_physics_process(false)
+
+
+func wake() -> void:
+	_stride = 1
+	if not is_physics_processing() and is_inside_tree():
+		set_physics_process(true)
+
+
+func _step(delta: float) -> void:
 	_tick_cooldowns(delta)
 	_update_siren(delta)
 	if burning:
@@ -409,6 +481,7 @@ func _physics_process(delta: float) -> void:
 		steer = _traffic_input.x
 		throttle = _traffic_input.y
 	elif _is_resting():
+		_sleep()
 		return
 	var handbrake := _driver_active and Input.is_action_pressed("handbrake")
 	if handbrake or ai_brake or throttle * signed_speed < -0.01:
@@ -821,7 +894,7 @@ func _traffic_controls(delta: float) -> Vector2:
 	if _pull_over > 0.01:
 		offset = _pull_over_aim(offset)
 	var heading := forward.signed_angle_to(offset.normalized(), Vector3.UP)
-	var target_speed := 4.0 if passing else (6.0 if absf(heading) > 0.55 else 10.0)
+	var target_speed := 4.0 if passing else (7.0 if absf(heading) > 0.55 else 13.0)
 	if not passing and traffic_route.size() > 1:
 		var next_segment := traffic_route[(_route_index + 1) % traffic_route.size()] - traffic_route[_route_index]
 		next_segment.y = 0.0
@@ -1257,6 +1330,7 @@ func _handle_collisions(before: Vector3) -> void:
 			var transferred := change * (1.0 - own_share)
 			change *= own_share
 			car.velocity -= normal * transferred
+			car.wake()
 			car.signed_speed = car.velocity.dot(-car.global_basis.z)
 			if new_impact:
 				car._impact_feedback(at, -normal, transferred)
@@ -1387,6 +1461,7 @@ func _is_main_paint(material: BaseMaterial3D) -> bool:
 
 
 func apply_damage(amount: float, by_player: bool = false) -> void:
+	wake()
 	if is_destroyed or amount <= 0.0:
 		return
 	if by_player:
@@ -1470,6 +1545,7 @@ func _ignite() -> void:
 
 
 func _explode() -> void:
+	wake()
 	health = 0.0
 	is_destroyed = true
 	burning = false
@@ -1531,6 +1607,7 @@ func _start_smoke() -> void:
 
 
 func make_police(kind: String) -> void:
+	wake()
 	police_kind = kind
 	if police_kind != "" and not is_destroyed and _siren_audio == null:
 		_siren_audio = Sonidos.start_loop(self, "sirena", 28.0)
@@ -1560,6 +1637,7 @@ func make_police(kind: String) -> void:
 
 
 func _set_player_siren(enabled: bool) -> void:
+	wake()
 	_player_siren = enabled
 	if enabled:
 		add_to_group("player_sirens")
@@ -1589,6 +1667,7 @@ func deploy() -> void:
 
 
 func resume_pursuit() -> void:
+	wake()
 	deployed = false
 	leaving = false
 	traffic_route.clear()
@@ -1597,6 +1676,7 @@ func resume_pursuit() -> void:
 
 
 func take_control() -> void:
+	wake()
 	stopping_for_entry = false
 	leaving = false
 	_horn_time = 0.0
@@ -1663,6 +1743,7 @@ func _reset_handling() -> void:
 
 
 func recover() -> bool:
+	wake()
 	var destination := _spawn
 	var found := false
 	var space := get_world_3d().direct_space_state

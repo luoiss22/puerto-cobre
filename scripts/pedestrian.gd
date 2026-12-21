@@ -7,6 +7,8 @@ const JACKET_COLORS: Array[Color] = [Color("364e4a"), Color("735347"), Color("41
 const SHIRT_COLORS: Array[Color] = [Color("c7bc9b"), Color("b2b6b1"), Color("a58e79"), Color("77908e")]
 
 var route: PackedVector3Array
+## Las terrazas tienen su propia losa por encima del relieve de la ciudad.
+var raised_walkway := false
 var crosswalk_segments := PackedInt32Array()
 var crossing_direction := Vector3.ZERO
 var _curb_retry := 0.0
@@ -151,11 +153,54 @@ func _place_on_route() -> void:
 	_route_segment = start_segment
 	_target_index = (start_segment + 1) % route.size()
 	var start := route[start_segment].lerp(route[_target_index], start_fraction)
-	global_position = CityGrid.lift(Vector3(start.x, CityGrid.SIDEWALK_Y + 0.05, start.z))
+	global_position = start if raised_walkway else CityGrid.lift(Vector3(start.x, CityGrid.SIDEWALK_Y + 0.05, start.z))
 	reset_physics_interpolation()
 
 
+## Igual que en car.gd: lejos de la cámara el cálculo completo va cada 3 o 5 pasos y en los de en
+## medio la persona sigue derecho con el paso que llevaba
+var _stride := 1
+var _lag := 0.0
+var _glide := Vector3.ZERO
+const LEJOS := 35.0
+const MUY_LEJOS := 90.0
+
+
 func _physics_process(delta: float) -> void:
+	if _stride > 1:
+		_lag += delta
+		if (Engine.get_physics_frames() + get_instance_id()) % _stride != 0:
+			global_position += _glide * delta
+			return
+		delta = _lag
+	_lag = 0.0
+	_step(delta)
+	_stride = _next_stride()
+	if _stride > 1:
+		# Solo lo horizontal: la vertical real trae el jalón con que el cuerpo se pega al piso. La
+		# altura sigue la pendiente que hay hasta el próximo cálculo completo.
+		var pace := get_real_velocity()
+		_glide = Vector3(pace.x, 0.0, pace.z).limit_length(Vector2(velocity.x, velocity.z).length())
+		var span := get_physics_process_delta_time() * _stride
+		var at := global_position
+		if raised_walkway:
+			return
+		_glide.y = (CityGrid.surface_y(at.x + _glide.x * span, at.z + _glide.z * span, at.y) - CityGrid.surface_y(at.x, at.z, at.y)) / span
+
+
+func _next_stride() -> int:
+	if is_down or fleeing or errand or _avoiding or _rising > 0.0 or not _hit_push.is_zero_approx() or not is_on_floor():
+		return 1
+	var view := get_viewport().get_camera_3d()
+	if view == null:
+		return 1
+	var gap := global_position.distance_squared_to(view.global_position)
+	if gap > MUY_LEJOS * MUY_LEJOS:
+		return 5
+	return 3 if gap > LEJOS * LEJOS else 1
+
+
+func _step(delta: float) -> void:
 	_shadow_check -= delta
 	if _shadow_check <= 0.0:
 		_shadow_check = 0.5
@@ -294,6 +339,7 @@ func _animate_motion(speed: float) -> void:
 
 ## Vuelve a su banqueta tras bajarse de un coche
 func resume_route(loop: PackedVector3Array) -> void:
+	raised_walkway = false
 	errand = false
 	route = loop
 	crosswalk_segments = PackedInt32Array()
@@ -528,6 +574,7 @@ func knock_down(push: Vector3) -> void:
 	if is_down:
 		return
 	is_down = true
+	_stride = 1
 	_rising = 0.0
 	_refresh_crossing()
 	Eventos.peaton_caido.emit(global_position)
