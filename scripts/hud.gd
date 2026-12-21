@@ -751,18 +751,20 @@ class CityMap extends Control:
 		var world := Rect2(-limit, -limit, limit * 2.0, limit * 2.0)
 		if Isla.enabled:
 			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
+		if Volcan.enabled:
+			world = world.merge(Volcan.AREA.grow(30.0))
 		return world
 
 	func _fit() -> float:
 		var world := _world()
 		# A pantalla completa el mapa cabe entre las dos franjas de la clave
-		var room := Vector2(size.x - 492.0, size.y - 70.0) if full else size
+		var room := Vector2(size.x - PANEL * 2.0, size.y - 40.0) if full else size
 		return minf(room.x / world.size.x, room.y / world.size.y)
 
 	func _clamp_focus() -> void:
 		# El mapa no se sale de la vista: de lejos queda centrado, de cerca llega hasta la orilla
 		var world := _world()
-		var half := Vector2(size.x - 492.0, size.y - 70.0) * 0.5 / (_fit() * zoom)
+		var half := Vector2(size.x - PANEL * 2.0, size.y - 40.0) * 0.5 / (_fit() * zoom)
 		for axis in 2:
 			var low := world.position[axis] + half[axis]
 			var high := world.end[axis] - half[axis]
@@ -821,6 +823,7 @@ class CityMap extends Control:
 	func _process(delta: float) -> void:
 		if not full or not is_visible_in_tree():
 			return
+		_step_relief()
 		var move := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
 			float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
 		if move != Vector2.ZERO:
@@ -855,8 +858,108 @@ class CityMap extends Control:
 			"me":
 				draw_colored_polygon(PackedVector2Array([spot + Vector2(0.0, -11.0), spot + Vector2(7.0, 7.0), spot + Vector2(0.0, 3.0), spot + Vector2(-7.0, 7.0)]), GameHud.CREAM)
 
-	## Los números siguen el orden de la guía. La clave ocupa ambos márgenes.
-	func _places(to_map: Callable, origin: Vector2, font: Font) -> void:
+	# --- Diseño del mapa ------------------------------------------------------------------
+	# Carta de las dos islas: relieve sombreado con curvas de nivel, mar con profundidad,
+	# calles con borde y su nombre, pines numerados, rosa de los vientos y escala
+
+	const PANEL := 250.0
+	const INK := Color("102027")
+	const PAPER := Color("0b1a20")
+	const ROAD_CASE := Color("2b2f2e")
+	const AVENUE := Color("f2cf86")
+	const STREET := Color("f3ede2")
+	const LANE := Color("d9d1c3")
+	const BRIDGE := Color("e8a54a")
+	## Nombres de las avenidas de la cuadrícula, de norte a sur y de poniente a oriente
+	const NAMES_EW := ["Av. Fundidores", "Calle Abasolo", "Av. Independencia", "Calle Madero", "Av. del Cobre", "Calle Zaragoza", "Av. Revolución", "Calle Matamoros", "Av. Costera", "Calle Victoria", "Calle Galeana", "Av. Morelos", "Calle Allende", "Calle Bravo", "Av. Pacífico", "Calle Ocampo", "Calle Aldama"]
+	const NAMES_NS := ["Calle Hidalgo", "Av. Minera", "Calle Guerrero", "Calle Negrete", "Av. Juárez", "Calle Rayón", "Calle Iturbide", "Av. del Puerto", "Calle Mina", "Calle Colón", "Av. Reforma", "Calle Degollado", "Calle Ramos", "Av. Obregón", "Calle Pino", "Calle Allende Sur", "Calle Libertad"]
+	const NAMES_ISLA := ["Calle de la Plata", "Av. del Faro", "Calle del Estrecho", "Calle de las Gaviotas", "Av. de los Muelles", "Calle del Ancla", "Calle Bruma", "Calle del Vigía", "Av. Mirador"]
+	var _relief: ImageTexture
+	var _relief_rect := Rect2()
+
+	## La vista del mapa: entre las dos franjas de la clave
+	func _view() -> Rect2:
+		return Rect2(PANEL, 0.0, maxf(1.0, size.x - PANEL * 2.0), size.y)
+
+	## Relieve: una imagen de 2 m por píxel de todo el mundo. Se arma por tandas de filas mientras
+	## el mapa está abierto, para no trabar el juego al pausar
+	var _heights := PackedFloat32Array()
+	var _relief_data := PackedByteArray()
+	var _relief_size := Vector2i.ZERO
+	var _relief_row := 0
+
+	func _ensure_relief() -> void:
+		if _relief != null or _relief_size != Vector2i.ZERO:
+			return
+		_relief_rect = _world().grow(40.0)
+		_relief_size = Vector2i(int(_relief_rect.size.x / 2.0), int(_relief_rect.size.y / 2.0))
+		_heights.resize(_relief_size.x * _relief_size.y)
+		_relief_data.resize(_relief_size.x * _relief_size.y * 3)
+		_relief_row = 0
+
+	func _step_relief() -> void:
+		if _relief != null or _relief_size == Vector2i.ZERO:
+			return
+		var w := _relief_size.x
+		var h := _relief_size.y
+		var budget := 70
+		# Primera vuelta: alturas; segunda: colores, que ya pueden ver a sus vecinos
+		while budget > 0 and _relief_row < h * 2:
+			var y := _relief_row % h
+			if _relief_row < h:
+				for x in w:
+					var at := _relief_rect.position + Vector2(x + 0.5, y + 0.5) * 2.0
+					_heights[y * w + x] = CityGrid.ground_y(at.x, at.y)
+			else:
+				_color_row(y)
+			_relief_row += 1
+			budget -= 1
+		if _relief_row >= h * 2:
+			var image := Image.create_from_data(w, h, false, Image.FORMAT_RGB8, _relief_data)
+			image.generate_mipmaps()
+			_relief = ImageTexture.create_from_image(image)
+			_heights = PackedFloat32Array()
+			_relief_data = PackedByteArray()
+		queue_redraw()
+
+	func _color_row(y: int) -> void:
+		var w := _relief_size.x
+		var h := _relief_size.y
+		var cell := 2.0
+		var light := Vector3(-0.55, 0.7, -0.45).normalized()
+		var sea := Isla.SEA_Y + 0.05
+		for x in w:
+			var k := y * w + x
+			var e := _heights[k]
+			var c: Color
+			if e < sea:
+				# Mar: más oscuro con la profundidad, con agua baja clara junto a la costa
+				var depth := clampf((sea - e) / 14.0, 0.0, 1.0)
+				c = Color("3b8e93").lerp(Color("123744"), sqrt(depth))
+			else:
+				var left := _heights[k - 1] if x > 0 else e
+				var right := _heights[k + 1] if x < w - 1 else e
+				var up := _heights[k - w] if y > 0 else e
+				var down := _heights[k + w] if y < h - 1 else e
+				var normal := Vector3((left - right) / (2.0 * cell), 1.0, (up - down) / (2.0 * cell)).normalized()
+				var shade := clampf(0.55 + 0.6 * normal.dot(light), 0.55, 1.22)
+				var t := clampf((e - sea) / 70.0, 0.0, 1.0)
+				var ground := Color("dcc99c")
+				if e > sea + 1.4:
+					ground = Color("a3b483").lerp(Color("7f9a62"), smoothstep(0.0, 0.35, t)).lerp(Color("b39a6c"), smoothstep(0.35, 0.8, t)).lerp(Color("e4dac6"), smoothstep(0.8, 1.0, t))
+				c = Color(ground.r * shade, ground.g * shade, ground.b * shade)
+				# Curvas de nivel cada 8 m y la línea de costa
+				var band := floori(e / 8.0)
+				if band != floori(right / 8.0) or band != floori(down / 8.0):
+					c = c.darkened(0.16)
+				if right < sea or down < sea or left < sea or up < sea:
+					c = Color("23464a")
+			_relief_data[k * 3] = int(clampf(c.r, 0.0, 1.0) * 255.0)
+			_relief_data[k * 3 + 1] = int(clampf(c.g, 0.0, 1.0) * 255.0)
+			_relief_data[k * 3 + 2] = int(clampf(c.b, 0.0, 1.0) * 255.0)
+
+	## Los números siguen el orden de la guía; la lista va en la franja derecha
+	func _places(to_map: Callable, view: Rect2, font: Font) -> void:
 		var places := {}
 		var tower := get_tree().get_first_node_in_group("torre_cobre") as Node3D
 		if tower != null:
@@ -869,8 +972,11 @@ class CityMap extends Control:
 			var low := StreetLayouts.CABLE_LOW
 			var high := StreetLayouts.CABLE_HIGH
 			places["Teleférico"] = low
-			draw_line(to_map.call(low.x, low.y), to_map.call(high.x, high.y), Color("ffbc66"), 2.0, true)
-			draw_circle(to_map.call(high.x, high.y), 3.4, Color("ffbc66"))
+			var a: Vector2 = to_map.call(low.x, low.y)
+			var b: Vector2 = to_map.call(high.x, high.y)
+			draw_line(a, b, INK, 4.0, true)
+			draw_dashed_line(a, b, Color("ffbc66"), 2.0, 6.0)
+			draw_circle(b, 3.4, Color("ffbc66"))
 		if CityGrid.half_extent() > StreetLayouts.MALL.x:
 			places["Galerías Cobre"] = StreetLayouts.MALL
 		if StreetPlan.FABRIL in StreetPlan.active:
@@ -886,185 +992,401 @@ class CityMap extends Control:
 			places["Observatorio del Mirador"] = Isla.SUMMIT
 			places["Faro de Isla Plata"] = Isla.LIGHTHOUSE
 			places.merge(Isla.PLACES)
+		for title: String in Volcan.places():
+			places[title] = Volcan.places()[title]
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
 		var number := 0
-		var left_count := maxi(5, ceili((places.size() - LEGEND.size()) * 0.5))
-		var available := size.y - origin.y - 32.0
-		var left_step := minf(22.0, (available - LEGEND.size() * 22) / left_count)
-		var right_step := minf(22.0, available / maxi(1, places.size() - left_count))
+		var spots: Array = []
 		for title: String in places:
 			number += 1
 			var p: Vector2 = places[title]
-			var spot: Vector2 = to_map.call(p.x, p.y)
-			if origin.x >= 120.0:
-				var row := Vector2(14, origin.y + 16 + LEGEND.size() * 22 + (number - 1) * left_step)
-				if number > left_count:
-					row = Vector2(size.x - origin.x + 19, origin.y + 16 + (number - left_count - 1) * right_step)
-				_place_number(row, number, font)
-				draw_string(font, row + Vector2(14, 5), title, HORIZONTAL_ALIGNMENT_LEFT, origin.x - 30.0, 14, GameHud.CREAM)
-			if not full or (spot.x > 245 and spot.x < size.x - 245):
-				_place_number(spot, number, font)
+			spots.append([to_map.call(p.x, p.y), number, title])
+		# Pines en el mapa, dentro de la vista
+		for item: Array in spots:
+			var spot: Vector2 = item[0]
+			if view.grow(-6.0).has_point(spot):
+				_pin(spot, int(item[1]), font)
+		_place_list = spots
+
+	var _place_list: Array = []
+
+	func _draw_place_list(font: Font) -> void:
+		var spots := _place_list
+		var x := size.x - PANEL + 18.0
+		var top := 86.0
+		_section_title(Vector2(x, top), "LUGARES", font)
+		var row := 21.0
+		var room := int((size.y - top - 70.0) / row)
+		for item: Array in spots:
+			var n: int = item[1]
+			if n > room:
+				break
+			var at := Vector2(x + 9.0, top + 22.0 + (n - 1) * row)
+			_place_number(at, n, font)
+			draw_string(GameHud.BODY_FONT, at + Vector2(16, 5), String(item[2]), HORIZONTAL_ALIGNMENT_LEFT, PANEL - 54.0, 13, GameHud.CREAM)
+
+	func _pin(spot: Vector2, number: int, font: Font) -> void:
+		var head := spot + Vector2(0.0, -15.0)
+		draw_circle(spot + Vector2(1.5, 1.5), 3.0, Color(0, 0, 0, 0.35))
+		draw_colored_polygon(PackedVector2Array([spot, head + Vector2(-7.5, 3.0), head + Vector2(7.5, 3.0)]), INK)
+		draw_circle(head, 10.0, INK)
+		draw_circle(head, 8.4, Color("ffbc66"))
+		draw_colored_polygon(PackedVector2Array([spot + Vector2(0, -2.5), head + Vector2(-6.0, 4.5), head + Vector2(6.0, 4.5)]), Color("ffbc66"))
+		draw_string(font, head + Vector2(-8, 4.5), str(number), HORIZONTAL_ALIGNMENT_CENTER, 16, 11 if number >= 10 else 13, INK)
+
+	## Lava y cráter de Isla Brasa sobre el relieve: las coladas se ensanchan hacia el mar
+	func _draw_lava(to_map: Callable) -> void:
+		var scale_px := (to_map.call(1.0, 0.0) as Vector2).x - (to_map.call(0.0, 0.0) as Vector2).x
+		for flow in Volcan.flows():
+			var total := 0.0
+			for i in range(1, flow.size()):
+				total += flow[i - 1].distance_to(flow[i])
+			var walked := 0.0
+			for i in range(1, flow.size()):
+				var piece := flow[i - 1].distance_to(flow[i])
+				var pieces := ceili(piece / 12.0)
+				for k in pieces:
+					var from := flow[i - 1].lerp(flow[i], float(k) / pieces)
+					var to := flow[i - 1].lerp(flow[i], float(k + 1) / pieces)
+					# Solo sobre tierra: en el mapa la colada termina en la costa
+					if Volcan.shore(to) < 0.0:
+						continue
+					var t := (walked + piece * (k + 1) / pieces) / total
+					var width := lerpf(Volcan.FLOW_HALF.x, Volcan.FLOW_HALF.y, t * t) * 1.25 * scale_px
+					var a: Vector2 = to_map.call(from.x, from.y)
+					var b: Vector2 = to_map.call(to.x, to.y)
+					draw_line(a, b, Color("231d1b"), maxf(2.0, width), true)
+					draw_circle(b, maxf(1.0, width * 0.5), Color("231d1b"))
+				walked += piece
+		var crater := PackedVector2Array()
+		for i in 25:
+			var at := Volcan.VENT + Vector2.from_angle(TAU * i / 24.0) * Volcan.RIM_R
+			crater.append(to_map.call(at.x, at.y))
+		draw_colored_polygon(crater, Color("2d2522"))
+		draw_polyline(crater, Color("b9653f"), 2.0, true)
 
 	func _place_number(spot: Vector2, number: int, font: Font) -> void:
-		draw_circle(spot, 8.5, Color("142c35"))
-		draw_circle(spot, 7.0, Color("ffbc66"))
-		draw_string(font, spot + Vector2(-7, 4), str(number), HORIZONTAL_ALIGNMENT_CENTER, 14, 11 if number >= 10 else 12, Color("142c35"))
+		draw_circle(spot, 8.5, INK)
+		draw_circle(spot, 7.2, Color("ffbc66"))
+		draw_string(font, spot + Vector2(-7, 4), str(number), HORIZONTAL_ALIGNMENT_CENTER, 14, 11 if number >= 10 else 12, INK)
 
-	func _draw_legend(origin: Vector2, font: Font) -> void:
-		if origin.x < 120.0:
-			return
-		var row := 22.0
-		var top := origin.y + 8.0
+	func _section_title(at: Vector2, title: String, font: Font) -> void:
+		draw_string(font, at, title, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("ffbc66"))
+		draw_line(at + Vector2(0, 6), at + Vector2(PANEL - 36.0, 6), Color(1.0, 0.74, 0.4, 0.35), 1.0)
+
+	func _draw_legend(font: Font) -> void:
+		var x := 18.0
+		var top := 214.0
+		_section_title(Vector2(x, top), "SÍMBOLOS", font)
 		for i in LEGEND.size():
 			var item: Array = LEGEND[i]
-			var spot := Vector2(14.0, top + i * row + 8.0)
+			var spot := Vector2(x + 9.0, top + 24.0 + i * 22.0)
 			_draw_icon(String(item[0]), spot)
-			draw_string(font, spot + Vector2(14.0, 5.0), String(item[1]), HORIZONTAL_ALIGNMENT_LEFT, origin.x - 32.0, 14, GameHud.CREAM)
+			draw_string(GameHud.BODY_FONT, spot + Vector2(16.0, 5.0), String(item[1]), HORIZONTAL_ALIGNMENT_LEFT, PANEL - 54.0, 13, GameHud.CREAM)
+		# Tipos de calle
+		var y := top + 34.0 + LEGEND.size() * 22.0
+		var kinds := [[AVENUE, 6.0, "Avenida"], [STREET, 4.0, "Calle"], [BRIDGE, 6.0, "Puente"]]
+		for item: Array in kinds:
+			draw_line(Vector2(x, y), Vector2(x + 18, y), ROAD_CASE, float(item[1]) + 2.5)
+			draw_line(Vector2(x, y), Vector2(x + 18, y), item[0], float(item[1]))
+			draw_string(GameHud.BODY_FONT, Vector2(x + 25, y + 5), String(item[2]), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GameHud.CREAM)
+			y += 21.0
+		draw_dashed_line(Vector2(x, y), Vector2(x + 18, y), Color("c9b48f"), 2.0, 3.0)
+		draw_string(GameHud.BODY_FONT, Vector2(x + 25, y + 5), "Escalinata", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GameHud.CREAM)
+
+	func _label(font: Font, at: Vector2, text: String, px: int, color: Color, outline := 4, spacing := 0.0) -> void:
+		if spacing > 0.0:
+			# Letras separadas, como en los mapas impresos
+			var total := 0.0
+			for ch in text:
+				total += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + spacing
+			var x := at.x - (total - spacing) * 0.5
+			for ch in text:
+				draw_string_outline(font, Vector2(x, at.y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px, outline, Color(0.04, 0.09, 0.1, 0.85))
+				draw_string(font, Vector2(x, at.y), ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+				x += font.get_string_size(ch, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + spacing
+			return
+		var w := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+		draw_string_outline(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, outline, Color(0.04, 0.09, 0.1, 0.85))
+		draw_string(font, at - Vector2(w * 0.5, 0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, px, color)
+
+	## Avenidas principales: una de cada tres líneas de la cuadrícula y las avenidas de los barrios
+	func _is_avenue(a: Vector2, b: Vector2) -> bool:
+		var mid := (a + b) * 0.5
+		if StreetPlan.zone(mid) != StreetPlan.GRID or (Isla.enabled and mid.x > Isla.BRIDGE_END.x - 10.0):
+			return true
+		var d := (b - a).abs()
+		var line := mid.x if d.x < d.y else mid.y
+		return posmod(roundi(line / CityGrid.PITCH), 3) == 0
+
+	## Nombre de una calle de la cuadrícula o de la isla, o "" si es de un barrio con trazo propio
+	func _street_name(a: Vector2, b: Vector2) -> String:
+		var mid := (a + b) * 0.5
+		var length := a.distance_to(b)
+		var straight_x := absf(a.x - b.x) < maxf(0.5, length * 0.05)
+		var straight_z := absf(a.y - b.y) < maxf(0.5, length * 0.05)
+		if not (straight_x or straight_z):
+			return ""
+		if Isla.enabled and mid.x > Isla.BRIDGE_END.x - 10.0:
+			var key := roundi((mid.x if straight_x else mid.y) / 37.0)
+			return NAMES_ISLA[posmod(key * 3 + (0 if straight_x else 1), NAMES_ISLA.size())]
+		if StreetPlan.zone(mid) != StreetPlan.GRID:
+			return ""
+		var index := roundi((mid.x if straight_x else mid.y) / CityGrid.PITCH) + 8
+		return NAMES_NS[posmod(index, NAMES_NS.size())] if straight_x else NAMES_EW[posmod(index, NAMES_EW.size())]
+
+	func _draw_compass(at: Vector2, font: Font) -> void:
+		draw_circle(at, 30.0, Color(0.04, 0.09, 0.1, 0.72))
+		draw_arc(at, 30.0, 0.0, TAU, 40, Color(1.0, 0.94, 0.83, 0.6), 1.5, true)
+		draw_arc(at, 24.0, 0.0, TAU, 40, Color(1.0, 0.94, 0.83, 0.25), 1.0, true)
+		for i in 8:
+			var dir := Vector2.from_angle(TAU * i / 8.0 - PI * 0.5)
+			var long := 22.0 if i % 2 == 0 else 12.0
+			var side := Vector2(-dir.y, dir.x) * (5.0 if i % 2 == 0 else 3.0)
+			var tip := at + dir * long
+			var color := Color("ffbc66") if i == 0 else GameHud.CREAM
+			draw_colored_polygon(PackedVector2Array([tip, at + side, at - side]), color if i % 2 == 0 else Color(1.0, 0.94, 0.83, 0.55))
+		draw_string(font, at + Vector2(-5, -36), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color("ffbc66"))
+
+	func _draw_scale(at: Vector2, meters_per_px: float, font: Font) -> void:
+		var length := 25.0
+		for nice: float in [25.0, 50.0, 100.0, 200.0, 250.0, 500.0, 1000.0]:
+			length = nice
+			if nice / meters_per_px >= 70.0:
+				break
+		var px := length / meters_per_px
+		draw_rect(Rect2(at + Vector2(-8, -24), Vector2(px + 16, 38)), Color(0.04, 0.09, 0.1, 0.72))
+		for i in 4:
+			var piece := Rect2(at + Vector2(px * i / 4.0, 0), Vector2(px / 4.0, 6))
+			draw_rect(piece, GameHud.CREAM if i % 2 == 0 else INK)
+		draw_rect(Rect2(at, Vector2(px, 6)), GameHud.CREAM, false, 1.0)
+		draw_string(font, at + Vector2(0, -6), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GameHud.CREAM)
+		var label := "%d m" % int(length) if length < 1000.0 else "1 km"
+		var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
+		draw_string(font, at + Vector2(px - w, -6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GameHud.CREAM)
 
 	func _draw() -> void:
+		_ensure_relief()
 		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
-		# Con Isla Plata el mapa se alarga hacia el oriente para mostrar el estrecho y la isla
 		var world := _world()
-		var scale_factor := _fit()
-		var origin := Vector2((size.x - world.size.x * scale_factor) * 0.5, (size.y - world.size.y * scale_factor) * 0.5)
-		# La clave va a los lados del mapa; a pantalla completa, en dos franjas fijas
-		var key_origin := origin
-		if full:
-			scale_factor *= zoom
-			origin = size * 0.5 - (focus + Vector2(limit, limit)) * scale_factor
-			key_origin = Vector2(250.0, 76.0)
-			draw_rect(Rect2(Vector2.ZERO, size), Color(0.1, 0.24, 0.3))
-		var side := limit * 2.0 * scale_factor
+		var view := _view()
+		var scale_factor := _fit() * zoom
+		var origin := size * 0.5 - (focus + Vector2(limit, limit)) * scale_factor
 		var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + limit, z + limit) * scale_factor
-		if Isla.enabled:
-			draw_rect(Rect2(origin, world.size * scale_factor), Color(0.13, 0.3, 0.36, 0.95))
-			var coast := PackedVector2Array()
-			for at in Isla.outline():
-				coast.append(to_map.call(at.x, at.y))
-			draw_colored_polygon(coast, Color(0.36, 0.42, 0.4, 0.95))
-		draw_rect(Rect2(origin, Vector2(side, side)), Color(0.42, 0.5, 0.52, 0.95))
-		var block := CityGrid.BLOCK_SIZE * scale_factor
-		for center: Vector2 in CityGrid.block_centers():
-			var color := Color("4d6d47") if CityGrid.is_park(center) else Color("1d3238")
-			if CityGrid.special_kind(center) != "":
-				color = Color("6b5a3e")
-			draw_rect(Rect2(to_map.call(center.x, center.y) - Vector2(block, block) * 0.5, Vector2(block, block)), color)
+		var font: Font = GameHud.TITLE_FONT
+		draw_rect(Rect2(Vector2.ZERO, size), Color("123744"))
+		# Relieve y mar
+		if _relief != null:
+			draw_texture_rect(_relief, Rect2(to_map.call(_relief_rect.position.x, _relief_rect.position.y), _relief_rect.size * scale_factor), false)
+		else:
+			draw_rect(Rect2(to_map.call(-limit, -limit), Vector2(limit, limit) * 2.0 * scale_factor), Color("a3b483"))
+		# Retícula de coordenadas cada 200 m
+		var grid_color := Color(1.0, 0.95, 0.85, 0.07)
+		var x0 := floorf(world.position.x / 200.0) * 200.0
+		while x0 <= world.end.x:
+			draw_line(to_map.call(x0, world.position.y - 60.0), to_map.call(x0, world.end.y + 60.0), grid_color, 1.0)
+			x0 += 200.0
+		var z0 := floorf(world.position.y / 200.0) * 200.0
+		while z0 <= world.end.y:
+			draw_line(to_map.call(world.position.x - 60.0, z0), to_map.call(world.end.x + 60.0, z0), grid_color, 1.0)
+			z0 += 200.0
+		# Barrios: un velo de su color sobre el relieve
 		for id in StreetPlan.active:
 			var bounds: Rect2 = StreetPlan.area(id)
-			var corner: Vector2 = to_map.call(bounds.position.x, bounds.position.y)
+			var tint := StreetPlan.area_color(id)
+			tint.a = 0.26
+			if id == Volcan.ZONE:
+				# La isla ya sale en el relieve; la lava y el cráter van encima, más abajo
+				continue
 			if id >= Isla.DISTRITO:
-				# Los barrios de la isla se recortan con la costa
 				var rect := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end, Vector2(bounds.position.x, bounds.end.y)])
 				for piece in Geometry2D.intersect_polygons(rect, Isla.outline()):
 					var shape := PackedVector2Array()
 					for at in piece:
 						shape.append(to_map.call(at.x, at.y))
-					draw_colored_polygon(shape, StreetPlan.area_color(id))
+					draw_colored_polygon(shape, tint)
 				continue
-			draw_rect(Rect2(corner, bounds.size * scale_factor), StreetPlan.area_color(id))
+			draw_rect(Rect2(to_map.call(bounds.position.x, bounds.position.y), bounds.size * scale_factor), tint)
+		if Volcan.enabled:
+			_draw_lava(to_map)
+		# Manzanas de la cuadrícula: construidas, parques y plazas
+		var block := CityGrid.BLOCK_SIZE * scale_factor
+		for center: Vector2 in CityGrid.block_centers():
+			if StreetPlan.zone(center) != StreetPlan.GRID:
+				continue
+			var color := Color("c7b393")
+			if CityGrid.is_park(center):
+				color = Color("6f9a57")
+			elif CityGrid.special_kind(center) != "":
+				color = Color("d8c39a")
+			var r := Rect2(to_map.call(center.x, center.y) - Vector2(block, block) * 0.5, Vector2(block, block))
+			draw_rect(r, color)
+			draw_rect(r, Color(0.2, 0.17, 0.13, 0.5), false, 1.0)
+		# Calles: primero el borde de todas y luego el relleno, para que los cruces queden limpios
+		var widths := PackedFloat32Array()
+		for index in StreetPlan.segments.size():
+			widths.append(maxf(2.2, StreetPlan.half_widths[index] * 2.0 * scale_factor))
+		for index in StreetPlan.segments.size():
+			var edge := StreetPlan.segments[index]
+			var a: Vector2 = to_map.call(edge.x, edge.y)
+			var b: Vector2 = to_map.call(edge.z, edge.w)
+			draw_line(a, b, ROAD_CASE, widths[index] + 2.6, true)
+			draw_circle(a, (widths[index] + 2.6) * 0.5, ROAD_CASE)
+			draw_circle(b, (widths[index] + 2.6) * 0.5, ROAD_CASE)
 		for index in StreetPlan.segments.size():
 			var edge := StreetPlan.segments[index]
 			var a: Vector2 = to_map.call(edge.x, edge.y)
 			var b: Vector2 = to_map.call(edge.z, edge.w)
 			var half := StreetPlan.half_widths[index]
-			var tone := Color("5b6d70") if StreetPlan.flags[index] & StreetPlan.SUNKEN else Color("76898b")
+			var fill := STREET if half >= StreetPlan.CALLE else LANE
+			if half >= StreetPlan.AVENIDA and _is_avenue(Vector2(edge.x, edge.y), Vector2(edge.z, edge.w)):
+				fill = AVENUE
 			if StreetPlan.flags[index] & StreetPlan.DECK:
-				tone = Color("a3b2a8")
-			draw_line(a, b, tone, maxf(1.5, half * 2.0 * scale_factor), true)
-			draw_circle(a, maxf(0.75, half * scale_factor), tone)
+				fill = BRIDGE
+			elif StreetPlan.flags[index] & StreetPlan.SUNKEN:
+				fill = fill.darkened(0.25)
+			draw_line(a, b, fill, widths[index], true)
+			draw_circle(a, widths[index] * 0.5, fill)
+			draw_circle(b, widths[index] * 0.5, fill)
 		var flights: Array = StreetPlan.stairs.duplicate()
 		if Isla.enabled:
 			flights.append_array(Isla.stairs)
 		for flight: Array in flights:
 			var from: Vector2 = flight[0]
 			var to: Vector2 = flight[1]
-			draw_dashed_line(to_map.call(from.x, from.y), to_map.call(to.x, to.y), Color("c9b48f"), 1.5, 3.0)
-		var font: Font = GameHud.TITLE_FONT
+			draw_dashed_line(to_map.call(from.x, from.y), to_map.call(to.x, to.y), Color("8a6a3e"), 2.0, 3.0)
+		# Puentes a la isla, con su nombre
 		if Isla.enabled:
 			for row: float in Isla.BRIDGE_ROWS:
 				var start: Vector2 = to_map.call(Isla.BRIDGE_START.x, row)
 				var end: Vector2 = to_map.call(Isla.BRIDGE_END.x, row)
-				draw_line(start, end, Color("ffc66e"), 2.5, true)
-				var label := Isla.bridge_name(row)
-				var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10).x
-				var pos := (start + end) * 0.5 - Vector2(w * 0.5, 5)
-				draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, 3, Color("182827"))
-				draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("ffdc98"))
+				var wide := maxf(4.0, 14.0 * scale_factor)
+				draw_line(start, end, ROAD_CASE, wide + 3.0, true)
+				draw_line(start, end, BRIDGE, wide, true)
+				var count := int(start.distance_to(end) / 18.0)
+				for k in count:
+					var at := start.lerp(end, (k + 0.5) / count)
+					draw_line(at + Vector2(0, -wide * 0.5 - 2.0), at + Vector2(0, wide * 0.5 + 2.0), ROAD_CASE, 1.0)
+				_label(font, (start + end) * 0.5 + Vector2(0, -wide - 6.0), Isla.bridge_name(row), 12, Color("ffdc98"), 3)
+		# Nombres de calle a lo largo de las más largas, de cerca
+		if zoom >= 2.2:
+			var best := {}
+			for index in StreetPlan.segments.size():
+				var edge := StreetPlan.segments[index]
+				var name := _street_name(Vector2(edge.x, edge.y), Vector2(edge.z, edge.w))
+				if name == "":
+					continue
+				var a: Vector2 = to_map.call(edge.x, edge.y)
+				var b: Vector2 = to_map.call(edge.z, edge.w)
+				if not view.has_point((a + b) * 0.5):
+					continue
+				var length := a.distance_to(b)
+				if not best.has(name) or length > float(best[name][2]):
+					best[name] = [a, b, length]
+			for name: String in best:
+				var a: Vector2 = best[name][0]
+				var b: Vector2 = best[name][1]
+				var px := 11
+				var w := GameHud.BODY_FONT.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				if float(best[name][2]) < w + 24.0:
+					continue
+				if b.x < a.x or (absf(b.x - a.x) < 0.5 and b.y < a.y):
+					var swap := a
+					a = b
+					b = swap
+				var angle := (b - a).angle()
+				draw_set_transform((a + b) * 0.5, angle)
+				draw_string_outline(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color(1.0, 0.97, 0.9, 0.85))
+				draw_string(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a3024"))
+				draw_set_transform(Vector2.ZERO)
+		if Volcan.enabled:
+			for name: String in Volcan.labels():
+				var spot: Vector2 = Volcan.labels()[name]
+				_label(font, to_map.call(spot.x, spot.y), name, 12, GameHud.CREAM, 4)
+		# Barrios con su nombre
 		for id in StreetPlan.active:
-			var bounds: Rect2 = StreetPlan.area(id)
-			var label: String = StreetPlan.area_name(id)
-			var center := bounds.get_center()
-			var at: Vector2 = to_map.call(center.x, center.y)
-			var w := font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
-			var pos := at + Vector2(-w * 0.5, 4.0)
-			draw_string_outline(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, 4, Color("182827"))
-			draw_string(font, pos, label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GameHud.CREAM)
+			if id == Volcan.ZONE:
+				continue
+			var center := StreetPlan.area(id).get_center()
+			_label(font, to_map.call(center.x, center.y) + Vector2(0, 5), StreetPlan.area_name(id), 14 if zoom < 3.0 else 17, GameHud.CREAM, 4, 1.5)
+		if Volcan.enabled:
+			_label(font, to_map.call(Volcan.CENTER.x, Volcan.AREA.end.y + 26.0), Volcan.NAME, 14 if zoom < 3.0 else 17, GameHud.CREAM, 4, 1.5)
 		var labels := LABELS
 		if StreetPlan.active.size() == 5:
 			labels = {"LA LOMA": Vector2(-0.82, 0.6), "EL MALECÓN": Vector2(0.89, 0.65),
 				"LA ADUANA": Vector2(0,-1.1), "BARRIO COBRE": Vector2(0.62,0.9), "CENTRO": Vector2(0.16,0.15)}
 		elif StreetPlan.active.size() >= 10:
-			# Los barrios con trazo propio ya llevan su nombre; solo se rotula la cuadrícula que queda
 			labels = {"EL MALECÓN": Vector2(0.52, 0.86), "LA ADUANA": Vector2(-0.45, -1.12),
 				"CENTRO": Vector2(-0.02, 0.18)}
+		var side := limit * 2.0 * scale_factor
+		var city_origin: Vector2 = to_map.call(-limit, -limit)
 		for name: String in labels:
 			var where: Vector2 = labels[name]
-			var at: Vector2 = origin + Vector2(side, side) * 0.5 + where * side * 0.36
-			var width := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-			draw_string_outline(font, at - Vector2(width * 0.5, -5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, 4, Color(0.05, 0.1, 0.12, 0.9))
-			draw_string(font, at - Vector2(width * 0.5, -5.0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, GameHud.MINT)
+			_label(font, city_origin + Vector2(side, side) * 0.5 + where * side * 0.36 + Vector2(0, 5), name, 16, GameHud.MINT, 4, 2.0)
+		# Las dos islas con su nombre grande
+		var big: Dictionary = {"PUERTO COBRE": Vector2(0.0, -limit - 16.0)}
+		if Isla.enabled:
+			big["ISLA PLATA"] = Vector2(Isla.CENTER.x + 60.0, -330.0)
+		for name: String in big:
+			_label(font, to_map.call(big[name].x, big[name].y), name, int(clampf(13.0 * zoom, 20.0, 42.0)), GameHud.CREAM, 6, clampf(2.0 * zoom, 3.0, 9.0))
+		# Íconos del radar
 		for blip: Dictionary in blips:
 			var place: Vector3 = blip["position"]
 			var spot: Vector2 = to_map.call(place.x, place.z)
-			match String(blip["kind"]):
-				"delivery":
-					draw_circle(spot, 7.0, Color("243136"))
-					draw_circle(spot, 5.0, Color("ffd36c"))
-				"race":
-					GameHud.draw_flag(self, spot)
-				"helipad":
-					GameHud.draw_helipad(self, spot)
-				"shop":
-					GameHud.draw_shop(self, spot)
-				"suspect":
-					GameHud.draw_suspect(self, spot)
-				"paint":
-					draw_rect(Rect2(spot - Vector2(7.0, 7.0), Vector2(14.0, 14.0)), Color("243136"))
-					draw_rect(Rect2(spot - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), Color("e05aa8"))
+			if not view.has_point(spot):
+				continue
+			var kind := String(blip["kind"])
+			if kind in ["delivery", "race", "helipad", "shop", "suspect", "paint"]:
+				_draw_icon(kind, spot)
 		if Ajustes.valor("mapa", "rampas"):
 			for spot: Array in RAMPS.spots():
 				var start: Vector3 = spot[0]
 				var out: Vector3 = spot[1]
-				_draw_ramp(to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5), Vector2(out.x, out.z))
+				var at: Vector2 = to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5)
+				if view.has_point(at):
+					_draw_ramp(at, Vector2(out.x, out.z))
+		_places(to_map, view, font)
+		# Tú, con un halo para encontrarte rápido
 		var direction := heading.normalized() if heading.length_squared() > 0.01 else Vector2(0.0, -1.0)
 		var normal := Vector2(-direction.y, direction.x)
 		var me: Vector2 = to_map.call(player.x, player.z)
-		if full:
-			# Las dos islas con su nombre grande, como en un mapa impreso
-			var big: Dictionary = {"PUERTO COBRE": Vector2(0.0, -limit + 40.0)}
-			if Isla.enabled:
-				big["ISLA PLATA"] = Vector2(Isla.CENTER.x + 60.0, -330.0)
-			for name: String in big:
-				var at: Vector2 = to_map.call(big[name].x, big[name].y)
-				var size_px := int(clampf(14.0 * zoom, 18.0, 40.0))
-				var w := font.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px).x
-				draw_string_outline(font, at - Vector2(w * 0.5, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, 6, Color(0.05, 0.1, 0.12, 0.85))
-				draw_string(font, at - Vector2(w * 0.5, 0), name, HORIZONTAL_ALIGNMENT_LEFT, -1, size_px, GameHud.CREAM)
-			# Tu posición con un halo para encontrarla rápido
-			draw_circle(me, 18.0, Color(1.0, 0.86, 0.55, 0.22))
-			draw_arc(me, 18.0, 0.0, TAU, 32, Color(1.0, 0.86, 0.55, 0.8), 2.0, true)
-		draw_colored_polygon(PackedVector2Array([me + direction * 11.0, me - direction * 7.0 + normal * 7.0, me - direction * 3.0, me - direction * 7.0 - normal * 7.0]), GameHud.CREAM)
-		if not full:
-			draw_rect(Rect2(origin, world.size * scale_factor), GameHud.MINT, false, 2.0)
-		else:
-			draw_rect(Rect2(0, 0, 236, size.y), Color(0.035, 0.075, 0.1, 0.88))
-			draw_rect(Rect2(size.x - 236, 0, 236, size.y), Color(0.035, 0.075, 0.1, 0.88))
-			draw_string(font, Vector2(14, 44), "MAPA", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, GameHud.CREAM)
-			var hint := "Rueda o + / -  acercar   ·   Arrastra o flechas  mover   ·   C  centrar en ti   ·   Z  menú   ·   Espacio  seguir"
-			var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
-			draw_rect(Rect2(Vector2(size.x * 0.5 - hw * 0.5 - 12, size.y - 36), Vector2(hw + 24, 26)), Color(0.035, 0.075, 0.1, 0.88))
-			draw_string(font, Vector2(size.x * 0.5 - hw * 0.5, size.y - 17), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GameHud.CREAM)
-		_draw_legend(key_origin, font)
-		_places(to_map, key_origin, font)
+		draw_circle(me, 20.0, Color(1.0, 0.86, 0.55, 0.2))
+		draw_arc(me, 20.0, 0.0, TAU, 36, Color(1.0, 0.86, 0.55, 0.85), 2.0, true)
+		draw_colored_polygon(PackedVector2Array([me + direction * 13.0, me - direction * 8.0 + normal * 8.0, me - direction * 3.5, me - direction * 8.0 - normal * 8.0]), INK)
+		draw_colored_polygon(PackedVector2Array([me + direction * 11.0, me - direction * 6.5 + normal * 6.5, me - direction * 2.5, me - direction * 6.5 - normal * 6.5]), GameHud.CREAM)
+		# Rosa de los vientos, escala y marco de la vista
+		_draw_compass(Vector2(view.end.x - 52.0, size.y - 92.0), font)
+		_draw_scale(Vector2(view.position.x + 26.0, size.y - 66.0), 1.0 / scale_factor, font)
+		draw_rect(view.grow(-8.0), Color(1.0, 0.94, 0.83, 0.35), false, 1.5)
+		# Franjas de la clave
+		for x: float in [0.0, size.x - PANEL]:
+			draw_rect(Rect2(x, 0, PANEL, size.y), PAPER)
+		draw_line(Vector2(PANEL, 0), Vector2(PANEL, size.y), Color(1.0, 0.74, 0.4, 0.4), 2.0)
+		draw_line(Vector2(size.x - PANEL, 0), Vector2(size.x - PANEL, size.y), Color(1.0, 0.74, 0.4, 0.4), 2.0)
+		draw_string(font, Vector2(18, 46), "PUERTO COBRE", HORIZONTAL_ALIGNMENT_LEFT, -1, 30, GameHud.CREAM)
+		var subtitle := "carta de la bahía"
+		if Isla.enabled:
+			subtitle = "e Isla Plata  ·  carta de la bahía"
+		if Volcan.enabled:
+			subtitle = "Isla Plata e Isla Brasa  ·  carta de la bahía"
+		draw_string(font, Vector2(18, 70), subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.94, 0.83, 0.65))
+		_section_title(Vector2(18, 110), "ESTÁS EN", font)
+		var here := StreetPlan.area_name(StreetPlan.zone(Vector2(player.x, player.z)))
+		if here == "":
+			here = CityGrid.district(player)
+		if Isla.enabled and player.x > Isla.BRIDGE_START.x and player.x < Isla.BRIDGE_END.x:
+			here = Isla.bridge_name(player.z)
+		draw_string(font, Vector2(18, 140), here.to_upper(), HORIZONTAL_ALIGNMENT_LEFT, PANEL - 36.0, 21, GameHud.MINT)
+		var land := "Puerto Cobre" if player.x < (Isla.BRIDGE_START.x if Isla.enabled else INF) else "Isla Plata"
+		if Volcan.enabled and Volcan.AREA.has_point(Vector2(player.x, player.z)):
+			land = "Isla Brasa"
+		draw_string(GameHud.BODY_FONT, Vector2(18, 164), land, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.83, 0.6))
+		_draw_legend(font)
+		_draw_place_list(font)
+		var hint := "Rueda o + / -  acercar   ·   Arrastra o flechas  mover   ·   C  centrar en ti   ·   Z  menú   ·   Espacio  seguir"
+		var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		draw_rect(Rect2(Vector2(size.x * 0.5 - hw * 0.5 - 14, size.y - 38), Vector2(hw + 28, 28)), Color(0.04, 0.09, 0.1, 0.9))
+		draw_rect(Rect2(Vector2(size.x * 0.5 - hw * 0.5 - 14, size.y - 38), Vector2(hw + 28, 28)), Color(1.0, 0.74, 0.4, 0.4), false, 1.0)
+		draw_string(font, Vector2(size.x * 0.5 - hw * 0.5, size.y - 18), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, GameHud.CREAM)

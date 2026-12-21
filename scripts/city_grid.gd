@@ -66,6 +66,7 @@ static func prepare_terrain() -> void:
 	_cache = PackedFloat32Array()
 	_border_cache = border()
 	Isla.refresh()
+	Volcan.refresh()
 	# Al hornear el relieve solo interesan las explanadas que alcanzan esta fila.
 	_pads_by_row.clear()
 	_prepare_pads()
@@ -80,12 +81,29 @@ static func prepare_terrain() -> void:
 	StreetPlan.build(roads())
 	# Isla Plata, al otro lado del estrecho
 	Isla.build_streets()
+	# Isla Brasa, al sur, unida por la Calzada del Tizón
+	Volcan.build_streets()
 	var landing := helipad()
 	_pad = Vector2(landing.x, landing.z)
 	_pad_height = _natural_y(landing.x, landing.z)
 	_prepare_shapers()
 	_bake_heights(border() + 6.0)
 	Isla.bake(func(x: float, z: float) -> float: return _shaped_y(x, z))
+	Volcan.bake(_volcan_y)
+
+
+## Altura para hornear Isla Brasa. Lejos de las carreteras y del muro de la ciudad el
+## resultado de _shaped_y es el relieve natural de la isla, que se calcula directo: así el
+## horneado de su cuadrícula, cuatro veces la de Isla Plata, no tarda el doble que el resto.
+static func _volcan_y(x: float, z: float) -> float:
+	if z < _border_cache + 80.0:
+		return _shaped_y(x, z)
+	# Aquí _shaped_y se reduce a esto: sin explanadas de la ciudad, estadio, dren ni helipuerto
+	var natural := maxf(Isla.SEABED, Volcan.natural_y(x, z))
+	var p := Vector2(x, z)
+	if _shape_bins.has(Vector2i((p / SHAPE_BIN).floor())):
+		return _banked(p, natural)
+	return natural
 
 
 ## Ensancha el margen de cada explanada hasta que su rampa hacia el relieve
@@ -206,6 +224,9 @@ static func ground_y(x: float, z: float) -> float:
 		var island := Isla.cached_y(x, z)
 		if not is_nan(island):
 			return island
+		var volcano := Volcan.cached_y(x, z)
+		if not is_nan(volcano):
+			return volcano
 	return _shaped_y(x, z)
 
 
@@ -298,6 +319,9 @@ static func _shape_weight(p: Vector2) -> float:
 		weight = maxf(weight, 1.0 - smoothstep(4.0, 24.0, outside))
 	if Isla.contains(p):
 		return 1.0
+	weight = maxf(weight, Volcan.shaping(p))
+	if weight >= 1.0:
+		return 1.0
 	if weight > 0.0:
 		for id: int in [StreetPlan.COAST, StreetPlan.ARENA]:
 			if id in StreetPlan.active:
@@ -330,7 +354,7 @@ static func _banked(p: Vector2, natural: float) -> float:
 	var inside_weight := 0.0
 	# En la isla las calles vienen en tramos de 8 m: un tramo vecino cuenta solo cerca de su
 	# extremo, porque su nivel ahí ya no cambia y aplanaba el centro de cada tramo en serrucho
-	var island := Isla.contains(p)
+	var island := Isla.contains(p) or Volcan.contains(p)
 	var loose_sum := 0.0
 	var loose_weight := 0.0
 	for index: int in _shape_bins[key]:
@@ -636,7 +660,7 @@ static func near_loose_ground(point: Vector3) -> bool:
 	var p := Vector2(point.x, point.z)
 	if Isla.on_crossing(p):
 		return false
-	if Isla.contains(p):
+	if Isla.contains(p) or Volcan.contains(p):
 		return StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.5
 	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
 		return true
@@ -651,6 +675,8 @@ static func ground_at(point: Vector3) -> Ground:
 	if zone != StreetPlan.GRID:
 		if StreetPlan.street_distance(position) <= 9.0:
 			return Ground.PAVEMENT
+		if zone == Volcan.ZONE:
+			return Volcan.ground(position)
 		if zone >= Isla.DISTRITO:
 			return Ground.PAVEMENT if zone == Isla.DISTRITO else (Ground.DIRT if zone == Isla.COSTA else Ground.GRASS)
 		if zone in [StreetPlan.HILLS, StreetPlan.ARENA, StreetPlan.CERRO, StreetPlan.LOMAS]:
@@ -808,6 +834,9 @@ static func district(point: Vector3) -> String:
 	var sea := Isla.district(Vector2(point.x, point.z))
 	if sea != "":
 		return sea
+	var volcano := Volcan.district(Vector2(point.x, point.z))
+	if volcano != "":
+		return volcano
 	var area := StreetPlan.zone(Vector2(point.x, point.z), -1.0)
 	if area != StreetPlan.GRID:
 		return StreetPlan.area_name(area)

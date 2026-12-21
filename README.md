@@ -25,7 +25,9 @@ Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti.
 | Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
 | Sur | El óvalo rodea el Estadio Cobre, con fachada de cobre y cristal, puertas cerradas y una cubierta ondulada. Al acercarte en helicóptero se cargan la cancha, los dos niveles de gradas y los marcadores. |
 
-El mapa de pausa marca los lugares con círculos numerados. En la ciudad de 16 manzanas por lado aparecen en este orden.
+El mapa de pausa es una carta de la bahía. El relieve sale de la altura del terreno cada 2 m, con sombra desde el noroeste y curvas de nivel cada 8 m. El mar se oscurece con la profundidad. Las calles llevan borde oscuro, en amarillo las avenidas y en blanco las calles. De cerca aparece el nombre de cada avenida de la cuadrícula y de las calles de Isla Plata. La franja izquierda dice en qué barrio estás y trae los símbolos; la derecha, la lista de lugares. Abajo están la escala y la rosa de los vientos. El relieve se arma por tandas la primera vez que abres el mapa, para que la pausa no se trabe.
+
+Los lugares se marcan con pines numerados. En la ciudad de 16 manzanas por lado aparecen en este orden.
 
 | Número | Lugar | Qué hacer |
 |---|---|---|
@@ -101,6 +103,18 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 640x360 res:/
 ```
 
 `KitBatch.settle` baja un arbusto, seto, roca o puesto en una ladera hasta que ninguna orilla de su pie quede en el aire, y los letreros, puestos, carretas y pretiles se recorren o se quitan cuando pisarían el arroyo.
+
+## Isla Brasa
+
+Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Por ahora es solo terreno, sin edificios, árboles ni objetos encima, para decidir después qué va en cada lugar. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²).
+
+Al centro está el Volcán Tizón, dormido, con la cresta del cráter a unos 189 m sobre el mar y un fondo plano a unos 140 m. Las laderas son cóncavas y tienen barrancas que bajan en abanico. Dos coladas de lava viejas bajan al oriente y al poniente y entraron al mar como puntas de acantilado negro (El Malpaís). En la falda sureste hay un cono chico, El Cerrito. Toda la orilla baja es de arena negra, más ancha en las calas del norte, del sur y del poniente. La falda poniente tiene bancales para cafetales, y en la ladera noreste hay una explanada de grava a nivel, Los Hervideros, pensada para una planta geotérmica. Abajo queda una planicie costera de unos 3.6 m de alto alrededor de toda la isla.
+
+Se llega por la Calzada del Tizón, un pedraplén de 360 m con taludes de basalto que sale de la avenida x = 260 de la calle del borde sur y cruza el estrecho a unos 3.4 m sobre el agua. El muro sur de la ciudad tiene una abertura en ese punto. Las carreteras son la Carretera de la Costa (vuelta completa, 3.9 km), el Camino al Cráter (2.3 km, sube siguiendo el relieve y entra y sale de las barrancas en curvas hasta el anillo del cráter), el Camino de los Cafetales (0.5 km entre los bancales) y la entrada a Los Hervideros. Se calcularon con una pendiente máxima de 9.5 %. La más empinada mide 12.5 %, en el empalme del Camino al Cráter con el anillo, la curva más cerrada tiene 15 m de radio y ninguna calle baja del nivel del mar. Llevan doble raya amarilla continua y acotamiento de grava, sin banqueta. Los nombres de lugares son inventados.
+
+El suelo va en sectores de 128 m con tres niveles de detalle: celdas de 2 m hasta 300 m de la cámara, de 4 m hasta 720 m y de 8 m más lejos. Las rayas de la carretera se leen de una textura de 1 m por pixel. En la máquina de prueba, sin tarjeta de video, la isla agrega unos 7 s a la carga: 4.5 s para hornear el relieve y 2.6 s para armar la malla. No tiene tráfico ni peatones. La niebla del juego era más clara que el cielo y de lejos dejaba el volcán blanco, como un cerro nevado; ahora es azul gris, del tono del horizonte, y lo lejano se funde con el cielo.
+
+La isla solo aparece con Isla Plata activa. Para quitarla, pon `volcan=0` en la sección `[mapa]` de `ajustes.cfg`. El relieve y las carreteras están en `scripts/volcan.gd`, la malla y la colisión en `scripts/volcan_mundo.gd` y el suelo en `shaders/volcan_terreno.gdshader`. `_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo, las curvas y los picos o pozos del terreno. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`.
 
 ## Controles
 
@@ -209,7 +223,7 @@ Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cua
 Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
 Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
 La cámara a pie permite mirar hasta 0.6 radianes hacia arriba y comprueba el espacio disponible con un barrido esférico
-A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse.
+A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse. Al manejar, el conductor se acomoda al techo de cada coche: `PlayerController.cabin` busca el techo sobre la cabeza y, si no cabe, recarga más el respaldo y baja la cadera sin pasar el piso de la cabina. `_perf/cabeza.tscn` mide la holgura entre la coronilla y el techo en los 8 modelos.
 
 A pie la cámara se acomoda detrás del personaje al avanzar y gira más rápido al correr. Mantener una dirección lateral o diagonal conserva el rumbo mientras gira la cámara. Si caminas hacia la cámara no gira, y después de mover el ratón espera 1.4 segundos antes de volver a seguirte
 
