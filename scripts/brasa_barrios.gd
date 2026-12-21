@@ -3,6 +3,7 @@ extends "res://scripts/brasa_costa.gd"
 ## Plazas transitables. El origen es la explanada nivelada por Volcan y +Z mira
 ## a la carretera vieja. La calle de atrás vuelve a la costa por dos accesos.
 const Caldera := preload("res://scripts/brasa_caldera.gd")
+const Laderas := preload("res://scripts/brasa_laderas.gd")
 const MAR := Color("197781")
 const ANIL := Color("284679")
 const BARRO := Color("ba5036")
@@ -74,9 +75,9 @@ func _paseo(points: Array) -> void:
 	walks.append(line)
 
 
-func _aro(local: Vector3, title: String, price: int, action := "food", target := Vector3.ZERO) -> void:
+func _aro(local: Vector3, title: String, price: int, action := "food", target := Vector3.ZERO, sobre_losa := false) -> void:
 	var p := frame * local
-	if action == "food":
+	if action == "food" and not sobre_losa:
 		p.y = CityGrid.ground_y(p.x, p.z)
 		local.y = p.y - frame.origin.y
 	stops.append({"pos": p, "title": title, "price": price, "action": action, "destination": target, "yaw": frame.basis.get_euler().y})
@@ -87,7 +88,7 @@ func _aro(local: Vector3, title: String, price: int, action := "food", target :=
 	tube("luz_agua", loop, 0.045, W, 6)
 
 
-func _puesto(at: Vector3, nombre: String, producto: String, precio: int, tono: Color) -> void:
+func _puesto(at: Vector3, nombre: String, producto: String, precio: int, tono: Color, sobre_losa := false) -> void:
 	var saved := frame
 	frame = frame.translated_local(at)
 	block("tablas_viejas", Vector3(0, 0.46, 0), Vector3(5.4, 1.15, 1.25), MADERA)
@@ -105,7 +106,7 @@ func _puesto(at: Vector3, nombre: String, producto: String, precio: int, tono: C
 			shell("pintura", Vector3(x + (k % 2 - 0.5) * 0.32, 1.33, (k / 2 - 0.5) * 0.32), 0.15, 0.21, [MIEL, BARRO, VERDE][i % 3], 6)
 	box("pintura", Vector3(0, 3.85, -0.25), Vector3(6, 1.1, 0.19), tono)
 	sign_text(nombre, Vector3(0, 3.88, -0.11), 0.79, "luz_ambar", W)
-	_aro(Vector3(0, 0, 2.25), producto, precio)
+	_aro(Vector3(0, 0, 2.25), producto, precio, "food", Vector3.ZERO, sobre_losa)
 	lamp(Vector3(0, 2.6, 1), Color("ffbd7b"), 7.0)
 	frame = saved
 
@@ -385,4 +386,75 @@ func parada(p: Vector2, yaw: float, style: int, title: String) -> void:
 			box("luz_ambar", at + Vector3.UP * 0.2, Vector3(0.07, 0.14, 0.07), W)
 		sign_text(title, Vector3(0, 4.36, 1.35), 0.58, "pintura", ANIL)
 		lamp(Vector3(0, 1.5, 2), Color("ff9c42"), 6, 1.7)
+
+
+## Segundas fachadas a la ronda. Entre estos portales y las escaleras queda
+## una calle peatonal de radio 93 m, con bocacalles a la altura de los tramos.
+func pie_de_ladera(c: Caldera) -> void:
+	var manzanas := [
+		[16, BALCON, 10], [24, BOVEDAS, 11], [38, CUBOS, 9], [46, BALCON, 12],
+		[57, HORNO, 10], [64, BOVEDAS, 9], [78, BALCON, 12], [87, CUBOS, 10],
+		[109, BOVEDAS, 13], [119, BALCON, 12], [135, CUBOS, 10], [144, BALCON, 12],
+		[-151, VARADERO, 12], [-142, BOVEDAS, 11], [-59, BALCON, 10], [-45, HORNO, 10],
+	]
+	var rotulos := {16: "MERCERÍA", 46: "TELARES", 78: "LA TAHONA", 119: "CASA DEL RELOJ", 144: "PLATERÍA", -151: "HERRAJES", -59: "LAS MACETAS"}
+	for lote: Array in manzanas:
+		var ang := float(lote[0])
+		frame = c.facing_hub(ang, 84.65, 0.22)
+		vivienda(8830 + int(ang) * 13, lote[1], lote[2], 6.4, suelo(), rotulos.get(int(ang), ""))
+		# El callejón queda entre las fachadas traseras y las escalinatas.
+		if lote[1] != HORNO:
+			for x: float in [-2.6, 0, 2.6]:
+				opening(Vector3(x, 1, -6.44), Vector3.LEFT, Vector3.FORWARD, 1.22, 1.53, "postigo", "ventana_viva" if x == 0 else "vidrio_b", "aplanado", CAL, VERDE)
+		if lote[1] == BALCON or lote[1] == BOVEDAS:
+			_fiesta(Vector3(0, 5.3, -6.4), Vector3(0, 5.4, -14.7), [MAR, MIEL, CAL, BARRO])
+			lamp(Vector3(0, 4.2, -9), Color("ffb766"), 10, 1.45)
+	# Jardín de floristas en el claro frente a las casas cueva.
+	frame = c.facing_hub(98, 89)
+	for i in 3:
+		var x := (i - 1) * 5.2
+		block("seco", Vector3(x, 0.28, 0), Vector3(4.5, 0.73, 2.7), W)
+		for j in 12:
+			var p := Vector3(x + (j % 4 - 1.5) * 1.04, 0.65, (j / 4 - 1) * 0.83)
+			revolve("tezontle", p, [Vector2(0.23, 0), Vector2(0.38, 0.49), Vector2(0.29, 0.54)], W, 7)
+			shell("hoja", p + Vector3.UP * 0.45, 0.42, 0.65, VERDE, 7)
+			shell("hoja", p + Vector3.UP * 0.86, 0.3, 0.37, [MIEL, BARRO, UVA, CAL][(i * 3 + j) % 4], 7)
+	pergola(-7.8, 7.8, -1.6, 3.5, 3.9, MADERA)
+	sign_text("LAS  FLORES", Vector3(0, 3.41, 1.96), 0.81, "luz_ambar", W)
+	# Un antojo al final de la subida al barrio del reloj.
+	frame = c.facing_hub(124, 112.7, 3 * Laderas.PISO)
+	_puesto(Vector3.ZERO, "PAN DE NUBE", "CONCHA DE NATA", 12, ANIL, true)
+
+
+## Dos patios entre la plaza y la ronda. La gente va del mercado a las cocinas
+## y del café al pequeño taller de cobre.
+func patios(c: Caldera) -> void:
+	frame = c.facing_hub(75, 54)
+	for k in 3:
+		var x := (k - 1) * 8.6
+		cube("aplanado", x - 4.13, x + 4.13, -6, 0, -0.25, [5.5, 8.4, 4.3][k], [MIEL, CAL, BARRO][k])
+		door(Vector3(x - 1.89, 0, 0), Vector3.RIGHT, Vector3.BACK, 1.52, 2.6, VERDE, true, "basalto", W)
+		opening(Vector3(x + 1.64, 0.94, 0), Vector3.RIGHT, Vector3.BACK, 2.93, 1.8, "postigo", "ventana_viva", "aplanado", CAL, ANIL)
+		chimney(Vector3(x + 1.5, [5.5, 8.4, 4.3][k], -2), CAL)
+	for x: float in [-2.5, 0, 2.5]:
+		opening(Vector3(x, 5.5, 0), Vector3.RIGHT, Vector3.BACK, 1.39, 1.94, "arco", "vidrio_b", "aplanado", MIEL)
+	_puesto(Vector3(1.5, 0, 3.2), "LAS CAZUELAS", "TAMALES DE RAJAS", 15, BARRO)
+	for x: float in [-9.4, -5.5, 8.4]:
+		block("tablas_viejas", Vector3(x, 0.42, 4.5), Vector3(1.88, 0.88, 1.22), MADERA)
+		for s: float in [-1, 1]:
+			block("tablas_viejas", Vector3(x, 0.24, 4.5 + s * 1.16), Vector3(1.72, 0.46, 0.44), MADERA)
+		revolve("pintura", Vector3(x, 0.88, 4.5), [Vector2(0.13, 0), Vector2(0.21, 0.28), Vector2(0.1, 0.45)], MAR, 9)
+	_paseo([Vector2(-15, 4), Vector2(-14, 8.5), Vector2(1, 8.5), Vector2(13, 8.5), Vector2(14, 2)])
+	frame = c.facing_hub(-70, 52)
+	vivienda(2334, VARADERO, 13, 8, suelo(), "COBRE  MARTILLADO")
+	for i in 2:
+		var x := -4.6 if i == 0 else 4.6
+		block("tablas_viejas", Vector3(x, 0.48, 3.7), Vector3(4.2, 0.96, 1.52), MADERA)
+		for j in 4:
+			var p := Vector3(x + j - 1.5, 0.96, 3.7)
+			var r := 0.31 + 0.04 * j
+			revolve("metal", p, [Vector2(0.2, 0), Vector2(r, 0.31), Vector2(r, 0.55), Vector2(r * 0.89, 0.58), Vector2(0.16, 0.1)], Color("cf743b"), 12, 0, TAU, true)
+	_fiesta(Vector3(-6, 4.6, 0.3), Vector3(6, 4.6, 0.3), [CAL, MAR, MIEL])
+	lamp(Vector3(0, 4.5, 4), Color("ffb778"), 14)
+	_paseo([Vector2(-10, 0), Vector2(-9, 6.5), Vector2(0, 6.5), Vector2(9, 6.5), Vector2(9, 1)])
 

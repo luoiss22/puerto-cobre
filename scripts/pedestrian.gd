@@ -7,6 +7,8 @@ const JACKET_COLORS: Array[Color] = [Color("364e4a"), Color("735347"), Color("41
 const SHIRT_COLORS: Array[Color] = [Color("c7bc9b"), Color("b2b6b1"), Color("a58e79"), Color("77908e")]
 
 var route: PackedVector3Array
+## Las terrazas tienen su propia losa por encima del relieve de la ciudad.
+var raised_walkway := false
 var crosswalk_segments := PackedInt32Array()
 var crossing_direction := Vector3.ZERO
 var _curb_retry := 0.0
@@ -151,7 +153,7 @@ func _place_on_route() -> void:
 	_route_segment = start_segment
 	_target_index = (start_segment + 1) % route.size()
 	var start := route[start_segment].lerp(route[_target_index], start_fraction)
-	global_position = CityGrid.lift(Vector3(start.x, CityGrid.SIDEWALK_Y + 0.05, start.z))
+	global_position = start if raised_walkway else CityGrid.lift(Vector3(start.x, CityGrid.SIDEWALK_Y + 0.05, start.z))
 	reset_physics_interpolation()
 
 
@@ -181,6 +183,8 @@ func _physics_process(delta: float) -> void:
 		_glide = Vector3(pace.x, 0.0, pace.z).limit_length(Vector2(velocity.x, velocity.z).length())
 		var span := get_physics_process_delta_time() * _stride
 		var at := global_position
+		if raised_walkway:
+			return
 		_glide.y = (CityGrid.surface_y(at.x + _glide.x * span, at.z + _glide.z * span, at.y) - CityGrid.surface_y(at.x, at.z, at.y)) / span
 
 
@@ -335,6 +339,7 @@ func _animate_motion(speed: float) -> void:
 
 ## Vuelve a su banqueta tras bajarse de un coche
 func resume_route(loop: PackedVector3Array) -> void:
+	raised_walkway = false
 	errand = false
 	route = loop
 	crosswalk_segments = PackedInt32Array()

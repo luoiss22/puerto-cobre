@@ -2,7 +2,7 @@ extends "res://scripts/brasa_casas.gd"
 
 ## La Caldera: el pueblo de adentro del cráter. Al centro la pasarela del Crisol entre
 ## columnas de basalto, al fondo la fundición que trabaja con ese calor, en la pared
-## izquierda las casas cueva, en la derecha el hotel que sigue la curva del cráter, y entre ellos
+## los barrios escalonados de brasa_laderas.gd y el hotel que sigue la curva del cráter. Entre ellos
 ## el mercado, el Museo del Fuego, el teatro y el elevador que sube al filo.
 ##
 ## Todo se coloca en polares desde la boca interior del túnel (0°), con el origen en el centro
@@ -270,82 +270,6 @@ func fragua() -> void:
 			box("corten", Vector3(x, 0.03, s), Vector3(3.7, 0.08, 0.34), W)
 		for j in 5:
 			box("metal", Vector3(x - 1.4 + j * 0.7, 0.05, 0), Vector3(0.1, 0.06, 0.95), HIERRO)
-
-
-# --- Barrio de las casas cueva -------------------------------------------------------------
-
-const STEP_H := 5.2
-const STEP_R := 4.2
-const WALL_R := 101.5
-
-func cuevas() -> void:
-	var index := 0
-	for level in 4:
-		var r := WALL_R + level * STEP_R
-		var y := level * STEP_H
-		var from: float = [31.0, 36.0, 47.0, 62.0][level]
-		var to: float = [146.0, 140.0, 126.0, 108.0][level]
-		var deg := from
-		var stair_at: float = [70.0, 98.0, 80.0, 0.0][level]
-		while deg < to:
-			index += 1
-			rng.seed = 5200 + index * 31
-			var w := rng.randf_range(5.6, 9.2)
-			var h := STEP_H + 0.02
-			var span := rad_to_deg((w + 0.35) / r)
-			var mid := deg + span * 0.5
-			frame = facing_hub(mid, r, y)
-			if level < 3 and absf(mid - stair_at) < span * 0.5 + 2.6:
-				# Muro ciego detrás de la escalera
-				block("seco", Vector3(0, h * 0.5, -4.6), Vector3(w + 0.6, h, 9.2), W)
-			else:
-				cueva(6100 + index * 53, w, h if level < 3 else rng.randf_range(4.4, 5.6), 9.0)
-			deg += span
-		# Losa de la terraza: vuela un poco sobre la fachada de abajo y lleva barandal
-		frame = hub
-		if level > 0:
-			var a0 := deg_to_rad(from)
-			var a1 := deg_to_rad(to)
-			var steps := int((to - from) / 3.0)
-			extrude("hormigon", sector(a0, a1, r - STEP_R - 0.55, r + 0.3, steps), y - 0.22, y + 0.03, CAL.darkened(0.08), "adoquin", W, true)
-			var line := []
-			for k in steps + 1:
-				var a := lerpf(a0, a1, float(k) / steps)
-				line.append(Vector3(cos(a), 0, sin(a)) * (r - STEP_R - 0.35) + Vector3(0, y, 0))
-			var gate: float = [0.0, 70.0, 98.0, 80.0][level]
-			var part := []
-			for k in line.size():
-				var here := lerpf(from, to, float(k) / steps)
-				# Hueco donde desembarca la escalera de abajo
-				if here > gate + 1.0 and here < gate + 6.0:
-					if part.size() > 1:
-						railing(part, 1.0, HIERRO, 2.2)
-					part = []
-					continue
-				part.append(line[k])
-			if part.size() > 1:
-				railing(part, 1.0, HIERRO, 2.2)
-		if level < 3:
-			# Escalera pegada a la fachada, del andén de este nivel al siguiente
-			var a := deg_to_rad(stair_at - 2.6)
-			var b := deg_to_rad(stair_at + 2.4)
-			var rr := r - 1.35
-			stairs(Vector3(cos(a) * rr, y, sin(a) * rr), Vector3(cos(b) * rr, y + STEP_H, sin(b) * rr), 1.7, "aplanado", CAL, y - 0.1)
-			var land := deg_to_rad(stair_at + 3.4)
-			block("aplanado", Vector3(cos(land) * rr, y + STEP_H * 0.5, sin(land) * rr), Vector3(1.8, STEP_H, 3.4), CAL, Basis(Vector3.UP, -land))
-	# Ropa tendida y focos entre casas de la primera terraza
-	frame = hub
-	for k in 7:
-		var a := deg_to_rad(44.0 + k * 13.0)
-		var p := Vector3(cos(a), 0, sin(a)) * (WALL_R + STEP_R - 0.4) + Vector3(0, STEP_H * 2.0 - 1.2, 0)
-		var q := Vector3(cos(a + 0.09), 0, sin(a + 0.09)) * (WALL_R + STEP_R - 0.4) + Vector3(0, STEP_H * 2.0 - 1.4, 0)
-		beam("metal", p, q, 0.03, HIERRO)
-		for j in 5:
-			var c := p.lerp(q, (j + 0.6) / 5.6)
-			var tint: Color = [Color("e8e2d4"), Color("b4532f"), Color("6f93a8"), Color("d9a24c"), Color("5f7d3f")][(j + k) % 5]
-			box("pintura", c - Vector3(0, 0.45, 0), Vector3(0.05, 0.85, 0.9), tint, Basis(Vector3.UP, -a - 0.045))
-	for deg: float in [50.0, 75.0, 100.0, 125.0]:
-		lamp(Vector3(cos(deg_to_rad(deg)) * 98.0, 3.4, sin(deg_to_rad(deg)) * 98.0), Color("ffb866"), 14.0)
 
 
 # --- Hotel Caldera ------------------------------------------------------------------------

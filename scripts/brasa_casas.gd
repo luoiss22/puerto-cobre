@@ -83,15 +83,15 @@ func pergola(x0: float, x1: float, z: float, depth: float, h: float, wood: Color
 		beam("tablas_viejas", Vector3(x, h + 0.25, z), Vector3(x, h + 0.25, z + depth + 0.5), 0.09, wood, 0.16)
 
 
-func vivienda(seed_value: int, kind: int, w: float, d: float, suelo: Callable) -> void:
+func vivienda(seed_value: int, kind: int, w: float, d: float, suelo: Callable, rotulo := "") -> void:
 	rng.seed = seed_value
 	match kind:
 		CUBOS: _cubos(w, d, suelo)
 		BOVEDAS: _bovedas(w, d, suelo)
 		PATIO: _patio(w, d, suelo)
 		HORNO: _horno(w, d, suelo)
-		VARADERO: _varadero(w, d, suelo)
-		_: _balcon(w, d, suelo)
+		VARADERO: _varadero(w, d, suelo, rotulo)
+		_: _balcon(w, d, suelo, rotulo)
 
 
 ## Dos o tres cubos encalados que se montan uno en otro, con escalera por fuera
@@ -245,7 +245,7 @@ func _horno(w: float, d: float, suelo: Callable) -> void:
 
 
 ## Taller de lanchas: piedra abajo, techo empinado de lámina y portón de colores
-func _varadero(w: float, d: float, suelo: Callable) -> void:
+func _varadero(w: float, d: float, suelo: Callable, rotulo: String) -> void:
 	var hw := w * 0.5
 	var h := rng.randf_range(2.6, 3.4)
 	var rise := w * rng.randf_range(0.5, 0.72)
@@ -272,11 +272,11 @@ func _varadero(w: float, d: float, suelo: Callable) -> void:
 	opening(Vector3(0, h + rise * 0.28, 0), Vector3.RIGHT, Vector3.BACK, 1.2, 1.2, "ojo", "ventana_viva", "pintura", CAL)
 	beam("tablas_viejas", Vector3(0, h + rise - 0.3, 0), Vector3(0, h + rise - 0.3, 2.4), 0.2, MADERA)
 	beam("metal", Vector3(0, h + rise - 0.35, 2.2), Vector3(0, h + 0.8, 2.2), 0.03, HIERRO)
-	sign_text(_pick(["VARADERO", "REDES", "LANCHAS", "MOTORES", "HIELO", "CARPINTERÍA"]), Vector3(0, h + rise * 0.16, 0.12), 0.6, "pintura", CAL)
+	sign_text(rotulo if not rotulo.is_empty() else _pick(["VARADERO", "REDES", "LANCHAS", "MOTORES", "HIELO", "CARPINTERÍA"]), Vector3(0, h + rise * 0.16, 0.12), 0.6, "pintura", CAL)
 
 
 ## Casa de comercio: portal de arcos de basalto y balcón cerrado de madera en el piso de arriba
-func _balcon(w: float, d: float, suelo: Callable) -> void:
+func _balcon(w: float, d: float, suelo: Callable, rotulo: String) -> void:
 	var color: Color = _pick(MUROS)
 	var wood: Color = _pick([MADERA, VERDE, Color("5a3a26")])
 	var hw := w * 0.5
@@ -365,7 +365,7 @@ func _balcon(w: float, d: float, suelo: Callable) -> void:
 			face("teja_negra", [a[2], a[3], r1], tile, Vector3(0, inset, -rise))
 			face("teja_negra", [a[3], a[0], r0, r1], tile, Vector3(-rise, inset, 0))
 		box("tablas_viejas", Vector3(0, h2 - 0.08, -d * 0.5), Vector3(w + 0.9, 0.16, d + 0.9), wood, Basis.IDENTITY, false)
-	sign_text(_pick(["ABARROTES", "CAFÉ TOSTADO", "FONDA LA BRASA", "FARMACIA", "PANADERÍA", "MEZCALERÍA", "PESCADERÍA", "HOTEL CENIZA"]), Vector3(0, h1 - 0.45, 0.08), 0.42, "luz_ambar" if rng.randf() < 0.4 else "pintura", CAL)
+	sign_text(rotulo if not rotulo.is_empty() else _pick(["ABARROTES", "CAFÉ TOSTADO", "FONDA LA BRASA", "FARMACIA", "PANADERÍA", "MEZCALERÍA", "PESCADERÍA", "HOTEL CENIZA"]), Vector3(0, h1 - 0.45, 0.08), 0.42, "luz_ambar" if rng.randf() < 0.4 else "pintura", CAL)
 
 
 # --- Casas cueva --------------------------------------------------------------------------

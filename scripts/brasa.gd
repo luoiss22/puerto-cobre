@@ -13,6 +13,7 @@ extends Node3D
 const Taller := preload("res://scripts/brasa_taller.gd")
 const Casas := preload("res://scripts/brasa_casas.gd")
 const Caldera := preload("res://scripts/brasa_caldera.gd")
+const Laderas := preload("res://scripts/brasa_laderas.gd")
 const Costa := preload("res://scripts/brasa_costa.gd")
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const CARS: Array[VehicleDefinition] = [
@@ -25,6 +26,7 @@ const CARS: Array[VehicleDefinition] = [
 const SECTOR := 128.0
 
 var _barrios := preload("res://scripts/brasa_barrios.gd").new()
+var _paseos_altos: Array[PackedVector3Array] = []
 var _rng := RandomNumberGenerator.new()
 ## Reservas de casas, paseos y vegetación por cuadrante.
 const CELL := 48.0
@@ -68,7 +70,7 @@ func build() -> void:
 
 ## Todo lo construido, en orden: las reservas de terreno de un paso las respeta el siguiente
 func _levantar() -> void:
-	for paso: Callable in [_caldera, _parajes, _plazas, _pueblo, _caserios, _carreteras, _vegetacion, _commit]:
+	for paso: Callable in [_caldera, _laderas, _parajes, _plazas, _pueblo, _caserios, _carreteras, _vegetacion, _commit]:
 		if _cancelado:
 			return
 		paso.call()
@@ -182,7 +184,7 @@ func _raise(t: Taller, distance: float) -> void:
 
 func _caldera() -> void:
 	var c := Caldera.new()
-	for part: Array in [[c.poza, 420.0], [c.pasarela, 320.0], [c.fragua, 460.0], [c.cuevas, 380.0], [c.hotel_caldera, 420.0], [c.museo, 340.0],
+	for part: Array in [[c.poza, 420.0], [c.pasarela, 320.0], [c.fragua, 460.0], [c.hotel_caldera, 420.0], [c.museo, 340.0],
 			[c.mercado, 320.0], [c.teatro, 320.0], [c.cafe, 280.0], [c.elevador, 460.0], [c.plaza, 330.0], [c.tunel, 380.0], [c.observatorio_filo, 900.0]]:
 		if _cancelado:
 			return
@@ -209,6 +211,31 @@ func _caldera() -> void:
 		_crisol.construir(hub, heat, lava.position.y + pool.height * 0.5 - hub.origin.y))
 	_barrios.servicios_crater(c, _crisol.activar)
 	_raise(_barrios, 220.0)
+
+
+func _laderas() -> void:
+	var ladera := Laderas.new()
+	for datos: Array in Laderas.CALLES:
+		if _cancelado:
+			return
+		ladera.calle(datos)
+		_raise(ladera, 420)
+	_paseos_altos = ladera.paseos
+	_barrios.pie_de_ladera(ladera)
+	_raise(_barrios, 340)
+	_barrios.patios(ladera)
+	_raise(_barrios, 320)
+	ladera.campanario()
+	_raise(ladera, 640)
+	# Entregar por grupos de manzanas para repartir la carga de malla y colisiones.
+	for fila: Array in Laderas.ALTOS:
+		var tramos: Array = fila[2]
+		for j in tramos.size():
+			if _cancelado:
+				return
+			ladera.altos(fila[0], fila[1], tramos[j])
+			if j % 3 == 2 or j == tramos.size() - 1:
+				_raise(ladera, 520)
 
 
 func _parajes() -> void:
@@ -754,10 +781,13 @@ func _vegetacion() -> void:
 	_rng.seed = 4243
 	# Dragos de la plaza y del interior del cráter, puestos a mano
 	var hub := func(deg: float, r: float) -> Vector2: return Volcan.caldera(deg, r)
-	for item: Array in [[17.0, 42.5], [-18.5, 53.0], [14.0, 58.0], [-15.0, 62.0], [82.0, 54.0], [92.0, 34.0], [-80.0, 55.0], [-150.0, 50.0], [-160.0, 34.0], [158.0, 45.0], [165.0, 62.0], [-88.0, 63.0]]:
+	for item: Array in [[17.0, 42.5], [-18.5, 53.0], [14.0, 58.0], [-15.0, 62.0], [93.0, 56.0], [92.0, 34.0], [-84.0, 55.0], [-150.0, 50.0], [-160.0, 34.0], [158.0, 45.0], [165.0, 62.0], [-88.0, 63.0]]:
 		_plant("drago", dragos, hub.call(item[0], item[1]), 1.15, 260.0)
 	for k in 26:
 		var p: Vector2 = hub.call(_rng.randf_range(-170.0, 170.0), _rng.randf_range(60.0, 65.0))
+		var rumbo := rad_to_deg((-Volcan.tunnel_dir).angle_to(p - Volcan.VENT))
+		if (58 < rumbo and rumbo < 92) or (-82 < rumbo and rumbo < -58):
+			continue
 		_plant("agave", agaves, p, 1.0, 150.0)
 	# Parcelas de viña en abanico con pasillos para la vendimia.
 	for row in 15:
@@ -1034,7 +1064,7 @@ func _vida() -> void:
 	for x: float in [12.0, 16.0, 20.0]:
 		var p := pad * Vector3(x, 0, 25.0)
 		parked.append(Transform3D(Basis(Vector3.UP, -Volcan.pad_angle), p))
-	for deg: float in [18.0, 22.5, -24.0, -58.0, -140.0, 152.0]:
+	for deg: float in [30.0, 33.5, -22.0, -51.0, -136.0, 152.0]:
 		var p := Volcan.caldera(deg, Volcan.RONDA_R + 8.0)
 		var out := (p - Volcan.VENT).normalized()
 		parked.append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.y) + 0.35), Vector3(p.x, 0, p.y)))
@@ -1059,16 +1089,22 @@ func _vida() -> void:
 			var p := Volcan.site_frame(item[0]) * q
 			path.append(Vector2(p.x, p.z))
 		walks.append(path)
-	var foot := PackedVector2Array()
-	for deg in range(34, 142, 9):
-		foot.append(Volcan.caldera(deg, 96.5))
+	for tramo: Vector2 in [Vector2(14, 52), Vector2(53, 104), Vector2(105, 154), Vector2(-61, -37), Vector2(-155, -137)]:
+		var foot := PackedVector2Array()
+		for deg in range(int(tramo.x), int(tramo.y), 4):
+			foot.append(Volcan.caldera(deg, 93.3))
+		for j in range(foot.size() - 2, 0, -1):
+			foot.append(foot[j])
+		walks.append(foot)
 	var garden := PackedVector2Array()
 	for deg in range(0, 360, 12):
 		garden.append(Volcan.caldera(deg, 27.2))
 	var outer := PackedVector2Array()
-	for deg in range(-56, 14, 8):
-		outer.append(Volcan.caldera(deg, 83.0))
-	walks.append_array([foot, garden, outer])
+	for deg in range(-40, -11, 4):
+		outer.append(Volcan.caldera(deg, 87.5))
+	for j in range(outer.size() - 2, 0, -1):
+		outer.append(outer[j])
+	walks.append_array([garden, outer])
 	var street := PackedVector2Array()
 	for i in range(-18, 6, 2):
 		street.append(_beside(i, 1.0, 8.6)[0])
@@ -1082,16 +1118,23 @@ func _vida() -> void:
 		if walk[0].distance_to(walk[-1]) > 60.0 and walk.size() > 4:
 			for i in range(walk.size() - 2, 0, -1):
 				route.append(route[i])
-		for k in 3:
-			var look := outfit
-			en_turno(func() -> void:
-				var person := Pedestrian.new()
-				person.route = route
-				person.outfit = look
-				person.start_segment = (k * route.size()) / 3
-				person.start_fraction = 0.2 + 0.25 * k
-				world.add_child(person))
-			outfit += 1
+		_vecinos(world, route, outfit, 3, false)
+		outfit += 3
+	for ruta in _paseos_altos:
+		_vecinos(world, ruta, outfit, 2, true)
+		outfit += 2
+
+
+func _vecinos(world: Node, ruta: PackedVector3Array, traje: int, cantidad: int, terraza: bool) -> void:
+	for k in cantidad:
+		en_turno(func() -> void:
+			var person := Pedestrian.new()
+			person.route = ruta
+			person.outfit = traje + k
+			person.start_segment = (k * ruta.size()) / cantidad
+			person.start_fraction = 0.2 + 0.25 * k
+			person.raised_walkway = terraza
+			world.add_child(person))
 
 
 func _process(delta: float) -> void:

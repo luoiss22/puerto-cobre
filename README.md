@@ -112,7 +112,7 @@ Se llega por la Calzada del Tizón, un pedraplén de 360 m que sale de la avenid
 
 | Lugar | Dónde | Qué buscar |
 | --- | --- | --- |
-| La Caldera | Adentro del cráter, por el Túnel del Tizón (110 m) | La pasarela del Crisol sobre la poza de lava, la fundición La Fragua con tres chimeneas, casas cueva en cuatro niveles de la pared, Hotel Caldera, Museo del Fuego, Mercado del Azufre, teatro y Café Burbuja. |
+| La Caldera | Adentro del cráter, por el Túnel del Tizón (110 m) | La pasarela del Crisol sobre la poza de lava, la fundición La Fragua con tres chimeneas, barrios escalonados en la pared y el campanario del reloj, Hotel Caldera, Museo del Fuego, Mercado del Azufre, teatro y Café Burbuja. |
 | Filo del Tizón | Camino que sigue subiendo desde la entrada del túnel | Observatorio vulcanológico volado sobre el cráter, tres miradores y el puente del elevador. |
 | Puerto Ceniza | Al llegar por la calzada | Casas de seis tipos, plaza con lonja de velas de concreto, muelle, capilla de San Lorenzo y gasolinera Tizón. |
 | Los Alfareros | Norte, cerca de Puerto Ceniza | Talleres de barro bajo pérgolas, hornos de tezontle y gorditas en el Comal de Lupe. |
@@ -130,6 +130,8 @@ Los desvíos de los cuatro barrios vuelven a la costera. También puedes dejar e
 A pie, usa **S o triángulo** sobre un aro turquesa. La comida recupera vida. También hay ceviche en la lonja de Puerto Ceniza y café de olla en el Café Burbuja. El elevador comunica La Caldera con el puente del Filo del Tizón. Durante una persecución se cierra el acceso de subida.
 
 Al salir del túnel hacia **La Caldera**, sigue la cenefa de cobre que cruza el sol de mosaico. Pasa por el letrero de **El Crisol** y sube las escaleras. En la pasarela puedes accionar la palanca con **S o triángulo** para ver caer el cobre sobre la lava. La fundición también hace coladas automáticas de vez en cuando. En la plaza hay un carrito de nieves de garrafa junto al camino al mercado.
+
+Desde la ronda de La Caldera, entra por los callejones entre los portales y las casas cueva. Las escalinatas de Los Telares y El Azahar llevan a las terrazas con ropa tendida y jardineras. Bajo el campanario, la escalinata del Reloj sube hasta la primera calle. Sigue por las otras dos escaleras para llegar a **Pan de Nube** y comprar una concha de nata. Del lado del hotel están La Forja y Las Huertas. En los patios del fondo del cráter hay un taller de cobre y una cocina de tamales.
 
 En la costa del poniente giran seis aerogeneradores y en el llano del oriente hay viñas en zocos, hoyos de ceniza con media barda de piedra seca. La vegetación es de dragos, tabaibas, agaves y nopales. Las orillas con barranco llevan piedras encaladas, sin colisión.
 
@@ -149,6 +151,7 @@ El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edific
 | `scripts/volcan_mundo.gd`, `shaders/volcan_terreno.gdshader` | Malla, colisión y suelo |
 | `scripts/brasa.gd` | Reparte casas, vegetación, faroles, tráfico, peatones, vapor y lava |
 | `scripts/brasa_caldera.gd` | La Caldera, la pasarela, el túnel y el filo |
+| `scripts/brasa_laderas.gd` | Calles en terrazas, escalinatas, casas de la pared y campanario |
 | `scripts/brasa_crisol.gd`, `shaders/brasa_colada.gdshader` | Mecanismo del crisol, caída del metal y chispas |
 | `scripts/brasa_costa.gd` | Los parajes de afuera |
 | `scripts/brasa_barrios.gd` | Plazas, andadores, paradas de carretera y puntos de interacción |
