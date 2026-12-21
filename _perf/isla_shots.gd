@@ -14,6 +14,8 @@ var set_name := "puente"
 var puntos := ""
 ## --sin_niebla quita la niebla para ver el relieve lejano en las vistas aéreas
 var clear := false
+## --niebla=densidad,r,g,b[,cielo] prueba otra niebla sin tocar main.tscn
+var fog := ""
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -21,6 +23,7 @@ func _ready() -> void:
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--puntos="): puntos = a.substr(9)
 		if a == "--sin_niebla": clear = true
+		if a.begins_with("--niebla="): fog = a.substr(9)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 
@@ -43,6 +46,33 @@ func _views() -> Array:
 	match set_name:
 		"mapa":
 			views = [["mapa", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
+		"niebla":
+			# Las tres islas de cerca y de lejos, para comparar ajustes de niebla
+			var isla := main.find_child("Isla", true, false)
+			views = [
+				["n_ciudad_calle", CityGrid.lift(Vector3(0, 1.7, 26)) + Vector3(0, 1.0, 0), CityGrid.lift(Vector3(0, 1.7, -60))],
+				["n_ciudad_avenida", CityGrid.lift(Vector3(-200, 3.6, 208)) + Vector3(0, 0, 0), CityGrid.lift(Vector3(200, 2.0, 208))],
+				["n_ciudad_al_volcan", CityGrid.lift(Vector3(260, 3.6, 380)), Vector3(170, 60, 1200)],
+				["n_ciudad_alto", Vector3(-300, 90, -300), Vector3(100, 0, 100)],
+				["n_puente_a_isla", Vector3(400, 14, -20), Vector3(700, 10, -52)],
+				["n_isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
+				["n_isla_calle", Vector3(890, 6, -40), Vector3(890, 6, -150)],
+				["n_isla_a_ciudad", Vector3(1300, 90, 30), Vector3(0, 10, 0)],
+			]
+			if isla != null:
+				views.append(["n_isla_terrazas", isla.call("_on_ground", Isla.polar(160, 190)) + Vector3(0, 2.0, 0), isla.call("_on_ground", Isla.polar(160, 230)) + Vector3(0, 3, 0)])
+			var volcan := main.find_child("Volcan", true, false)
+			if volcan != null:
+				views.append(["n_volcan_costa", volcan.call("_on_ground", Volcan.ring[20]) + Vector3(0, 3.6, 0), volcan.call("_on_ground", Volcan.ring[22]) + Vector3(0, 1.2, 0)])
+				views.append(["n_volcan_subida", volcan.call("_on_ground", Volcan.climb[60]) + Vector3(0, 3.6, 0), volcan.call("_on_ground", Volcan.climb[62]) + Vector3(0, 1.2, 0)])
+				views.append(["n_volcan_desde_isla", Vector3(1000, 40, 300), Vector3(170, 60, 1250)])
+		"niebla_volcan":
+			views = []
+			var volcan := main.find_child("Volcan", true, false)
+			if volcan != null:
+				views.append(["n_volcan_costa", volcan.call("_on_ground", Volcan.ring[20]) + Vector3(0, 3.6, 0), volcan.call("_on_ground", Volcan.ring[22]) + Vector3(0, 1.2, 0)])
+				views.append(["n_volcan_subida", volcan.call("_on_ground", Volcan.climb[60]) + Vector3(0, 3.6, 0), volcan.call("_on_ground", Volcan.climb[62]) + Vector3(0, 1.2, 0)])
+				views.append(["n_ciudad_al_volcan", CityGrid.lift(Vector3(260, 3.6, 380)), Vector3(170, 60, 1200)])
 		"mapa_lejos":
 			zoom_out = true
 			views = [["mapa_lejos", Vector3(0, 60, 0), Vector3(1, 0, 0)]]
@@ -72,6 +102,15 @@ func _process(_d: float) -> void:
 		if clear:
 			for env: Node in main.find_children("*", "WorldEnvironment", true, false):
 				(env as WorldEnvironment).environment.fog_enabled = false
+		if fog != "":
+			var parts := fog.split(",")
+			for env: Node in main.find_children("*", "WorldEnvironment", true, false):
+				var e := (env as WorldEnvironment).environment
+				e.fog_density = float(parts[0])
+				if parts.size() >= 4:
+					e.fog_light_color = Color(float(parts[1]), float(parts[2]), float(parts[3]))
+				if parts.size() >= 5:
+					e.fog_sky_affect = float(parts[4])
 		if shots.is_empty():
 			print("SIN VISTAS PARA ", set_name)
 			get_tree().quit()
