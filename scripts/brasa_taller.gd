@@ -14,6 +14,10 @@ const METROS := {"basalto": 3.0, "seco": 4.4, "tezontle": 2.6, "hormigon": 4.8, 
 const BRILLO := {"basalto": Color(1.7, 1.75, 1.85), "seco": Color(1.0, 1.22, 1.7), "tezontle": Color(1.15, 0.92, 1.0),
 	"hormigon": Color(1.45, 1.45, 1.45), "corten": Color(0.95, 0.95, 1.1), "adoquin": Color(1.6, 1.6, 1.65)}
 
+## Materiales de IslaTaller que usa esta isla
+const HEREDADOS := ["aplanado", "pintura", "metal", "tablas", "tablas_viejas", "tejamanil", "pizarra", "pizarra_escama", "teja_negra",
+	"lamina_clara", "lamina_galvanizada", "lamina_oxidada", "piedra", "sillar", "ladrillo", "concreto", "vidrio_a", "vidrio_b", "vidrio_c"]
+
 const W := Color.WHITE
 const CAL := Color("f4efe4")
 const CENIZA := Color("8f8b88")
@@ -87,6 +91,10 @@ static func prepare() -> void:
 	leaf.roughness = 0.8
 	leaf.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_materials["hoja"] = leaf
+	# Los heredados también se crean ya: después los leen a la vez el hilo que arma la isla y el
+	# principal, y el diccionario no debe cambiar en ese momento
+	for name: String in HEREDADOS:
+		material(name)
 
 
 func _tile(m: String) -> Vector2:
@@ -529,26 +537,34 @@ func sign_text(words: String, at: Vector3, size: float, m: String, color: Color,
 		st.add_vertex(full * vs[k])
 
 
-## Junta lo armado en una malla y un cuerpo sólido bajo `parent`
-func raise(parent: Node3D, distance := 320.0, shadows := true) -> MeshInstance3D:
-	var instance := MeshInstance3D.new()
-	instance.mesh = commit()
-	instance.visibility_range_end = distance
-	instance.visibility_range_end_margin = 14.0
-	if not shadows:
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(instance)
-	if not solids.is_empty():
+## Junta lo armado en una malla y un cuerpo sólido bajo `parent`. La malla se arma aquí mismo,
+## en el hilo que llama; los nodos se crean cuando `parent` les da turno en el hilo principal.
+func raise(parent: Node3D, distance := 320.0, shadows := true) -> void:
+	var mesh := commit()
+	var boxes := solids.duplicate()
+	tools.clear()
+	order.clear()
+	solids.clear()
+	var place := func() -> void:
+		var instance := MeshInstance3D.new()
+		instance.mesh = mesh
+		instance.visibility_range_end = distance
+		instance.visibility_range_end_margin = 14.0
+		if not shadows:
+			instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(instance)
+		if boxes.is_empty():
+			return
 		var body := StaticBody3D.new()
-		parent.add_child(body)
-		for item: Array in solids:
+		for item: Array in boxes:
 			var shape := BoxShape3D.new()
 			shape.size = (item[0] as Vector3).abs()
 			var collider := CollisionShape3D.new()
 			collider.shape = shape
 			collider.transform = item[1]
 			body.add_child(collider)
-	tools.clear()
-	order.clear()
-	solids.clear()
-	return instance
+		parent.add_child(body)
+	if parent.has_method("en_turno"):
+		parent.call("en_turno", place)
+	else:
+		place.call()

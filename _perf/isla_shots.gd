@@ -98,6 +98,10 @@ func _views() -> Array:
 	return views
 
 func _process(_d: float) -> void:
+	# Isla Brasa se arma en segundo plano: las capturas esperan a que termine
+	var brasa := main.find_child("Brasa", true, false)
+	if frames < 30 and brasa != null and not brasa.lista:
+		return
 	frames += 1
 	if frames == 30:
 		shots = _views()

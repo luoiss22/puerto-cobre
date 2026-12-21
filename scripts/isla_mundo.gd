@@ -9,6 +9,7 @@ extends Node3D
 const TERRAIN_SHADER: Shader = preload("res://shaders/isla_terreno.gdshader")
 const SEA_SHADER: Shader = preload("res://shaders/isla_mar.gdshader")
 const TRIPLANAR: Shader = preload("res://shaders/isla_triplanar.gdshader")
+const Horneado := preload("res://scripts/horneado.gd")
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const EDIFICIOS := "res://assets/isla/edificios/"
 const ARBOLES := "res://assets/isla/arboles/"
@@ -666,12 +667,18 @@ func _sea() -> void:
 		region = region.merge(Volcan.BOUNDS)
 	var step := 4.0
 	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
-	var image := Image.create(size.x, size.y, false, Image.FORMAT_L8)
-	for y in size.y:
-		for x in size.x:
-			var p := region.position + Vector2(x + 0.5, y + 0.5) * step
-			var depth := Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)
-			image.set_pixel(x, y, Color.from_hsv(0.0, 0.0, clampf(depth / 10.0, 0.0, 1.0)))
+	var image: Image
+	var saved := Horneado.leer("mar", "res://scripts/isla_mundo.gd")
+	if saved.size() == 1:
+		image = Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, saved[0])
+	else:
+		image = Image.create(size.x, size.y, false, Image.FORMAT_L8)
+		for y in size.y:
+			for x in size.x:
+				var p := region.position + Vector2(x + 0.5, y + 0.5) * step
+				var depth := Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)
+				image.set_pixel(x, y, Color.from_hsv(0.0, 0.0, clampf(depth / 10.0, 0.0, 1.0)))
+		Horneado.guardar("mar", [image.get_data()], "res://scripts/isla_mundo.gd")
 	var material := ShaderMaterial.new()
 	material.shader = SEA_SHADER
 	material.set_shader_parameter("shore", ImageTexture.create_from_image(image))

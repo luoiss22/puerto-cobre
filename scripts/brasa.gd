@@ -4,6 +4,11 @@ extends Node3D
 ## (brasa_caldera.gd), los parajes de afuera (brasa_costa.gd), las casas de Puerto Ceniza y las
 ## fincas (brasa_casas.gd), y lo que se repite o se mueve: vegetación, zocos, faroles, piedras
 ## encaladas de la carretera, tráfico, peatones, vapor, aspas y la lava, que sí quema.
+##
+## Armarla tarda varios segundos y la partida empieza lejos, así que se hace en segundo plano: un
+## hilo calcula las mallas mientras ya se juega y entrega cada pieza con `en_turno`; el hilo
+## principal las agrega a la escena de a poco. Solo el hilo principal toca nodos y física. El
+## suelo, la colisión y las calles de la isla ya están desde el arranque (volcan_mundo.gd).
 
 const Taller := preload("res://scripts/brasa_taller.gd")
 const Casas := preload("res://scripts/brasa_casas.gd")
@@ -29,12 +34,104 @@ var _rotors: Array[Array] = []
 var _steam_mesh: QuadMesh
 var _check := 0.0
 var _player: Node3D
+var _hilo: Thread
+var _candado := Mutex.new()
+## Pasos que esperan al hilo principal, en orden
+var _turnos: Array[Callable] = []
+var _cancelado := false
+## Verdadero cuando ya no falta nada por agregar
+var lista := false
+var _rocas: Array[ArrayMesh] = []
+var _crisol: Node3D
+## Tiempo por cuadro para agregar piezas, en microsegundos: lejos de la isla y cerca de ella
+const PRESUPUESTO := 2500
+const PRESUPUESTO_CERCA := 9000
+const CERCA := 500.0
+## Lejos de la isla, después de un paso pesado (un coche tarda unos 35 ms) se descansa este múltiplo
+## de lo que tardó, así los tirones quedan separados y casi no se notan
+const DESCANSO := 8
+var _hasta := 0
 
 
 func build() -> void:
 	Taller.prepare()
-	_caldera()
-	_parajes()
+	_cargar_rocas()
+	if Ajustes.valor("mapa", "brasa_en_segundo_plano"):
+		_hilo = Thread.new()
+		_hilo.start(_levantar, Thread.PRIORITY_LOW)
+		return
+	_levantar()
+	_noche()
+	call_deferred("_vida")
+	lista = true
+
+
+## Todo lo construido, en orden: las reservas de terreno de un paso las respeta el siguiente
+func _levantar() -> void:
+	for paso: Callable in [_caldera, _parajes, _plazas, _pueblo, _caserios, _carreteras, _vegetacion, _commit]:
+		if _cancelado:
+			return
+		paso.call()
+	_taken.clear()
+	if _hilo != null:
+		en_turno(_noche)
+		en_turno(_vida)
+
+
+## Deja un paso para el hilo principal. Sin hilo se hace en el momento.
+func en_turno(paso: Callable) -> void:
+	if _hilo == null:
+		paso.call()
+		return
+	_candado.lock()
+	_turnos.append(paso)
+	_candado.unlock()
+
+
+func _atender_turnos() -> void:
+	var camera := get_viewport().get_camera_3d()
+	var near := camera != null and Volcan.AREA.grow(CERCA).has_point(Vector2(camera.global_position.x, camera.global_position.z))
+	var start := Time.get_ticks_usec()
+	var limit := start + (PRESUPUESTO_CERCA if near else PRESUPUESTO)
+	if not near and start < _hasta:
+		return
+	while Time.get_ticks_usec() < limit:
+		_candado.lock()
+		var paso: Callable = _turnos.pop_front() if not _turnos.is_empty() else Callable()
+		_candado.unlock()
+		if not paso.is_valid():
+			break
+		paso.call()
+	var spent := Time.get_ticks_usec() - start
+	if spent > PRESUPUESTO * 2:
+		_hasta = start + spent * (DESCANSO + 1)
+	if _hilo.is_alive():
+		return
+	_candado.lock()
+	var pending := not _turnos.is_empty()
+	_candado.unlock()
+	if not pending:
+		_hilo.wait_to_finish()
+		_hilo = null
+		lista = true
+
+
+## Reiniciar la partida o salir a media obra: el hilo para en el siguiente paso. Puede estar
+## esperando una respuesta del servidor de dibujo, que solo se atiende desde aquí.
+func _exit_tree() -> void:
+	_cancelado = true
+	if _hilo != null:
+		while _hilo.is_alive():
+			RenderingServer.force_sync()
+			OS.delay_msec(1)
+		_hilo.wait_to_finish()
+		_hilo = null
+	_turnos.clear()
+	if _crisol != null and not _crisol.is_inside_tree() and _crisol.get_parent() == null:
+		_crisol.free()
+
+
+func _plazas() -> void:
 	for title: String in Volcan.ramales:
 		_barrios.barrio(title)
 		_raise(_barrios, 420.0)
@@ -42,14 +139,6 @@ func build() -> void:
 		for z in range(30, int(Volcan.ramales[title].fondo) - 6, 5):
 			var p := plaza * Vector3(0, 0, z)
 			_take(Vector2(p.x, p.z), 4.5)
-	_pueblo()
-	_caserios()
-	_carreteras()
-	_vegetacion()
-	_taken.clear()
-	_commit()
-	_noche()
-	call_deferred("_vida")
 
 
 func _take(p: Vector2, r: float) -> void:
@@ -84,9 +173,9 @@ func _ground(p: Vector2) -> Vector3:
 func _raise(t: Taller, distance: float) -> void:
 	t.raise(self, distance)
 	for item: Array in t.get("lamps"):
-		_lamp(item)
+		en_turno(_lamp.bind(item))
 	for item: Array in t.get("steam"):
-		_steam(item)
+		en_turno(_steam.bind(item))
 	t.lamps.clear()
 	t.steam.clear()
 
@@ -95,6 +184,8 @@ func _caldera() -> void:
 	var c := Caldera.new()
 	for part: Array in [[c.poza, 420.0], [c.pasarela, 320.0], [c.fragua, 460.0], [c.cuevas, 380.0], [c.hotel_caldera, 420.0], [c.museo, 340.0],
 			[c.mercado, 320.0], [c.teatro, 320.0], [c.cafe, 280.0], [c.elevador, 460.0], [c.plaza, 330.0], [c.tunel, 380.0], [c.observatorio_filo, 900.0]]:
+		if _cancelado:
+			return
 		(part[0] as Callable).call()
 		_raise(c, part[1])
 	_take(Volcan.VENT, Volcan.RIM_R + 12.0)
@@ -110,11 +201,13 @@ func _caldera() -> void:
 	lava.material_override = heat
 	lava.position = Vector3(Volcan.VENT.x, Volcan.caldera_y() - 5.0, Volcan.VENT.y)
 	lava.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(lava)
-	var crisol := preload("res://scripts/brasa_crisol.gd").new()
-	add_child(crisol)
-	crisol.construir(c.hub, heat, lava.position.y + pool.height * 0.5 - c.hub.origin.y)
-	_barrios.servicios_crater(c, crisol.activar)
+	_crisol = preload("res://scripts/brasa_crisol.gd").new()
+	var hub: Transform3D = c.hub
+	en_turno(func() -> void:
+		add_child(lava)
+		add_child(_crisol)
+		_crisol.construir(hub, heat, lava.position.y + pool.height * 0.5 - hub.origin.y))
+	_barrios.servicios_crater(c, _crisol.activar)
 	_raise(_barrios, 220.0)
 
 
@@ -123,6 +216,8 @@ func _parajes() -> void:
 	_raise(_barrios, 180)
 	var c := Costa.new()
 	for part: Array in [[c.bienvenida, 420.0], [c.puerto, 420.0], [c.hervideros, 720.0], [c.beneficio, 520.0], [c.azufrera, 480.0], [c.termas, 460.0], [c.faro, 1100.0], [c.burbujas, 460.0]]:
+		if _cancelado:
+			return
 		(part[0] as Callable).call()
 		_raise(c, part[1])
 	for name: String in Volcan.sites:
@@ -159,23 +254,25 @@ func _parajes() -> void:
 		k += 1
 	var blade: ArrayMesh = c.aspas(19.0)
 	var fan: ArrayMesh = c.ventilador()
-	for item: Array in c.rotors:
-		var node := MeshInstance3D.new()
-		node.mesh = blade if item[1] == "aspas" else fan
-		node.transform = item[0]
-		node.visibility_range_end = 1600.0 if item[1] == "aspas" else 300.0
-		add_child(node)
-		_rotors.append([node, Vector3.BACK if item[1] == "aspas" else Vector3.UP, 0.85 + 0.07 * _rotors.size() if item[1] == "aspas" else 4.0])
+	var rotors: Array = c.rotors
+	en_turno(func() -> void:
+		for item: Array in rotors:
+			var node := MeshInstance3D.new()
+			node.mesh = blade if item[1] == "aspas" else fan
+			node.transform = item[0]
+			node.visibility_range_end = 1600.0 if item[1] == "aspas" else 300.0
+			add_child(node)
+			_rotors.append([node, Vector3.BACK if item[1] == "aspas" else Vector3.UP, 0.85 + 0.07 * _rotors.size() if item[1] == "aspas" else 4.0]))
 	# Lanchas amarradas al muelle y varadas en la arena negra
 	var site: Transform3D = Volcan.site_frame("puerto")
 	var sizes := {"Boat": 9.0, "BoatWSail": 8.0, "Lifeboat": 7.0}
 	for item: Array in [["BoatWSail", 6.2, -44.0, 0.1], ["Boat", -6.0, -36.0, 3.0], ["Lifeboat", 5.8, -62.0, 0.05], ["BoatWSail", -20.5, -72.0, 1.7], ["Boat", 6.0, -78.0, 3.2]]:
 		var at := site * Vector3(item[1], 0, item[2])
-		_boat(item[0], Transform3D(Basis(Vector3.UP, item[3]).scaled(Vector3.ONE * float(sizes[item[0]])), Vector3(at.x, Volcan.SEA_Y - 0.3, at.z)))
+		en_turno(_boat.bind(item[0], Transform3D(Basis(Vector3.UP, item[3]).scaled(Vector3.ONE * float(sizes[item[0]])), Vector3(at.x, Volcan.SEA_Y - 0.3, at.z))))
 	for item: Array in [[-24.0, -26.0, 0.4], [-15.0, -28.0, -0.3], [15.0, -27.0, 0.2], [26.0, -29.0, 2.8]]:
 		var at := site * Vector3(item[0], 0, item[1])
 		var p := _ground(Vector2(at.x, at.z))
-		_boat("Boat", Transform3D((Basis(Vector3.UP, item[2]) * Basis(Vector3.FORWARD, 0.1)).scaled(Vector3.ONE * 9.0), p - Vector3(0, 0.3, 0)))
+		en_turno(_boat.bind("Boat", Transform3D((Basis(Vector3.UP, item[2]) * Basis(Vector3.FORWARD, 0.1)).scaled(Vector3.ONE * 9.0), p - Vector3(0, 0.3, 0))))
 
 
 func _boat(model: String, xform: Transform3D) -> void:
@@ -242,7 +339,7 @@ func _pueblo() -> void:
 	var count := 0
 	for side: float in [1.0, -1.0]:
 		var i := -27.0
-		while i < 14.0:
+		while i < 14.0 and not _cancelado:
 			_rng.seed = 9000 + int(i * 10.0) * 7 + (3 if side > 0.0 else 0)
 			var kinds := [Casas.CUBOS, Casas.BOVEDAS, Casas.PATIO, Casas.HORNO, Casas.BALCON, Casas.CUBOS, Casas.BALCON]
 			if side < 0.0:
@@ -314,7 +411,7 @@ func _caserios() -> void:
 	rnd.seed = 89037
 	var k := 0
 	var i := 15
-	while i < n - 28:
+	while i < n - 28 and not _cancelado:
 		var a := (Volcan.ring[i] - Volcan.CENTER).angle()
 		var fish := a > 0.7 and a < 2.4
 		var side := -1.0 if fish or rnd.randf() < 0.32 else 1.0
@@ -453,20 +550,34 @@ func _commit() -> void:
 	for id: Array in _batches:
 		var entry: Array = _batches[id]
 		var places: Array = entry[1]
-		var batch := MultiMesh.new()
-		batch.transform_format = MultiMesh.TRANSFORM_3D
-		batch.mesh = entry[0]
-		batch.instance_count = places.size()
+		# Las posiciones van de un jalón: renglones de la matriz 3x4 de cada copia
+		var rows := PackedFloat32Array()
+		rows.resize(places.size() * 12)
 		for i in places.size():
-			batch.set_instance_transform(i, places[i])
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = batch
-		node.visibility_range_end = entry[2]
-		node.visibility_range_end_margin = 12.0
-		if not entry[3]:
-			node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+			var x: Transform3D = places[i]
+			for k in 3:
+				var at := i * 12 + k * 4
+				rows[at] = x.basis.x[k]
+				rows[at + 1] = x.basis.y[k]
+				rows[at + 2] = x.basis.z[k]
+				rows[at + 3] = x.origin[k]
+		en_turno(_sembrar.bind(entry[0], rows, entry[2], entry[3]))
 	_batches.clear()
+
+
+func _sembrar(mesh: Mesh, rows: PackedFloat32Array, distance: float, shadow: bool) -> void:
+	var batch := MultiMesh.new()
+	batch.transform_format = MultiMesh.TRANSFORM_3D
+	batch.mesh = mesh
+	batch.instance_count = rows.size() / 12
+	batch.buffer = rows
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = batch
+	node.visibility_range_end = distance
+	node.visibility_range_end_margin = 12.0
+	if not shadow:
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 
 
 ## Piedras encaladas en la orilla del camino, faroles de corten y señales
@@ -505,7 +616,7 @@ func _carreteras() -> void:
 		var p := Volcan.VENT + a * (Volcan.RONDA_R - 7.2)
 		_add("farol", post, Transform3D(Basis(Vector3.UP, atan2(a.x, a.y)), _ground(p)), 240.0)
 		if i % 3 == 0:
-			_lamp([_ground(p + a * 1.5) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false])
+			en_turno(_lamp.bind([_ground(p + a * 1.5) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false]))
 	for i in range(-26, 15, 2):
 		for side: float in ([1.0] if i % 4 == 0 else [-1.0]):
 			var spot := _beside(i, side, 7.6)
@@ -514,7 +625,7 @@ func _carreteras() -> void:
 				_add("farol", post, Transform3D(Basis(Vector3.UP, spot[1]), _ground(p)), 240.0)
 				_take(p, 0.8)
 				if i % 4 == 0:
-					_lamp([_ground(p) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false])
+					en_turno(_lamp.bind([_ground(p) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false]))
 
 
 # --- Vegetación ------------------------------------------------------------------------------
@@ -675,17 +786,10 @@ func _vegetacion() -> void:
 				_add("cafeto", cafeto, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(0.8, 1.15)), _ground(p) - Vector3(0, 0.1, 0)), 130.0, false)
 				placed += 1
 	# Monte: dragos sueltos, nopales y agaves. En el malpaís solo agaves y roca
-	var rock_mat := ShaderMaterial.new()
-	rock_mat.shader = preload("res://shaders/isla_triplanar.gdshader")
-	rock_mat.set_shader_parameter("surface_tex", load(Taller.SB + "seco_diff.jpg"))
-	rock_mat.set_shader_parameter("tile_meters", 5.0)
-	rock_mat.set_shader_parameter("roughness_value", 0.95)
-	var rocks: Array[ArrayMesh] = []
-	for name: String in ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]:
-		rocks.append(_rock(name, rock_mat))
+	var rocks := _rocas
 	var tries := 0
 	var trees := 0
-	while tries < 11000:
+	while tries < 11000 and not _cancelado:
 		tries += 1
 		var a := _rng.randf() * TAU
 		var p := Volcan.CENTER + Vector2.from_angle(a) * sqrt(_rng.randf()) * 720.0
@@ -736,14 +840,26 @@ func _vegetacion() -> void:
 		for q: Vector3 in spot[1]:
 			var p := frame * q
 			palms.append(Vector3(p.x, -0.08, p.z))
-	var coast := preload("res://scripts/coastal_palms.gd").new()
-	add_child(coast)
-	coast.build(none, palms)
+	en_turno(func() -> void:
+		var coast := preload("res://scripts/coastal_palms.gd").new()
+		add_child(coast)
+		coast.build(none, palms))
 
 
 func _plant(key: String, meshes: Array, p: Vector2, size: float, distance: float) -> void:
 	var k := _rng.randi() % meshes.size()
 	_add(key + str(k), meshes[k], Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _ground(p) - Vector3(0, 0.06, 0)), distance)
+
+
+## Abrir escenas importadas se queda en el hilo principal, antes de soltar el otro
+func _cargar_rocas() -> void:
+	var rock_mat := ShaderMaterial.new()
+	rock_mat.shader = preload("res://shaders/isla_triplanar.gdshader")
+	rock_mat.set_shader_parameter("surface_tex", load(Taller.SB + "seco_diff.jpg"))
+	rock_mat.set_shader_parameter("tile_meters", 5.0)
+	rock_mat.set_shader_parameter("roughness_value", 0.95)
+	for name: String in ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]:
+		_rocas.append(_rock(name, rock_mat))
 
 
 func _rock(name: String, material: Material) -> ArrayMesh:
@@ -850,6 +966,12 @@ func _noche() -> void:
 		(plata.accents as Array[StandardMaterial3D]).append(material)
 	for light in _night_lamps:
 		(plata.lights as Array[OmniLight3D]).append(light)
+	# La isla puede terminar de armarse cuando ya es de noche
+	if plata.night:
+		for material in Taller.accents:
+			material.emission_energy_multiplier = 1.55
+		for light in _night_lamps:
+			light.visible = true
 
 
 # --- Vida ------------------------------------------------------------------------------------
@@ -891,12 +1013,16 @@ func _vida() -> void:
 			var before := route[(start - 1 + route.size()) % route.size()]
 			var dir := route[start] - before
 			var middle := before.lerp(route[start], 0.5)
-			var car := CAR_SCENE.instantiate() as DriveableCar
-			car.definition = CARS[index % CARS.size()]
-			car.traffic_route = route
-			car.route_start_index = start
-			car.transform = Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
-			world.add_child(car)
+			var model := CARS[index % CARS.size()]
+			var pose := Transform3D(Basis(Vector3.UP, atan2(-dir.x, -dir.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
+			# Uno por turno: poner un coche es de lo que más pesa en un cuadro
+			en_turno(func() -> void:
+				var car := CAR_SCENE.instantiate() as DriveableCar
+				car.definition = model
+				car.traffic_route = route
+				car.route_start_index = start
+				car.transform = pose
+				world.add_child(car))
 			index += 1
 	# Estacionados: patio del beneficio, la planta, las termas, el pueblo y La Caldera
 	var parked: Array[Transform3D] = _barrios.parked.duplicate()
@@ -911,12 +1037,19 @@ func _vida() -> void:
 		var p := Volcan.caldera(deg, Volcan.RONDA_R + 8.0)
 		var out := (p - Volcan.VENT).normalized()
 		parked.append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.y) + 0.35), Vector3(p.x, 0, p.y)))
+	var lined: Array[Node] = []
 	for spot in parked:
-		var car := CAR_SCENE.instantiate() as DriveableCar
-		car.definition = CARS[(index * 2 + 1) % CARS.size()]
-		car.transform = Transform3D(spot.basis, CityGrid.lift(Vector3(spot.origin.x, 0.3, spot.origin.z)))
-		world.add_child(car)
+		var model := CARS[(index * 2 + 1) % CARS.size()]
+		en_turno(func() -> void:
+			var car := CAR_SCENE.instantiate() as DriveableCar
+			car.definition = model
+			car.transform = Transform3D(spot.basis, CityGrid.lift(Vector3(spot.origin.x, 0.3, spot.origin.z)))
+			world.add_child(car)
+			lined.append(car))
 		index += 1
+	# En la carga normal la ciudad raya todos los cajones al final; aquí ya pasó ese momento
+	if _hilo != null:
+		en_turno(func() -> void: world.call("_mark_parking", lined))
 	# Gente: plaza y banqueta del pueblo, La Caldera, termas y beneficio
 	var walks: Array[PackedVector2Array] = _barrios.walks.duplicate()
 	for item: Array in [["puerto", [Vector3(-31, 0, 7), Vector3(20, 0, 9), Vector3(28, 0, -8), Vector3(-1, 0, -9)]], ["termas", [Vector3(-13, 0, -14), Vector3(13, 0, -12), Vector3(14, 0, 12), Vector3(-13, 0, 10)]], ["beneficio", [Vector3(13.5, 0, -19), Vector3(13.5, 0, 18)]]]:
@@ -949,16 +1082,20 @@ func _vida() -> void:
 			for i in range(walk.size() - 2, 0, -1):
 				route.append(route[i])
 		for k in 3:
-			var person := Pedestrian.new()
-			person.route = route
-			person.outfit = outfit
-			person.start_segment = (k * route.size()) / 3
-			person.start_fraction = 0.2 + 0.25 * k
-			world.add_child(person)
+			var look := outfit
+			en_turno(func() -> void:
+				var person := Pedestrian.new()
+				person.route = route
+				person.outfit = look
+				person.start_segment = (k * route.size()) / 3
+				person.start_fraction = 0.2 + 0.25 * k
+				world.add_child(person))
 			outfit += 1
 
 
 func _process(delta: float) -> void:
+	if _hilo != null:
+		_atender_turnos()
 	var camera := get_viewport().get_camera_3d()
 	if camera == null:
 		return

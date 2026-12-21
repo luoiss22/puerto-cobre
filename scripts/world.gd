@@ -573,8 +573,9 @@ static func _load_paving_detail(tree: SceneTree, road: ShaderMaterial, sidewalk:
 			push_warning("No se pudo cargar " + path)
 
 
-func _mark_parking() -> void:
-	for node in get_tree().get_nodes_in_group("driveable_cars"):
+## Raya los cajones de los estacionados. Isla Brasa manda los suyos cuando termina de armarse
+func _mark_parking(only: Array[Node] = []) -> void:
+	for node in (only if not only.is_empty() else get_tree().get_nodes_in_group("driveable_cars")):
 		var car := node as DriveableCar
 		if not car.traffic_route.is_empty() or car.police_kind != "":
 			continue

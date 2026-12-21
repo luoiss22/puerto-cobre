@@ -141,6 +141,8 @@ El suelo va en sectores de 128 m con tres niveles de detalle: celdas de 2 m hast
 
 La isla solo aparece con Isla Plata activa. Para quitarla, pon `volcan=0` en la sección `[mapa]` de `ajustes.cfg`.
 
+El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edificios, la vegetación, el tráfico y la gente se arman en segundo plano durante los primeros 10 segundos de juego: un hilo calcula las mallas y el hilo principal las agrega de a poco, más rápido si ya estás a menos de 500 m. Con `brasa_en_segundo_plano=false` en `[mapa]` todo queda listo durante la carga.
+
 | Archivo | Contenido |
 | --- | --- |
 | `scripts/volcan.gd` | Relieve, carreteras, túnel y explanadas de cada paraje |
@@ -454,7 +456,7 @@ Start-Process -FilePath .\.tools\godot\Godot.exe -ArgumentList '--path . --headl
 
 Cada calle de `scripts/street_layouts.gd` es una polilínea con su media anchura de avenida (7 m), calle (5 m), angosta (4.2 m) o callejón (3.2 m). Las que llegan al borde de un barrio parten la avenida de la cuadrícula en ese punto, así la persecución y la navegación las encuentran conectadas. El tráfico solo recorre las calles de dos carriles. Los puentes a Isla Plata tienen sus propios recorridos en `scripts/isla.gd`.
 
-El relieve se calcula una vez al cargar en una cuadrícula de 2 m, la misma de la colisión. Sobre el relieve natural se suman el Cerro de la Cruz y la punta de las Lomas, se aplanan la plaza, la cima, el mercado y la punta, y cada calle de un barrio queda a nivel de lado a lado aunque cruce la ladera. Junto a cada calle el cerro baja o sube en un talud de unos 30 grados (`CityGrid.BANK`), así se puede caminar por la ladera y bajar del coche en ella. Las calles con rasante propia siguen el relieve suavizado sin pasar de 15 % (`StreetPlan.GRADE`). Las escalinatas se parten en tramos entre calle y calle; cada tramo es una rampa recta en el relieve con peldaños encima y una rampa sólida que pisa el jugador. La malla visible del suelo usa la misma diagonal que la colisión de Jolt, para que lo que se ve coincida con lo que se pisa. El dren se excava al final; los puentes son losas aparte y `CityGrid.surface_y` decide si un coche va arriba o abajo.
+El relieve se calcula en una cuadrícula de 2 m, la misma de la colisión. Sobre el relieve natural se suman el Cerro de la Cruz y la punta de las Lomas, se aplanan la plaza, la cima, el mercado y la punta, y cada calle de un barrio queda a nivel de lado a lado aunque cruce la ladera. Junto a cada calle el cerro baja o sube en un talud de unos 30 grados (`CityGrid.BANK`), así se puede caminar por la ladera y bajar del coche en ella. Las calles con rasante propia siguen el relieve suavizado sin pasar de 15 % (`StreetPlan.GRADE`). Las escalinatas se parten en tramos entre calle y calle; cada tramo es una rampa recta en el relieve con peldaños encima y una rampa sólida que pisa el jugador. La malla visible del suelo usa la misma diagonal que la colisión de Jolt, para que lo que se ve coincida con lo que se pisa. El dren se excava al final; los puentes son losas aparte y `CityGrid.surface_y` decide si un coche va arriba o abajo.
 
 `scripts/barrios_nuevos.gd` coloca las fachadas con `scripts/lot_planner.gd`: cada lote mira a su calle, respeta la banqueta y no pisa otra calle ni otro lote. Las casas de La Loma se asientan en el punto más alto de su planta y un zócalo de piedra baja hasta el más bajo; en los demás barrios la casa se entierra un poco cuesta arriba.
 
@@ -521,6 +523,7 @@ Cada manzana agrupa sus cuatro techos y los cuatro bloques sólidos detrás de l
 Los edificios conservan sus colisiones individuales y comparten las formas que tienen las mismas dimensiones
 Las fachadas lejanas usan una sola malla por manzana. Al acercarte se activa la geometría de las ventanas, los letreros, los balcones y los escaparates
 Al alejarte se liberan esas piezas. Los edificios conservan su posición y estilo al volver
+El relieve, las máscaras del suelo de Isla Brasa y la profundidad del mar se calculan una vez y se guardan en `user://horneado/` (`scripts/horneado.gd`). Se recalculan solos cuando cambian los scripts del terreno o los ajustes que lo afectan. Borrar esa carpeta solo hace más lenta la siguiente carga
 Las texturas de color de calles y banquetas están disponibles desde el inicio. El relieve y la rugosidad se cargan en segundo plano
 Se mantiene un solo mapa de sombras direccionales
 

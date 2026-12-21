@@ -27,6 +27,10 @@ func _ready() -> void:
 
 
 func _physics_process(_d: float) -> void:
+	# Isla Brasa se arma en segundo plano: el barrido espera a que termine
+	var brasa := main.find_child("Brasa", true, false)
+	if brasa != null and not brasa.lista:
+		return
 	frames += 1
 	if frames != 40:
 		return

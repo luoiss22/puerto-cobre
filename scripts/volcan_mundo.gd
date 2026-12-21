@@ -31,6 +31,8 @@ const ROAD_TEXEL := 1.0
 ## g = distancia con signo recortada a ±3, solo para la doble raya del centro (si el signo
 ## llegara lejos, entre una celda de un lado y una vacía saldría una raya fantasma)
 const ROAD_FAR := 14.0
+## Altura sobre la calzada a la que la roca se junta con el portal del túnel
+const LINTEL := 13.0
 var triangles := 0
 ## Alturas que se dibujan: las de la colisión, con el cerro entero encima del túnel
 var _seen := PackedFloat32Array()
@@ -43,9 +45,7 @@ func build() -> void:
 	_seen = Volcan.heights().duplicate()
 	for i: int in Volcan.cover:
 		_seen[i] = Volcan.cover[i]
-	_paint_roads()
-	_paint_road_texture()
-	_paint_masks()
+	_paint()
 	_collision()
 	_roof()
 	_terrain()
@@ -60,6 +60,26 @@ func _tex(path: String) -> Texture2D:
 
 
 # --- Datos por vértice --------------------------------------------------------------------
+
+## Calles y máscaras del suelo, guardadas en disco junto con el relieve
+func _paint() -> void:
+	const Horneado := preload("res://scripts/horneado.gd")
+	const FUENTE := "res://scripts/volcan_mundo.gd"
+	var saved := Horneado.leer("suelo_brasa", FUENTE)
+	var image: Image
+	if saved.size() == 5:
+		_roads = saved[0]
+		_masks = saved[1]
+		_mask_count = saved[2]
+		var size: Vector2i = saved[3]
+		image = Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGH, saved[4])
+	else:
+		_paint_roads()
+		_paint_masks()
+		image = _paint_road_texture()
+		Horneado.guardar("suelo_brasa", [_roads, _masks, _mask_count, image.get_size(), image.get_data()], FUENTE)
+	_road_texture = ImageTexture.create_from_image(image)
+
 
 ## Distancia a la calle en "metros de avenida", como StreetPlan.street_distance, pero
 ## estampada tramo por tramo: mucho más rápido que preguntar celda por celda.
@@ -96,7 +116,7 @@ func _buried(index: int, p: Vector2) -> bool:
 	return StreetPlan.flags[index] & StreetPlan.TUNEL and Volcan.tunnel_at(p).x > Volcan.tunnel_mouths.x - 1.0 and Volcan.tunnel_at(p).x < Volcan.tunnel_mouths.y + 1.0
 
 
-func _paint_road_texture() -> void:
+func _paint_road_texture() -> Image:
 	var origin := Volcan.BOUNDS.position
 	var size := Vector2i((Volcan.BOUNDS.size / ROAD_TEXEL).ceil()) + Vector2i.ONE
 	var pairs := PackedFloat32Array()
@@ -132,7 +152,7 @@ func _paint_road_texture() -> void:
 					pairs[i * 2 + 1] = 3.0 if p.distance_squared_to(Volcan.climb[-1]) < 1000.0 else clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
 	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, pairs.to_byte_array())
 	image.convert(Image.FORMAT_RGH)
-	_road_texture = ImageTexture.create_from_image(image)
+	return image
 
 
 ## r = colada de lava, g = cafetal, b = explanada de Los Hervideros, a = playa de arena negra
@@ -243,6 +263,31 @@ func _mouth(i: int, width: int, step := 1) -> bool:
 	return covered > 0 and open > 0
 
 
+## La pared del cráter arriba de la boca. La celda omitida por `_mouth` dejaba un hoyo desde el
+## portal hasta el cerro: aquí se cierra, con los vértices de afuera subidos al borde del portal.
+func _lintel(corners: Array, ids: Array[int], vertices: PackedVector3Array, normals: PackedVector3Array,
+		uv2: PackedVector2Array, colors: PackedColorArray, indices: PackedInt32Array) -> void:
+	var p := Volcan.BOUNDS.position + Vector2(ids[0] % Volcan.cache_count().x, ids[0] / Volcan.cache_count().x) * Volcan.CACHE_CELL
+	var along := Volcan.tunnel_at(p).x
+	var level := Volcan.tunnel_level(clampf(along, Volcan.tunnel_mouths.x, Volcan.tunnel_mouths.y))
+	var top := -INF
+	for i in ids:
+		if Volcan.cover.has(i):
+			top = maxf(top, float(Volcan.cover[i]))
+	if top < level + LINTEL + 1.5:
+		return
+	var out := Volcan.tunnel_dir * (1.0 if along > Volcan.tunnel_len * 0.5 else -1.0)
+	var first := vertices.size()
+	for k in 4:
+		var v := vertices[corners[k]]
+		v.y = maxf(v.y, level + LINTEL)
+		vertices.append(v)
+		normals.append(Vector3(out.x, 0.15, out.y).normalized())
+		uv2.append(Vector2(16.0, 0.0))
+		colors.append(colors[corners[k]])
+	indices.append_array([first, first + 1, first + 2, first + 1, first + 3, first + 2])
+
+
 func _material() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = SHADER
@@ -333,6 +378,9 @@ func _sector(start: Vector2i, cells: Vector2i, step: int) -> ArrayMesh:
 			if absf(mid.x) < city and mid.y < city:
 				continue
 			if step == 1 and not Volcan.cover.is_empty() and _mouth((start.y + r) * count.x + start.x + c, count.x):
+				var first_cell := (start.y + r) * count.x + start.x + c
+				var ids: Array[int] = [first_cell, first_cell + 1, first_cell + count.x, first_cell + count.x + 1]
+				_lintel(corners, ids, vertices, normals, uv2, colors, indices)
 				continue
 			indices.append_array([a, a + 1, a + width, a + 1, a + width + 1, a + width])
 	if indices.is_empty():
