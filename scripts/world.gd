@@ -101,6 +101,11 @@ func _ready() -> void:
 		volcan.name = "Volcan"
 		add_child(volcan)
 		volcan.build()
+	if Cardenillo.enabled:
+		var cardenillo := preload("res://scripts/cardenillo_mundo.gd").new()
+		cardenillo.name = "Cardenillo"
+		add_child(cardenillo)
+		cardenillo.build()
 	var welcome := Label3D.new()
 	welcome.text = "PUERTO COBRE\nEL MALECÓN"
 	welcome.font_size = 64

@@ -183,6 +183,37 @@ El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edific
 
 `_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`. `--set=volcan_subida` recorre el Camino al Cráter, sus parajes y el filo, y `--set=volcan_dentro`, La Caldera. `--set=volcan_sur` cubre el lado contrario al puente.
 
+## Isla Cardenillo
+
+Isla Cardenillo es un islote de 320 m al sureste, entre Playa Bruma e Isla Brasa. El tema es el agua: nace en un aljibe en la parte alta, baja por una escalera de piedra, cae en el patio y sigue por una acequia hasta el órgano. No tiene casas ni tiendas.
+
+Se llega por la Calzada del Aro, que sale del circuito costero de Isla Plata detrás de Playa Bruma. Mide 390 m y a media calzada atraviesa El Aro, un anillo de cobre de unos 44 m. También puedes cruzarlo en helicóptero.
+
+| Lugar | Qué buscar |
+| --- | --- |
+| Patio de los Ausentes | Memorial a los marineros perdidos, de 72 m de ancho. Entra por el norte, baja por la rampa en espiral y camina junto al agua hasta las piedras de paso. La poza es baja: tiene escalones por todo el borde y se puede cruzar a pie. Se derrama al tajo por una escalera. Con **S o triángulo** sobre el aro turquesa tocas la campana. |
+| Órgano de Mar | Escalinata en la orilla poniente con 61 tubos de cobre. Cada tramo tiene su acorde, así que el sonido cambia al caminar de un lado al otro. Los escalones se suben caminando y siguen bajo el agua hasta el lecho. |
+| El Cenote | Hoyo de roca con agua de mar, árboles alrededor y una plataforma de madera. |
+| El Tajo | Corte por donde el mar entra al patio. Lo cruza un puente de madera. |
+| Laguna y pozas de marea | La laguna del sur se derrama por un arroyo hasta las pozas de la costa. |
+| Muelle | Cinco lanchas de madera en la caleta del noroeste. |
+
+Si te hundes en el cenote o en el tajo, sales a la orilla. En mar abierto te ahogas como en las otras islas. Los caminos son de tierra y caben los coches; la acequia y el arroyo pasan por debajo. Con **F6** se encienden los nichos, los tubos, los escalones y El Aro. El helipuerto está en la orilla oriente.
+
+Para quitar la isla, pon `cardenillo=0` en la sección `[mapa]` de `ajustes.cfg`. Solo aparece con Isla Plata activa.
+
+| Archivo | Contenido |
+| --- | --- |
+| `scripts/cardenillo.gd` | Altura del suelo, calzada, caminos, nombres y lugares del mapa |
+| `scripts/cardenillo_mundo.gd` | Malla, colisión, materiales, vegetación, sonido y gente |
+| `shaders/cardenillo_*.gdshader` | Suelo, cascada y agua dulce |
+| `tools/build_cardenillo.py` | Relieve y modelos; escribe en `assets/isla_cardenillo/` |
+| `tools/build_cardenillo_natural.py`, `tools/fetch_cardenillo.py` | Árboles, rocas y texturas a partir de Poly Haven |
+
+Lo que se pisa (calzada, escalones, puente, muelle) lleva su propia colisión lisa en `solidos.glb`, que no se dibuja: con los cantos de las tablas o las rayas del carril los coches se frenaban en seco.
+
+El relieve viene ya calculado del mismo programa que modela el patio, el cenote y los muros. Si cambias uno, vuelve a correr `tools/build_cardenillo.py` completo para que sigan calzando. Las capturas se toman con `_perf/isla_shots.tscn -- --set=cardenillo`.
+
 ## Controles
 
 Empiezas con los **puños** seleccionados. Mantén **Z + una flecha** para correr y pulsa **X** sin soltar las otras dos teclas para golpear en carrera. Mantén X para encadenar golpes. Con **F** puedes golpear aunque lleves un arma y volver a usarla al terminar el movimiento.

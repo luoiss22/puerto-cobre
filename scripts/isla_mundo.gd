@@ -669,6 +669,8 @@ func _sea() -> void:
 	var region := Rect2(-560, -560, 2120, 1120)
 	if Volcan.enabled:
 		region = region.merge(Volcan.BOUNDS)
+	if Cardenillo.enabled:
+		region = region.merge(Cardenillo.BOUNDS)
 	var step := 4.0
 	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
 	var image: Image

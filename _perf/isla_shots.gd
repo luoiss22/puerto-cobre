@@ -89,6 +89,9 @@ func _views() -> Array:
 			var volcan := main.find_child("Volcan", true, false)
 			if volcan != null and set_name.begins_with("volcan"):
 				return volcan.views(set_name)
+			var islet := main.find_child("Cardenillo", true, false)
+			if islet != null and set_name.begins_with("cardenillo"):
+				return islet.views(set_name)
 			var isla := main.find_child("Isla", true, false)
 			if isla != null and isla.has_method("views"):
 				if set_name == "todo":
