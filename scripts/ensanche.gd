@@ -541,4 +541,9 @@ static func labels() -> Dictionary:
 static func places() -> Dictionary:
 	if not enabled:
 		return {}
-	return {"Casa del Risco · H": HELIPUERTO, "Cala del Norte": Vector2(-96, -684), "Playa Poniente": Vector2(-800, 170)}
+	var lugares := {"Casa del Risco · H": HELIPUERTO, "Cala del Norte": Vector2(-96, -684), "Playa Poniente": Vector2(-800, 170)}
+	for par: Array in [["hotel_mar", "Hotel La Brisa"], ["g_casa", "Casa de La Cañada"]]:
+		if Moderna.abiertos.has(par[0]):
+			var at: Vector3 = (Moderna.abiertos[par[0]] as Transform3D).origin
+			lugares[par[1]] = Vector2(at.x, at.z)
+	return lugares

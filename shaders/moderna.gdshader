@@ -9,7 +9,8 @@ render_mode cull_back;
 // 11 pasto 12 luz 13 negro 14 tela 15 hoja 16 azotea
 // Edificios de la ciudad (tools/build_urbanas.py): 17 pintura del lote 18 ladrillo 19 muro cortina
 // 20 acento 21 cantera 22 teja 23 lámina 24 cristal corrido 25 y 27 balcones y marcos vistos de lejos
-// 26 baranda de cristal 28 segunda pintura 29 escaparate. En ellos INSTANCE_CUSTOM.rgb es la pintura del lote
+// 26 baranda de cristal 28 segunda pintura 29 escaparate
+// 30 pantalla encendida. En ellos INSTANCE_CUSTOM.rgb es la pintura del lote
 
 uniform sampler2D hormigon : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D piedra : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -316,6 +317,10 @@ void fragment() {
 		base = mix(base, vec3(0.16, 0.07, 0.035), smoothstep(0.72, 0.95, veta * 0.6 + grande * 0.45) * 0.5);
 		rugoso = 0.5;
 		metal = 0.35;
+	} else if (id == 30) {
+		vec2 q = floor(UV * vec2(9.0, 14.0));
+		brillo = mix(vec3(0.02, 0.09, 0.12), vec3(0.12, 0.42, 0.50), step(0.62, azar(q + floor(TIME * 0.7)))) * 0.9;
+		rugoso = 0.2;
 	} else if (id == 26) {
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		base = mix(base * 0.62, vec3(0.42, 0.52, 0.58), 0.35 + 0.5 * fresnel) * (1.0 - noche * 0.75);

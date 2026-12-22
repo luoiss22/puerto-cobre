@@ -37,6 +37,8 @@ const MODERNAS := {
 	"cantera": [21, "bdb0a1", false], "sillar": [21, "c4b5a3", false], "moldura": [0, "e4ddcf", false], "mamposteria": [2, "ab9d8a", false],
 	"teja": [22, "a8623f", false], "teja_v": [22, "8d7f6d", false], "lamina": [23, "4a4e52", false], "corrida": [24, "566570", false],
 	"balcones": [25, "a9adad", false], "baranda": [26, "a8bcc2", false], "reticula": [27, "a9adad", false], "segunda": [28, "c79a72", false], "escaparate": [29, "566570", false],
+	# Muebles de tools/muebles.py
+	"tela_azul": [14, "3f5666", false], "tela_ocre": [14, "b58a4c", false], "tela_gris": [14, "77736d", false], "alfombra": [14, "85453a", false], "pantalla": [30, "2f4c58", false],
 	"madera": [4, "6b4a33", false], "madera_vieja": [4, "59422f", false], "hierro": [8, "24262a", false], "lona": [14, "cbbd9f", false],
 	"barro": [21, "a86a4a", false], "tinaco": [13, "2a2b2c", false], "negro_teja": [13, "2a1c15", false], "bronce": [9, "5d5236", false], "talavera": [6, "a59a80", false],
 }

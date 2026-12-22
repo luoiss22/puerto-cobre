@@ -98,7 +98,7 @@ func _pintura(paleta: String) -> Color:
 
 ## Pone un edificio con el frente (+Z local) hacia `yaw`. Se asienta casi en el punto más alto de su frente
 ## y cada puerta que queda en alto recibe sus escalones de cantera.
-func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta := ALTO, plano := false) -> void:
+func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta := ALTO, plano := false, nivel := NAN) -> void:
 	var size := Colonial.planta(id)
 	var right := Vector2(cos(yaw), -sin(yaw))
 	var front := Vector2(sin(yaw), cos(yaw))
@@ -113,6 +113,11 @@ func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta 
 	var base := (CityGrid.ground_y(center.x, center.y) if plano else maxf(low, high - 0.22)) + banqueta + 0.03
 	# El cimiento del modelo baja 3 m; en una ladera más empinada va sobre un terraplén de mampostería
 	var fondo := _fondo(center, size, yaw)
+	if not is_nan(nivel):
+		base = nivel
+	elif Moderna.es_urbana(id) and Moderna.se_recorre(id):
+		# El piso de adentro va arriba de todo el terreno que pisa
+		base = fondo.y + maxf(banqueta, 0.08) + 0.03
 	if base - fondo.x > 2.9:
 		var tall := base - fondo.x + 0.4
 		var pad := Transform3D(Basis(Vector3.UP, yaw), Vector3(center.x, base - 0.05 - tall * 0.5, center.y))
@@ -129,19 +134,16 @@ func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta 
 		_puestos[id] = []
 	(_puestos[id] as Array).append(center)
 	var ficha: Dictionary = Colonial.ficha()[id]
-	var hide: Array = ficha.oclusor
-	if hide.size() == 6:
-		# En Blender (x, y, z); en Godot (x, z, -y)
-		var occluder := OccluderInstance3D.new()
-		var box := BoxOccluder3D.new()
-		box.size = Vector3(hide[3] - hide[0], hide[5] - hide[2], hide[4] - hide[1])
-		occluder.occluder = box
-		occluder.transform = xform.translated_local(Vector3((hide[0] + hide[3]) * 0.5, (hide[2] + hide[5]) * 0.5, -(hide[1] + hide[4]) * 0.5))
-		add_child(occluder)
+	Moderna.tapar(self, id, xform, ficha.oclusor)
 	for door: Array in ficha.puertas:
 		var at := xform * Vector3(door[0], 0.0, -float(door[1]))
 		var out := (xform.basis * Vector3(door[2], 0.0, -float(door[3]))).normalized()
-		_escalones(at, out, float(door[4]), banqueta)
+		if is_nan(nivel):
+			# Donde se entra, hasta un canto de banqueta detiene al personaje: siempre lleva su rampa
+			if Moderna.es_urbana(id) and Moderna.se_recorre(id):
+				_escalones(at, out, float(door[4]), 0.0, 0.04)
+			else:
+				_escalones(at, out, float(door[4]), banqueta)
 
 
 ## Letreros: en la banda de cada comercio moderno y, en las casas viejas, un tablero colgado junto a la puerta
@@ -237,15 +239,22 @@ static func asienta(id: String, center: Vector2, yaw: float) -> bool:
 	return bounds.y - level < minf(3.4, float(Colonial.ficha()[id].alto) * 0.45) and level - bounds.x < 3.6
 
 
-func _escalones(at: Vector3, out: Vector3, width: float, banqueta: float) -> void:
+func _escalones(at: Vector3, out: Vector3, width: float, banqueta: float, minimo := 0.2) -> void:
 	var foot := at + out * 0.7
 	var gap := at.y - CityGrid.ground_y(foot.x, foot.z) - banqueta
-	if gap < 0.2:
+	if gap < minimo:
 		return
 	var count := clampi(ceili(gap / 0.19), 1, 7)
 	var rise := gap / count
 	var turn := Basis(Vector3.UP, atan2(out.x, out.z))
 	var work := obra(Vector2(at.x, at.z))
+	# Lo que se pisa es una rampa lisa a la altura de los cantos
+	var reach := 0.32 + 0.27 * (count - 1) + 0.12
+	var half := (width + 0.3) * 0.5
+	var ramp := ConvexPolygonShape3D.new()
+	ramp.points = PackedVector3Array([Vector3(-half, 0, 0), Vector3(half, 0, 0), Vector3(-half, 0, 0.1), Vector3(half, 0, 0.1), Vector3(-half, -gap, reach), Vector3(half, -gap, reach),
+		Vector3(-half, -gap - 0.4, 0), Vector3(half, -gap - 0.4, 0), Vector3(-half, -gap - 0.4, reach), Vector3(half, -gap - 0.4, reach)])
+	_chocar(ramp, Transform3D(turn, at))
 	for k in count:
 		# El de arriba es el más corto; todos llegan hasta el suelo
 		var depth := 0.32 + 0.27 * k
@@ -719,9 +728,17 @@ func lote(model: String, p: Vector2, yaw: float, title := "") -> void:
 	if CityGrid.district(Vector3(p.x, 0.0, p.y)) == "BAHÍA ESMERALDA":
 		var planner := LotPlanner.new(StreetPlan.AREAS[StreetPlan.COAST], 1)
 		apartar(planner)
+		# La entrada da a la avenida del malecón: del otro lado queda la espalda de los vecinos
+		yaw = -PI * 0.5
 		if planner.fits(LotPlanner.rect_polygon(p, Vector2(29, 29), yaw), 1.6, 1.0):
 			id = elegir(TORRES_BAHIA, p)
+			var suelo := _fondo(p, Vector2(29, 29), yaw)
+			if not Moderna.abiertos.has("hotel_mar") and suelo.y - suelo.x < 1.2:
+				id = "hotel_mar"
+				title = "HOTEL LA BRISA"
 		edificio(id, p, yaw, "malecon")
+		# El frente del hotel se queda libre para entrar
+		_plantas.append(LotPlanner.rect_polygon(p + Vector2(sin(yaw), cos(yaw)) * 18.0, Vector2(28, 7), yaw))
 		rotulo(id, p, yaw, title if title != "" else "PUERTO COBRE")
 		return
 	edificio(id, p, yaw, PALETA.get(CityGrid.district(Vector3(p.x, 0.0, p.y)), "centro"))

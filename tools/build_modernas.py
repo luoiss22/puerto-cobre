@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import build_colonial as bc  # noqa: E402
 from colonial_piezas import *  # noqa: E402,F403
+import muebles as mb  # noqa: E402
 
 MODELOS = {}
 HONDO = 7.
@@ -307,6 +308,107 @@ def cristal_curvo(M, c, r, t0, t1, z0, z1, paso=2.2, afuera=1):
         M.caja(mu.p, (mu.l / 2, 0, (z0 + z1) / 2), (mu.l, .07, z1 - z0), 'metal', 0, ('arriba', 'abajo'))
 
 
+def cristal_real(M, c, r, t0, t1, z0, z1, paso, puertas=(), afuera=1):
+    """Cristal curvo por el que se ve de verdad. `puertas` son los números de los paños abiertos."""
+    if M.det:
+        return cristal_curvo(M, c, r, t0, t1, z0, z1, paso, afuera)
+    n = max(3, round(abs(t1 - t0) * r / paso))
+    q = lambda k: t0 + (t1 - t0) * k / n
+    for k in range(n):
+        cinta(M, c, r + .06 * afuera, q(k), q(k + 1), z1 - .1, z1, 'metal', afuera, 1)
+        cinta(M, c, r - .02 * afuera, q(k), q(k + 1), z1 - .1, z1, 'metal', -afuera, 1)
+        if k in puertas:
+            continue
+        cinta(M.claro, c, r, q(k), q(k + 1), z0, z1, 'vidrio', afuera, 1)
+        cinta(M, c, r + .06 * afuera, q(k), q(k + 1), z0, z0 + .1, 'metal', afuera, 1)
+        cinta(M, c, r - .02 * afuera, q(k), q(k + 1), z0, z0 + .1, 'metal', -afuera, 1)
+        M.solidos.append(([pa(c, r - .06, q(k)), pa(c, r + .06, q(k)), pa(c, r + .06, q(k + 1)), pa(c, r - .06, q(k + 1))], z0, z1))
+    for k in range(n + 1):
+        mu = Muro(pa(c, r - .05, q(k)), pa(c, r + .09, q(k)))
+        M.caja(mu.p, (mu.l / 2, 0, (z0 + z1) / 2), (mu.l, .07, z1 - z0), 'metal', 0, ('arriba', 'abajo'))
+
+
+def arreglo_risco(M, c, r):
+    """Muebles, escalera y muros divisorios de la Casa del Risco."""
+    en = lambda rr, g: (*pa(c, rr, G(g)), G(g))
+
+    def pon(f, rr, g, z, *a, giro=0., **k):
+        x, y, t = en(rr, g)
+        f(M, x, y, z, t + giro, *a, **k)
+    D = M.adentro
+    # Sala, con la chimenea colgada y el librero contra el muro de atrás
+    pon(mb.tapete, 18.6, 43, 0, 5., 3.4)
+    pon(mb.sofa, 17.1, 43, 0, 3.2)
+    for g in (36.5, 49.5):
+        pon(mb.sofa, 19.9, g, 0, 1., 'tela_ocre', giro=math.pi)
+    pon(mb.mesa, 18.7, 43, 0, 1.5, .8)
+    pon(mb.librero, 13.75, 43, 0, 3.8, 2.6, r)
+    x, y, _ = en(19.2, 27.5)
+    D.barra((x, y, 4.), (x, y, 1.25), .1, 'negro', 10)
+    D.torno((x, y, .55), [(.12, 0), (.55, .18), (.6, .5), (.32, .85), (.1, 1.0)], 18, 'negro')
+    D.torno((x, y, .8), [(.38, 0), (.3, .22), (0, .3)], 9, 'luz')
+    mb.planta(M, *en(20.2, 55)[:2], 0, r, 1.3, bc.follaje)
+    # Comedor frente a la entrada y cocina al fondo
+    pon(mb.comedor, 18.4, 8, 0, 3.2, 4)
+    for g in (4.5, 8, 11.5):
+        mb.colgante(M, *en(18.4, g)[:2], 4., 1.7)
+    pon(mb.cocina, 19.1, -55.6, 0, 3.6, giro=math.pi / 2)
+    pon(mb.barra, 19.2, -46, 0, 3., 3, giro=math.pi / 2)
+    for rr in (18.3, 20.):
+        mb.colgante(M, *en(rr, -46)[:2], 4., 1.6)
+    pon(mb.tapete, 16.6, -5, 0, 2., 4.4, 'tela_azul')
+    mb.planta(M, *en(14.4, -20)[:2], 0, r, 1.2, bc.follaje)
+    # Escalera curva pegada al muro de atrás
+    n, a, b = 25, -26., -54.
+    for k in range(n):
+        t0, t1 = G(a + (b - a) * k / n), G(a + (b - a) * (k + 1) / n)
+        z = 4.7 * (k + 1) / n
+        cinta(D, c, 17., t0, t1, z - .12, z, 'duela', 1, 1)
+        cinta(D, c, 15.05, t0, t1, z - .12, z, 'duela', -1, 1)
+        P = [(*pa(c, q, t), z) for q, t in ((15.05, t0), (17., t0), (17., t1), (15.05, t1))]
+        D.cara(P, 'duela', (0, 0, 1))
+        D.cara([(x, y, z - .12) for x, y, z in P], 'duela', (0, 0, -1), ao=[.6] * 4)
+        D.cara([(*pa(c, 15.05, t0), z - .12), (*pa(c, 17., t0), z - .12), (*pa(c, 17., t0), z), (*pa(c, 15.05, t0), z)], 'duela', (math.cos(t0), math.sin(t0), 0))
+        z0 = 4.7 * k / n
+        mb.rampa(M, (*pa(c, 15., t0), z0), (*pa(c, 17., t0), z0), (*pa(c, 17., t1), z), (*pa(c, 15., t1), z))
+        if k % 2 == 0:
+            m = (t0 + t1) / 2
+            D.barra((*pa(c, 16.95, m), z), (*pa(c, 16.95, m), z + .95), .016, 'metal')
+    for k in range(12):
+        t0, t1 = G(a + (b - a) * (k + .25) / 12), G(a + (b - a) * min(12, k + 1.25) / 12)
+        z = lambda t: 4.7 * (math.degrees(t) - a) / (b - a) + 1.1
+        D.barra((*pa(c, 16.95, t0), z(t0)), (*pa(c, 16.95, t1), z(t1)), .03, 'duela', 6)
+    # Barandal del hueco en el piso de arriba
+    P = [pa(c, 17.25, G(-54 + 29.5 * k / 6)) for k in range(7)] + [pa(c, 14.9, G(-24.5))]
+    for p, q in zip(P, P[1:]):
+        mb.barandal_real(M, p, q, 4.7, mat='metal')
+    # Arriba: estudio con pantallas, sala de lectura y recámara
+    pon(mb.mesa, 19.4, -66, 4.7, 3.2, 1.1, .76, 'negro', giro=math.pi / 2)
+    for s in (-1, 0, 1):
+        x, y, t = en(19.4 + s * 1.02, -66)
+        f = mb.marco(x, y, 4.7, t + math.pi / 2)
+        D.caja(f, (0, .3, 1.16), (.94, .04, .54), 'negro', .01)
+        D.caja(f, (0, .275, 1.16), (.88, .02, .48), 'pantalla', 0)
+        D.caja(f, (0, .3, .84), (.1, .06, .2), 'metal', 0)
+    pon(mb.silla, 19.4, -69.4, 4.7, 'tela_ocre', giro=math.pi / 2)
+    pon(mb.tapete, 19.6, -38, 4.7, 4., 2.8, 'tela_azul')
+    pon(mb.sofa, 18.1, -38, 4.7, 2.6, 'tela', 'tela_azul')
+    pon(mb.mesa, 19.6, -38, 4.7, 1.2, .7)
+    mb.lampara(M, *en(18.3, -44)[:2], 4.7, 1.5)
+    # Muro de la recámara, con su paso
+    mu = Muro(pa(c, 14.9, G(-13)), pa(c, 22.5, G(-13)))
+    for u0, u1, z0, z1 in ((0, 3., 4.7, 8.3), (4.3, mu.l, 4.7, 8.3), (3., 4.3, 7.1, 8.3)):
+        D.caja(mu.p, ((u0 + u1) / 2, 0, (z0 + z1) / 2), (u1 - u0, .16, z1 - z0), 'blanco', 0)
+        M.solidos.append(([tuple(mu.p(u, o, 0)[:2]) for u, o in ((u0, .08), (u1, .08), (u1, -.08), (u0, -.08))], z0, z1))
+    pon(mb.cama, 16.7, 5, 4.7, 2.1)
+    pon(mb.tapete, 18.4, 5, 4.7, 3.6, 2.4, 'tela_ocre')
+    pon(mb.librero, 15.15, 16, 4.7, 2.2, 2.3, r)
+    pon(mb.sofa, 20.6, 15, 4.7, 1., 'tela_ocre', giro=math.pi * .8)
+    mb.planta(M, *en(21.4, -9)[:2], 4.7, r, 1.2, bc.follaje)
+    for rr, g, z, k in ((18., 42, 3.3, 9.), (18., 10, 3.3, 8.), (16.5, -10, 3.3, 7.), (18.5, -44, 3.3, 8.), (18.5, -62, 7.6, 8.), (19., -34, 7.6, 8.), (18.5, 6, 7.6, 8.)):
+        mb.luz(M, *en(rr, g)[:2], z, k, .9)
+
+
 def cables_curvos(M, c, r, t0, t1, z):
     n = max(2, round(abs(t1 - t0) * r / 1.8))
     cables(M, [pa(c, r, t0 + (t1 - t0) * k / n) for k in range(n + 1)], z)
@@ -319,6 +421,8 @@ def cables_curvos(M, c, r, t0, t1, z):
 def casa_risco(M, r):
     """Media luna de dos niveles girados entre sí, abierta al mar, con una torre de cobre donde se cruzan."""
     c = (0., 6.)
+    if not M.det:
+        mb.abre(M)
     # Cuerpo de abajo, metido en la roca: estudio con una franja de cristal
     sector(M, c, 12.5, 20.2, G(-52), G(52), -13., -.5, 'concreto')
     cristal_curvo(M, c, 20.5, G(-40), G(40), -3.9, -1.2)
@@ -344,9 +448,12 @@ def casa_risco(M, r):
         a, b = pa(c, 22.4, t), pa(c, 25.8, t)
         M.cara([(*a, -1.7), (*b, -1.7), (*b, -.04), (*a, -.04)], 'basalto', (math.cos(t) * s, math.sin(t) * s, 0))
     cables_curvos(M, c, 25.45, t0, G(8), 0.)
-    cristal_curvo(M, c, 21.2, G(-58), G(58), 0., 4.0, 2.4)
-    sector(M, c, 13., 13.5, G(-58), G(58), 0., 4.0, 'concreto', solido=False)
-    solido_curvo(M, c, 13., 21.2, G(-58), G(58), 0., 4.0)
+    cristal_real(M, c, 21.2, G(-58), G(58), 0., 4.0, 2.4, (3, 7))
+    if M.det:
+        sector(M, c, 13., 13.5, G(-58), G(58), 0., 4.0, 'concreto', solido=False)
+    else:
+        sector(M, c, 13., 13.5, G(-58), G(-30), 0., 4.0, 'concreto')
+        sector(M, c, 13., 13.5, G(6), G(58), 0., 4.0, 'concreto')
     for t in (G(-58), G(58)):
         a, b = pa(c, 12., t), pa(c, 24.6, t)
         mu = Muro(a, b)
@@ -354,19 +461,35 @@ def casa_risco(M, r):
         k = Vector((math.cos(t), math.sin(t))) * .35
         M.solidos.append(([(a[0] - k.x, a[1] - k.y), (b[0] - k.x, b[1] - k.y), (b[0] + k.x, b[1] + k.y), (a[0] + k.x, a[1] + k.y)], -.5, 4.1))
     # Entrada bajo el volado: cristal, puerta de cobre y aberturas al patio
-    cristal_curvo(M, c, 12.9, G(-30), G(6), .02, 3.8, 1.8, -1)
+    cristal_real(M, c, 12.9, G(-30), G(6), .02, 4., 1.8, (3,), -1)
     for a, b in ((-52, -44), (-41, -35), (24, 31), (34, 41), (44, 51)):
         cristal_curvo(M, c, 12.9, G(a), G(b), .7, 3.3, 1.8, -1)
     # Losa del nivel alto, con plafón de madera
-    sector(M, c, 10.4, 26.6, G(-76), G(60), 4.0, 4.7, 'blanco', 'piso', 'duela')
+    if M.det:
+        sector(M, c, 10.4, 26.6, G(-76), G(60), 4.0, 4.7, 'blanco', 'piso', 'duela')
+    else:
+        # Con el hueco de la escalera
+        for r0, r1, a, b in ((10.4, 26.6, -76, -54.2), (10.4, 14.95, -54.2, -25), (17.1, 26.6, -54.2, -25), (10.4, 26.6, -25, 60)):
+            sector(M, c, r0, r1, G(a), G(b), 4.0, 4.7, 'blanco', 'piso', 'duela')
+        solido_curvo(M, c, 26.2, 26.45, G(-75), G(59), 4.7, 5.75)
+        solido_curvo(M, c, 25.35, 25.55, t0, G(8), 0., 1.05)
+        arreglo_risco(M, c, r)
+        # Umbral entre el patio y la puerta
+        corona(M, c, 10.2, 12.3, G(-31), G(1), .035, 'piso')
+        solido_curvo(M, c, 10.2, 12.3, G(-31), G(1), -.5, .035)
     # Nivel alto: gira hacia el poniente y su punta queda en el aire
     u0, u1 = G(-74), G(22)
-    cristal_curvo(M, c, 22.6, u0, u1, 4.7, 8.3, 2.6)
-    sector(M, c, 14.4, 14.9, u0, u1, 4.7, 8.3, 'blanco', solido=False)
-    solido_curvo(M, c, 14.4, 22.6, u0, u1, 4.7, 8.3)
+    cristal_real(M, c, 22.6, u0, u1, 4.7, 8.3, 2.6, (8,))
+    sector(M, c, 14.4, 14.9, u0, u1, 4.7, 8.3, 'blanco')
     for t, s in ((u0, -1), (u1, 1)):
         a, b = pa(c, 14.6, t), pa(c, 22.6, t)
         mu = Muro(a, b) if s > 0 else Muro(b, a)
+        if not M.det:
+            M.claro.cara([mu.p(0, 0, 4.7), mu.p(mu.l, 0, 4.7), mu.p(mu.l, 0, 8.3), mu.p(0, 0, 8.3)], 'vidrio', mu.n3)
+            for k in range(4):
+                M.caja(mu.p, (mu.l * k / 3, 0, 6.5), (.08, .1, 3.6), 'metal', 0, ('arriba', 'abajo'))
+            M.solidos.append(([tuple(mu.p(u, o, 0)[:2]) for u, o in ((0, .06), (mu.l, .06), (mu.l, -.06), (0, -.06))], 4.7, 8.3))
+            continue
         ventanal(M, Muro(a, b) if Muro(a, b).n.dot(Vector((math.cos(t) * s, math.sin(t) * s))) > 0 else Muro(b, a), 0, mu.l, 4.7, 8.3, 0.)
     for a, b in ((-66, -56), (-50, -40), (-32, -22), (-12, -2)):
         cristal_curvo(M, c, 14.3, G(a), G(b), 5.6, 7.6, 1.8, -1)
@@ -760,20 +883,6 @@ def arcos(M, r):
 # =====================================================================================
 #  Exportar
 # =====================================================================================
-def oclusor(M):
-    mejor = None
-    for poly, z0, z1 in M.solidos:
-        if len(poly) != 4 or z1 - max(z0, 0) < 2.4:
-            continue
-        xs, ys = sorted({round(p[0], 3) for p in poly}), sorted({round(p[1], 3) for p in poly})
-        if len(xs) != 2 or len(ys) != 2 or min(xs[1] - xs[0], ys[1] - ys[0]) < 3:
-            continue
-        a = (xs[1] - xs[0]) * (ys[1] - ys[0]) * (z1 - max(z0, 0))
-        if mejor is None or a > mejor[0]:
-            mejor = (a, [round(q, 2) for q in (xs[0] + .5, ys[0] + .5, max(0, z0), xs[1] - .5, ys[1] - .5, z1 - .1)])
-    return mejor[1] if mejor else []
-
-
 def main():
     args = sys.argv[sys.argv.index('--') + 1:]
     destino = os.path.abspath(args[0])
@@ -789,12 +898,18 @@ def main():
             f(M, random.Random(nombre))
             cuenta.append(bc.objeto(nombre + sufijo, M)[1])
             if det == 0:
-                tapa = oclusor(M)
+                for parte in ('adentro', 'claro'):
+                    if hasattr(M, parte):
+                        bc.objeto(nombre + '_' + parte, getattr(M, parte))
+                luces = getattr(M, 'luces', [])
+                tapa = bc.oclusor(M)
                 alto = max(p.z for q in M.caras for p in q[0])
                 bc.solido(nombre + '_solido', M)
         bpy.ops.export_scene.gltf(filepath=os.path.join(destino, nombre + '.glb'), export_format='GLB', export_yup=True, export_apply=False,
                                   export_materials='EXPORT', export_normals=True, export_tangents=False, export_texcoords=True, export_animations=False)
         datos[nombre] = {'ancho': w, 'fondo': d, 'alto': round(alto, 2), 'oclusor': tapa}
+        if luces:
+            datos[nombre]['luces'] = luces
         print(f'MODELO {nombre}: {cuenta[0]} de cerca, {cuenta[1]} de lejos, {cuenta[2]} al fondo, {alto:.1f} m')
     json.dump(datos, open(ficha, 'w', encoding='utf-8'), indent=1, ensure_ascii=False, sort_keys=True)
 

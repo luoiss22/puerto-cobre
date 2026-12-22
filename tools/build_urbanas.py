@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.dont_write_bytecode = True
 import build_colonial as bc  # noqa: E402
 import build_modernas as bm  # noqa: E402
+import muebles as mb  # noqa: E402
 from build_colonial import B_, P_, R_, W_, arcada, centros, cuerpo, piso_portal  # noqa: E402
 from colonial_piezas import *  # noqa: E402,F403
 from build_modernas import MARCO, bloque, camastros, celosia, rect  # noqa: E402
@@ -122,12 +123,31 @@ def bandas(M):
     return M.bandas
 
 
-def comercio(M, mu, u0, u1, z1, r, techo='marquesina', d=.4):
+def vitrina(M, mu, u0, u1, z1, d, puerta):
+    """Paño de cristal de verdad, con un paso libre al centro si es la puerta."""
+    f = mu.p
+    n = max(3, round((u1 - u0) / 1.7) // 2 * 2 + 1)
+    q = lambda k: u0 + (u1 - u0) * k / n
+    for k in range(n):
+        abierto = puerta and k == n // 2
+        alto = 2.6 if abierto else 0.
+        M.claro.cara([f(q(k), -d, alto), f(q(k + 1), -d, alto), f(q(k + 1), -d, z1), f(q(k), -d, z1)], 'vidrio', mu.n3)
+        M.solidos.append(([tuple(f(u, o, 0)[:2]) for u, o in ((q(k), -d + .06), (q(k + 1), -d + .06), (q(k + 1), -d - .06), (q(k), -d - .06))], alto, z1))
+        for z in ((2.6,) if abierto else (.05,)) + (z1 - .05,):
+            M.caja(f, ((q(k) + q(k + 1)) / 2, -d, z), (q(k + 1) - q(k), .12, .1), 'metal', 0)
+    for k in range(n + 1):
+        M.caja(f, (min(max(q(k), u0 + .04), u1 - .04), -d, z1 / 2), (.08, .12, z1), 'metal', 0, ('arriba', 'abajo'))
+
+
+def comercio(M, mu, u0, u1, z1, r, techo='marquesina', d=.4, abierto=False):
     """Planta baja abierta a la calle: cristal hundido, banda para el letrero y techito."""
     f = mu.p
     PISO[:] = [0., z1]
-    ventanal(M, mu, u0, u1, .12, z1 - .75, d, 2.1, 'escaparate')
-    M.cara([f(u0, -d, 0), f(u1, -d, 0), f(u1, -d, .12), f(u0, -d, .12)], 'basalto', mu.n3)
+    if abierto and not M.det:
+        vitrina(M, mu, u0, u1, z1 - .75, d, abierto == 'puerta')
+    else:
+        ventanal(M, mu, u0, u1, .12, z1 - .75, d, 2.1, 'escaparate')
+        M.cara([f(u0, -d, 0), f(u1, -d, 0), f(u1, -d, .12), f(u0, -d, .12)], 'basalto', mu.n3)
     if M.det < 2:
         M.cara([f(u0, 0, .01), f(u1, 0, .01), f(u1, -d, .01), f(u0, -d, .01)], 'piso', (0, 0, 1), ao=[.8] * 4)
         M.cara([f(u0, 0, z1 - .75), f(u1, 0, z1 - .75), f(u1, -d, z1 - .75), f(u0, -d, z1 - .75)], 'blanco', (0, 0, -1), ao=[.5] * 4)
@@ -263,7 +283,7 @@ def crece(P, d):
     return [(c.x + m.x * d, c.y + m.y * d) for c, m in zip(C, sal)]
 
 
-def podio(M, r, w=14.5, h=5., mat='piedra', techo='marquesina', n=1, h2=4.):
+def podio(M, r, w=14.5, h=5., mat='piedra', techo='marquesina', n=1, h2=4., abierto=False):
     """Dos plantas comerciales que llenan la manzana y su terraza."""
     P = rect(-w, -w, w, w)
     base(M, P)
@@ -271,9 +291,14 @@ def podio(M, r, w=14.5, h=5., mat='piedra', techo='marquesina', n=1, h2=4.):
         mu = Muro(P[i], P[(i + 1) % 4])
         for a, b in ((0, 1.2), (mu.l - 1.2, mu.l), (mu.l / 2 - .6, mu.l / 2 + .6)):
             M.cara([mu.p(a, 0, 0), mu.p(b, 0, 0), mu.p(b, 0, h), mu.p(a, 0, h)], mat, mu.n3)
-        comercio(M, mu, 1.2, mu.l / 2 - .6, h, r, techo)
-        comercio(M, mu, mu.l / 2 + .6, mu.l - 1.2, h, r, techo)
-    M.solidos.append((P, 0, h))
+        comercio(M, mu, 1.2, mu.l / 2 - .6, h, r, techo, abierto=('puerta' if i in (0, 3) else 'fijo') if abierto else False)
+        comercio(M, mu, mu.l / 2 + .6, mu.l - 1.2, h, r, techo, abierto=('puerta' if i == 0 else 'fijo') if abierto else False)
+        if abierto and not M.det:
+            for a, b in ((0, 1.2), (mu.l - 1.2, mu.l), (mu.l / 2 - .6, mu.l / 2 + .6)):
+                M.caja(mu.p, ((a + b) / 2, -.3, h / 2 - .2), (b - a - .02, .56, h - .4), mat, 0, ('frente',))
+                M.solidos.append(([tuple(mu.p(u, o, 0)[:2]) for u, o in ((a, 0), (b, 0), (b, -.58), (a, -.58))], 0, h))
+            M.cara([mu.p(.5, -.45, h - .8), mu.p(mu.l - .5, -.45, h - .8), mu.p(mu.l - .5, -.45, h - .3), mu.p(.5, -.45, h - .3)], 'blanco', -mu.n3, ao=[.7] * 4)
+    M.solidos.append((P, h - .3 if abierto and not M.det else 0, h))
     z = h
     if n:
         z = pisos(M, -w, -w, w, w, h, n, h2, mat, *[vanos(2 * w, 6, 3.6, .7, h2 - .6, .8)] * 4)
@@ -463,9 +488,9 @@ def t_cobre(M, r):
 
 
 @modelo(29, 29, 'torre', 'hotel')
-def t_hotel(M, r):
+def t_hotel(M, r, abierto=False):
     """Hotel en L de nueve pisos, con balcones de colores alternados y alberca en la terraza."""
-    z = podio(M, r, 14.5, 5., 'blanco', 'toldo', 0)
+    z = podio(M, r, 14.5, 5., 'blanco', 'toldo', 0, abierto=abierto)
     terraza(M, r, 14.5, z, (-10., -9., 2., -4.))
     h, n = 3.4, 9
     a = z
@@ -496,6 +521,91 @@ def t_hotel(M, r):
     azotea(M, -14, 4, 14, 14, a, r, aire=4)
     azotea(M, 5, -14, 14, 4, a, r, aire=2, cuarto=False, pergola=True)
     bloque(M, 11, 8, 14.4, 14.4, z, a + 5., 'acento')
+    return z, a
+
+
+@modelo(29, 29, 'unico')
+def hotel_mar(M, r):
+    """El mismo hotel con vestíbulo recorrible, elevador a la alberca y a la azotea."""
+    if not M.det:
+        mb.abre(M)
+    z, a = t_hotel(M, r, True)
+    if M.det:
+        return
+    D, w, h = M.adentro, 14., 5.
+    follaje = bc.follaje
+    D.tapa(rect(-w, -w, w, w), .03, 'marmol', ao=[.85] * 4)
+    D.tapa(rect(-w, -w, w, w), h - .31, 'blanco', False, ao=[.75] * 4)
+    M.solidos.append((rect(-w, -w, w, w), -.5, .03))
+    # Núcleo de servicio con los elevadores
+    for (x0, y0, x1, y1), mat in (((3., 4.4, 13.4, 13.4), 'duela'), ((-13.4, 11.6, 3., 13.4), 'duela')):
+        P = rect(x0, y0, x1, y1)
+        for i in range(4):
+            mu = Muro(P[i], P[(i + 1) % 4])
+            D.cara([mu.p(0, 0, 0), mu.p(mu.l, 0, 0), mu.p(mu.l, 0, h - .3), mu.p(0, 0, h - .3)], mat, mu.n3, ao=[.8] * 4)
+        M.solidos.append((P, 0, h - .3))
+    mb.elevador(M, 5.2, 4.4, .03, 0.)
+    mb.elevador(M, 7.6, 4.4, .03, 0.)
+    M.paradas = [[5.2, 3.5, .1, -3., 1.6, z + .1, 'Elevador a la alberca'], [-3., 1.6, z + .1, 5.2, 3.5, .1, 'Elevador al vestíbulo'],
+                 [7.6, 3.5, .1, 2., 8.5, a + .1, 'Elevador a la azotea'], [2., 8.5, a + .1, 7.6, 3.5, .1, 'Elevador al vestíbulo']]
+    # Caseta del elevador en la terraza
+    bloque(M, -4.2, 2.2, -1.8, 3.9, z, z + 2.8, 'blanco', 'azotea')
+    mb.elevador(M, -3., 2.2, z + .02, 0.)
+    bloque(M, .8, 9.2, 3.2, 11., a, a + 2.8, 'blanco', 'azotea')
+    mb.elevador(M, 2., 9.2, a + .02, 0.)
+    # Los pretiles de la terraza y de la azotea sí detienen
+    for P, zz, hh in ((rect(-14.5, -14.5, 14.5, 14.5), z, 1.15), (rect(-14, 4, 14, 14), a, .95), (rect(5, -14, 14, 4), a, .95)):
+        for i in range(4):
+            mu = Muro(P[i], P[(i + 1) % 4])
+            if zz == a and i == (0 if P[0][1] > 0 else 2):
+                # Las dos alas de la azotea se comunican
+                if i == 0:
+                    M.solidos.append((rect(-14, 4, 5, 4.2), a, a + .95))
+                continue
+            M.solidos.append(([tuple(mu.p(u, o, 0)[:2]) for u, o in ((0, 0), (mu.l, 0), (mu.l, -.24), (0, -.24))], zz, zz + hh))
+    # Recepción
+    f = mb.barra(M, -7., 8.6, .03, 0., 6., 0, 'marmol')
+    for u in (-1.8, 0., 1.8):
+        D.caja(f, (u, -.1, 1.28), (.5, .05, .34), 'negro', .01)
+        mb.silla(M, *f(u, -.8, 0)[:2], .03, 0., 'tela_gris', .2)
+    bm.celosia(D, Muro((-12.8, 11.58), (-1.2, 11.58)), 0, 11.6, .3, 4.2, .3, .12, 'madera')
+    for u in (-2., 0., 2.):
+        mb.colgante(M, -7. + u, 8.6, h - .3, 1.7, .24)
+    # Dos salas de espera, tapetes y plantas
+    for x, y, tela, alf in ((-8., -4.5, 'tela_azul', 'tela_ocre'), (-8., 2.2, 'tela_gris', 'alfombra')):
+        mb.tapete(M, x, y, .03, 0., 5.2, 4., alf)
+        mb.sofa(M, x, y + 1.5, .03, 0., 2.8, tela)
+        mb.sofa(M, x, y - 1.6, .03, math.pi, 2.8, tela)
+        mb.mesa(M, x, y, .03, 0., 1.4, .8, .36, 'marmol', 'cobre')
+        mb.florero(M, x, y, .39)
+        for s in (-1, 1):
+            mb.lampara(M, x + s * 2.1, y + 1.6, .03, 1.5)
+    # Bar y desayunador del lado de la calle
+    mb.barra(M, 10.6, -.8, .03, math.pi, 5., 5, 'duela')
+    mb.librero(M, 10.6, 1.4, .03, 0., 5., 2.6, r)
+    for k in range(5):
+        mb.colgante(M, 8.6 + k, -.8, h - .3, 1.6, .16)
+    for x, y in ((5.4, -9.6), (9.2, -9.6), (12., -6.6), (5.4, -5.6)):
+        mb.mesa(M, x, y, .03, .4, .8, .8, .74, 'marmol', 'cobre')
+        for k in range(3):
+            t = TAU * k / 3 + x
+            mb.silla(M, x + .8 * math.sin(t), y - .8 * math.cos(t), .03, t + math.pi, ('tela_azul', 'tela_ocre')[k % 2])
+    # Columnas forradas de cobre y la lámpara grande
+    for x, y in ((-2.2, -8.), (-2.2, 1.5), (2.4, -8.)):
+        D.torno((x, y, 0), [(.34, 0), (.34, h - .3)], 16, 'cobre')
+        mb.choca(M, mb.marco(x, y), 0, 0, .6, .6, 0, h)
+    for k, rr in enumerate((1.5, 1.05, .6)):
+        zz = h - 1.1 - .32 * k
+        D.torno((0, -4.2, zz), [(rr, 0), (rr, .1), (rr - .08, .1), (rr - .08, 0)], 28, 'cobre')
+        D.torno((0, -4.2, zz - .01), [(rr - .07, 0), (rr - .01, 0)], 28, 'luz')
+        for q in range(3):
+            t = TAU * q / 3
+            D.barra((rr * math.cos(t), -4.2 + rr * math.sin(t), zz + .1), (0, -4.2, h - .3), .006, 'metal', 3)
+    for x, y in ((-12.6, -12.6), (12.6, -12.6), (-12.6, 6.), (1.8, 3.2), (-1.2, -12.8), (1.2, -12.8)):
+        mb.planta(M, x, y, .03, r, 1.4, follaje)
+    mb.tapete(M, 0, -10.4, .03, 0., 2.6, 5.4, 'alfombra')
+    for x, y in ((-8., -4.), (-7., 6.), (0, -4.), (9., -6.), (6.4, 2.)):
+        mb.luz(M, x, y, 3.6, 10., 1.)
 
 
 @modelo(29, 29, 'torre', 'depas', 'oficina')
@@ -1169,6 +1279,97 @@ def g_escalera(M, r):
     techo_g(M, r, .3, 2.4, 2.92)
 
 
+@modelo(8, 7.6, 'unico')
+def g_casa(M, r):
+    """Casa de dos pisos que se recorre: cocina y comedor abajo, recámara arriba y azotea con ropa tendida."""
+    x, y, h, g = 4., 3.8, 2.9, .25
+    P = rect(-x, -y, x, y)
+    base(M, P, 'mamposteria')
+    if not M.det:
+        mb.abre(M)
+    V_, D_ = 'ventana', 'puerta'
+    abajo = [[(1.1, 2.4, .95, 2.25, V_), (4.6, 5.75, .02, 2.3, D_)], [(1.2, 2.2, 1., 2.2, V_)], [(2.2, 3.4, 1., 2.2, V_), (5., 6.2, 1., 2.2, V_)], [(2.6, 3.8, 1., 2.2, V_)]]
+    alto = [[(1.2, 2.3, .3, 2.35, V_), (4.6, 5.7, .3, 2.35, V_)], [(1.4, 2.4, 1., 2.2, V_)], [(1.8, 3., .9, 2.2, V_)], [(1.3, 2.4, 1., 2.2, V_)]]
+    for k, spec in enumerate((abajo, alto)):
+        z = h * k
+        PISO[:] = [z, 3.9]
+        for i in range(4):
+            mb.muro_real(M, P[i], P[(i + 1) % 4], z, z + h, 'muro', 'blanco' if k == 0 else 'segunda', [(a, b, z + c, z + d, t) for a, b, c, d, t in spec[i]], g, cristal)
+            mu = Muro(P[i], P[(i + 1) % 4])
+            for a, b, c, d, t in spec[i]:
+                if M.det == 2:
+                    continue
+                m = (a + b) / 2
+                M.caja(mu.p, (m, .05, z + d + .09), (b - a + .4, .12, .18), 'cantera', .01, ('atras',))
+                for s in (a - .09, b + .09):
+                    M.caja(mu.p, (s, .04, z + (c + d) / 2), (.18, .1, d - c), 'cantera', 0, ('atras', 'arriba', 'abajo'))
+                if t == V_:
+                    M.caja(mu.p, (m, .07, z + c - .06), (b - a + .46, .16, .12), 'cantera', .01, ('atras',))
+    mu = Muro(P[0], P[1])
+    for a, b in ((1.2, 2.3), (4.6, 5.7)):
+        volado(M, mu, a - .35, b + .35, h + .28, .6, 'fierro', 'cantera', .12)
+    entra(M, mu, 5.17, 1.3)
+    t = 2 * h
+    pretil(M, P, t, .9, 'muro', True, .2, 'cantera')
+    if M.det:
+        M.tapa(P, t, 'azotea')
+        M.solidos.append((P, 0, t))
+        return
+    D, xi, yi = M.adentro, x - g, y - g
+    D.tapa(rect(-xi, -yi, xi, yi), .02, 'barro', ao=[.85] * 4)
+    M.solidos.append((rect(-xi, -yi, xi, yi), -.4, .02))
+    sube1 = (xi - 1.05, -1.7, xi, 2.75)
+    sube2 = (-xi, -1.7, -xi + 1.05, 2.75)
+    mb.losa_hueco(M, (-xi, -yi, xi, yi), sube1, h, .2, 'duela', 'madera')
+    mb.losa_hueco(M, (-x, -y, x, y), sube2, t, .22, 'azotea', 'madera')
+    mb.tramo(M, xi - 1.05, xi, -1.65, 2.75, .02, h, 'madera', -1)
+    mb.tramo(M, -xi, -xi + 1.05, 2.7, -1.7, h, t, 'madera', 1)
+    mb.barandal_real(M, (xi - 1.1, -1.75), (xi - 1.1, 2.6), h)
+    mb.barandal_real(M, (xi - 1.1, -1.75), (xi, -1.75), h)
+    mb.barandal_real(M, (-xi + 1.1, 2.8), (-xi + 1.1, -1.55), t)
+    mb.barandal_real(M, (-xi, 2.8), (-xi + 1.1, 2.8), t)
+    for i in range(4):
+        q = Muro(P[i], P[(i + 1) % 4])
+        M.solidos.append(([tuple(q.p(u, o, 0)[:2]) for u, o in ((0, 0), (q.l, 0), (q.l, -.2), (0, -.2))], t, t + .95))
+    for k in range(7):
+        for z in (h - .2, t - .22):
+            D.caja(MARCO, (-xi + 7.4 * (k + .5) / 7, 0, z - .07), (.1, 2 * yi, .14), 'madera', 0, ('arriba',)) if not (k == 6 and z < h) and not (k == 0 and z > h) else None
+    # Planta baja
+    mb.cocina(M, -1.1, yi - .34, .02, 0., 3., 'segunda')
+    mb.comedor(M, -1.4, -.2, .02, 0., 1.6, 2)
+    mb.colgante(M, -1.4, -.2, h - .2, .9, .2)
+    mb.tapete(M, -1.4, -.2, .02, 0., 2.6, 2.2)
+    mb.cuadro(M, -xi + .01, -.6, 1.75, math.pi / 2, 1., .7)
+    mb.planta(M, -3.2, -3., .02, r, .9, bc.follaje)
+    mb.mesa(M, 1.1, yi - .25, .02, 0., .9, .36, .8)
+    mb.florero(M, 1.1, yi - .25, .82)
+    # Recámara
+    mb.cama(M, .6, yi - 1.15, h, 0., 1.5, 'tela_ocre')
+    mb.tapete(M, .6, .4, h, 0., 2.4, 1.6, 'tela_azul')
+    mb.librero(M, 1.2, -yi + .2, h, math.pi, 1.3, 1.9, r)
+    mb.mesa(M, -1.1, -yi + .35, h, math.pi, 1.2, .5, .74)
+    mb.silla(M, -1.1, -yi + 1., h, 0.)
+    mb.lampara(M, -1.5, -yi + .3, h + .74)
+    mb.cuadro(M, .6, yi - .01, h + 1.8, 0., 1.1, .7, 'tela_azul')
+    mb.colgante(M, .6, .2, t - .22, .5, .22)
+    # Azotea: tinaco, lavadero, macetas y tendedero
+    techo_g(M, r, 2.8, 2.6, t + .01)
+    D.torno((3., 2.8, t), [(.5, 0), (.5, 1.), (.2, 1.2), (0, 1.22)], 12, 'negro')
+    mb.choca(M, mb.marco(3., 2.8, t), 0, 0, 1., 1., 0, 1.2)
+    for a in (-1.6, 2.6):
+        D.barra((a, -2.6, t), (a, -2.6, t + 1.9), .03, 'metal', 6)
+    for o in (0., .35):
+        D.barra((-1.6, -2.6 + o, t + 1.85), (2.6, -2.6 + o, t + 1.85), .006, 'metal', 3)
+    for k, tela in enumerate(('tela', 'tela_azul', 'tela_ocre', 'tela', 'alfombra')):
+        u = -1.3 + .78 * k
+        for s in (-1, 1):
+            D.cara([(u, -2.6, t + 1.84), (u + .62, -2.6, t + 1.84), (u + .62, -2.6 + .02 * s, t + .95), (u, -2.6 + .02 * s, t + .95)], tela, (0, s, 0))
+    for k in range(6):
+        maceta(D, -2.2 + .8 * k, -3.35, t + .01, 1.3)
+    for z in (h - .6, t - .7):
+        mb.luz(M, -.8, 0., z, 6.5, .9)
+
+
 # =====================================================================================
 #  Locales chicos: llenan los tramos de calle donde no cabe una casa
 # =====================================================================================
@@ -1242,13 +1443,21 @@ def main():
             f(M, random.Random(nombre))
             cuenta.append(bc.objeto(nombre + sufijo, M)[1])
             if det == 0:
+                for parte in ('adentro', 'claro'):
+                    if hasattr(M, parte):
+                        bc.objeto(nombre + '_' + parte, getattr(M, parte))
+                luces = getattr(M, 'luces', [])
                 puertas, tapa = M.puertas, bc.oclusor(M)
                 letras = getattr(M, 'bandas', []), getattr(M, 'rotulo', [])
+                paradas = getattr(M, 'paradas', [])
                 alto = max(p.z for c in M.caras for p in c[0])
                 bc.solido(nombre + '_solido', M)
         bpy.ops.export_scene.gltf(filepath=os.path.join(destino, nombre + '.glb'), export_format='GLB', export_yup=True, export_apply=False,
                                   export_materials='EXPORT', export_normals=True, export_tangents=False, export_texcoords=True, export_animations=False)
         datos[nombre] = {'ancho': w, 'fondo': d, 'alto': round(alto, 2), 'usos': list(usos), 'puertas': puertas, 'oclusor': tapa, 'bandas': letras[0], 'rotulo': letras[1]}
+        if luces:
+            datos[nombre]['luces'] = luces
+            datos[nombre]['paradas'] = paradas
         print(f'MODELO {nombre}: {cuenta[0]} de cerca, {cuenta[1]} de lejos, {cuenta[2]} al fondo, {alto:.1f} m')
     json.dump(datos, open(ficha, 'w', encoding='utf-8'), indent=1, ensure_ascii=False, sort_keys=True)
 

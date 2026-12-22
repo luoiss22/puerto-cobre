@@ -118,19 +118,18 @@ static func poner(parent: Node3D, id: String, xform: Transform3D, paint: Color, 
 	var cerca := CERCA + clampf((alto - 12.0) * 0.8, 0.0, 26.0)
 	var medio := MEDIO + clampf((alto - 12.0) * 1.6, 0.0, 60.0)
 	var near := _nodo(id, xform, data)
+	# Los cortes van sin margen: con histéresis, un edificio que entra a cuadro justo en la franja del
+	# cambio no se dibujaba en ninguna de sus versiones
 	near.visibility_range_end = cerca
-	near.visibility_range_end_margin = 2.0
+	Moderna.abrir(parent, id, xform, data.a, cerca)
 	parent.add_child(near)
 	var far := _nodo(id + "_lejos", xform, data)
 	far.visibility_range_begin = cerca
-	far.visibility_range_begin_margin = 2.0
 	far.visibility_range_end = medio
-	far.visibility_range_end_margin = 3.0
 	far.set_meta("intermedio", true)
 	parent.add_child(far)
 	far = _nodo(id + "_fondo", xform, data)
 	far.visibility_range_begin = medio
-	far.visibility_range_begin_margin = 3.0
 	far.visibility_range_end = lejos
 	far.visibility_range_end_margin = 10.0
 	# La maqueta lejana ignora lo que empieza a verse a media distancia; esta sí la quiere

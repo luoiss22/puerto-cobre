@@ -88,7 +88,7 @@ La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a 
 
 #### Casas de Los Riscos
 
-La Casa del Risco vuela sobre el acantilado y las mansiones salen de diez modelos. Los interiores se simulan en el cristal: se ven desde afuera y no se puede entrar.
+La Casa del Risco vuela sobre el acantilado y las mansiones salen de diez modelos. A la Casa del Risco se puede entrar (ver «Edificios que se recorren»); en las mansiones el interior se simula en el cristal y solo se ven por fuera.
 
 | Archivo | Contenido |
 | --- | --- |
@@ -590,11 +590,11 @@ python tools/fetch_colonial.py C:/ruta/texturas
 & .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --glb=C:/ruta/glb --tex=C:/ruta/texturas
 ```
 
-`_perf/colonial_muestra.tscn` retrata cada edificio sin cargar la ciudad, `_perf/colonial_cuenta.tscn` dice cuánto pesa cada parte de una vista y `_perf/colonial_recorrido.tscn` revisa que nada estorbe en las calles. `_perf/isla_shots.tscn` acepta `--vistas=archivo.txt` con cámaras fijas.
+`_perf/colonial_muestra.tscn` retrata cada edificio sin cargar la ciudad, `_perf/colonial_cuenta.tscn` dice cuánto pesa cada parte de una vista, `_perf/colonial_fps.tscn` mide el tiempo de cuadro en vistas fijas y `_perf/colonial_recorrido.tscn` revisa que nada estorbe en las calles. `_perf/isla_shots.tscn` acepta `--vistas=archivo.txt` con cámaras fijas.
 
 ### Edificios modernos
 
-La ciudad mezcla los coloniales con 41 modelos de `tools/build_urbanas.py`: torres de una manzana, edificios de esquina, lotes, casas con jardín, naves, locales chicos y las casas de La Cañada. Algunos son injertos: fachada vieja abajo y cristal arriba.
+La ciudad mezcla los coloniales con 43 modelos de `tools/build_urbanas.py`: torres de una manzana, edificios de esquina, lotes, casas con jardín, naves, locales chicos y las casas de La Cañada. Algunos son injertos: fachada vieja abajo y cristal arriba.
 
 | Dónde | Qué se decide |
 | --- | --- |
@@ -612,6 +612,21 @@ La ciudad mezcla los coloniales con 41 modelos de `tools/build_urbanas.py`: torr
 ```
 
 `_perf/colonial_muestra.tscn -- --urbanas` los retrata sin cargar la ciudad.
+
+#### Edificios que se recorren
+
+Tres edificios tienen interior: la Casa del Risco, el Hotel La Brisa en la Bahía y una casa de La Cañada. Los tres salen en el mapa. En la Casa del Risco se camina por las dos plantas y la terraza; en el hotel, por el vestíbulo, el bar y la recepción, y dos elevadores suben a la alberca y a la azotea; la casa de La Cañada tiene cocina, recámara y azotea.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `tools/muebles.py` | Muros, losas con hueco, escaleras, barandales, muebles y luces de adentro. `abre(M)` convierte un modelo en recorrible |
+| `Moderna.abrir()` en `scripts/moderna.gd` | Pone los muebles, el cristal transparente, las lámparas y los elevadores; solo se dibujan de cerca |
+| `_casa_abierta()` en `scripts/colonial_barrios.gd` | Elige el lote más parejo con la calle para la casa de La Cañada |
+| `_perf/interiores.tscn` | Con `-- --out=carpeta` los retrata (`--noche` de noche); con `-- --caminar` los recorre con el personaje y dice dónde se atora |
+
+#### Lo que tapa cada edificio
+
+El catálogo trae hasta cuatro cajas de oclusión por modelo (`oclusores()` en `tools/build_colonial.py`), que siempre quedan dentro de sus muros. `scripts/relieve_oclusor.gd` hace lo mismo con los cerros: una lámina burda por debajo del suelo. Las tres distancias de detalle de un edificio cambian sin margen, porque con margen un edificio que entraba a cuadro justo en la franja del cambio no se dibujaba.
 
 ## Movimiento y rendimiento
 

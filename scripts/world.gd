@@ -36,6 +36,7 @@ func _ready() -> void:
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
 	ColonialMundo.actual = null
+	Moderna.limpiar()
 	if Ajustes.valor("mapa", "colonial"):
 		add_child(ColonialMundo.new())
 		ColonialMundo.actual.usar_suelo(_material(SIDEWALK))
@@ -109,6 +110,7 @@ func _ready() -> void:
 	iconic.build(specials, border)
 	if ColonialMundo.actual != null:
 		ColonialMundo.actual.cerrar()
+		RelieveOclusor.poner(self)
 	GeoBatch.sobrio = false
 	if Ensanche.enabled:
 		var ensanche := preload("res://scripts/ensanche_mundo.gd").new()

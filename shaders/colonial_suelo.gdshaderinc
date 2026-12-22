@@ -51,6 +51,18 @@ vec3 terreno(vec2 p, int zone, out vec2 rel) {
 		rel = vec2(0.0);
 		return mix(mix(losa_, duela_, banda), prado_, verde_);
 	}
+	if (zone == 9 || zone == 2) {
+		// Patios de maniobras: concreto colado en paños grandes, con aceite, parches y hierba en las juntas
+		vec2 q = abs(fract(p / 6.0) - 0.5) * 6.0;
+		float corte = 1.0 - smoothstep(0.03, 0.09, 3.0 - max(q.x, q.y));
+		float pano = fract(sin(dot(floor(p / 6.0), vec2(12.9, 78.2))) * 4375.5);
+		float sucio = mota(p * 0.23) * 0.6 + mota(p * 0.9) * 0.4;
+		vec3 colado_ = vec3(0.235, 0.228, 0.212) * mix(0.80, 1.12, pano) * mix(0.78, 1.10, sucio);
+		colado_ = mix(colado_, vec3(0.075, 0.072, 0.068), smoothstep(0.66, 0.80, mota(p * 0.31 + 50.0)) * 0.6);
+		colado_ = mix(colado_, vec3(0.085, 0.105, 0.045), corte * smoothstep(0.35, 0.6, mota(p * 0.5 + 9.0)) * 0.9);
+		rel = vec2(0.0);
+		return mix(colado_, colado_ * 0.55, corte * 0.5);
+	}
 	float g = mota(p * 0.16) * 0.6 + mota(p * 0.7) * 0.4;
 	float verde = zone == 3 || zone == 7 || zone == 10 ? 0.30 : (zone == 5 ? 0.38 : (zone == 4 ? 0.62 : 0.52));
 	vec3 tierra = capa_color(p, 3.0, 4.2, mota(p * 0.3)).rgb;
