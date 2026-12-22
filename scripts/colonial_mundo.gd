@@ -9,6 +9,7 @@ extends Node3D
 const ANCHO := 2.3  # banqueta de los barrios
 const ALTO := 0.15
 const SECTOR := 52.0
+const SECTOR_SUELO := 78.0
 const PALETA := {
 	"CENTRO": "centro", "CENTRO HISTÓRICO": "centro", "GLORIETA DEL SOL": "centro", "LA LOMA": "loma", "LAS CURVAS": "loma",
 	"LOMAS DEL MAR": "malecon", "EL MALECÓN": "malecon", "BAHÍA ESMERALDA": "malecon", "ESTADIO COBRE": "barrio", "BARRIO COBRE": "barrio",
@@ -40,7 +41,7 @@ func refresh_draw_distance() -> void:
 	if Ajustes.profile == Ajustes.Profile.PERFORMANCE:
 		distance = minf(distance, 145.0) if distance > 0.0 else 145.0
 	for item in _lejos:
-		item.visibility_range_end = maxf(distance, 152.0) if distance > 0.0 else 0.0
+		item.visibility_range_end = maxf(distance - 9.0, 141.0) if distance > 0.0 else 0.0
 
 
 # --- Edificios --------------------------------------------------------------------------------
@@ -76,7 +77,7 @@ func _pintura(paleta: String) -> Color:
 
 ## Pone un edificio con el frente (+Z local) hacia `yaw`. Se asienta casi en el punto más alto de su frente
 ## y cada puerta que queda en alto recibe sus escalones de cantera.
-func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta := ALTO) -> void:
+func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta := ALTO, plano := false) -> void:
 	var size := Colonial.planta(id)
 	var right := Vector2(cos(yaw), -sin(yaw))
 	var front := Vector2(sin(yaw), cos(yaw))
@@ -87,7 +88,8 @@ func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta 
 		var h := CityGrid.ground_y(p.x, p.y)
 		high = maxf(high, h)
 		low = minf(low, h)
-	var base := maxf(low, high - 0.22) + banqueta + 0.03
+	# Los lugares del mapa tienen explanada propia: mandan su nivel, no la calle que sube al lado
+	var base := (CityGrid.ground_y(center.x, center.y) if plano else maxf(low, high - 0.22)) + banqueta + 0.03
 	# El cimiento del modelo baja 3 m; en una ladera más empinada va sobre un terraplén de mampostería
 	var fondo := _fondo(center, size, yaw)
 	if base - fondo.x > 2.9:
@@ -137,7 +139,7 @@ static func asienta(id: String, center: Vector2, yaw: float) -> bool:
 	var face := center + Vector2(sin(yaw), cos(yaw)) * size.y * 0.5
 	var level := CityGrid.ground_y(face.x, face.y)
 	var bounds := _fondo(center, size, yaw)
-	return bounds.y - level < minf(3.4, float(Colonial.ficha()[id].alto) * 0.45) and level - bounds.x < 5.5
+	return bounds.y - level < minf(3.4, float(Colonial.ficha()[id].alto) * 0.45) and level - bounds.x < 3.6
 
 
 func _escalones(at: Vector3, out: Vector3, width: float, banqueta: float) -> void:
@@ -322,12 +324,12 @@ func _barda(a: Vector2, b: Vector2, normal: Vector2, alta: float, mata: float) -
 		if k == gate:
 			var open := minf(2.3, step - 0.5)
 			for s: float in [-1.0, 1.0]:
-				work.caja(Vector3((step - open) * 0.5, top - ground + 0.6, 0.36), Transform3D(turn, middle).translated_local(Vector3(s * (step + open) * 0.25, 0, 0)), "muro", ground, 0.5)
+				work.caja(Vector3((step - open) * 0.5, top - ground + 0.6, 0.36), Transform3D(turn, middle).translated_local(Vector3(s * (step + open) * 0.25, 0, 0)), "muro", ground, 0.2)
 				work.caja(Vector3(0.3, top - ground + 0.85, 0.52), Transform3D(turn, middle).translated_local(Vector3(s * (open * 0.5 + 0.12), 0.12, 0)), "cantera", ground)
 			work.caja(Vector3(open, top - ground - 0.35, 0.09), Transform3D(turn, Vector3(c.x, (ground + top - 0.35) * 0.5, c.y)), "madera", ground)
 			work.caja(Vector3(open + 0.9, 0.32, 0.56), Transform3D(turn, Vector3(c.x, top + 0.1, c.y)), "cantera", ground)
 		else:
-			work.caja(Vector3(step + 0.02, top - ground + 0.6, 0.34), Transform3D(turn, middle), "muro", ground, 0.75)
+			work.caja(Vector3(step + 0.02, top - ground + 0.6, 0.34), Transform3D(turn, middle), "muro", ground, 0.28)
 			work.caja(Vector3(step + 0.04, 0.12, 0.48), Transform3D(turn, Vector3(c.x, top + 0.05, c.y)), "ladrillo" if tone % 2 else "moldura", ground)
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(step + 0.02, top - ground + 0.6, 0.34)
@@ -367,7 +369,7 @@ func banquetas(area: Rect2, ancho := ANCHO, saltar := Callable()) -> void:
 			var at := o + Vector2(x, z)
 			if saltar.is_valid() and saltar.call(at + Vector2(0.5, 0.5)):
 				continue
-			var key := Vector2i((at / SECTOR).floor())
+			var key := Vector2i((at / SECTOR_SUELO).floor())
 			if not tools.has(key):
 				tools[key] = _nueva_banqueta()
 			var cell := [Vector3(at.x, q[0], at.y), Vector3(at.x + 1, q[1], at.y), Vector3(at.x + 1, q[2], at.y + 1), Vector3(at.x, q[3], at.y + 1)]
@@ -383,7 +385,7 @@ func banquetas(area: Rect2, ancho := ANCHO, saltar := Callable()) -> void:
 		node.mesh = mesh
 		node.material_override = _suelo
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		node.visibility_range_end = 210.0
+		node.visibility_range_end = 135.0
 		node.visibility_range_end_margin = 10.0
 		node.set_meta("movil", true)
 		add_child(node)
@@ -566,7 +568,7 @@ func farolas(area: Rect2, every := 17.0, libre := Vector3.ZERO) -> void:
 		var t := every * 0.4
 		while t < length:
 			var p := a + along * t + normal * side * (StreetPlan.half_widths[index] + 0.42)
-			if StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.3 and p.distance_to(Vector2(libre.x, libre.y)) > libre.z:
+			if StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.3 and CityGrid.deck_y(p.x, p.y) == -INF and p.distance_to(Vector2(libre.x, libre.y)) > libre.z:
 				suelto("farola", p, atan2(along.x, along.y), 1.0, false, ALTO)
 			t += every
 			side = -side
@@ -627,8 +629,8 @@ func cerrar() -> void:
 			var node := MultiMeshInstance3D.new()
 			node.multimesh = multi
 			node.material_override = Colonial.material()
-			node.visibility_range_begin = 42.0 if level == 1 else 0.0
-			node.visibility_range_end = 42.0 if level == 0 else 110.0
+			node.visibility_range_begin = 30.0 if level == 1 else 0.0
+			node.visibility_range_end = 30.0 if level == 0 else 100.0
 			if level == 1:
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.set_meta("movil", true)

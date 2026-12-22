@@ -93,6 +93,7 @@ void fragment() {
 		vec3 cal = base;
 		if (id == 0) {
 			cal = tono == 0 ? pintura : cales[(int(semilla * 64.0) + tono * 3) % 8];
+			cal = mix(vec3(dot(cal, vec3(0.3, 0.59, 0.11))) * vec3(1.05, 1.0, 0.90), cal, 0.74);
 		} else {
 			cal = mix(base, base * vec3(0.86, 0.82, 0.76), step(0.55, fract(semilla * 7.31 + float(tono) * 0.37)));
 		}

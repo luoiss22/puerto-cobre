@@ -119,7 +119,7 @@ func _modelo(path: String) -> void:
 			ResourceSaver.save(shape, DESTINO + "modelos/%s_solido.res" % id, ResourceSaver.FLAG_COMPRESS)
 		else:
 			var merged := _junta(mesh)
-			ResourceSaver.save(merged, DESTINO + "modelos/%s%s.res" % [id, "_lejos" if kind == "lejos" else ""], ResourceSaver.FLAG_COMPRESS)
+			ResourceSaver.save(merged, DESTINO + "modelos/%s%s.res" % [id, "_" + kind if kind != "" else ""], ResourceSaver.FLAG_COMPRESS)
 			library[kind] = merged.surface_get_array_len(0)
 	scene.free()
 	print("MODELO ", id, " ", library)

@@ -86,8 +86,8 @@ func _jardin(c: Vector2, h: float) -> void:
 # --- La Loma -----------------------------------------------------------------------------------
 
 func cerro(planner: LotPlanner, area: Rect2) -> void:
-	m.frentes(planner, Colonial.con_uso(["lote", "loma"]) + ["baja_a", "sesgada", "teja_chica"], "loma", 0.0, 99.0, 1.4)
-	m.interiores(planner, ["teja_chica", "alta_madera", "baja_a", "teja_corredor"], "loma", 11.0)
+	m.frentes(planner, Colonial.con_uso(["lote", "loma"]) + ["baja_a", "sesgada", "teja_chica", "accesoria", "accesoria_alta"], "loma", 0.0, 99.0, 0.9)
+	m.interiores(planner, ["teja_chica", "accesoria", "accesoria_alta", "alta_madera", "baja_a"], "loma", 7.0)
 	m.banquetas(area)
 	m.farolas(area, 20.0)
 
@@ -133,7 +133,7 @@ func bahia() -> void:
 	planner.reserve_circle(StreetLayouts.WHEEL, 34.0)
 	planner.reserve_circle(StreetLayouts.CASINO, 25.0)
 	for z in range(-46, 70, 12):
-		planner.reserve_circle(Vector2(365, z), 48.0)
+		planner.reserve_circle(Vector2(365, z), 41.0)
 	planner.reserve_circle(StreetLayouts.CRUISE, 44.0)
 	m.frentes(planner, Colonial.con_uso(["lote", "malecon"]) + ["portal_alto", "baja_b"], "malecon", 0.0, 99.0, 3.0)
 	m.banquetas(area, ColonialMundo.ANCHO, func(p: Vector2) -> bool: return Costa.activa() and (Costa.franja(p.x, p.y) or p.x > 408.0))

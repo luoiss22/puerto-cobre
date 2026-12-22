@@ -35,9 +35,9 @@ vec3 terreno(vec2 p, int zone, out vec2 rel) {
 	float verde = zone == 3 || zone == 7 || zone == 10 ? 0.30 : (zone == 5 ? 0.38 : (zone == 4 ? 0.62 : 0.52));
 	vec3 tierra = capa_color(p, 4.0, 4.2, mota(p * 0.3)).rgb;
 	vec3 pasto = capa_color(p, 3.0, 3.4, mota(p * 0.23 + 5.0)).rgb;
-	tierra = mix(tierra, vec3(dot(tierra, vec3(0.3333))) * vec3(1.12, 1.0, 0.82), 0.45) * 0.82;
+	tierra = mix(tierra, vec3(dot(tierra, vec3(0.3333))) * vec3(1.10, 1.0, 0.80), 0.55) * 0.52;
 	pasto = mix(pasto, vec3(dot(pasto, vec3(0.3333))) * vec3(1.05, 1.08, 0.62), 0.55) * 0.75;
-	float m = smoothstep(verde, verde + 0.16, g + (mota(p * 3.1) - 0.5) * 0.18);
+	float m = smoothstep(verde - 0.10, verde + 0.26, g + (mota(p * 3.1) - 0.5) * 0.22);
 	rel = texture(calle_relieve, vec3(p / 3.4, 3.0)).xy * 2.0 - 1.0;
 	return mix(tierra, pasto, m) * mix(0.82, 1.08, mota(p * 0.05 + 3.0));
 }
@@ -49,8 +49,8 @@ vec3 calle(vec2 p, float d, int zone, float dist, out vec2 rel, out float rough)
 	float medio = mota(p * 0.63 + 17.0);
 	float fino = mota(p * 2.7 + 3.0);
 	vec3 base;
-	bool centro = abs(p.x) < 160.0 && abs(p.y) < 134.0;
-	bool piedra = zone == 1 || zone == 3 || zone == 4 || zone == 6 || zone == 7 || zone == 8 || zone == 10 || (zone == 0 && centro);
+	// Asfalto solo en el norte industrial; el corte cae después de cada avenida para no partirla a la mitad
+	bool piedra = !(p.x > -148.0 && ((p.x < 96.0 && p.y < -112.0) || (p.x >= 96.0 && p.y < -164.0)));
 	float orilla = smoothstep(4.6, 7.0, d + (medio - 0.5) * 1.5);
 	if (piedra) {
 		vec4 c = capa_color(p, 0.0, 2.3, grande);
@@ -75,12 +75,12 @@ vec3 calle(vec2 p, float d, int zone, float dist, out vec2 rel, out float rough)
 		rel *= 1.0 - parche;
 	} else {
 		vec3 c = texture(paving, p / 7.5).rgb;
-		base = c * vec3(0.84, 0.82, 0.79) * mix(0.85, 1.25, grande);
+		base = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.05, 1.0, 0.94), 0.8) * mix(0.95, 1.45, grande);
 		rel = (texture(relief, p / 7.5).xy * 2.0 - 1.0) * 0.5;
 		rough = 0.9;
 		// Remiendos y grietas rellenas
-		float grieta = abs(mota(p * 0.32 + 40.0) - 0.5);
-		base *= mix(0.55, 1.0, smoothstep(0.004, 0.02, grieta + 0.02 * (1.0 - cerca)));
+		float grieta = abs(mota(p * 0.9 + 40.0) + (fino - 0.5) * 0.3 - 0.5);
+		base *= mix(0.72, 1.0, smoothstep(0.003, 0.012, grieta + 0.012 * step(0.42, mota(p * 0.13 + 7.0)) + 0.012 * (1.0 - cerca)));
 		base = mix(base, base * 1.7, smoothstep(0.70, 0.74, mota(p * 0.21 + 80.0)) * 0.5);
 		float gastada = smoothstep(0.35, 0.7, mota(p * 1.7 + 9.0));
 		float centro_l = 1.0 - smoothstep(0.07, 0.11 + clamp(fwidth(d), 0.02, 0.3), d);

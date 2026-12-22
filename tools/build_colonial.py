@@ -2,7 +2,8 @@
 
 Uso: blender --background --factory-startup --python tools/build_colonial.py -- <carpeta> [modelo ...]
 
-Escribe un GLB por edificio con tres mallas: <id> (de cerca), <id>_lejos (pocas caras) e <id>_solido
+Escribe un GLB por edificio con cuatro mallas: <id> (de cerca), <id>_lejos (pocas caras), <id>_fondo (la
+pura silueta) e <id>_solido
 (volúmenes lisos para la colisión). Los materiales van solo con nombre; tools/bake_colonial.gd los
 convierte en capas de un solo material. La fachada mira a -Y, que en Godot es +Z.
 
@@ -1373,6 +1374,99 @@ def mercado(M, r):
     cuatro_aguas(M, -3.4, 3.4, -3.4, 3.4, a2, 1.6, .5)
 
 
+@modelo(31, 28, 'manzana')
+def palacio(M, r):
+    """Palacio de Gobierno: dos pisos de cantera, portal al centro con galería arriba, torreta y cúpula."""
+    x, y0, y1 = 15.5, -8., 14.
+    h0, h1 = 5.8, 5.4
+    p = rect(-x, y0, x, y1)
+    us = centros(.6, 10.2, 3) + centros(20.8, 30.4, 3)
+    al = cuerpo(M, p, [h0, h1], [
+        [[W_(u, 1.5, 3.0, .9, arco='medio', marco='cantera', reja=True, jamba=.22) for u in us] + [P_(15.5, 2.5, 4.4, t='porton', arco='medio', jamba=.34, sale=.1, clave=True), P_(12.3, 1.6, 3.7, t='puerta_vidrio', arco='medio'), P_(18.7, 1.6, 3.7, t='puerta_vidrio', arco='medio')],
+         [B_(u, 1.45, 3.3, marco='cantera', cejilla=True, balcon=True, fronton=True, jamba=.22) for u in us] + [B_(u, 1.6, 3.4, marco='cantera', arco='medio') for u in (12.3, 15.5, 18.7)]],
+        [[W_(u, 1.3, 2.4, 1.2, marco='cantera', reja=True) for u in centros(.8, 21.2, 5)], [B_(u, 1.35, 3.0, marco='cantera', cejilla=True, balcon=True) for u in centros(.8, 21.2, 5)]],
+        [[P_(6), P_(25)], [W_(u, marco='cantera') for u in centros(1, 30, 7)]],
+        [[W_(u, 1.3, 2.4, 1.2, marco='cantera', reja=True) for u in centros(.8, 21.2, 5)], [B_(u, 1.35, 3.0, marco='cantera', cejilla=True, balcon=True) for u in centros(.8, 21.2, 5)]]], mat='sillar', rnd=r)
+    for i in range(4):
+        mu = Muro(p[i], p[(i + 1) % 4])
+        for a, b in ((0, h0 - .15), (h0 + .1, al - .75)):
+            for u in ([.35] + [(q + s) / 2 for q, s in zip(us, us[1:])][:2] + [10.35, 20.65] + [(q + s) / 2 for q, s in zip(us[3:], us[4:])] + [30.65] if i == 0 else [mu.l * k / 5 + (.35 if k == 0 else -.35 if k == 5 else 0) for k in range(6)]):
+                pilastra(M, mu, u, a, b, .55, .13, 'cantera')
+    cornisa(M, p, h0, 'sencilla', 'cantera', cerrado=True)
+    azotea(M, p, al - .05)
+    cornisa(M, p, al, 'rica', 'cantera', cerrado=True, denticulos=True)
+    balaustrada(M, [p[3], p[0], p[1], p[2]], al + .1, .9)
+    pretil(M, [p[2], p[3]], al, .8, 'sillar')
+    # Portal y galería al centro
+    q = rect(-5.1, y0 - 3.6, 5.1, y0)
+    arcada(M, q, (0, 1, 3), h0, 3.6, 'cantera', (3, 1, 1), 2.55)
+    piso_portal(M, q)
+    M.solidos.append((q, -HONDO, .015))
+    M.tapa(q, h0 - .1, 'madera_vieja', False, ao=[.35] * 4)
+    M.tapa(q, h0 + .1, 'azotea')
+    M.solidos.append((q, h0 - .1, h0 + .1))
+    cornisa(M, [q[3], q[0], q[1], q[2]], h0 + .02, 'sencilla', 'cantera')
+    balaustrada(M, [q[3], q[0], q[1], q[2]], h0 + .12, .9, cada=3.4)
+    for u in (-4.75, -1.7, 1.7, 4.75):
+        columna(M, (u, y0 - 3.3, h0 + .1), h1 - .1, .27)
+    f = lambda u, o, z: Vector((u, y0 - o, z))
+    M.caja(f, (0, 1.8, al + .3), (10.6, 3.9, .7), 'cantera', .05)
+    m = Muro((-5.1, y0 - 3.6), (5.1, y0 - 3.6))
+    cornisa(M, [(-5.3, y0), (-5.3, y0 - 3.75), (5.3, y0 - 3.75), (5.3, y0)], al + .75, 'sencilla', 'cantera')
+    forma(M, Muro((-5.2, y0 - 3.6), (5.2, y0 - 3.6)), al + .75, [(0, .1), (5.2, 2.4), (10.4, .1)], 'sillar', .5, 'cantera')
+    for s, z in ((9.4, .16), (8.4, .32)):
+        pass
+    for k in range(3):
+        M.caja(f, (0, 3.9 + .36 * (2 - k), -.1 + .05 * k), (11 + .7 * (2 - k), .7, .2), 'cantera', .02, ('atras', 'abajo'))
+    # Tambor y cúpula
+    c = (0, 2.5)
+    o8 = [(c[0] + 4.6 * math.cos(TAU * (k + .5) / 8), c[1] + 4.6 * math.sin(TAU * (k + .5) / 8)) for k in range(8)]
+    a3 = cuerpo(M, o8, [4.2], [[[V(u=1.76, w=1.3, z=1.1, h=2.3, t='ventana', arco='medio', marco='cantera', cejilla=False)]] for _ in range(8)], al, 'sillar', 0, None, base=False, rnd=r)
+    for i in range(8):
+        mu = Muro(o8[i], o8[(i + 1) % 8])
+        pilastra(M, mu, .22, al + .1, a3 - .3, .36, .12, 'cantera')
+    cornisa(M, o8, a3, 'rica', 'cantera', cerrado=True, denticulos=True)
+    M.torno((c[0], c[1], a3 + .1), [(4.2 * math.cos(t), 4.6 * math.sin(t)) for t in [math.pi / 2 * k / 10 for k in range(11)]], 28, 'talavera')
+    M.torno((c[0], c[1], a3 + 4.5), [(1.05, 0), (1.05, .3), (.8, .4), (.8, 2.0), (1.05, 2.2), (.85, 2.4), (.4, 3.0), (0, 3.2)], 14, 'cantera')
+    M.barra((c[0], c[1], a3 + 7.6), (c[0], c[1], a3 + 12.5), .06, 'hierro', 6)
+    for u in (-x + .2, x - .2):
+        for v in (y0 + .2,):
+            pinaculo(M, (u, v, al + 1.0), 1.3)
+
+
+@modelo(31, 28, 'manzana')
+def hospital(M, r):
+    """Hospital de tres pisos con portal para las ambulancias. La azotea queda libre para el helicóptero."""
+    x, y0, y1 = 15.5, -5., 14.
+    hs = [5.2, 4.4, 4.2]
+    p = rect(-x, y0, x, y1)
+    us = centros(.6, 30.4, 9)
+    al = cuerpo(M, p, hs, [
+        [[P_(u, 2.0, 3.8, t='puerta_vidrio', arco='medio', clave=True) if 2 < k < 6 else W_(u, 1.5, 2.7, 1.0, arco='rebajado', marco='cantera', reja=True) for k, u in enumerate(us)],
+         [B_(u, 1.35, 2.9, cejilla=True, balcon=(k % 2 == 0)) for k, u in enumerate(us)], [B_(u, 1.35, 2.7, t='persiana', balcon=True, vuelo=.15) for u in us]],
+        [[W_(u, reja=True) for u in centros(1, 18, 5)], [W_(u, h=2.0) for u in centros(1, 18, 5)], [W_(u, h=2.0) for u in centros(1, 18, 5)]],
+        [[P_(6), P_(25)], [W_(u) for u in centros(1, 30, 8)], [W_(u) for u in centros(1, 30, 8)]],
+        [[W_(u, reja=True) for u in centros(1, 18, 5)], [W_(u, h=2.0) for u in centros(1, 18, 5)], [W_(u, h=2.0) for u in centros(1, 18, 5)]]], rnd=r)
+    m = Muro(p[0], p[1])
+    for u in [.35] + [(a + b) / 2 for a, b in zip(us, us[1:])] + [30.65]:
+        pilastra(M, m, u, 0, al - .7, .4, .1, 'cantera')
+    for z in (hs[0], hs[0] + hs[1]):
+        cornisa(M, p, z - .02, 'imposta', 'cantera', cerrado=True)
+    azotea(M, p, al - .05)
+    cornisa(M, p, al, 'rica', 'cantera', cerrado=True)
+    pretil(M, p, al, .5, cerrado=True)
+    forma(M, m, al + .02, [(0, .5), (11, .5)] + [(11 + a, b) for a, b in campana(9, 2.4, .5)] + [(20, .5), (31, .5)], coronamiento='cantera')
+    q = rect(-10, y0 - 8.4, 10, y0)
+    arcada(M, q, (0, 1, 3), 4.6, 4., 'cantera', (5, 2, 2), 3.1)
+    piso_portal(M, q, .03)
+    M.solidos.append((q, -HONDO, .03))
+    M.tapa(q, 4.5, 'madera_vieja', False, ao=[.35] * 4)
+    M.tapa(q, 4.62, 'azotea')
+    M.solidos.append((q, 4.4, 4.62))
+    cornisa(M, [q[3], q[0], q[1], q[2]], 4.6, 'sencilla', 'cantera')
+    balaustrada(M, [q[3], q[0], q[1], q[2]], 4.7, .85, cada=4.)
+
+
 # =====================================================================================
 #  Exportar
 # =====================================================================================
@@ -1446,7 +1540,7 @@ def main():
         f, w, d, usos = MODELOS[nombre]
         bpy.ops.wm.read_factory_settings(use_empty=True)
         cuenta = []
-        for det, sufijo in ((0, ''), (1, '_lejos')):
+        for det, sufijo in ((0, ''), (1, '_lejos'), (2, '_fondo')):
             M = Malla(det)
             f(M, random.Random(nombre))
             o, n = objeto(nombre + sufijo, M)
@@ -1458,7 +1552,7 @@ def main():
         bpy.ops.export_scene.gltf(filepath=os.path.join(destino, nombre + '.glb'), export_format='GLB', export_yup=True, export_apply=False,
                                   export_materials='EXPORT', export_normals=True, export_tangents=False, export_texcoords=True, export_animations=False)
         datos[nombre] = {'ancho': w, 'fondo': d, 'alto': round(alto, 2), 'usos': list(usos), 'puertas': puertas, 'oclusor': tapa}
-        print(f'MODELO {nombre}: {cuenta[0]} de cerca, {cuenta[1]} de lejos, {alto:.1f} m')
+        print(f'MODELO {nombre}: {cuenta[0]} de cerca, {cuenta[1]} de lejos, {cuenta[2]} al fondo, {alto:.1f} m')
     json.dump(datos, open(ficha, 'w', encoding='utf-8'), indent=1, ensure_ascii=False, sort_keys=True)
 
 

@@ -39,6 +39,7 @@ func _ready() -> void:
 	if Ajustes.valor("mapa", "colonial"):
 		add_child(ColonialMundo.new())
 		ColonialMundo.actual.usar_suelo(_material(SIDEWALK))
+	GeoBatch.sobrio = ColonialMundo.actual != null
 	var specials: Array[Vector2] = []
 	var neighborhoods := preload("res://scripts/neighborhoods.gd").new()
 	add_child(neighborhoods)
@@ -108,6 +109,7 @@ func _ready() -> void:
 	iconic.build(specials, border)
 	if ColonialMundo.actual != null:
 		ColonialMundo.actual.cerrar()
+	GeoBatch.sobrio = false
 	if Isla.enabled:
 		var isla := preload("res://scripts/isla_mundo.gd").new()
 		isla.name = "Isla"

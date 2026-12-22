@@ -65,11 +65,11 @@ func caja(size: Vector3, xform: Transform3D, material: String, floor_y: float, s
 ## Mata que se asoma sobre una barda; de vez en cuando con flor
 func mata(at: Vector3, radius: float, rng: RandomNumberGenerator) -> void:
 	var bloom := rng.randf() < 0.3
-	for k in 44:
+	for k in 30:
 		var dir := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.35, 0.8), rng.randf_range(-1, 1)).normalized()
 		var c := at + dir * radius * rng.randf_range(0.35, 1.0)
-		var t := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 0.4), rng.randf_range(-1, 1)).normalized() * radius * 0.21
-		var s := t.cross(Vector3(rng.randf_range(-1, 1), 1, rng.randf_range(-1, 1))).normalized() * radius * 0.12
+		var t := Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.7, 0.4), rng.randf_range(-1, 1)).normalized() * radius * 0.25
+		var s := t.cross(Vector3(rng.randf_range(-1, 1), 1, rng.randf_range(-1, 1))).normalized() * radius * 0.14
 		var n := (dir + Vector3.UP * 0.6).normalized()
 		var kind := "flor" if bloom and rng.randf() < 0.4 else "hoja"
 		cara([c - t, c - s, c + t, c + s], n, kind, at.y, 0.0, 0.6 + 0.4 * dir.y)

@@ -1,14 +1,16 @@
 class_name Colonial
 extends RefCounted
 
-## Catálogo de los edificios de tools/build_colonial.py. Cada uno se dibuja con dos versiones (de cerca
-## y de lejos) que comparten un material, y choca con volúmenes lisos: molduras, rejas y balcones no
+## Catálogo de los edificios de tools/build_colonial.py. Cada uno se dibuja con tres versiones (cerca,
+## lejos y fondo) que comparten un material, y choca con volúmenes lisos: molduras, rejas y balcones no
 ## llevan colisión.
 
 const CARPETA := "res://assets/city/colonial/"
 const SHADER: Shader = preload("res://shaders/colonial.gdshader")
 ## A esta distancia del centro del edificio entra la versión sencilla
-const CERCA := 46.0
+const CERCA := 42.0
+## Y a esta, la pura silueta
+const MEDIO := 85.0
 
 ## Cales deslavadas. Casi todas son blancos sucios, arenas y ocres; los rosas, verdes y azules van
 ## muy bajos de color
@@ -113,6 +115,13 @@ static func poner(parent: Node3D, id: String, xform: Transform3D, paint: Color, 
 	var far := _nodo(id + "_lejos", xform, data)
 	far.visibility_range_begin = CERCA
 	far.visibility_range_begin_margin = 2.0
+	far.visibility_range_end = MEDIO
+	far.visibility_range_end_margin = 3.0
+	far.set_meta("intermedio", true)
+	parent.add_child(far)
+	far = _nodo(id + "_fondo", xform, data)
+	far.visibility_range_begin = MEDIO
+	far.visibility_range_begin_margin = 3.0
 	far.visibility_range_end = lejos
 	far.visibility_range_end_margin = 10.0
 	# La maqueta lejana ignora lo que empieza a verse a media distancia; esta sí la quiere

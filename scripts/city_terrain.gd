@@ -7,6 +7,8 @@ extends RefCounted
 ## Altura compartida por el asfalto y la colisión sobre la cota de CityGrid.
 const COLLISION_LIFT := 0.04
 const COLLISION_CELL := 2.0
+## Distancia al centro del sector (104 m por lado) a la que el suelo pasa a celdas de 4 m
+const SUELO_LEJOS := 210.0
 
 
 static func normal_at(x: float, z: float) -> Vector3:
@@ -118,15 +120,23 @@ static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: M
 	for row in range(0, count - 1, sector):
 		for col in range(0, count - 1, sector):
 			var cells := Vector2i(mini(sector, count - 1 - col), mini(sector, count - 1 - row))
-			var mesh := _sector(heights, count, origin, Vector2i(col, row), cells, street, limit, asphalt, sand, edge)
-			var tile := MeshInstance3D.new()
-			tile.mesh = mesh
-			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			parent.add_child(tile)
+			# De lejos basta una celda de cada cuatro: el color de la calle va por vértice y aguanta
+			for step: int in [1, 2]:
+				if step == 2 and (cells.x % 2 != 0 or cells.y % 2 != 0):
+					break
+				var mesh := _sector(heights, count, origin, Vector2i(col, row), cells, street, limit, asphalt, sand, edge, step)
+				var tile := MeshInstance3D.new()
+				tile.mesh = mesh
+				tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				if cells.x % 2 == 0 and cells.y % 2 == 0:
+					tile.visibility_range_end = SUELO_LEJOS if step == 1 else 0.0
+					tile.visibility_range_begin = SUELO_LEJOS if step == 2 else 0.0
+				parent.add_child(tile)
 
 
 static func _sector(heights: PackedFloat32Array, count: int, origin: float, start: Vector2i,
-		cells: Vector2i, street: PackedByteArray, limit: float, asphalt: Material, sand: Material, edge: Array[Material]) -> ArrayMesh:
+		cells: Vector2i, street: PackedByteArray, limit: float, asphalt: Material, sand: Material, edge: Array[Material], step := 1) -> ArrayMesh:
+	cells = cells / step
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var road_data := PackedVector2Array()
@@ -138,10 +148,10 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 	var edge_indices: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var width := cells.x + 1
 	for row in cells.y + 1:
-		var rz := start.y + row
+		var rz := start.y + row * step
 		var z := origin + rz * COLLISION_CELL
 		for col in width:
-			var cx := start.x + col
+			var cx := start.x + col * step
 			var x := origin + cx * COLLISION_CELL
 			var i := rz * count + cx
 			var dx := heights[i + 1] - heights[i - 1] if cx > 0 and cx < count - 1 else 0.0
@@ -160,10 +170,10 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 				road_data.append(Vector2(COLLISION_CELL, 0.0))
 			if row == cells.y or col == cells.x:
 				continue
-			var road := street[cx] != 0 or street[rz] != 0 or area != StreetPlan.GRID
+			var road := street[cx] != 0 or street[rz] != 0 or street[cx + step - 1] != 0 or street[rz + step - 1] != 0 or area != StreetPlan.GRID
 			var kind := -1
-			var mx := x + COLLISION_CELL * 0.5
-			var mz := z + COLLISION_CELL * 0.5
+			var mx := x + COLLISION_CELL * step * 0.5
+			var mz := z + COLLISION_CELL * step * 0.5
 			if costa and Costa.franja(mx, mz):
 				road = Costa.calle(mx, mz)
 				kind = Costa.suelo(mx, mz)

@@ -5,15 +5,27 @@ extends RefCounted
 ## superficie por color, y sus colisiones en un solo cuerpo. Así un edificio hecho por código
 ## cuesta unas cuantas llamadas de dibujo en vez de cientos.
 
+## Mientras se arma la isla grande con edificios coloniales, los lugares hechos por código usan colores
+## deslavados para que no griten junto a la cal (world.gd lo prende y lo apaga)
+static var sobrio := false
 static var _lettering: Dictionary[String, TextMesh] = {}
 var _tools: Dictionary = {}
 var _materials: Dictionary = {}
 var _shapes: Array = []
 
 
+static func _apagar(color: Color) -> Color:
+	var grey := color.get_luminance()
+	var warm := Color(grey * 1.06, grey, grey * 0.88)
+	var muted := color.lerp(warm, 0.52)
+	return Color(minf(muted.r, 0.84), minf(muted.g, 0.81), minf(muted.b, 0.74), color.a)
+
+
 ## Devuelve una clave "acabado|color": el color va en los vértices y el acabado decide
 ## el material, así una pieza entera se dibuja con dos o tres materiales nada más
 func material(color: Color, rough: float = 0.85, metal: float = 0.0, glow: float = 0.0) -> String:
+	if sobrio:
+		color = _apagar(color)
 	var finish := "mate"
 	if glow > 0.0:
 		finish = "luz:" + color.to_html()

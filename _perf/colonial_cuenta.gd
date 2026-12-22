@@ -12,6 +12,7 @@ var frames := 0
 var base := []
 var step := -1
 var wait := 0
+var _nula := false
 
 
 func _ready() -> void:
@@ -46,7 +47,9 @@ func _classify() -> void:
 			for g in child.get_children():
 				if not g is GeometryInstance3D:
 					continue
-				if g.has_meta("lejano"):
+				if g.has_meta("intermedio"):
+					_put("edificios_medio", g)
+				elif g.has_meta("lejano"):
 					_put("edificios_lejos", g)
 				elif g.has_meta("sombra"):
 					_put("edificios_sombra", g)
@@ -82,12 +85,16 @@ func _process(_d: float) -> void:
 		add_child(cam)
 		cam.make_current()
 	wait += 1
-	if wait < 6:
+	if wait < 10:
 		return
 	wait = 0
 	var vp := get_viewport()
 	var now := [vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_DRAW_CALLS_IN_FRAME), vp.get_render_info(Viewport.RENDER_INFO_TYPE_VISIBLE, Viewport.RENDER_INFO_PRIMITIVES_IN_FRAME)]
 	if step == 0:
+		if not _nula:
+			_nula = true
+			return
+		_nula = false
 		base = now
 		print("VISTA ", views[0][0], " total ", now)
 	elif step > 0:

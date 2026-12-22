@@ -27,6 +27,9 @@ class Malla:
             n += a.cross(b)
         if n.length < 1e-7:
             return
+        # det=2 es la silueta: muros, techos y huecos, sin nada que mida menos de un metro cuadrado
+        if s.det == 2 and (n.length < 1.5 or mat in ("hierro", "luz", "hoja", "barro", "lona", "mamposteria") and n.length < 9):
+            return
         n.normalize()
         if ref is not None and n.dot(Vector(ref)) < 0:
             P.reverse()
@@ -78,6 +81,8 @@ class Malla:
                 s.cara([q(-u + b, o, sg * (z - b)), q(u - b, o, sg * (z - b)), q(u - b, o - b, sg * z), q(-u + b, o - b, sg * z)], mat, eje[1] + eje[2] * sg)
 
     def barra(s, a, b, r, mat='hierro', n=4, giro=0.):
+        if s.det == 2:
+            return
         a, b = Vector(a), Vector(b)
         d = (b - a).normalized()
         x = d.cross(Vector((0, 0, 1)) if abs(d.z) < .9 else Vector((0, 1, 0))).normalized()
@@ -90,6 +95,8 @@ class Malla:
     def torno(s, c, perf, n, mat, a0=0., a1=TAU):
         """Pieza torneada: perf = [(radio, z)] de abajo hacia arriba."""
         c = Vector(c)
+        if s.det == 2 and max(r for r, _ in perf) < .8:
+            return
         n = max(4, n // 3) if s.det else n
         cerrado = abs(a1 - a0 - TAU) < 1e-6
         ang = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
@@ -477,6 +484,8 @@ def tejadillo(M, mu, a, b, z, sal, sube, canes=True):
 
 def bocas_teja(M, f, a, b, o, z, n3):
     """Canales de la primera hilera de tejas: el borde ondulado del alero."""
+    if M.det == 2:
+        return
     if M.det:
         M.cara([f(a, o, z - .05), f(b, o, z - .05), f(b, o, z + .04), f(a, o, z + .04)], 'teja', n3)
         return

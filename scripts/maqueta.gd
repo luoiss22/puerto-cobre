@@ -230,7 +230,7 @@ func _juntar(parts: Array) -> Array:
 func _reducir(piece: Dictionary, chunks: Dictionary, known: Dictionary) -> void:
 	var places: Array = piece.places
 	var scale := (places[0][0] as Transform3D).basis.get_scale().y
-	var cell := clampf(float(piece.reach) * 0.0095, 1.7, 3.5) if not piece.burdo else 2.9
+	var cell := clampf(float(piece.reach) * 0.0095, 1.7, 3.5) if not piece.burdo else 3.9
 	# Un objeto angosto o un árbol no puede quedar en una sola celda
 	cell = minf(cell, float(piece.tall) * 0.3) / maxf(scale, 0.0001)
 	var id := [piece.mesh, piece.materials, snappedf(cell, 0.0001)]

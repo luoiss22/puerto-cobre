@@ -202,6 +202,8 @@ void fragment() {
 			if (zona > 0) {
 				vec2 rt;
 				vec3 patio = terreno(q, zona, rt);
+				// Lejos la banqueta ya no se dibuja: aquí queda su color
+				patio = mix(vec3(0.17, 0.16, 0.145), patio, smoothstep(9.0, 9.5, d));
 				float borde = smoothstep(6.95, 7.5, d + (mota(q * 1.6) - 0.5) * 0.7);
 				tint = mix(tint, patio, borde);
 				rel = mix(rel, rt * 0.6, borde);
