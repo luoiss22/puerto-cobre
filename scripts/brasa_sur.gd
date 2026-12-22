@@ -943,12 +943,26 @@ func _avioneta(at: Vector3, yaw: float) -> void:
 
 # --- Parque Eólico Barlovento -------------------------------------------------------------
 
-const VIENTO := -0.9
-const ASPA := 27.0
-## [punto, altura del eje]
-const TURBINAS := [[Vector2(722, 1205), 58.0], [Vector2(668, 1212), 55.0], [Vector2(618, 1232), 52.0], [Vector2(740, 1292), 60.0], [Vector2(655, 1266), 56.0],
-	[Vector2(606, 1290), 53.0], [Vector2(612, 1345), 55.0], [Vector2(664, 1385), 58.0], [Vector2(768, 1434), 60.0], [Vector2(712, 1434), 56.0]]
-const EN_OBRA := Vector2(752, 1348)
+const ASPA := 25.0
+const EJE := 64.0
+## Hileras paralelas a la costera. Cada una: [distancia a la carretera (tierra adentro es negativa),
+## primer z, cuántos aerogeneradores]. Las vecinas van corridas media separación
+const HILERAS := [[-48.0, 1264.0, 3], [-96.0, 1236.0, 4], [-144.0, 1264.0, 3], [-192.0, 1236.0, 4],
+	[128.0, 1140.0, 6], [186.0, 1112.0, 7], [244.0, 1140.0, 6]]
+const PASO := 56.0
+
+
+## Dónde va cada aerogenerador. Las hileras de distancia positiva están en Punta Barlovento
+static func aerogeneradores() -> PackedVector2Array:
+	var lista := PackedVector2Array()
+	for h: Array in HILERAS:
+		for k in int(h[2]):
+			var z := float(h[1]) + k * PASO
+			var p := Vector2(Volcan.costera_x(z) + float(h[0]), z)
+			if p.distance_to(Volcan.sites["parque"][0]) < 34.0:
+				continue
+			lista.append(p)
+	return lista
 
 
 ## Vereda de grava que sigue el suelo
@@ -973,39 +987,130 @@ func vereda(puntos: Array, w: float) -> void:
 			face("picon", [filas[i - 1][c], filas[i - 1][c + 1], filas[i][c + 1], filas[i][c]], Color(1.0, 0.94, 0.88), Vector3.UP)
 
 
-## Aspa acostada, con la raíz en el origen del marco y la punta en +Z
-func aspa_suelta(largo: float) -> void:
+## Pala con la raíz en el origen y la punta en +Y de `giro`
+func pala(largo: float, giro: Basis) -> void:
+	var filas := []
+	var n := 16
+	for i in n + 1:
+		var f := float(i) / n
+		# Raíz redonda, la cuerda más ancha a la quinta parte y punta fina
+		var panza := smoothstep(0.03, 0.2, f)
+		var cuerda := lerpf(1.05, lerpf(2.75, 0.42, pow(clampf((f - 0.2) / 0.8, 0.0, 1.0), 0.8)), panza)
+		var grueso := lerpf(1.05, cuerda * lerpf(0.3, 0.14, f), panza)
+		var torsion := lerpf(0.42, 0.02, sqrt(f))
+		var fila := []
+		for k in 13:
+			var a := TAU * k / 12.0
+			# De círculo a perfil de ala: el borde de salida se afila
+			var x := cos(a) * 0.5
+			var y := sin(a) * 0.5 * lerpf(1.0, clampf(0.5 + x * -1.0, 0.0, 1.0) * 1.25, panza)
+			var c := Vector2((x + 0.2 * panza) * cuerda, y * grueso).rotated(torsion)
+			fila.append(giro * Vector3(c.x, 0.7 + f * (largo - 0.7), c.y))
+		filas.append(fila)
+	for tramo: Array in [[0, 13, CAL], [13, 15, Color("b4532f")], [15, 16, CAL]]:
+		sheet("pintura", filas.slice(tramo[0], int(tramo[1]) + 1), tramo[2], giro * Vector3(0.1, (float(tramo[0]) + float(tramo[1])) * 0.5 / n * largo, 0))
+	face("pintura", filas[n].slice(0, 12), CAL, giro.y)
+
+
+## Rotor completo: tres palas y la nariz. Gira alrededor de Z
+func rotor() -> ArrayMesh:
+	tools.clear()
+	order.clear()
+	frame = Transform3D.IDENTITY
+	for k in 3:
+		pala(ASPA, Basis(Vector3.BACK, TAU * k / 3.0))
 	var filas := []
 	for i in 9:
 		var f := i / 8.0
-		var cuerda := lerpf(2.2, 0.5, f) * (0.5 if i == 0 else 1.0)
-		var fila := []
-		for q: Vector2 in [Vector2(-0.4, 0), Vector2(0, 0.13), Vector2(0.6, 0), Vector2(0, -0.11), Vector2(-0.4, 0)]:
-			var c := Vector2(q.x * cuerda, q.y * lerpf(2.6, 0.8, f)).rotated(lerpf(0.4, 0.04, f))
-			fila.append(Vector3(c.x, c.y, f * largo))
-		filas.append(fila)
-	for i in 8:
-		sheet("pintura", [filas[i], filas[i + 1]], Color("b4532f") if i == 6 else CAL, Vector3(0.05, 0, (i + 0.5) / 8.0 * largo))
+		var r := 1.25 * sqrt(maxf(0.0, 1.0 - pow(f, 2.2)))
+		filas.append(_aro_z(r, r, lerpf(-0.9, 2.0, f), 20, 2.0))
+	sheet("pintura", filas, CAL, Vector3(0, 0, 0.2))
+	return commit()
 
 
-func turbina(k: int) -> void:
-	var p: Vector2 = TURBINAS[k][0]
-	aerogenerador(p, TURBINAS[k][1], VIENTO, true)
-	# Transformador al pie y número en la torre
-	var piso := suelo()
-	var y := float(piso.call(5.6, 0.0))
-	block("metal", Vector3(5.6, y + 0.9, 0), Vector3(1.8, 2.4, 2.4), Color("5f7f6c"))
-	box("pintura", Vector3(5.6, y + 1.3, 1.22), Vector3(0.7, 0.7, 0.04), MIEL, Basis.IDENTITY, false)
-	sign_text("B-%02d" % (k + 1), Vector3(0, 4.4, 2.36), 1.1, "pintura", Color("286861"))
-	vereda([p + Vector2(-7, 0), p + Vector2(7, 0)], 14.0)
+## Contorno cerrado en el plano XY, de óvalo (e = 2) a caja de esquinas suaves
+func _aro_z(a: float, b: float, z: float, lados: int, e: float, y := 0.0) -> Array:
+	var fila := []
+	for k in lados + 1:
+		var t := TAU * (k % lados) / lados
+		fila.append(Vector3(signf(cos(t)) * pow(absf(cos(t)), 2.0 / e) * a, y + signf(sin(t)) * pow(absf(sin(t)), 2.0 / e) * b, z))
+	return fila
 
 
+## Torre y góndola, con el origen en el suelo
+func molde() -> ArrayMesh:
+	tools.clear()
+	order.clear()
+	frame = Transform3D.IDENTITY
+	var pie := 0.3
+	revolve("pintura", Vector3(0, pie, 0), [Vector2(1.95, 0), Vector2(1.7, (EJE - pie) * 0.33), Vector2(1.4, (EJE - pie) * 0.66), Vector2(1.08, EJE - 1.4 - pie)], CAL, 28)
+	for f: float in [0.34, 0.67]:
+		revolve("pintura", Vector3(0, pie + (EJE - pie) * f, 0), [Vector2(lerpf(1.97, 1.12, f), -0.06), Vector2(lerpf(1.97, 1.12, f), 0.06)], Color("c9c6bd"), 28)
+	extrude("hormigon", disc(Vector3.ZERO, 3.6, 24), -5.0, 0.3, CENIZA, "hormigon", CENIZA.lightened(0.15))
+	# Puerta con su escalón
+	var y0 := pie
+	opening(Vector3(-1.93, y0 + 0.55, 0), Vector3.BACK, Vector3.LEFT, 0.95, 2.1, "arco", "corten", "pintura", CENIZA)
+	block("metal", Vector3(-2.35, y0 + 0.2, 0), Vector3(0.9, 0.4, 1.3), CENIZA)
+	# Góndola de esquinas suaves, más angosta atrás
+	var filas := []
+	for q: Array in [[-6.4, 0.95, 0.8, 0.3], [-6.1, 1.3, 1.15, 0.2], [-3.0, 1.55, 1.5, 0.05], [0.6, 1.6, 1.6, 0.0], [2.0, 1.45, 1.45, 0.0], [2.5, 1.2, 1.2, 0.0]]:
+		filas.append(_aro_z(q[1], q[2], q[0], 24, 3.6, EJE + float(q[3])))
+	sheet("pintura", filas, CAL, Vector3(0, EJE, -2.0))
+	face("pintura", filas[0].slice(0, 24), CAL, Vector3.FORWARD)
+	face("metal", filas[5].slice(0, 24), CENIZA, Vector3.BACK)
+	box("metal", Vector3(0, EJE + 1.75, -4.6), Vector3(1.5, 0.5, 1.6), CENIZA)
+	box("luz_roja", Vector3(0, EJE + 2.15, -4.6), Vector3(0.34, 0.34, 0.34), W, Basis.IDENTITY, false)
+	return commit()
+
+
+## Plazoletas redondas, la vereda recta de cada torre y el camino de grava que sube por la ladera
 func veredas_parque() -> void:
-	for camino: Array in [[Vector2(705, 1300), Vector2(740, 1292)], [Vector2(716, 1262), Vector2(655, 1266), Vector2(632, 1276), Vector2(606, 1290), Vector2(606, 1318), Vector2(612, 1345)],
-			[Vector2(655, 1266), Vector2(640, 1246), Vector2(618, 1232)], [Vector2(716, 1262), Vector2(690, 1236), Vector2(668, 1212)], [Vector2(740, 1250), Vector2(730, 1226), Vector2(722, 1205)],
-			[Vector2(712, 1370), Vector2(690, 1380), Vector2(664, 1385)], [Vector2(728, 1391), Vector2(716, 1412), Vector2(712, 1434)], [Vector2(764, 1402), Vector2(768, 1434)], [Vector2(705, 1345), EN_OBRA]]:
-		vereda(camino, 4.6)
-	vereda([Vector2(704, 1318), Vector2(684, 1318)], 9.0)
+	frame = Transform3D.IDENTITY
+	var sendero := []
+	for k in 13:
+		var z := 1228.0 + k * 15.0
+		sendero.append(Vector2(Volcan.costera_x(z) - 168.0, z))
+	vereda(sendero, 4.2)
+	var sitio: Vector2 = Volcan.sites["parque"][0]
+	vereda([Vector2(Volcan.costera_x(sitio.y) - 72.0, sitio.y), sitio + Vector2(16.5, 0)], 7.0)
+	vereda([sitio + Vector2(-16.0, 0), Vector2(Volcan.costera_x(sitio.y) - 168.0, sitio.y)], 4.2)
+	# Punta Barlovento: el Camino de la Punta sigue en grava hacia los dos extremos, y otra
+	# brecha acompaña a la hilera de afuera
+	var brecha := func(lejos: float, z0: float, z1: float) -> void:
+		var puntos := []
+		for k in 9:
+			var z := lerpf(z0, z1, k / 8.0)
+			puntos.append(Vector2(Volcan.costera_x(z) + lejos, z))
+		vereda(puntos, 4.2)
+	brecha.call(157.0, 1112.0, 1196.0)
+	brecha.call(157.0, 1368.0, 1448.0)
+	brecha.call(215.0, 1140.0, 1420.0)
+	for z: float in [1196.0, 1308.0]:
+		vereda([Vector2(Volcan.costera_x(z) + 157.0, z), Vector2(Volcan.costera_x(z) + 215.0, z)], 4.2)
+	for p in aerogeneradores():
+		var x := Volcan.costera_x(p.y)
+		var cerca := -72.0
+		for eje: float in [-168.0, 157.0, 215.0]:
+			if absf(p.x - x - eje) < absf(p.x - x - cerca) + 0.5:
+				cerca = eje
+		var hasta := Vector2(x + cerca, p.y)
+		vereda([p, hasta], 3.4)
+		frame = Transform3D.IDENTITY
+		var aro := []
+		for ring in 7:
+			var fila := []
+			for k in 25:
+				var q := p + Vector2.from_angle(TAU * (k % 24) / 24.0) * ring * 1.25
+				var h := CityGrid.ground_y(q.x, q.y)
+				for d: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+					h = maxf(h, CityGrid.ground_y(q.x + d.x, q.y + d.y))
+				fila.append(Vector3(q.x, h + (0.12 if ring < 6 else -0.3), q.y))
+			aro.append(fila)
+		for ring in 6:
+			for k in 24:
+				face("picon", [aro[ring][k], aro[ring][k + 1], aro[ring + 1][k + 1], aro[ring + 1][k]], Color(1.0, 0.94, 0.88), Vector3.UP)
+		var t := p + Vector2(-4.6, 3.4)
+		block("metal", _alto(t, 0.8), Vector3(1.6, 2.2, 2.2), Color("5f7f6c"))
 
 
 ## Subestación, casa de control y explanada de visitas
@@ -1069,13 +1174,13 @@ func parque() -> void:
 	# Aspa de verdad en exhibición, sobre tres cunas
 	var saved := frame
 	frame = frame * Transform3D(Basis(Vector3.UP, 0.0), Vector3(3.4, 2.1, -20.0))
-	aspa_suelta(ASPA)
+	pala(ASPA, Basis(Vector3.RIGHT, PI * 0.5))
 	frame = saved
 	for z: float in [-17.0, -8.0, 1.0]:
 		block("corten", Vector3(3.4, 0.9, z), Vector3(2.0, 1.8, 0.5), W)
 	solid(Vector3(3.4, 2.0, -7.0), Vector3(1.4, 0.9, 25.0))
 	block("aplanado", Vector3(6.0, 0.7, -8.0), Vector3(0.3, 1.1, 5.0), CAL)
-	sign_text("ASPA  DE  27  METROS", Vector3(6.18, 0.62, -8.0), 0.36, "pintura", Color("286861"), Basis(Vector3.UP, PI * 0.5))
+	sign_text("ASPA  DE  25  METROS", Vector3(6.18, 0.62, -8.0), 0.36, "pintura", Color("286861"), Basis(Vector3.UP, PI * 0.5))
 	# Entrada
 	for s: float in [-1.0, 1.0]:
 		block("basalto", Vector3(16.4, 1.7, s * 7.0), Vector3(1.4, 4.0, 1.4), W)
@@ -1107,79 +1212,6 @@ func pretil_local(a: Vector3, b: Vector3) -> void:
 	var d := b - a
 	block("basalto", (a + b) * 0.5 + Vector3(0, 0.4, 0), Vector3(0.5, 1.2, d.length()), W, Basis.looking_at(d, Vector3.UP))
 	box("aplanado", (a + b) * 0.5 + Vector3(0, 1.05, 0), Vector3(0.64, 0.14, d.length()), CAL, Basis.looking_at(d, Vector3.UP))
-
-
-## La torre once, a medio montar: grúa de celosía, góndola colgada y aspas en el suelo
-func turbina_en_obra() -> void:
-	stand(EN_OBRA, VIENTO)
-	rng.seed = 9112
-	var piso := suelo()
-	extrude("basalto", disc(Vector3.ZERO, 4.4, 10), -1.4, 0.6, W, "hormigon", CENIZA)
-	revolve("pintura", Vector3(0, 0.4, 0), [Vector2(2.38, 0), Vector2(2.05, 20.0), Vector2(1.8, 33.0)], CAL, 18)
-	revolve("pintura", Vector3(0, 0.4, 0), [Vector2(2.41, 0.6), Vector2(2.38, 2.4)], Color("b4532f"), 18)
-	revolve("metal", Vector3(0, 33.4, 0), [Vector2(1.95, -0.3), Vector2(1.95, 0.1), Vector2(1.6, 0.12)], HIERRO, 18)
-	solid(Vector3(0, 17, 0), Vector3(3.6, 34, 3.6))
-	# Tramo que falta, acostado
-	var t := Vector3(-13.0, float(piso.call(-13.0, 8.0)), 8.0)
-	tube("pintura", [t + Vector3(0, 1.9, -8.0), t + Vector3(0, 1.8, 0), t + Vector3(0, 1.6, 8.0)], 1.6, CAL, 16)
-	for s: float in [-1.0, 1.0]:
-		var tapa := []
-		for j in 16:
-			var a := TAU * j / 16.0
-			tapa.append(t + Vector3(cos(a) * 1.58, (1.9 if s < 0.0 else 1.6) + sin(a) * 1.58, s * 7.98))
-		face("metal", tapa, HIERRO, Vector3(0, 0, s))
-	for z: float in [-5.0, 5.0]:
-		block("tablas_viejas", t + Vector3(0, 0.2, z), Vector3(3.6, 0.8, 0.7), MADERA)
-	solid(t + Vector3(0, 1.8, 0), Vector3(3.0, 3.2, 16.0))
-	# Grúa sobre orugas
-	var g := Vector3(11.0, float(piso.call(11.0, -4.0)), -4.0)
-	for s: float in [-1.0, 1.0]:
-		block("pintura", g + Vector3(s * 2.6, 0.7, 0), Vector3(1.2, 1.4, 7.4), Color("1d1f22"))
-	block("metal", g + Vector3(0, 2.4, 0.4), Vector3(4.0, 2.0, 6.4), MIEL)
-	block("cristal", g + Vector3(-2.4, 2.8, -2.0), Vector3(1.3, 2.0, 1.8), W)
-	block("hormigon", g + Vector3(0, 2.4, 4.4), Vector3(4.4, 1.8, 1.4), CENIZA)
-	var pie := g + Vector3(0, 3.2, -2.0)
-	var punta := Vector3(1.6, 58.0, -1.2)
-	var tramos := 18
-	for i in tramos:
-		var a := pie.lerp(punta, float(i) / tramos)
-		var b := pie.lerp(punta, (i + 1.0) / tramos)
-		var w0 := lerpf(1.1, 0.45, float(i) / tramos)
-		var w1 := lerpf(1.1, 0.45, (i + 1.0) / tramos)
-		for j in 4:
-			var q := Vector3([-1, 1, 1, -1][j], 0, [-1, -1, 1, 1][j])
-			var r := Vector3([1, 1, -1, -1][j], 0, [-1, 1, 1, -1][j])
-			beam("metal", a + q * w0, b + q * w1, 0.17, BARRO)
-			beam("metal", a + q * w0, b + r * w1, 0.09, BARRO)
-	beam("metal", punta, g + Vector3(0, 9.0, 5.0), 0.07, HIERRO)
-	beam("metal", g + Vector3(0, 9.0, 5.0), g + Vector3(0, 3.2, 4.4), 0.12, HIERRO)
-	beam("metal", g + Vector3(0, 9.0, 5.0), pie, 0.2, BARRO)
-	box("luz_roja", punta + Vector3(0, 0.6, 0), Vector3(0.4, 0.4, 0.4), W)
-	var cuelga := Vector3(punta.x, 40.0, punta.z)
-	beam("metal", punta, cuelga + Vector3(0, 3.4, 0), 0.07, HIERRO)
-	for s: float in [-1.0, 1.0]:
-		beam("metal", cuelga + Vector3(0, 3.4, 0), cuelga + Vector3(0, 1.3, s * 3.0), 0.06, HIERRO)
-	box("pintura", cuelga, Vector3(2.5, 2.6, 7.2), CAL, Basis.IDENTITY, false)
-	revolve("pintura", cuelga + Vector3(0, -1.6, 0), [Vector2(1.0, 0), Vector2(1.0, 0.4)], HIERRO, 14)
-	# Tres aspas en el suelo, sobre costales
-	var marco := frame
-	for j in 3:
-		var x := -18.5 - j * 3.4
-		var y := float(piso.call(x, -4.0))
-		frame = marco * Transform3D(Basis.IDENTITY, Vector3(x, y + 1.0, -16.0))
-		aspa_suelta(ASPA)
-		frame = marco
-		for z: float in [-14.0, -4.0, 6.0]:
-			var h := float(piso.call(x, z))
-			block("tablas_viejas", Vector3(x, h + 0.35, z), Vector3(1.8, 0.9, 0.6), MADERA)
-		solid(Vector3(x, y + 1.0, -3.0), Vector3(1.4, 1.2, 25.0))
-	for j in 7:
-		var a := TAU * j / 7.0 + 0.3
-		var q := Vector3(cos(a) * 9.0, 0, sin(a) * 9.0)
-		if absf(q.x - g.x) < 5.0 and absf(q.z - g.z) < 6.0:
-			continue
-		q.y = float(piso.call(q.x, q.z))
-		revolve("pintura", q, [Vector2(0.34, 0), Vector2(0.34, 0.06), Vector2(0.2, 0.08), Vector2(0.05, 0.75)], BARRO, 8)
 
 
 # --- Parajes chicos -----------------------------------------------------------------------

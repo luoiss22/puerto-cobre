@@ -291,19 +291,20 @@ func _parque_eolico(s: Sur) -> void:
 	_raise(s, 340.0)
 	s.parque()
 	_raise(s, 520.0)
-	s.turbina_en_obra()
-	_raise(s, 1100.0)
-	_take(Volcan.sites["parque"][0], 30.0)
-	_take(Sur.EN_OBRA, 27.0)
-	for k in Sur.TURBINAS.size():
-		if _cancelado:
-			return
-		s.turbina(k)
-		_raise(s, 1800.0)
-		_take(Sur.TURBINAS[k][0], 11.0)
-	var rotores: Array = s.rotors.duplicate()
-	s.rotors.clear()
-	_girar(rotores, {"aspas_grandes": s.aspas(Sur.ASPA)})
+	_take(Volcan.sites["parque"][0], 27.0)
+	var molde := s.molde()
+	var rotores := []
+	var cajas: Array[Array] = []
+	for p in Sur.aerogeneradores():
+		var at := _ground(p)
+		# De cara al viento que entra del mar
+		var marco := Transform3D(Basis(Vector3.UP, PI * 0.5), at)
+		_add("aerogenerador", molde, marco, 1800.0)
+		cajas.append([Vector3(3.4, Sur.EJE, 3.4), Transform3D(Basis.IDENTITY, at + Vector3(0, Sur.EJE * 0.5, 0))])
+		rotores.append([marco * Transform3D(Basis(Vector3.RIGHT, -0.07), Vector3(0, Sur.EJE, 3.5)), "aspas_grandes"])
+		_take(p, 9.0)
+	_solidos(cajas)
+	_girar(rotores, {"aspas_grandes": s.rotor()})
 
 
 ## Pone a girar lo que un paraje dejó en `rotors`
@@ -318,7 +319,7 @@ func _girar(rotores: Array, mallas: Dictionary) -> void:
 			node.visibility_range_end = 1800.0 if lento else (1600.0 if item[1] == "aspas" else 300.0)
 			node.set_meta("movil", true)
 			add_child(node)
-			var velocidad := 0.62 + 0.035 * (_rotors.size() % 7) if lento else (0.85 + 0.07 * (_rotors.size() % 8) if item[1] == "aspas" else 4.0)
+			var velocidad := 0.85 + 0.03 * (_rotors.size() % 5) if lento else (0.85 + 0.07 * (_rotors.size() % 8) if item[1] == "aspas" else 4.0)
 			_rotors.append([node, Vector3.UP if item[1] == "ventilador" else Vector3.BACK, velocidad]))
 
 
@@ -587,6 +588,8 @@ func _beside(index: int, side: float, gap: float) -> Array:
 # --- Puerto Ceniza y fincas -----------------------------------------------------------------
 
 func _casa(front: Vector2, yaw: float, w: float, d: float, kind: int, seed_value: int, t: Casas, desnivel := 4.2) -> bool:
+	if Volcan.en_parque(front):
+		return false
 	var basis := Basis(Vector3.UP, yaw)
 	var high := -INF
 	var low := INF
@@ -1225,12 +1228,21 @@ func _vegetacion() -> void:
 	var sueltas: Array[Array] = []
 	var dry := RandomNumberGenerator.new()
 	dry.seed = 4245
-	while tries < 11000 and not _cancelado:
+	while tries < 13600 and not _cancelado:
 		tries += 1
 		var a := _rng.randf() * TAU
 		var p := Volcan.CENTER + Vector2.from_angle(a) * sqrt(_rng.randf()) * 720.0
+		# Las últimas vueltas son para Punta Barlovento, que pasa de ese radio
+		if tries > 11000:
+			p = Vector2(_rng.randf_range(840.0, 1150.0), _rng.randf_range(1060.0, 1500.0))
+			a = fposmod((p - Volcan.CENTER).angle(), TAU)
+			if p.distance_to(Volcan.CENTER) < 716.0:
+				continue
 		var s := Volcan.shore(p)
 		if s < 7.0 or StreetPlan.street_distance(p) < 11.0 or not _free(p, 2.4):
+			continue
+		# Entre los aerogeneradores queda pasto casi limpio
+		if Volcan.en_parque(p) and dry.randf() < (0.82 if p.x < 850.0 else 0.35):
 			continue
 		var y := CityGrid.ground_y(p.x, p.y)
 		var lava := Volcan.lava(p)
@@ -1259,7 +1271,7 @@ func _vegetacion() -> void:
 		var shade := 0.04 if a > 0.7 and a < 2.4 else 0.12
 		if a > PI and grove > 0.75:
 			shade = 0.31
-		if roll < shade and trees < 460:
+		if roll < shade and trees < (460 if tries <= 11000 else 500):
 			_plant("drago", dragos, p, _rng.randf_range(0.8, 1.5), 270.0)
 			trees += 1
 			_take(p, 2.0)
@@ -1522,6 +1534,7 @@ func _vida() -> void:
 	for i in range(Volcan.ring.find(parque[parque.size() - 1]) - 1, sale, -1):
 		parque.append(Volcan.ring[i])
 	trips.append([Isla.lane(parque, 2.15), 1])
+	trips.append([Isla.there_and_back(Volcan.punta_calle), 1])
 	trips.append_array([[Isla.lane(pueblo, 2.15), 2], [Isla.there_and_back(Volcan.caleta_alta), 1], [Isla.there_and_back(Volcan.camino_sur), 2],
 		[Isla.there_and_back(Volcan.tubo), 1], [Isla.lane(Volcan.pista.slice(0, Volcan.pista.size() - 1), 1.4), 3]])
 	for item: Array in trips:

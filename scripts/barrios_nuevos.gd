@@ -541,6 +541,7 @@ func _fabril() -> void:
 	for i in 30:
 		planner.reserve_circle(StreetLayouts.dren_axis(Vector2(lerpf(110, 420, i / 29.0), -290)), StreetLayouts.DREN_TOP + 4.0)
 	_dren()
+	_dren_obras(planner)
 	for deck: Array in StreetPlan.decks:
 		# Los tramos con nivel propio son del Puente del Estrecho, que se arma en isla_mundo.gd
 		if deck.size() <= 3:
@@ -589,10 +590,9 @@ func _container_stack(p: Vector2, count: int) -> void:
 			_box(Vector3(0.1, 2.7, 3.7), base.translated_local(Vector3(rib, 1.45 + 2.9 * i, 0)), paint)
 
 
-## Dren de concreto: barandales arriba, un hilo de agua al centro y rejillas
+## Dren de concreto: barandales arriba. El agua del fondo la pinta surface.gdshader
 func _dren() -> void:
 	var rail := _g.material(Color("9ea3a3"), 0.4, 0.5)
-	var water := _g.material(Color("3b6f7a"), 0.2, 0.3)
 	var path: Array = StreetLayouts.DREN
 	for i in range(1, path.size()):
 		var a: Vector2 = path[i - 1]
@@ -605,10 +605,6 @@ func _dren() -> void:
 		while t < length:
 			var p := a + along * t
 			var depth := StreetLayouts.dren_depth(p)
-			var y := CityGrid.ground_y(p.x, p.y)
-			# Hilo de agua en el canalito del centro
-			if depth > 1.0:
-				_g.box(Vector3(1.4, 0.04, 2.05), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y + 0.02, p.y)), water)
 			if depth > 2.0 and fmod(t, 4.0) < 2.0:
 				for side: float in [-1.0, 1.0]:
 					var top := p + normal * side * (StreetLayouts.DREN_TOP + 0.8)
@@ -622,6 +618,70 @@ func _dren() -> void:
 					_g.box(Vector3(0.06, 0.06, 4.0), post.translated_local(Vector3(0, 1.05, 2.0)), rail)
 					_g.box(Vector3(0.06, 0.06, 4.0), post.translated_local(Vector3(0, 0.6, 2.0)), rail)
 			t += 2.0
+
+
+## Boca de drenaje en el talud: muro de cabeza, aletas, tubos con reja y el escurrimiento al centro
+func _boca(x: float, side: float, tubos: int, radio: float, rotulo := "") -> void:
+	var axis := StreetLayouts.dren_axis(Vector2(x, -290))
+	var suelo := CityGrid.ground_y(axis.x, axis.y)
+	var concrete := _g.material(Color("a39e92"))
+	var remate := _g.material(Color("bdb7a9"))
+	var hueco := _g.material(Color("0d1112"))
+	var fierro := _g.material(Color("5b4a3c"), 0.4, 0.4)
+	var agua := _g.material(Color("22312f"), 0.1, 0.3)
+	# Eje local: +Z sale del talud hacia el centro del dren
+	var base := Transform3D(Basis(Vector3.UP, PI if side > 0.0 else 0.0), Vector3(axis.x, suelo, axis.y + side * 9.2))
+	var ancho := tubos * radio * 2.0 + (tubos + 1) * 0.8
+	var alto := radio * 2.0 + 1.5
+	_g.box(Vector3(ancho, alto, 5.5), base.translated_local(Vector3(0, alto * 0.5 - 0.1, -2.75)), concrete, true)
+	_g.box(Vector3(ancho + 0.6, 0.35, 5.9), base.translated_local(Vector3(0, alto + 0.05, -2.75)), remate, true)
+	for lado: float in [-1.0, 1.0]:
+		_g.box(Vector3(0.5, alto * 0.62, 2.6), base.translated_local(Vector3(lado * (ancho * 0.5 + 0.25), alto * 0.31 - 0.1, -0.2)), concrete, true)
+	var acostado := Basis(Vector3.RIGHT, PI * 0.5)
+	for i in tubos:
+		var cx := (i - (tubos - 1) * 0.5) * (radio * 2.0 + 0.8)
+		var centro := base.translated_local(Vector3(cx, radio + 0.45, 0.0))
+		_g.cyl(radio, radio, 0.08, centro * Transform3D(acostado, Vector3.ZERO), hueco, 24)
+		_g.torus(radio, radio + 0.24, centro * Transform3D(acostado, Vector3(0, 0, 0.05)), remate, 24)
+		for b in range(-3, 4):
+			var bx := b * radio / 3.6
+			var h := sqrt(maxf(0.0, radio * radio - bx * bx)) * 2.0
+			_g.box(Vector3(0.06, h, 0.06), centro.translated_local(Vector3(bx, 0, 0.12)), fierro)
+		_g.box(Vector3(radio * 0.7, 0.02, 8.2), base.translated_local(Vector3(cx, 0.05, 4.1)), agua)
+		_g.box(Vector3(radio * 0.7, 0.5, 0.03), base.translated_local(Vector3(cx, 0.22, 0.1)), agua)
+	if rotulo != "":
+		_g.text(rotulo, 0.62, 0.03, base.translated_local(Vector3(0, alto - 0.42, 0.03)), _g.material(Color("2f4f57")))
+
+
+## De dónde llega y a dónde se va el agua del dren
+func _dren_obras(planner: LotPlanner) -> void:
+	_boca(172.0, -1.0, 3, 1.35, "COLECTOR LA LOMA")
+	_boca(240.0, 1.0, 1, 1.0, "D-7")
+	_boca(286.0, -1.0, 1, 1.0, "D-8")
+	_boca(342.0, 1.0, 2, 1.0, "D-9")
+	# Cárcamo: levanta el agua con bombas y la manda a la playa por dos tubos
+	var sitio := Vector2(372, -322)
+	planner.claim(LotPlanner.rect_polygon(sitio, Vector2(20, 14), 0.0))
+	var base := _at(sitio)
+	var muro := _g.material(Color("c9c0ab"))
+	var franja := _g.material(Color("2f6f73"))
+	var tubo := _g.material(Color("2f7f86"), 0.4, 0.4)
+	_g.box(Vector3(15, 5.4, 9), base.translated_local(Vector3(0, 2.7, 0)), muro, true)
+	_g.box(Vector3(15.1, 0.9, 9.1), base.translated_local(Vector3(0, 0.45, 0)), franja)
+	_g.box(Vector3(15.8, 0.4, 9.8), base.translated_local(Vector3(0, 5.6, 0)), _g.material(Color("6f7472")), true)
+	for i in 5:
+		_g.box(Vector3(1.7, 1.3, 0.1), base.translated_local(Vector3(-5.6 + i * 2.8, 3.5, 4.52)), _g.material(Color("26363a"), 0.2, 0.4))
+	_g.text("CÁRCAMO DE BOMBEO 3", 0.8, 0.04, base.translated_local(Vector3(0, 4.75, 4.54)), franja)
+	for i in 2:
+		var x := -3.0 + i * 6.0
+		var a := base * Vector3(x, 1.4, 4.4)
+		var b := base * Vector3(x, 1.4, 15.0)
+		var c := Vector3(b.x, -5.6, b.z + 8.0)
+		_g.cyl(0.55, 0.55, a.distance_to(b), Transform3D(Basis(Vector3.RIGHT, PI * 0.5), (a + b) * 0.5), tubo, 16, true)
+		var baja := c - b
+		_g.cyl(0.55, 0.55, baja.length(), Transform3D(Basis(Quaternion(Vector3.UP, baja.normalized())), (b + c) * 0.5), tubo, 16)
+		_g.sphere(0.62, Transform3D(Basis.IDENTITY, b), tubo, 12)
+		_g.box(Vector3(1.5, 1.4, 0.5), Transform3D(Basis.IDENTITY, Vector3(b.x, 0.7, b.z - 2.0)), muro, true)
 
 
 ## Puente de concreto sobre el dren: losa, pretiles y dos pilas fuera de la calzada de abajo
@@ -736,8 +796,10 @@ func _palm(p: Vector2) -> void:
 ## Galeón restaurante en la marina y lanchas amarradas a los muelles
 func _malecon() -> void:
 	var lagoon := Vector2(365, 11)
-	var water_y := CityGrid.ground_y(lagoon.x, lagoon.y) + 0.105
-	var ship := Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.85), Vector3(lagoon.x + 23.0, water_y - 1.6, lagoon.y + 12.0))
+	# La boca del canal queda libre: el galeón se amarra al poniente
+	var abierta := Costa.activa()
+	var water_y := Isla.SEA_Y if abierta else CityGrid.ground_y(lagoon.x, lagoon.y) + 0.105
+	var ship := Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.85), Vector3(lagoon.x + (-18.0 if abierta else 23.0), water_y - 1.6, lagoon.y + (8.0 if abierta else 12.0)))
 	_kits.add("galeon", ship)
 	_kits.collider(Vector3(8.5, 6.0, 24.0), Transform3D(Basis(Vector3.UP, PI * 0.5), ship.origin + Vector3(0, 3.0, 0)))
 	var boats := ["barco_008", "barco_010", "barco_015", "barco_018", "barco_022", "barco_028", "barco_012", "barco_020"]
@@ -747,7 +809,7 @@ func _malecon() -> void:
 			if i == 2 and j > 0:
 				continue
 			_kits.add(boats[(i * 3 + j) % boats.size()], Transform3D(Basis(Vector3.UP, PI * (0.5 if j % 2 else -0.5) + _rng.randf_range(-0.1, 0.1)), at))
-	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x - 8.0, water_y - 0.6, lagoon.y + 5.0)))
+	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x + (9.0 if abierta else -8.0), water_y - 0.6, lagoon.y + (2.0 if abierta else 5.0))))
 	# Sombrillas de los restaurantes del paseo
 	for z in range(-110, 130, 26):
 		var p := Vector2(326, z)

@@ -100,6 +100,10 @@ func _ready() -> void:
 		_home = plaza * Vector3(4.6, 0, 6.6)
 		_home.y = 0.12
 		player.visual.rotation.y = plaza.basis.get_euler().y
+	if Ajustes.valor("mapa", "inicio_en_helipuerto"):
+		# Junto a la puerta del Helicóptero Cobre, viéndolo de frente: S lo aborda sin caminar
+		_home = CityGrid.helipad() + Vector3(3.1, 0.15, 0.4)
+		player.visual.rotation.y = PI * 0.5
 	player.global_position = CityGrid.lift(_home)
 	player.reset_physics_interpolation()
 	add_child(_paint_shop)
@@ -151,7 +155,9 @@ func _ready() -> void:
 		camera_rig.snap_to_target(0.12)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		if _home == ISLAND_SPAWN:
+		if Ajustes.valor("mapa", "inicio_en_helipuerto"):
+			_notice("Helipuerto   ·   S para subir al helicóptero   ·   Pausa para ver el mapa", 6.0)
+		elif _home == ISLAND_SPAWN:
 			_notice("Isla Plata   ·   S en los aros turquesa   ·   F6 noche   ·   Pausa para ver el mapa", 6.0)
 		elif _home != PLAYER_SPAWN:
 			_notice("La Caleta   ·   Autódromo por la costera del oriente, río de lava al poniente   ·   Pausa para ver el mapa", 6.0)

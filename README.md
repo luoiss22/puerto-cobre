@@ -12,7 +12,7 @@ En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
 ## Para explorar la ciudad
 
-La partida empieza en la plaza de La Caleta, en el sur de Isla Brasa. Con `inicio_en_caleta=false` en `[mapa]` de `ajustes.cfg` empieza en la Plaza del Estrecho de Isla Plata, y si además pones `inicio_en_isla=false`, en el centro de Puerto Cobre. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
+La partida empieza junto al Helicóptero Cobre, en el helipuerto de la franja sur de Puerto Cobre. Con `inicio_en_helipuerto=false` en `[mapa]` de `ajustes.cfg` empieza en la plaza de La Caleta, en el sur de Isla Brasa. Con `inicio_en_caleta=false` empieza en la Plaza del Estrecho de Isla Plata, y si además pones `inicio_en_isla=false`, en el centro de Puerto Cobre. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
 
 En el centro, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre.
 
@@ -59,10 +59,20 @@ Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
 | Centro Histórico | Al oriente del inicio, antes del malecón | Calles empedradas que llegan torcidas al Jardín de los Portales, con kiosco, fuentes y el templo de dos torres. La Calle Real entra en diagonal y se bifurca al noreste. El Callejón del Beso apenas deja pasar un coche. |
 | La Loma | Esquina noroeste | La Subida de la Cruz trepa el cerro en tres tramos con dos horquillas hasta el mirador. Tres escalinatas cortan las curvas a pie y un callejón baja por la falda este hacia el Camino del Panteón. |
 | Barrio Cobre | Esquina suroeste | La Calzada de los Mineros baja en diagonal hacia el estadio. Callejones entre casas de obra negra, talleres, el Mercado del Minero y la Calle del Tianguis con puestos a los dos lados. |
-| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto con una calzada en el fondo. Entra por las rampas de los extremos y pasa bajo los dos puentes de las avenidas. |
+| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto por el que se maneja, con un hilo de agua que baja de los colectores y sube por el Cárcamo de Bombeo 3. Entra por las rampas de los extremos, pasa bajo los dos puentes de las avenidas y usa las dos rampas de salto del fondo. |
 | Lomas del Mar | Esquina sureste | Mansiones con alberca en la punta. El Camino del Faro sube en curvas hasta el mirador con la torre y los cañones. La costera bordea el mar. |
 
 En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris oscuro y las escalinatas en línea punteada. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales. El trazo de los barrios nuevos está en `scripts/street_layouts.gd`.
+
+### La costa
+
+| Lado | Qué buscar |
+| --- | --- |
+| Oriente | Malecón de mosaico con ciclovía, canchas de voleibol y básquet, pista de patinaje, puestos de mariscos y playa con palapas. La marina es una dársena con canal al mar; el Puente de la Marina se levanta cuando no hay nadie cerca y deja pasar una lancha. El faro está en la punta de la escollera sur. Más al sur sale Punta Lomas. |
+| Norte | Muelle de carga con dos grúas pórtico, patio de contenedores, el carguero Estrella del Norte y una rampa de salto. |
+| Poniente | Cinco miradores sobre el acantilado y tres salidas a las puntas de tierra, a pie o en coche. |
+
+El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo construido, en `scripts/borde_mundo.gd` y `scripts/puente_levadizo.gd`. El sur conserva su orilla recta porque comparte relieve con Isla Brasa.
 
 ## Isla Plata
 
@@ -138,7 +148,7 @@ Del lado contrario al puente están estos lugares:
 | Camino del Sur | De la calle alta de La Caleta al Filo del Tizón | 600 m con cuatro curvas de horquilla. |
 | Autódromo del Malpaís | Sureste | Pista de 580 m con gradas, pits y carrera propia de dos vueltas. |
 | Tubo del Malpaís | De la costera del oriente al Camino al Cráter | Cueva de lava por donde cabe el coche, con grietas encendidas y derrumbes por donde entra la luz. |
-| Parque Eólico Barlovento | Llano del oriente, entre la costera y el Tubo del Malpaís | Diez aerogeneradores de 27 m de aspa, uno más a medio montar con su grúa, subestación, casa de control y un aspa en exhibición. |
+| Parque Eólico Barlovento | Llano del oriente, entre la costera y el Tubo del Malpaís | Hileras de aerogeneradores de 64 m en la ladera y otras tres en Punta Barlovento, el cabo del oriente, que recorre el Camino de la Punta; subestación, casa de control y un aspa en exhibición. En ese tramo de la costera no hay casas. |
 | Base Cuervo | Noroeste | Pista corta, círculo para helicóptero, hangar, torre y un búnker con rifle, escopeta, munición, blindaje y vida. |
 | Parajes chicos | Por la costera del sur | Carguero encallado, Las Pozas, Panteón del Mar, campamento de surfistas, un fortín en ruinas y una milpa. |
 
@@ -222,7 +232,7 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 
 La parroquia, el zócalo y el mercado comparten una explanada a 12 m sobre el Malecón. El asfalto y su colisión usan la misma cuadrícula de alturas de 2 m. El mobiliario se carga por sectores desde el centro hacia las orillas.
 
-**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
+**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Avanza a 62 m/s, sube a 15 y baja a 26, y frena solo antes de tocar el piso o una azotea. Se ajusta en `[helicoptero_cobre]` de `ajustes.cfg`. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
 
 Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS, F4 para gráficos y F6 para alternar la noche con Isla Plata activa
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú

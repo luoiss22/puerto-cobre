@@ -5,6 +5,8 @@ render_mode cull_disabled;
 // shore guarda la profundidad (0 en la orilla, 1 a diez metros o más) en el rectángulo region.
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform vec4 region = vec4(-560.0, -560.0, 2120.0, 1120.0);
+// Rectángulo (x, z, ancho, alto) bajo el nivel del mar que está seco: el Dren del Cobre
+uniform vec4 seco = vec4(0.0);
 uniform vec3 shallow : source_color = vec3(0.16, 0.56, 0.55);
 uniform vec3 deep : source_color = vec3(0.02, 0.17, 0.27);
 varying vec3 world_position;
@@ -27,6 +29,10 @@ void vertex() {
 
 void fragment() {
 	vec2 p = world_position.xz;
+	vec2 dentro = p - seco.xy;
+	if (dentro.x > 0.0 && dentro.y > 0.0 && dentro.x < seco.z && dentro.y < seco.w) {
+		discard;
+	}
 	vec2 uv = (p - region.xy) / region.zw;
 	float depth = 1.0;
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {

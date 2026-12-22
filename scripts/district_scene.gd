@@ -239,7 +239,9 @@ func _marina() -> void:
 	add_child(attractions)
 	attractions.build()
 	# El estanque queda en la terraza plana del este, dentro del muro.
-	var lagoon := _at(Vector2(365,11))
+	# Con la costa nueva es una dársena con salida al mar: todo baja al nivel del agua.
+	var abierta := Costa.activa()
+	var lagoon := Transform3D(Basis.IDENTITY, Vector3(365, Isla.SEA_Y - 0.105, 11)) if abierta else _at(Vector2(365,11))
 	var water := MeshInstance3D.new()
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(69,89)
@@ -249,15 +251,22 @@ func _marina() -> void:
 	waves.shader = preload("res://shaders/marina.gdshader")
 	water.material_override = waves
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(water)
-	for side in [-1,1]:
+	if abierta:
+		water.free()
+	else:
+		add_child(water)
+	for side in ([] if abierta else [-1,1]):
 		_box(lagoon,Vector3(side*35,0.43,0),Vector3(1,0.86,91),"e2d1a5",true)
 		_box(lagoon,Vector3(0,0.43,side*45),Vector3(71,0.86,1),"e2d1a5",true)
 	for i in 3:
 		var pier := _part(lagoon, -23 + i*22, 0, -24)
-		_box(pier,Vector3(0,0.41,0),Vector3(3.6,0.82,43),"956342",true)
-		var access := _part(pier, 0, 0.34, -24.0)
-		access.basis *= Basis(Vector3.RIGHT, -0.17)
+		if abierta:
+			_box(pier,Vector3(0,0.41,2.5),Vector3(3.6,0.82,37),"956342",true)
+		else:
+			_box(pier,Vector3(0,0.41,0),Vector3(3.6,0.82,43),"956342",true)
+		# De la dársena se sube a la calle; en el estanque se subía al muelle
+		var access := _part(pier, 0, 1.2 if abierta else 0.34, -17.4 if abierta else -24.0)
+		access.basis *= Basis(Vector3.RIGHT, 0.21 if abierta else -0.17)
 		g.box(Vector3(3.6,0.18,5.4),access,g.material(Color("bc8354")),true)
 		for j in 4:
 			var boat := _part(pier,6.3,0.0,-13 + j*9.4)
@@ -267,7 +276,7 @@ func _marina() -> void:
 			var sail := _part(boat,0,5.1,1.45)
 			sail.basis *= Basis(Vector3.UP,PI/2.0)
 			g.prism(Vector3(3,6.6,0.1),sail,g.material(Color("f9edcb" if j%2 else "e98257")))
-	var beacon := _at(Vector2(382,78))
+	var beacon := _at(Costa.FARO if abierta else Vector2(382,78))
 	for i in 6:
 		g.cyl(5.1-i*0.47,5.57-i*0.47,4,_part(beacon,0,2+i*4,0),g.material(Color("de4c3d" if i%2 else "f5e9ca")),18,true)
 	g.cyl(4.3,4.3,0.9,_part(beacon,0,24.4,0),g.material(Color("244254")),18)

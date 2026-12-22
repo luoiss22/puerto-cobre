@@ -238,6 +238,29 @@ static func _beach_coast(a: float) -> float:
 
 
 static func shore_radius(a: float) -> float:
+	return _orilla(a) + _cabo(a)
+
+
+## Cuánto avanza Punta Barlovento, el cabo del oriente, con su orilla quebrada en caletas
+static func _cabo(a: float) -> float:
+	var d := angle_difference(0.0, a)
+	d /= 0.265
+	if absf(d) > 1.8:
+		return 0.0
+	var peso := exp(-d * d * d * d)
+	return peso * (292.0 + 13.0 * sin(19.0 * a + 0.6) + 9.0 * sin(37.0 * a + 2.0) + 5.0 * sin(71.0 * a + 0.9))
+
+
+## Playas de arena negra, con las caletas de Punta Barlovento entre sus tramos de roca
+static func arena_coast(a: float) -> float:
+	var beach := _beach_coast(a)
+	if absf(a) < 0.4:
+		beach = maxf(beach, smoothstep(0.0, 0.75, sin(21.0 * a + 0.4)) * smoothstep(40.0, 150.0, _cabo(a)))
+	return beach
+
+
+## La orilla sin el cabo: con ella se trazan la costera, los barrios y los parajes
+static func _orilla(a: float) -> float:
 	var r := RADIUS + 40.0 * sin(2.0 * a + 0.7) + 26.0 * sin(3.0 * a - 1.1) + 15.0 * sin(5.0 * a + 2.3)
 	# Las coladas entraron al mar y dejaron dos puntas
 	r += 130.0 * _lobe(a, 0.45, 0.3) + 85.0 * _lobe(a, 2.55, 0.27)
@@ -510,13 +533,17 @@ static func natural_y(x: float, z: float) -> float:
 	var a := r.angle()
 	var s := shore_radius(a) - r.length()
 	var cliff := _lava_coast(a)
-	var beach := _beach_coast(a)
+	var beach := arena_coast(a)
 	var h: float
 	if s < 0.0:
 		var slope := lerpf(lerpf(0.11, 0.05, beach), 0.42, cliff)
 		h = maxf(SEABED, SEA_Y - 0.7 + s * slope)
 	else:
 		var land := _land(p)
+		# Lomas bajas en Punta Barlovento, que empiezan pasando el llano de la costera
+		var afuera := r.length() - _orilla(a)
+		if afuera > 0.0 and r.x > 0.0:
+			land += smoothstep(0.0, 90.0, afuera) * maxf(0.0, 2.0 + 2.6 * sin(x * 0.031 + 1.1) * cos(z * 0.027) + 1.3 * sin(x * 0.058 + z * 0.043))
 		if pad_center != Vector2.INF:
 			var gap := _pad_gap(p)
 			var margin := PAD_CUT_MARGIN if land > pad_level else PAD_MARGIN
@@ -784,7 +811,7 @@ static func build_streets() -> void:
 	for i in 120:
 		var a := TAU * i / 120.0 - PI
 		var inset := 56.0 + 20.0 * _beach_coast(a) + 26.0 * _lava_coast(a)
-		loop.append(CENTER + Vector2.from_angle(a) * (shore_radius(a) - inset))
+		loop.append(CENTER + Vector2.from_angle(a) * (_orilla(a) - inset))
 	loop = _resample(_smooth(loop, 3, true), 16.0, true)
 	# Empieza en el punto más cercano a la llegada de la calzada
 	var landing := Vector2(CAUSE_X, CENTER.y - shore_radius((Vector2(CAUSE_X, 700) - CENTER).angle()) - 10.0)
@@ -910,8 +937,23 @@ static func _polar_line(points: Array) -> PackedVector2Array:
 
 ## Todo lo que llena el lado contrario al puente. Los rumbos se miden desde el centro de la isla:
 ## 90 es el sur, 180 el poniente.
+## La x de la costera del oriente a la altura de `z`
+static func costera_x(z: float) -> float:
+	for i in range(1, ring.size()):
+		if ring[i].x > 650.0 and ring[i - 1].x > 650.0 and (ring[i - 1].y - z) * (ring[i].y - z) <= 0.0 and ring[i].y != ring[i - 1].y:
+			return remap(z, ring[i - 1].y, ring[i].y, ring[i - 1].x, ring[i].x)
+	return 780.0
+
+
+## El llano del parque eólico, a los dos lados de la costera: ahí no se levantan casas
+static func en_parque(p: Vector2) -> bool:
+	return (p.x > 560.0 and p.y > 1182.0 and p.y < 1428.0 and p.x < 860.0) or Rect2(860, 1085, 240, 390).has_point(p)
+
+
 ## Calle del Parque Eólico Barlovento
 static var parque_calle := PackedVector2Array()
+## Camino de la Punta, en Punta Barlovento
+static var punta_calle := PackedVector2Array()
 
 
 ## Media vuelta de 10 m de radio en polares, bajando de radio. `lado` es hacia dónde abre
@@ -953,11 +995,21 @@ static func _lado_sur() -> void:
 	# Tubo del Malpaís: de la costera al Camino al Cráter, techado a la mitad
 	tubo = _smooth(_polar_line([ring[58], [20.8, 662.0], [18.4, 612.0], [19.4, 562.0], [22.0, 516.0], [21.0, 470.0], [17.4, 438.0], [14.8, 404.0], climb[50]]), 2)
 	_graded(Array(tubo), StreetPlan.CALLE)
-	# Parque Eólico Barlovento: calle de servicio por el llano del oriente, de costera a costera
-	parque_calle = _smooth(_polar_line([ring[_nearest_index(ring, Vector2(772, 1244))], Vector2(744, 1249), Vector2(716, 1262), Vector2(705, 1290),
-		Vector2(704, 1325), Vector2(709, 1362), Vector2(728, 1391), Vector2(764, 1402), ring[_nearest_index(ring, Vector2(815, 1396))]]), 2)
+	# Parque Eólico Barlovento: calle de servicio paralela a la costera, 72 m tierra adentro
+	var servicio := [ring[_nearest_index(ring, Vector2(767, 1229))], Vector2(742, 1236)]
+	for z: float in [1258.0, 1285.0, 1312.0, 1339.0, 1366.0, 1388.0]:
+		servicio.append(Vector2(costera_x(z) - 72.0, z))
+	servicio.append_array([Vector2(774, 1410), ring[_nearest_index(ring, Vector2(819, 1415))]])
+	parque_calle = _smooth(_polar_line(servicio), 2)
 	_graded(Array(parque_calle), StreetPlan.CALLE)
-	_add_site("parque", Vector2(668.0, 1318.0), Vector2(17.0, 22.0), 0.0, 4.6, 9.0)
+	# Camino de la Punta: entra al cabo entre las dos primeras hileras y regresa a la costera
+	var cabo := [ring[_nearest_index(ring, Vector2(781, 1276))], Vector2(832, 1260), Vector2(882, 1224), Vector2(costera_x(1190.0) + 155.0, 1190.0)]
+	for z: float in [1222.0, 1258.0, 1294.0, 1330.0, 1362.0]:
+		cabo.append(Vector2(costera_x(z) + 157.0, z))
+	cabo.append_array([Vector2(925, 1391), Vector2(864, 1388), ring[_nearest_index(ring, Vector2(809, 1378))]])
+	punta_calle = _smooth(_polar_line(cabo), 2)
+	_graded(Array(punta_calle), StreetPlan.CALLE)
+	_add_site("parque", Vector2(costera_x(1320.0) - 144.0, 1320.0), Vector2(17.0, 22.0), 0.0, 6.6, 12.0)
 	# Base Cuervo, abandonada: explanada larga para la pista corta
 	_add_site("base", rumbo(219.5, 566.0), Vector2(62.0, 19.0), deg_to_rad(309.5), 5.2, 24.0)
 	var puerta := ring[_nearest_index(ring, rumbo(221.5, 602.0))]
@@ -974,7 +1026,7 @@ static func _lado_sur() -> void:
 ## de costa libre de cruces, con entradas ancladas a nodos de la carretera.
 static func _barrio(title: String, angle: float) -> void:
 	var n := ring.size() - 1
-	var anchor := _nearest_index(ring, CENTER + Vector2.from_angle(angle) * (shore_radius(angle) - 60.0))
+	var anchor := _nearest_index(ring, CENTER + Vector2.from_angle(angle) * (_orilla(angle) - 60.0))
 	# Buscar alternadamente a cada lado hasta unos 220 m de la ubicación ideal.
 	for step in 29:
 		var delta := ceili(step * 0.5) * (-1 if step % 2 else 1)
@@ -996,7 +1048,7 @@ static func _barrio(title: String, angle: float) -> void:
 		for u in range(-48, 49, 8):
 			for v in range(-32, 33, 8):
 				var p := center + x * u + sea * v
-				if StreetPlan.street_distance(p) < 14.0 or shore(p) < 22.0:
+				if StreetPlan.street_distance(p) < 14.0 or _orilla((p - CENTER).angle()) - p.distance_to(CENTER) < 22.0:
 					ok = false
 					break
 			if not ok:
@@ -1107,9 +1159,9 @@ static func _level_sites() -> void:
 	var cove := 3.4
 	_add_site("termas", CENTER + Vector2.from_angle(cove) * (shore_radius(cove) - 38.0), Vector2(17.0, 36.0), cove, SEA_Y + 4.0, 11.0)
 	# Faro y casas burbuja sobre la punta de lava del oriente
-	_add_site("faro", CENTER + Vector2.from_angle(0.45) * (shore_radius(0.45) - 30.0), Vector2(13.0, 13.0), 0.45, 5.2, 14.0)
+	_add_site("faro", CENTER + Vector2.from_angle(0.45) * (_orilla(0.45) - 30.0), Vector2(13.0, 13.0), 0.45, 5.2, 14.0)
 	var bubbles := 0.27
-	_add_site("burbujas", CENTER + Vector2.from_angle(bubbles) * (shore_radius(bubbles) - 34.0), Vector2(15.0, 27.0), bubbles, 5.0, 14.0)
+	_add_site("burbujas", CENTER + Vector2.from_angle(bubbles) * (_orilla(bubbles) - 34.0), Vector2(15.0, 27.0), bubbles, 5.0, 14.0)
 	# Beneficio de café: al final del camino, entre los bancales
 	var last := coffee_road[-1]
 	var ahead := (last - coffee_road[-3]).normalized()
@@ -1150,6 +1202,8 @@ static func outline() -> PackedVector2Array:
 
 ## Nombre del lugar para el HUD, o "" fuera de la isla
 static func district(p: Vector2) -> String:
+	if Rect2(860, 1085, 240, 390).has_point(p) and CityGrid.ground_y(p.x, p.y) > SEA_Y:
+		return "PUNTA BARLOVENTO"
 	if not enabled or not BOUNDS.has_point(p):
 		return ""
 	if absf(p.x - CAUSE_X) < 30.0 and shore(p) < 0.0 and p.y < CENTER.y - 400.0:
@@ -1179,7 +1233,7 @@ static func district(p: Vector2) -> String:
 			return "AUTÓDROMO DEL MALPAÍS"
 		if p.distance_to(sites["base"][0]) < 74.0:
 			return "BASE CUERVO"
-		if Rect2(590, 1190, 175, 252).has_point(p):
+		if en_parque(p):
 			return "PARQUE EÓLICO BARLOVENTO"
 		if p.distance_to(sites["pozas"][0]) < 32.0:
 			return "LAS POZAS"
