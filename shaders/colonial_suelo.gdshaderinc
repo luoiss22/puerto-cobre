@@ -18,6 +18,12 @@ float mota(vec2 q) {
 	return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
 }
 
+// Empedrado en el centro, el Centro Histórico y el cerro de La Loma; asfalto en lo demás. Los cortes caen
+// después de cada avenida para no partirla a la mitad
+bool empedrado_en(vec2 p) {
+	return (abs(p.x) < 145.5 && abs(p.y) < 114.5) || (p.x > 93.5 && p.x < 218.5 && p.y > -114.5 && p.y < 62.5) || (p.x < -145.5 && p.y < -93.5);
+}
+
 // Dos tomas giradas que se mezclan por manchas, para que no se note el mosaico
 vec4 capa_color(vec2 p, float layer, float meters, float mancha) {
 	vec2 b = vec2(p.x * 0.857 - p.y * 0.515, p.x * 0.515 + p.y * 0.857) / (meters * 1.13) + 0.37;
@@ -31,6 +37,32 @@ vec4 capa_relieve(vec2 p, float layer, float meters, float mancha) {
 
 // Terreno de los patios y orillas: tierra apisonada, grava y manchones de pasto
 vec3 terreno(vec2 p, int zone, out vec2 rel) {
+	if (zone == 4) {
+		// La bahía: explanada de concreto claro en paños de tres metros, con franjas de duela y prados
+		vec2 q = abs(fract(p / 3.0) - 0.5) * 3.0;
+		float corte = 1.0 - smoothstep(0.02, 0.06, 1.5 - max(q.x, q.y));
+		float pano = fract(sin(dot(floor(p / 3.0), vec2(12.9, 78.2))) * 4375.5);
+		vec3 losa_ = vec3(0.40, 0.385, 0.355) * mix(0.86, 1.06, pano) * mix(0.85, 1.05, mota(p * 0.21)) * (1.0 - 0.35 * corte);
+		float banda = step(0.80, fract(p.x / 18.0));
+		vec3 duela_ = vec3(0.23, 0.145, 0.085) * mix(0.75, 1.15, fract(sin(floor(p.y / 0.22) * 91.7) * 437.5));
+		vec3 prado_ = capa_color(p, 2.0, 3.4, mota(p * 0.23 + 5.0)).rgb * vec3(0.52, 0.74, 0.36);
+		vec2 c = fract(p / vec2(27.0, 21.0));
+		float verde_ = step(0.18, c.x) * step(c.x, 0.60) * step(0.22, c.y) * step(c.y, 0.78);
+		rel = vec2(0.0);
+		return mix(mix(losa_, duela_, banda), prado_, verde_);
+	}
+	if (zone == 9 || zone == 2) {
+		// Patios de maniobras: concreto colado en paños grandes, con aceite, parches y hierba en las juntas
+		vec2 q = abs(fract(p / 6.0) - 0.5) * 6.0;
+		float corte = 1.0 - smoothstep(0.03, 0.09, 3.0 - max(q.x, q.y));
+		float pano = fract(sin(dot(floor(p / 6.0), vec2(12.9, 78.2))) * 4375.5);
+		float sucio = mota(p * 0.23) * 0.6 + mota(p * 0.9) * 0.4;
+		vec3 colado_ = vec3(0.235, 0.228, 0.212) * mix(0.80, 1.12, pano) * mix(0.78, 1.10, sucio);
+		colado_ = mix(colado_, vec3(0.075, 0.072, 0.068), smoothstep(0.66, 0.80, mota(p * 0.31 + 50.0)) * 0.6);
+		colado_ = mix(colado_, vec3(0.085, 0.105, 0.045), corte * smoothstep(0.35, 0.6, mota(p * 0.5 + 9.0)) * 0.9);
+		rel = vec2(0.0);
+		return mix(colado_, colado_ * 0.55, corte * 0.5);
+	}
 	float g = mota(p * 0.16) * 0.6 + mota(p * 0.7) * 0.4;
 	float verde = zone == 3 || zone == 7 || zone == 10 ? 0.30 : (zone == 5 ? 0.38 : (zone == 4 ? 0.62 : 0.52));
 	vec3 tierra = capa_color(p, 3.0, 4.2, mota(p * 0.3)).rgb;
@@ -49,8 +81,9 @@ vec3 calle(vec2 p, float d, int zone, float dist, out vec2 rel, out float rough)
 	float medio = mota(p * 0.63 + 17.0);
 	float fino = mota(p * 2.7 + 3.0);
 	vec3 base;
-	// Asfalto solo en el norte industrial; el corte cae después de cada avenida para no partirla a la mitad
-	bool piedra = !(p.x > -148.0 && ((p.x < 96.0 && p.y < -112.0) || (p.x >= 96.0 && p.y < -164.0)));
+	bool piedra = empedrado_en(p);
+	// El norte industrial conserva el asfalto viejo; la costa y el sur lo tienen repavimentado
+	float nuevo = p.y > -112.0 && p.x > -424.0 ? 1.0 : 0.0;
 	float orilla = smoothstep(4.6, 7.0, d + (medio - 0.5) * 1.5);
 	if (piedra) {
 		vec4 c = capa_color(p, 0.0, 2.3, grande);
@@ -83,6 +116,9 @@ vec3 calle(vec2 p, float d, int zone, float dist, out vec2 rel, out float rough)
 		base *= mix(0.72, 1.0, smoothstep(0.003, 0.012, grieta + 0.012 * step(0.42, mota(p * 0.13 + 7.0)) + 0.012 * (1.0 - cerca)));
 		base = mix(base, base * 1.7, smoothstep(0.70, 0.74, mota(p * 0.21 + 80.0)) * 0.5);
 		float gastada = smoothstep(0.35, 0.7, mota(p * 1.7 + 9.0));
+		base = mix(base, vec3(dot(c, vec3(0.3333))) * vec3(0.50, 0.52, 0.55) * mix(0.9, 1.1, grande), nuevo * 0.8);
+		float filo = 1.0 - smoothstep(0.06, 0.09 + clamp(fwidth(d), 0.02, 0.3), abs(d - 6.2));
+		base = mix(base, vec3(0.42, 0.42, 0.40), filo * nuevo * 0.7 * (1.0 - smoothstep(45.0, 130.0, dist)));
 		float centro_l = 1.0 - smoothstep(0.07, 0.11 + clamp(fwidth(d), 0.02, 0.3), d);
 		base = mix(base, vec3(0.42, 0.33, 0.14), centro_l * gastada * 0.55 * (1.0 - smoothstep(45.0, 130.0, dist)));
 	}
@@ -114,6 +150,16 @@ vec3 banqueta(vec2 p, float guarnicion, float dist, out vec2 rel, out float roug
 	float junta = 1.0 - smoothstep(0.10, 0.22, dot(c.rgb, vec3(0.3333)));
 	base = mix(base, vec3(0.06, 0.08, 0.03), junta * (1.0 - cemento) * smoothstep(0.58, 0.8, mota(p * 0.8 + 33.0)) * 0.8);
 	base = mix(base, base * vec3(0.55, 0.52, 0.47), smoothstep(0.62, 0.9, mota(p * 0.45 + 12.0)) * 0.6);
+	if (!empedrado_en(p)) {
+		// Banqueta de concreto con juntas cada metro y medio y una franja de adoquín claro
+		vec2 q = abs(fract(p / 1.5) - 0.5) * 1.5;
+		float corte_c = 1.0 - smoothstep(0.006, 0.02, 0.75 - max(q.x, q.y));
+		float cuadro = fract(sin(dot(floor(p / 1.5), vec2(12.9, 78.2))) * 4375.5);
+		base = vec3(0.30, 0.295, 0.28) * mix(0.90, 1.08, cuadro) * mix(0.86, 1.08, grande) * mix(0.95, 1.04, fino);
+		base *= 1.0 - 0.4 * corte_c * (1.0 - smoothstep(20.0, 60.0, dist));
+		rel *= 0.15;
+		rough = 0.88;
+	}
 	if (guarnicion > 0.5) {
 		// Sillares de la guarnición, despostillados y oscuros hacia la calle
 		float corte = abs(fract((p.x + p.y * 1.0) / 1.25) - 0.5);

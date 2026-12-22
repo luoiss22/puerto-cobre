@@ -194,6 +194,7 @@ const DEFAULTS := {
 		"semilla": 7,
 		"distancia_dibujo": 150.0,
 		"colonial": true,
+		"ensanche": true,
 		"trafico_extra": 18,
 		"estacionados_extra": 30,
 		"peatones_extra": 40,

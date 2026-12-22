@@ -3,6 +3,8 @@ extends SceneTree
 ## Convierte los GLB de tools/build_colonial.py en mallas de una sola superficie y junta las texturas
 ## de tools/fetch_colonial.py en dos Texture2DArray:
 ##   godot --headless --path . --script res://tools/bake_colonial.gd -- --glb=<carpeta> --tex=<carpeta>
+## Con --modernas convierte los de tools/build_modernas.py, que usan otro material y otra carpeta, y con
+## --urbanas los de tools/build_urbanas.py.
 ## Cada material del GLB se reconoce por su nombre: aquí se le asigna su número, su color y si
 ## toma la pintura del lote. shaders/colonial.gdshader usa el número para elegir textura y acabado.
 
@@ -23,6 +25,28 @@ const MATERIALES := {
 	"tinaco": [18, "4a4a48", false], "fruta": [18, "b8762e", false], "lamina": [20, "4c5a50", false], "agua": [21, "2d4a48", false], "bronce": [19, "5d5236", false],
 }
 
+## Materiales de shaders/moderna.gdshader
+const DESTINO_MODERNAS := "res://assets/city/modernas/"
+const MODERNAS := {
+	"blanco": [0, "ebe8e1", false], "concreto": [1, "a7a49e", false], "piedra": [2, "b5aa98", false], "basalto": [3, "55514d", false], "duela": [4, "ab8557", false],
+	"piso": [5, "c4bcae", false], "marmol": [6, "cdbf9f", false], "vidrio": [7, "50616b", false], "metal": [8, "2a2b2d", false], "cobre": [9, "9c5a35", false],
+	"agua": [10, "3aa0a6", false], "pasto": [11, "6f8048", false], "luz": [12, "ffdfae", false], "negro": [13, "15130f", false], "tela": [14, "ece7da", false],
+	"hoja": [15, "4b6334", false], "azotea": [16, "cfcac0", false],
+	# De aquí en adelante, solo tools/build_urbanas.py
+	"muro": [17, "ffffff", true], "ladrillo": [18, "a4654c", false], "cortina": [19, "6f8794", false], "acento": [20, "a8705a", false],
+	"cantera": [21, "bdb0a1", false], "sillar": [21, "c4b5a3", false], "moldura": [0, "e4ddcf", false], "mamposteria": [2, "ab9d8a", false],
+	"teja": [22, "a8623f", false], "teja_v": [22, "8d7f6d", false], "lamina": [23, "4a4e52", false], "corrida": [24, "566570", false],
+	"balcones": [25, "a9adad", false], "baranda": [26, "a8bcc2", false], "reticula": [27, "a9adad", false], "segunda": [28, "c79a72", false], "escaparate": [29, "566570", false],
+	# Muebles de tools/muebles.py
+	"tela_azul": [14, "3f5666", false], "tela_ocre": [14, "b58a4c", false], "tela_gris": [14, "77736d", false], "alfombra": [14, "85453a", false], "pantalla": [30, "2f4c58", false],
+	"madera": [4, "6b4a33", false], "madera_vieja": [4, "59422f", false], "hierro": [8, "24262a", false], "lona": [14, "cbbd9f", false],
+	"barro": [21, "a86a4a", false], "tinaco": [13, "2a2b2c", false], "negro_teja": [13, "2a1c15", false], "bronce": [9, "5d5236", false], "talavera": [6, "a59a80", false],
+}
+const DESTINO_URBANAS := "res://assets/city/urbanas/"
+
+var _destino := DESTINO
+var _tabla := MATERIALES
+
 
 func _init() -> void:
 	var glb := ""
@@ -30,9 +54,15 @@ func _init() -> void:
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--glb="):
 			glb = arg.substr(6)
+		if arg == "--modernas":
+			_destino = DESTINO_MODERNAS
+			_tabla = MODERNAS
+		if arg == "--urbanas":
+			_destino = DESTINO_URBANAS
+			_tabla = MODERNAS
 		if arg.begins_with("--tex="):
 			tex = arg.substr(6)
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DESTINO + "modelos"))
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_destino + "modelos"))
 	if tex != "":
 		_texturas(tex, CAPAS, "edificios")
 		_texturas(tex, CALLES, "calles")
@@ -40,7 +70,7 @@ func _init() -> void:
 		for file in DirAccess.get_files_at(glb):
 			if file.ends_with(".glb"):
 				_modelo(glb.path_join(file))
-		DirAccess.copy_absolute(glb.path_join("catalogo.json"), ProjectSettings.globalize_path(DESTINO + "catalogo.json"))
+		DirAccess.copy_absolute(glb.path_join("catalogo.json"), ProjectSettings.globalize_path(_destino + "catalogo.json"))
 	quit()
 
 
@@ -116,10 +146,10 @@ func _modelo(path: String) -> void:
 			var shape := ConcavePolygonShape3D.new()
 			shape.backface_collision = true
 			shape.set_faces(mesh.get_faces())
-			ResourceSaver.save(shape, DESTINO + "modelos/%s_solido.res" % id, ResourceSaver.FLAG_COMPRESS)
+			ResourceSaver.save(shape, _destino + "modelos/%s_solido.res" % id, ResourceSaver.FLAG_COMPRESS)
 		else:
 			var merged := _junta(mesh)
-			ResourceSaver.save(merged, DESTINO + "modelos/%s%s.res" % [id, "_" + kind if kind != "" else ""], ResourceSaver.FLAG_COMPRESS)
+			ResourceSaver.save(merged, _destino + "modelos/%s%s.res" % [id, "_" + kind if kind != "" else ""], ResourceSaver.FLAG_COMPRESS)
 			library[kind] = merged.surface_get_array_len(0)
 	scene.free()
 	print("MODELO ", id, " ", library)
@@ -134,10 +164,10 @@ func _junta(mesh: Mesh) -> ArrayMesh:
 	var indices := PackedInt32Array()
 	for s in mesh.get_surface_count():
 		var title := mesh.surface_get_material(s).resource_name.get_slice(".", 0)
-		if not MATERIALES.has(title):
+		if not _tabla.has(title):
 			push_error("Material sin asignar: " + title)
 			continue
-		var entry: Array = MATERIALES[title]
+		var entry: Array = _tabla[title]
 		var arrays := mesh.surface_get_arrays(s)
 		var from := points.size()
 		points.append_array(arrays[Mesh.ARRAY_VERTEX])

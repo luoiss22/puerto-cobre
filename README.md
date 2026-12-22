@@ -70,9 +70,39 @@ En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris 
 | --- | --- |
 | Oriente | Malecón de mosaico con ciclovía, canchas de voleibol y básquet, pista de patinaje, puestos de mariscos y playa con palapas. La marina es una dársena con canal al mar; el Puente de la Marina se levanta cuando no hay nadie cerca y deja pasar una lancha. El faro está en la punta de la escollera sur. Más al sur sale Punta Lomas. |
 | Norte | Muelle de carga con dos grúas pórtico, patio de contenedores, el carguero Estrella del Norte y una rampa de salto. |
-| Poniente | Cinco miradores sobre el acantilado y tres salidas a las puntas de tierra, a pie o en coche. |
+| Poniente | Con `ensanche=false`, cinco miradores sobre el acantilado y tres salidas a las puntas de tierra. Con la tierra nueva, los miradores están en su costa. |
 
 El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo construido, en `scripts/borde_mundo.gd` y `scripts/puente_levadizo.gd`. El sur conserva su orilla recta porque comparte relieve con Isla Brasa.
+
+### La tierra del poniente y el norte
+
+La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos junto a los 0.83 km² de la ciudad. La cuadrícula, las misiones y los números de los lugares no cambian. Las casas de cada zona se acomodan en `scripts/riscos.gd` y en `canada()` y `valle()` de `scripts/colonial_barrios.gd`.
+
+| Zona | Qué hay |
+| --- | --- |
+| Los Riscos | Cerro que baja a los acantilados del noroeste, con la Casa del Risco en la punta, su helipuerto y catorce mansiones. |
+| La Cañada | Barranca con calles empedradas que baja a la Cala del Norte, casas chicas de color y seis callejones de escalones (`CALLEJONES` en `scripts/ensanche.gd`). |
+| Valle del Poniente | Parcelas, ranchos sueltos y caminos de tierra hasta Playa Poniente. |
+
+La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a la avenida norte. La costa, el relieve y las calles están en `scripts/ensanche.gd`; el suelo, en `scripts/ensanche_mundo.gd` y `shaders/ensanche_terreno.gdshader`. `ensanche=false` en `[mapa]` regresa la costa anterior. `_perf/colonial_recorrido.tscn -- --ensanche` revisa estorbos, pendientes y recorridos.
+
+#### Casas de Los Riscos
+
+La Casa del Risco vuela sobre el acantilado y las mansiones salen de diez modelos. A la Casa del Risco se puede entrar (ver «Edificios que se recorren»); en las mansiones el interior se simula en el cristal y solo se ven por fuera.
+
+| Archivo | Contenido |
+| --- | --- |
+| `tools/build_modernas.py` | Modelos: `casa_risco`, `helipuerto` y las diez mansiones |
+| `scripts/moderna.gd`, `shaders/moderna.gdshader` | Catálogo, distancias y material: concreto, cobre, duela, alberca y cristal con cuarto simulado |
+| `scripts/riscos.gd` | Casas, portales, setos, palmeras, arboleda, faroles, guardarraíl y coches estacionados |
+| `CASAS` y `HELIPUERTO` en `scripts/ensanche.gd` | Modelo, centro y giro de cada casa; de ahí salen la explanada, el jardín y la entrada |
+
+```powershell
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/build_modernas.py -- C:/ruta/glb
+& .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --modernas --glb=C:/ruta/glb
+```
+
+`_perf/colonial_muestra.tscn -- --modernas` las retrata sin cargar la ciudad; `--noche` enciende las luces.
 
 ## Isla Plata
 
@@ -560,7 +590,43 @@ python tools/fetch_colonial.py C:/ruta/texturas
 & .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --glb=C:/ruta/glb --tex=C:/ruta/texturas
 ```
 
-`_perf/colonial_muestra.tscn` retrata cada edificio sin cargar la ciudad, `_perf/colonial_cuenta.tscn` dice cuánto pesa cada parte de una vista y `_perf/colonial_recorrido.tscn` revisa que nada estorbe en las calles. `_perf/isla_shots.tscn` acepta `--vistas=archivo.txt` con cámaras fijas.
+`_perf/colonial_muestra.tscn` retrata cada edificio sin cargar la ciudad, `_perf/colonial_cuenta.tscn` dice cuánto pesa cada parte de una vista, `_perf/colonial_fps.tscn` mide el tiempo de cuadro en vistas fijas y `_perf/colonial_recorrido.tscn` revisa que nada estorbe en las calles. `_perf/isla_shots.tscn` acepta `--vistas=archivo.txt` con cámaras fijas.
+
+### Edificios modernos
+
+La ciudad mezcla los coloniales con 43 modelos de `tools/build_urbanas.py`: torres de una manzana, edificios de esquina, lotes, casas con jardín, naves, locales chicos y las casas de La Cañada. Algunos son injertos: fachada vieja abajo y cristal arriba.
+
+| Dónde | Qué se decide |
+| --- | --- |
+| `MEZCLA` en `scripts/colonial_mundo.gd` | Por zona de la cuadrícula: probabilidad de torre, de esquina moderna y los modelos que entran |
+| `scripts/colonial_barrios.gd` | Lo que lleva cada barrio con trazo propio |
+| `CALES` en `scripts/colonial.gd` | Colores de fachada por zona |
+| `empedrado_en()` en `shaders/colonial_suelo.gdshaderinc` | Dónde hay empedrado y cantera, y dónde asfalto y concreto |
+| `COMERCIOS` y `EDIFICIOS` en `scripts/colonial_mundo.gd` | Nombres de los letreros |
+
+`Colonial` y `Moderna` comparten catálogo: se colocan igual y cambia el material. Donde no cabe una casa, `_lindero()` alterna locales, rejas con jardín y barda.
+
+```powershell
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/build_urbanas.py -- C:/ruta/glb
+& .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --urbanas --glb=C:/ruta/glb
+```
+
+`_perf/colonial_muestra.tscn -- --urbanas` los retrata sin cargar la ciudad.
+
+#### Edificios que se recorren
+
+Tres edificios tienen interior: la Casa del Risco, el Hotel La Brisa en la Bahía y una casa de La Cañada. Los tres salen en el mapa. En la Casa del Risco se camina por las dos plantas y la terraza; en el hotel, por el vestíbulo, el bar y la recepción, y dos elevadores suben a la alberca y a la azotea; la casa de La Cañada tiene cocina, recámara y azotea.
+
+| Archivo | Qué hace |
+| --- | --- |
+| `tools/muebles.py` | Muros, losas con hueco, escaleras, barandales, muebles y luces de adentro. `abre(M)` convierte un modelo en recorrible |
+| `Moderna.abrir()` en `scripts/moderna.gd` | Pone los muebles, el cristal transparente, las lámparas y los elevadores; solo se dibujan de cerca |
+| `_casa_abierta()` en `scripts/colonial_barrios.gd` | Elige el lote más parejo con la calle para la casa de La Cañada |
+| `_perf/interiores.tscn` | Con `-- --out=carpeta` los retrata (`--noche` de noche); con `-- --caminar` los recorre con el personaje y dice dónde se atora |
+
+#### Lo que tapa cada edificio
+
+El catálogo trae hasta cuatro cajas de oclusión por modelo (`oclusores()` en `tools/build_colonial.py`), que siempre quedan dentro de sus muros. `scripts/relieve_oclusor.gd` hace lo mismo con los cerros: una lámina burda por debajo del suelo. Las tres distancias de detalle de un edificio cambian sin margen, porque con margen un edificio que entraba a cuadro justo en la franja del cambio no se dibujaba.
 
 ## Movimiento y rendimiento
 

@@ -357,7 +357,7 @@ func _ground_bounds(p: Vector2, half: Vector2) -> Vector2:
 # con sus letreros. El resto del barrio se ve desde mucho más lejos.
 func place_lot(model: String, p: Vector2, yaw: float, meters: float, title := "") -> void:
 	if ColonialMundo.actual != null:
-		ColonialMundo.actual.lote(model, p, yaw)
+		ColonialMundo.actual.lote(model, p, yaw, title)
 		return
 	var batch := GeoBatch.new()
 	_place(batch, model, p, yaw, meters, 0.04, title)

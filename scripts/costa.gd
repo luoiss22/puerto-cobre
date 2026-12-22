@@ -104,6 +104,8 @@ static func build_streets() -> void:
 
 ## Calles que sí cruzan la franja del borde: las de los tres puentes
 static func calle(x: float, z: float) -> bool:
+	if Ensanche.calle(x, z):
+		return true
 	if x > 0.0 and absf(z) < 416.0:
 		return absf(absf(z) - 153.0) < 10.4
 	return z > 0.0 and absf(x - Volcan.CAUSE_X) < CityGrid.ASPHALT_HALF

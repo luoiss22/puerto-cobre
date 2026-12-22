@@ -71,6 +71,7 @@ static func prepare_terrain() -> void:
 	Isla.refresh()
 	Volcan.refresh()
 	Cardenillo.refresh()
+	Ensanche.refresh()
 	# Al hornear el relieve solo interesan las explanadas que alcanzan esta fila.
 	_pads_by_row.clear()
 	_prepare_pads()
@@ -90,6 +91,8 @@ static func prepare_terrain() -> void:
 	Costa.build_streets()
 	# Isla Cardenillo, al sureste, unida a Isla Plata por la Calzada del Aro
 	Cardenillo.build_streets()
+	# Tierra nueva al poniente y al norte, pegada a la ciudad
+	Ensanche.build_streets()
 	var landing := helipad()
 	_pad = Vector2(landing.x, landing.z)
 	_pad_height = _natural_y(landing.x, landing.z)
@@ -98,9 +101,9 @@ static func prepare_terrain() -> void:
 	# cambian los scripts del terreno o los ajustes del mapa
 	Horneado.sellar([_shapers, _shaper_offsets, _shaper_profiles, _pads, _arena_ramps, _pad, _pad_height, border(),
 		Isla.enabled, Volcan.enabled, Volcan.sites, Volcan.pad_center, Volcan.pad_half, Volcan.pad_angle, Volcan.pad_level,
-		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels, Cardenillo.enabled])
+		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels, Cardenillo.enabled, Ensanche.enabled])
 	var saved := Horneado.leer("relieve")
-	if saved.size() == 8:
+	if saved.size() == 10:
 		_cache_origin = saved[0]
 		_cache_count = saved[1]
 		_cache = saved[2]
@@ -109,12 +112,15 @@ static func prepare_terrain() -> void:
 		Volcan._cache = saved[5]
 		Volcan._cache_count = saved[6]
 		Volcan.cover = saved[7]
+		Ensanche._cache = saved[8]
+		Ensanche._cache_count = saved[9]
 		return
 	_bake_heights(border() + 6.0)
 	Isla.bake(func(x: float, z: float) -> float: return _shaped_y(x, z))
 	Volcan.bake(_volcan_y)
+	Ensanche.bake(func(x: float, z: float) -> float: return _shaped_y(x, z))
 	Horneado.guardar("relieve", [_cache_origin, _cache_count, _cache, Isla._cache, Isla._cache_count,
-		Volcan._cache, Volcan._cache_count, Volcan.cover])
+		Volcan._cache, Volcan._cache_count, Volcan.cover, Ensanche._cache, Ensanche._cache_count])
 
 
 ## Altura para hornear Isla Brasa. Lejos de las carreteras y del muro de la ciudad el
@@ -246,6 +252,9 @@ static func ground_y(x: float, z: float) -> float:
 			var far := _cache[i + _cache_count + 1]
 			return far + (_cache[i + _cache_count] - far) * (1.0 - tx) + (_cache[i + 1] - far) * (1.0 - tz)
 	if Isla.enabled:
+		var nueva := Ensanche.cached_y(x, z)
+		if not is_nan(nueva):
+			return nueva
 		var island := Isla.cached_y(x, z)
 		if not is_nan(island):
 			return island
@@ -357,7 +366,7 @@ static func _shape_weight(p: Vector2) -> float:
 		weight = maxf(weight, 1.0 - smoothstep(4.0, 24.0, outside))
 	if Isla.contains(p):
 		return 1.0
-	weight = maxf(weight, Volcan.shaping(p))
+	weight = maxf(weight, maxf(Volcan.shaping(p), Ensanche.shaping(p)))
 	if weight >= 1.0:
 		return 1.0
 	if weight > 0.0:
@@ -392,7 +401,7 @@ static func _banked(p: Vector2, natural: float) -> float:
 	var inside_weight := 0.0
 	# En la isla las calles vienen en tramos de 8 m: un tramo vecino cuenta solo cerca de su
 	# extremo, porque su nivel ahí ya no cambia y aplanaba el centro de cada tramo en serrucho
-	var island := Isla.contains(p) or Volcan.contains(p)
+	var island := Isla.contains(p) or Volcan.contains(p) or Ensanche.contains(p)
 	var loose_sum := 0.0
 	var loose_weight := 0.0
 	for index: int in _shape_bins[key]:
@@ -700,7 +709,7 @@ static func near_loose_ground(point: Vector3) -> bool:
 		return false
 	if Cardenillo.contains(p):
 		return Cardenillo.ground(p) == Ground.GRASS
-	if Isla.contains(p) or Volcan.contains(p):
+	if Isla.contains(p) or Volcan.contains(p) or Ensanche.contains(p):
 		return StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.5
 	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
 		return true
@@ -714,6 +723,8 @@ static func ground_at(point: Vector3) -> Ground:
 	var zone := StreetPlan.zone(position)
 	if zone == Cardenillo.ZONE:
 		return Cardenillo.ground(position)
+	if Ensanche.contains(position):
+		return Ensanche.ground(position)
 	if zone != StreetPlan.GRID:
 		if StreetPlan.street_distance(position) <= 9.0:
 			return Ground.PAVEMENT
@@ -881,6 +892,9 @@ static func district(point: Vector3) -> String:
 	var islet := Cardenillo.district(Vector2(point.x, point.z))
 	if islet != "":
 		return islet
+	var nueva := Ensanche.district(Vector2(point.x, point.z))
+	if nueva != "":
+		return nueva
 	var sea := Isla.district(Vector2(point.x, point.z))
 	if sea != "":
 		return sea

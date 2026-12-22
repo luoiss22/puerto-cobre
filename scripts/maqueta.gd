@@ -414,7 +414,7 @@ func _aspecto(material: Material) -> Dictionary:
 			look.kind = 0.3
 		elif path.ends_with("isla_triplanar.gdshader"):
 			look.color = _promedio((material as ShaderMaterial).get_shader_parameter("surface_tex")) * 1.25
-		elif path.ends_with("colonial.gdshader"):
+		elif path.ends_with("colonial.gdshader") or path.ends_with("moderna.gdshader"):
 			look.kit = true
 			look.color = Color(0.84, 0.84, 0.84)
 			look.kind = 0.2
@@ -465,7 +465,10 @@ func _recoger() -> void:
 		_firmas[ready[0]] = ready[1]
 		_mostrar(ready[0], ready[2])
 		return
-	if not _hilo.is_alive():
+	if _hilo.is_alive():
+		# El hilo lee mallas y texturas a través del servidor de dibujo y a veces se quedaba esperándolo
+		RenderingServer.force_sync()
+	else:
 		_hilo.wait_to_finish()
 		_hilo = null
 

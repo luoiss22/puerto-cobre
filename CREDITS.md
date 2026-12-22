@@ -206,3 +206,11 @@ Los edificios, la herrería, las farolas, el kiosco, las fuentes y los puestos d
 
 - Edificios: [White Plaster Rough 01](https://polyhaven.com/a/white_plaster_rough_01), [Red Brick Plaster Patch 02](https://polyhaven.com/a/red_brick_plaster_patch_02), [Seaworn Sandstone Brick](https://polyhaven.com/a/seaworn_sandstone_brick), [Coral Stone Wall](https://polyhaven.com/a/coral_stone_wall), [Distressed Painted Planks](https://polyhaven.com/a/distressed_painted_planks), [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) y [Weathered Planks](https://polyhaven.com/a/weathered_planks).
 - Calles: [Cobblestone 05](https://polyhaven.com/a/cobblestone_05) y [Rock Tile Floor](https://polyhaven.com/a/rock_tile_floor). El pasto y la terracería son los que ya usaba la ciudad.
+
+## Casas de Los Riscos
+
+La Casa del Risco, las mansiones y el helipuerto se modelaron por código para Puerto Cobre (`tools/build_modernas.py`), con diseño propio. Usan texturas que ya estaban en el proyecto y que se acreditan en las secciones anteriores.
+
+## Edificios modernos de la ciudad
+
+Las torres, los edificios de esquina, los lofts, los locales y las casas de La Cañada se modelaron por código para Puerto Cobre (`tools/build_urbanas.py`), con las mismas texturas que las casas de Los Riscos. El ladrillo, la lámina, la teja y los cristales los dibuja `shaders/moderna.gdshader`. Los nombres de los letreros son inventados.

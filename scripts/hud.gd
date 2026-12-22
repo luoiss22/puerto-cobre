@@ -855,6 +855,8 @@ class CityMap extends Control:
 			world = world.merge(Volcan.AREA.grow(30.0))
 		if Cardenillo.enabled:
 			world = world.merge(Cardenillo.AREA.grow(30.0))
+		if Ensanche.enabled:
+			world = world.merge(Rect2(-910, -850, 400, 1330))
 		return world
 
 	func _fit() -> float:
@@ -1146,6 +1148,8 @@ class CityMap extends Control:
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
+		# Al final, para que los demás conserven su número
+		places.merge(Ensanche.places())
 		var number := 0
 		var spots: Array = []
 		for title: String in places:
@@ -1387,6 +1391,8 @@ class CityMap extends Control:
 			if id == Volcan.ZONE:
 				# La isla ya sale en el relieve; la lava y el cráter van encima, más abajo
 				continue
+			if Ensanche.AREAS.has(id):
+				continue
 			if id >= Isla.DISTRITO:
 				var rect := PackedVector2Array([bounds.position, Vector2(bounds.end.x, bounds.position.y), bounds.end, Vector2(bounds.position.x, bounds.end.y)])
 				for piece in Geometry2D.intersect_polygons(rect, Isla.outline()):
@@ -1524,8 +1530,11 @@ class CityMap extends Control:
 			for name: String in names:
 				put.call(to_map.call(names[name].x, names[name].y), name, 12, GameHud.CREAM, 4, 0.0)
 		var size_area := 14 if zoom < 3.0 else 17
+		var nuevos := Ensanche.labels()
+		for name: String in nuevos:
+			put.call(to_map.call(nuevos[name].x, nuevos[name].y), name, size_area, GameHud.CREAM, 4, 1.5)
 		for id in StreetPlan.active:
-			if id == Volcan.ZONE:
+			if id == Volcan.ZONE or Ensanche.AREAS.has(id):
 				continue
 			var center := StreetPlan.area(id).get_center()
 			put.call(to_map.call(center.x, center.y) + Vector2(0, 5), StreetPlan.area_name(id), size_area, GameHud.CREAM, 4, 1.5)
@@ -1544,7 +1553,7 @@ class CityMap extends Control:
 			var where: Vector2 = labels[name]
 			put.call(city_origin + Vector2(side, side) * 0.5 + where * side * 0.36 + Vector2(0, 5), name, 16, GameHud.MINT, 4, 2.0)
 		# Las dos islas con su nombre grande
-		var big: Dictionary = {"PUERTO COBRE": Vector2(0.0, -limit - 16.0)}
+		var big: Dictionary = {"PUERTO COBRE": Vector2(330.0, -610.0) if Ensanche.enabled else Vector2(0.0, -limit - 16.0)}
 		if Isla.enabled:
 			big["ISLA PLATA"] = Vector2(Isla.CENTER.x + 60.0, -330.0)
 		for name: String in big:
@@ -1609,7 +1618,7 @@ class CityMap extends Control:
 		draw_string(font, Vector2(18, 70), subtitle, HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Color(1.0, 0.94, 0.83, 0.65))
 		_section_title(Vector2(18, 110), "ESTÁS EN", font)
 		var here := StreetPlan.area_name(StreetPlan.zone(Vector2(player.x, player.z)))
-		if here == "":
+		if here == "" or Ensanche.contains(Vector2(player.x, player.z)):
 			here = CityGrid.district(player)
 		if Volcan.enabled and Volcan.AREA.has_point(Vector2(player.x, player.z)):
 			here = Volcan.district(Vector2(player.x, player.z))

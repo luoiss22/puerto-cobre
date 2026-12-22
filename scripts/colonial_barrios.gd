@@ -21,9 +21,38 @@ func _calles(area: Rect2, planner: LotPlanner, alta := 2.7, mata := 0.4, libre :
 	m.farolas(area, 17.0, libre)
 
 
+## Postes modernos para los barrios nuevos
+func _luminarias(area: Rect2, every: float) -> void:
+	b._along_streets(area, every, 1.0, func(p: Vector2, yaw: float) -> void:
+		if CityGrid.deck_y(p.x, p.y) == -INF:
+			b._prop("luminaria", p, yaw + PI), StreetPlan.ANGOSTA)
+
+
 ## Árboles de sombra en los patios que quedaron adentro de las cuadras
 func _patios(planner: LotPlanner, area: Rect2, count: int) -> void:
 	b._scatter(planner, area, count, ARBOLES)
+
+
+## Arboleda de una loma: grupos sueltos en sectores grandes, para que se vea desde el aire sin gastar llamadas
+func _arboleda(planner: LotPlanner, area: Rect2, count: int, ids: Array) -> void:
+	var trees := KitBatch.new()
+	trees.sector_size = 120.0
+	var placed := 0
+	for attempt in count * 14:
+		if placed >= count:
+			break
+		var p := area.position + Vector2(planner.rng.randf(), planner.rng.randf()) * area.size
+		if sin(p.x * 0.071 + 0.6) * sin(p.y * 0.063) + planner.rng.randf_range(-0.5, 0.5) < -0.1:
+			continue
+		var polygon := LotPlanner.rect_polygon(p, Vector2(3.4, 3.4), 0.0)
+		if StreetPlan.street_distance(p) < StreetPlan.AVENIDA + 2.5 or not planner.fits(polygon, 1.8, 3.0):
+			continue
+		planner.claim(polygon)
+		var id: String = ids[planner.rng.randi() % ids.size()]
+		var base := Transform3D(Basis(Vector3.UP, planner.rng.randf() * TAU).scaled(Vector3.ONE * planner.rng.randf_range(0.8, 1.15)), Vector3(p.x, CityGrid.ground_y(p.x, p.y), p.y))
+		trees.add(id, KitBatch.settle(id, base))
+		placed += 1
+	trees.commit(b, 270.0, 270.0)
 
 
 # --- Centro Histórico ------------------------------------------------------------------------
@@ -40,18 +69,18 @@ func historico() -> void:
 	if spot.is_empty():
 		spot = planner.find_spot(Colonial.planta("capilla") + Vector2.ONE, c + Vector2(26, -50), c + Vector2(26, 0), 30.0)
 		if not spot.is_empty():
-			m.edificio("capilla", spot[0], spot[1], "malecon")
+			m.edificio("capilla", spot[0], spot[1], "plaza")
 			planner.claim(spot[2])
 	else:
-		m.edificio("templo", spot[0], spot[1], "malecon")
+		m.edificio("templo", spot[0], spot[1], "plaza")
 		planner.claim(spot[2])
 	# Portales viendo al jardín; en las demás calles, casas de una y dos plantas
 	var frente := LotPlanner.new(Rect2(c - Vector2.ONE * 46.0, Vector2.ONE * 92.0).intersection(area), 102)
 	frente.keep_out = planner.keep_out
 	frente._cells = planner._cells
 	m.frentes(frente, Colonial.con_uso(["lote", "plaza"]) + ["corrido"], "plaza", StreetPlan.CALLE, StreetPlan.CALLE)
-	m.frentes(planner, Colonial.con_uso(["lote", "centro"]), "centro")
-	m.interiores(planner, ["teja_chica", "baja_a", "alta_madera"], "centro", 9.0)
+	m.frentes(planner, Colonial.con_uso(["lote", "centro"]) + ["l_injerto", "l_loft", "l_color"], "centro")
+	m.interiores(planner, ["teja_chica", "baja_a", "alta_madera", "l_injerto", "l_angosta"], "centro", 9.0)
 	_calles(area, planner, 2.9, 0.45, Vector3(c.x, c.y, h * 1.5))
 	_patios(planner, area, 70)
 	_jardin(c, h)
@@ -86,8 +115,8 @@ func _jardin(c: Vector2, h: float) -> void:
 # --- La Loma -----------------------------------------------------------------------------------
 
 func cerro(planner: LotPlanner, area: Rect2) -> void:
-	m.frentes(planner, Colonial.con_uso(["lote", "loma"]) + ["baja_a", "sesgada", "teja_chica", "accesoria", "accesoria_alta"], "loma", 0.0, 99.0, 0.9)
-	m.interiores(planner, ["teja_chica", "accesoria", "accesoria_alta", "alta_madera", "baja_a"], "loma", 7.0)
+	m.frentes(planner, Colonial.con_uso(["lote", "loma"]) + ["l_cubo", "l_angosta", "c_cubos", "c_volado", "c_dos_aguas", "l_cubo", "l_marco"], "loma", 0.0, 99.0, 0.9)
+	m.interiores(planner, ["l_cubo", "l_angosta", "accesoria_alta", "alta_madera", "g_torre", "g_ele"], "loma", 7.0)
 	m.banquetas(area)
 	m.farolas(area, 20.0)
 
@@ -95,8 +124,8 @@ func cerro(planner: LotPlanner, area: Rect2) -> void:
 # --- Barrio Cobre --------------------------------------------------------------------------------
 
 func popular(planner: LotPlanner, area: Rect2, market: Vector2) -> void:
-	m.frentes(planner, Colonial.con_uso(["lote", "barrio"]), "barrio")
-	m.interiores(planner, ["teja_chica", "baja_a", "ruina", "teja_corredor"], "barrio", 10.0)
+	m.frentes(planner, Colonial.con_uso(["lote", "barrio"]) + ["l_color", "l_angosta", "l_marco", "l_depas", "l_cubo", "g_torre", "g_doble", "g_ele", "g_escalera"], "barrio")
+	m.interiores(planner, ["teja_chica", "g_teja", "g_angosta", "g_doble", "ruina", "g_ele"], "barrio", 8.0)
 	_calles(area, planner, 2.5, 0.35)
 	_patios(planner, area, 110)
 	m.explanada(market, Vector2(20.0, 16.0), 0.12)
@@ -122,7 +151,10 @@ func fabril(area: Rect2, planner: LotPlanner) -> void:
 	var dry := func(p: Vector2) -> bool:
 		return StreetLayouts.dren_depth(p) > 0.05 or CityGrid.deck_y(p.x, p.y) > -INF
 	m.banquetas(area, ColonialMundo.ANCHO, dry)
-	_patios(planner, area, 40)
+	# Talleres y bodegas en el corazón de las cuadras, que eran puro terreno
+	m.interiores(planner, ["n_contenedores", "n_sierra", "k_taller", "bodega_larga", "n_contenedores"], "aduana", 13.0)
+	m.bardas(planner, 2.6, 0.2)
+	_patios(planner, area, 90)
 
 
 # --- Bahía, glorieta, curvas y estadio ----------------------------------------------------------------
@@ -135,9 +167,33 @@ func bahia() -> void:
 	for z in range(-46, 70, 12):
 		planner.reserve_circle(Vector2(365, z), 41.0)
 	planner.reserve_circle(StreetLayouts.CRUISE, 44.0)
-	m.frentes(planner, Colonial.con_uso(["lote", "malecon"]) + ["portal_alto", "baja_b"], "malecon", 0.0, 99.0, 3.0)
+	m.apartar(planner)
+	_torres(planner, area, 7)
+	m.frentes(planner, ["e_marcos", "e_balcones", "e_vidrio", "e_arcos", "e_cajas", "l_depas", "l_vidrio", "l_loft", "l_color", "l_marco", "portal_alto", "hotel_esquina"], "malecon", 0.0, 99.0, 2.0)
 	m.banquetas(area, ColonialMundo.ANCHO, func(p: Vector2) -> bool: return Costa.activa() and (Costa.franja(p.x, p.y) or p.x > 408.0))
-	m.farolas(area, 22.0)
+	_luminarias(area, 24.0)
+
+
+## Torres sueltas donde quepa una manzana, mirando a su calle
+func _torres(planner: LotPlanner, area: Rect2, count: int) -> void:
+	var placed := 0
+	for z in range(int(area.position.y) + 18, int(area.end.y) - 16, 11):
+		for x in range(int(area.position.x) + 18, int(area.end.x) - 16, 11):
+			if placed >= count:
+				return
+			var p := Vector2(x, z)
+			var road := StreetPlan.nearest_street(p, 60.0, StreetPlan.DECK | StreetPlan.SUNKEN)
+			if int(road[0]) < 0:
+				continue
+			var to_road: Vector2 = (road[2] as Vector2) - p
+			var yaw := atan2(to_road.x, to_road.y)
+			var polygon := LotPlanner.rect_polygon(p, Vector2(30, 30), yaw)
+			var id := m.elegir(ColonialMundo.TORRES_BAHIA, p)
+			if planner.fits(polygon, ColonialMundo.ANCHO, 1.0) and ColonialMundo.asienta(id, p, yaw):
+				m.edificio(id, p, yaw, "malecon")
+				m.rotulo(id, p, yaw, ColonialMundo.EDIFICIOS[(placed * 3 + 1) % ColonialMundo.EDIFICIOS.size()])
+				planner.claim(polygon)
+				placed += 1
 
 
 func glorieta() -> void:
@@ -146,7 +202,7 @@ func glorieta() -> void:
 	planner.reserve_circle(Vector2(-52, -52), 37.0)
 	for p: Vector2 in [Vector2(-81, -22), Vector2(-23, -82), Vector2(-83, -35), Vector2(-22, -68)]:
 		planner.reserve_circle(p, 4.0)
-	m.frentes(planner, ["portal_alto", "corrido", "baja_a", "angosta", "vigia", "ochavo_chico", "alta_madera", "baja_b"], "centro")
+	m.frentes(planner, ["portal_alto", "e_injerto", "corrido", "e_cajas", "l_depas", "vigia", "e_arcos", "ochavo_chico", "l_loft", "e_marcos", "l_injerto", "alta_madera", "l_vidrio"], "centro")
 	m.bardas(planner, 2.6, 0.5)
 	m.banquetas(area)
 	m.farolas(area, 15.0)
@@ -155,8 +211,13 @@ func glorieta() -> void:
 
 func curvas() -> void:
 	var area: Rect2 = StreetPlan.AREAS[StreetPlan.HILLS]
+	var planner := LotPlanner.new(area, 603)
+	m.apartar(planner)
+	planner.reserve_circle(Vector2(-334, -73), 24.0)
+	m.frentes(planner, ["c_volado", "c_cubos", "c_dos_aguas", "c_patio", "l_cubo", "quinta"], "loma", 0.0, 99.0, 5.0)
+	_patios(planner, area, 90)
 	m.banquetas(area, 1.6)
-	m.farolas(area, 24.0)
+	_luminarias(area, 26.0)
 
 
 func estadio() -> void:
@@ -168,5 +229,121 @@ func patios_aduana() -> void:
 
 
 func lomas(area: Rect2) -> void:
+	var planner := LotPlanner.new(area, 604)
+	m.apartar(planner)
+	planner.reserve_circle(StreetLayouts.POINT, 22.0)
+	m.frentes(planner, ["c_volado", "c_cubos", "c_dos_aguas", "c_patio", "l_cubo"], "malecon", 0.0, 99.0, 7.0)
+	# La loma del faro: casas sueltas con vista y jardín en lo que quede
+	m.interiores(planner, ["c_volado", "c_patio", "c_cubos", "c_dos_aguas"], "malecon", 15.0)
+	m.interiores(planner, ["l_cubo", "g_ele", "g_torre", "g_teja"], "malecon", 11.0)
+	_arboleda(planner, Rect2(StreetLayouts.POINT - Vector2.ONE * 108.0, Vector2.ONE * 216.0), 170, ["fresno_4", "fresno_5", "pino_1"])
+	_patios(planner, area, 120)
+	b._scatter(planner, area, 120, ["arbusto_grande", "arbusto_flores", "arbusto_grande_flores", "arbusto"])
 	m.banquetas(area, 1.8)
-	m.farolas(area, 24.0)
+	_luminarias(area, 26.0)
+
+
+# --- Tierra nueva -------------------------------------------------------------------------------------
+
+const CASITAS := ["g_torre", "g_doble", "g_angosta", "g_ele", "g_teja", "g_escalera"]
+
+
+## La Cañada: casas chicas de color encimadas en las dos laderas, con callejones de escalones entre calle y calle
+func canada() -> void:
+	var area := Rect2(-352, -742, 424, 318)
+	var planner := LotPlanner.new(area, 701)
+	planner.reserve_circle(Vector2(-96, -700), 58.0)
+	planner.reserve_circle(Vector2(82, -640), 44.0)
+	for name: String in Ensanche.MIRADORES:
+		planner.reserve_circle(Ensanche.mirador(name)[0], 24.0)
+	var callejones := []
+	for flight: Array in CityGrid.flights:
+		var a: Vector2 = flight[0]
+		var b_: Vector2 = flight[1]
+		if not Ensanche.contains((a + b_) * 0.5):
+			continue
+		callejones.append(flight)
+		var way := (b_ - a).normalized()
+		planner.claim(LotPlanner.rect_polygon((a + b_) * 0.5, Vector2(float(flight[2]) * 2.0 + 1.2, a.distance_to(b_)), atan2(way.x, way.y)))
+	var spot := planner.find_spot(Colonial.planta("capilla") + Vector2.ONE, Vector2(-150, -545), Vector2(-122, -540), 40.0)
+	if not spot.is_empty():
+		m.edificio("capilla", spot[0], spot[1], "plaza")
+		planner.claim(spot[2])
+	_casa_abierta(planner)
+	for flight: Array in callejones:
+		_callejon(planner, flight)
+	m.frentes(planner, CASITAS + ["accesoria", "accesoria_alta", "teja_chica", "alta_madera", "l_angosta"], "canada")
+	# Más arriba las casas se van soltando
+	for step: Array in [[area, 8.0]]:
+		planner.fill_interior(CASITAS, Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
+			if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and ColonialMundo.asienta(id, p, yaw):
+				m.edificio(id, p, yaw, "canada"), step[1])
+	m.bardas(planner, 1.9, 0.5)
+	var calles := func(p: Vector2) -> bool: return not Ensanche.contains(p) or Ensanche.playa(p) > 0.4
+	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, calles)
+	m.farolas(area, 19.0)
+	b._scatter(planner, area, 150, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande", "tabachin_1"])
+	b._sign(Vector2(-118, -474), 0.0, "CALLE DEL AGUA", "3f4a42")
+
+
+## La casa que se recorre va donde el terreno queda más parejo con la calle
+func _casa_abierta(planner: LotPlanner) -> void:
+	var size := Colonial.planta("g_casa")
+	var best := 1.1
+	var found := []
+	for name: String in ["Calle del Agua", "Calle de la Loma", "Calle Alta"]:
+		var line: PackedVector2Array = Ensanche.calles.get(name, PackedVector2Array())
+		for i in range(2, line.size() - 1):
+			var along := (line[i] - line[i - 1]).normalized()
+			for side: float in [-1.0, 1.0]:
+				var normal := Vector2(-along.y, along.x) * side
+				var yaw := atan2(-normal.x, -normal.y)
+				var center := line[i] + normal * (StreetPlan.CALLE + ColonialMundo.ANCHO + 0.2 + size.y * 0.5)
+				var polygon := LotPlanner.rect_polygon(center, size + Vector2.ONE * 0.4, yaw)
+				if center.y < -640.0 or not planner.fits(polygon, ColonialMundo.ANCHO - 0.2, 1.0):
+					continue
+				var face := center - normal * (size.y * 0.5 + 0.7)
+				var gap := ColonialMundo._fondo(center, size, yaw).y - CityGrid.ground_y(face.x, face.y)
+				if gap < best:
+					best = gap
+					found = [center, yaw, polygon]
+	if not found.is_empty():
+		m.edificio("g_casa", found[0], found[1], "canada")
+		planner.claim(found[2])
+
+
+## Casas a los dos lados de una escalinata, con la puerta al descanso más cercano
+func _callejon(planner: LotPlanner, flight: Array) -> void:
+	var a: Vector2 = flight[0]
+	var way := (flight[1] as Vector2) - a
+	var length := way.length()
+	way /= length
+	for side: float in [-1.0, 1.0]:
+		var normal := Vector2(-way.y, way.x) * side
+		var yaw := atan2(-normal.x, -normal.y)
+		var t := 1.0
+		while t < length - 5.0:
+			var id := m.elegir(CASITAS, a + way * t)
+			var size := Colonial.planta(id)
+			var center := a + way * (t + size.x * 0.5) + normal * (float(flight[2]) + 0.75 + size.y * 0.5)
+			var polygon := LotPlanner.rect_polygon(center, size - Vector2.ONE * 0.1, yaw)
+			if planner.fits(polygon, 1.2, 1.0):
+				# El piso queda al nivel del descanso frente a la puerta: nada de escalones que se metan al paso
+				var puerta: float = Colonial.ficha()[id].puertas[0][0]
+				var umbral := center + Vector2(cos(yaw), -sin(yaw)) * puerta + Vector2(sin(yaw), cos(yaw)) * (size.y * 0.5 + 0.7)
+				m.edificio(id, center, yaw, "canada", 0.0, false, CityGrid.ground_y(umbral.x, umbral.y) + 0.12)
+				planner.claim(polygon)
+				t += size.x + 0.05
+			else:
+				t += 1.4
+
+
+## Ranchos sueltos en los caminos del Valle del Poniente
+func valle() -> void:
+	var area := Rect2(-800, -120, 336, 470)
+	var planner := LotPlanner.new(area, 702)
+	planner.reserve_circle(Vector2(-820, 60), 70.0)
+	for name: String in Ensanche.MIRADORES:
+		planner.reserve_circle(Ensanche.mirador(name)[0], 26.0)
+	m.frentes(planner, ["quinta", "teja_corredor", "c_patio", "bodega_larga", "c_dos_aguas", "teja_chica", "g_teja"], "loma", 0.0, 99.0, 62.0)
+	b._scatter(planner, area, 170, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande"])

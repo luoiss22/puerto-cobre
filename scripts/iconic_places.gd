@@ -31,7 +31,7 @@ func build(specials: Array[Vector2], _border: float) -> void:
 				_zocalo(center)
 			"parroquia":
 				if ColonialMundo.actual != null:
-					ColonialMundo.actual.edificio("templo", center + Vector2(0, -1.0), PI * 0.5, "malecon", CityGrid.SIDEWALK_Y, true)
+					ColonialMundo.actual.edificio("templo", center + Vector2(0, -1.0), PI * 0.5, "plaza", CityGrid.SIDEWALK_Y, true)
 				else:
 					_parroquia(center)
 			"mercado":

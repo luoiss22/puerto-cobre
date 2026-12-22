@@ -110,6 +110,25 @@ def costado(M, mu, z0, z1, mat, rnd):
                 for j in range(4):
                     M.barra(mu.p(u - .2 + j * .13, .04, z), mu.p(u - .2 + j * .13, .04, z + .7), .012)
     bajante(M, mu, mu.l - .5, max(z0, .1), z1 - .2)
+    # Ventanas chicas: el vecino tapa las que le tocan y las demás dejan de ser muro ciego
+    desde = max(z0, 0.)
+    filas = [z for z in (desde + 1.25 + 3.9 * k for k in range(4)) if z + 1.7 < z1 - .9]
+    for z in filas or ([max(desde + .5, z1 - 2.6)] if z1 - desde > 3.2 else []):
+        for k in range(n):
+            u = mu.l * (k + .5) / n
+            if rnd and (k * 7 + round(z * 3)) % 5 == 0:
+                continue
+            f = mu.p
+            M.cara([f(u - .42, .03, z), f(u + .42, .03, z), f(u + .42, .03, z + 1.35), f(u - .42, .03, z + 1.35)], 'vidrio', mu.n3)
+            if M.det == 2:
+                continue
+            for a, b, w, h in ((0, -.05, 1.16, .1), (0, 1.42, 1.1, .14)):
+                M.caja(f, (u + a, .05, z + b), (w, .1, h), 'moldura', 0, ('atras',))
+            for s in (-1, 1):
+                M.caja(f, (u + s * .48, .04, z + .68), (.12, .08, 1.36), 'moldura', 0, ('atras', 'arriba', 'abajo'))
+            if not M.det:
+                M.caja(f, (u, .045, z + .68), (.05, .04, 1.36), 'madera', 0, ('atras', 'arriba', 'abajo'))
+                M.caja(f, (u, .045, z + .8), (.84, .04, .05), 'madera', 0, ('atras', 'der', 'izq'))
 
 
 def linea(poly, ids):
@@ -1516,17 +1535,72 @@ def solido(nombre, M):
     return objeto(nombre, S)
 
 
-def oclusor(M):
-    """La caja más grande que cabe dentro del volumen principal, para tapar lo que queda atrás."""
-    mejor = None
-    for poly, z0, z1 in M.solidos:
-        if len(poly) != 4 or z1 - max(z0, 0) < 2.4:
+def _dentro(poly, x, y):
+    signo = 0
+    for i in range(len(poly)):
+        (ax, ay), (bx, by) = poly[i][:2], poly[(i + 1) % len(poly)][:2]
+        c = (bx - ax) * (y - ay) - (by - ay) * (x - ax)
+        if abs(c) > 1e-4:
+            if signo and (c > 0) != (signo > 0):
+                return False
+            signo = c
+    return True
+
+
+def oclusores(solidos, tope=4, margen=.28):
+    """Las cajas más grandes que caben en los volúmenes, para tapar lo que queda atrás.
+    Un volumen con esquinas cortadas o curvo da la mayor caja que le cabe adentro; una planta
+    cóncava no entra, porque la prueba de adentro solo vale para polígonos convexos."""
+    cajas = []
+    for poly, z0, z1 in solidos:
+        z0 = max(z0, 0)
+        if z1 - z0 < 2.4 or len(poly) < 4:
             continue
         xs, ys = [p[0] for p in poly], [p[1] for p in poly]
-        a = (max(xs) - min(xs)) * (max(ys) - min(ys)) * (z1 - max(z0, 0))
-        if min(max(xs) - min(xs), max(ys) - min(ys)) > 3 and (mejor is None or a > mejor[0]):
-            mejor = (a, [round(q, 2) for q in (min(xs) + .5, min(ys) + .5, max(0, z0), max(xs) - .5, max(ys) - .5, z1 - .1)])
-    return mejor[1] if mejor else []
+        cx, cy, hx, hy = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, (max(xs) - min(xs)) / 2, (max(ys) - min(ys)) / 2
+        if not all(_dentro(poly, (p[0] + cx) / 2, (p[1] + cy) / 2) for p in poly):
+            continue
+        mejor = None
+        for i in range(11):
+            for j in range(11):
+                a, b = hx * (1 - i * .05), hy * (1 - j * .05)
+                if (mejor is None or a * b > mejor[0]) and all(_dentro(poly, cx + sx * a * .999, cy + sy * b * .999) for sx in (-1, 1) for sy in (-1, 1)):
+                    mejor = (a * b, a, b)
+        if mejor and min(mejor[1:]) > 1.3:
+            cajas.append([cx - mejor[1] + margen, cy - mejor[2] + margen, z0, cx + mejor[1] - margen, cy + mejor[2] - margen, z1 - .1])
+
+    # Pisos apilados con la misma planta forman una sola torre
+    cajas.sort(key=lambda q: q[2])
+    juntas = []
+    for q in cajas:
+        for e in juntas:
+            comun = [max(e[0], q[0]), max(e[1], q[1]), min(e[3], q[3]), min(e[4], q[4])]
+            a = max(0, comun[2] - comun[0]) * max(0, comun[3] - comun[1])
+            if -.2 <= q[2] - e[5] < .7 and a > .9 * max((e[3] - e[0]) * (e[4] - e[1]), (q[3] - q[0]) * (q[4] - q[1])):
+                e[:] = [comun[0], comun[1], e[2], comun[2], comun[3], q[5]]
+                break
+        else:
+            juntas.append(list(q))
+    cajas = juntas
+
+    def volumen(q):
+        return max(0, q[3] - q[0]) * max(0, q[4] - q[1]) * max(0, q[5] - q[2])
+
+    def comun(p, q):
+        return volumen([max(p[0], q[0]), max(p[1], q[1]), max(p[2], q[2]), min(p[3], q[3]), min(p[4], q[4]), min(p[5], q[5])])
+    elegidas = []
+    while cajas and len(elegidas) < tope:
+        # Cuenta lo que cada caja tapa de más sobre las que ya están
+        peso = [volumen(q) - sum(comun(q, e) for e in elegidas) for q in cajas]
+        k = max(range(len(cajas)), key=peso.__getitem__)
+        if peso[k] < 40:
+            break
+        elegidas.append(cajas.pop(k))
+    return [[round(q, 2) for q in e] for e in elegidas]
+
+
+def oclusor(M):
+    return oclusores(M.solidos)
 
 
 def main():
@@ -1556,4 +1630,5 @@ def main():
     json.dump(datos, open(ficha, 'w', encoding='utf-8'), indent=1, ensure_ascii=False, sort_keys=True)
 
 
-main()
+if __name__ == '__main__':
+    main()

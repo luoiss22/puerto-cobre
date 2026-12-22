@@ -645,6 +645,9 @@ func _skirt() -> void:
 				continue
 			if Isla.contains(mid) and mid.x > Isla.BOUNDS.position.x + cell:
 				continue
+			# La tierra nueva dibuja el suyo
+			if Ensanche.contains(mid) and maxf(-mid.x, -mid.y) > b + 2.0:
+				continue
 			# Isla Brasa dibuja su propio suelo desde el muro sur
 			if Volcan.contains(mid) and mid.y > b + 2.0:
 				continue
@@ -681,6 +684,8 @@ func _sea() -> void:
 		region = region.merge(Volcan.BOUNDS)
 	if Cardenillo.enabled:
 		region = region.merge(Cardenillo.BOUNDS)
+	if Ensanche.enabled:
+		region = region.merge(Ensanche.BOUNDS)
 	var step := 4.0
 	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
 	var image: Image

@@ -18,6 +18,8 @@ var _sun_energy: float
 
 
 func finish() -> void:
+	# Los elevadores de la ciudad usan el mismo aviso y la misma tecla
+	stops.append_array(Moderna.paradas)
 	var trees := preload("res://scripts/coastal_palms.gd").new()
 	add_child(trees)
 	trees.build([], palms)
@@ -50,7 +52,7 @@ func park(world: Node3D) -> void:
 
 
 func at(pos: Vector3) -> Dictionary:
-	if pos.x > 760.0 or (Volcan.enabled and Volcan.AREA.has_point(Vector2(pos.x, pos.z))):
+	if pos.x > 760.0 or Moderna.en_parada(pos) or (Volcan.enabled and Volcan.AREA.has_point(Vector2(pos.x, pos.z))):
 		for stop in stops:
 			var p: Vector3 = stop.pos
 			if absf(p.y - pos.y) < 0.95 and Vector2(p.x - pos.x, p.z - pos.z).length_squared() < 2.9:

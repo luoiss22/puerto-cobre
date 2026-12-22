@@ -521,46 +521,63 @@ func _carguero(p: Vector3) -> void:
 # --- Miradores del poniente -----------------------------------------------------------------
 
 func _miradores() -> void:
-	var nombres := Costa.MIRADORES
+	var nombres := Costa.MIRADORES if not Ensanche.enabled else {}
 	for z: float in nombres:
-		var piso := CityGrid.ground_y(-_b + 1.0, z) + 0.1
-		var base := Transform3D(Basis.IDENTITY, Vector3(-_b + 0.6, piso, z))
-		_g.cyl(8.6, 8.6, 0.5, base.translated_local(Vector3(0, -0.2, 0)), _g.material(Color("cdbb9b")), 28, true)
-		_g.cyl(8.2, 5.4, 12.0, base.translated_local(Vector3(0, -6.4, 0)), _g.masonry(Color("b9a98c")), 28, true)
-		_g.torus(6.2, 6.5, base.translated_local(Vector3(0, 0.05, 0)), _g.material(Color(COBRE)), 32)
-		# Barandal del lado del vacío
-		for i in 15:
-			var a := PI * 0.5 + PI * (i + 0.5) / 15.0
-			var tramo := base.translated_local(Vector3(cos(a) * 8.3, 0, -sin(a) * 8.3)).rotated_local(Vector3.UP, a)
-			_box(tramo, Vector3(0, 1.08, 0), Vector3(0.16, 0.1, 1.78), TINTA, true)
-			_box(tramo, Vector3(0, 0.55, 0), Vector3(0.03, 0.9, 1.74), "8fb3b5")
-			_box(tramo, Vector3(0, 0.55, -0.87), Vector3(0.1, 1.1, 0.1), TINTA)
-		for s: float in [-1.0, 1.0]:
-			var lente := base.translated_local(Vector3(-6.4, 0, s * 2.6))
-			_g.cyl(0.09, 0.15, 1.3, lente.translated_local(Vector3(0, 0.65, 0)), _g.material(Color("3d4649")), 10, true)
-			_g.cyl(0.16, 0.2, 0.75, lente.translated_local(Vector3(0, 1.45, 0)) * Transform3D(Basis(Vector3.BACK, PI * 0.5 + 0.12), Vector3.ZERO), _g.material(Color(COBRE), 0.4, 0.5), 12)
-			_banca(base.translated_local(Vector3(-1.5, 0.05, s * 4.6)).rotated_local(Vector3.UP, -PI * 0.5))
-		# Pérgola de madera a la entrada
-		for sx: float in [1.6, 5.4]:
-			for sz: float in [-2.4, 2.4]:
-				_box(base, Vector3(sx, 1.5, sz), Vector3(0.22, 3.0, 0.22), MADERA, true)
-			_box(base, Vector3(sx, 3.0, 0), Vector3(0.2, 0.24, 6.4), MADERA)
-		for k in 9:
-			_box(base, Vector3(3.5, 3.2, (k - 4) * 0.72), Vector3(5.4, 0.14, 0.12), MADERA)
+		_mirador(Transform3D(Basis.IDENTITY, Vector3(-_b + 0.6, CityGrid.ground_y(-_b + 1.0, z) + 0.1, z)))
 		_letrero(_at(-438.0, z + 9.0, 0.0, PI * 0.5), nombres[z])
 		_farol(-446.0, z - 9.0)
 		_piso("arena", Vector2(-436.0, z), Vector2(12.0, 2.4), 0.09)
 		_cerrar(300.0)
+	for nombre: String in (Ensanche.MIRADORES if Ensanche.enabled else {}):
+		var lugar := Ensanche.mirador(nombre)
+		var at: Vector2 = lugar[0]
+		var tierra := Vector2.RIGHT.rotated(-float(lugar[1]))
+		var adentro := at + tierra * 6.0
+		_mirador(Transform3D(Basis(Vector3.UP, lugar[1]), Vector3(at.x, CityGrid.ground_y(adentro.x, adentro.y) + 0.1, at.y)))
+		var poste := at + tierra * 15.0 + tierra.orthogonal() * 9.0
+		_letrero(_at(poste.x, poste.y, 0.0, float(lugar[1]) + PI * 0.5), nombre)
+		_cerrar(300.0)
 	# Andador de grava a lo largo de la franja
 	var a := -432.0
 	while a < 432.0:
-		_piso("arena", Vector2(-434.0, a + 8.0), Vector2(1.5, 8.0), 0.08)
+		if not Ensanche.calle(-434.0, a + 8.0):
+			_piso("arena", Vector2(-434.0, a + 8.0), Vector2(1.5, 8.0), 0.08)
 		a += 16.0
+
+
+## Terraza redonda volada sobre el cantil, con el vacío hacia -X
+func _mirador(base: Transform3D) -> void:
+	_g.cyl(8.6, 8.6, 0.5, base.translated_local(Vector3(0, -0.2, 0)), _g.material(Color("cdbb9b")), 28, true)
+	_g.cyl(8.2, 5.4, 12.0, base.translated_local(Vector3(0, -6.4, 0)), _g.masonry(Color("b9a98c")), 28, true)
+	_g.torus(6.2, 6.5, base.translated_local(Vector3(0, 0.05, 0)), _g.material(Color(COBRE)), 32)
+	# Barandal del lado del vacío
+	for i in 15:
+		var a := PI * 0.5 + PI * (i + 0.5) / 15.0
+		var tramo := base.translated_local(Vector3(cos(a) * 8.3, 0, -sin(a) * 8.3)).rotated_local(Vector3.UP, a)
+		_box(tramo, Vector3(0, 1.08, 0), Vector3(0.16, 0.1, 1.78), TINTA, true)
+		_box(tramo, Vector3(0, 0.55, 0), Vector3(0.03, 0.9, 1.74), "8fb3b5")
+		_box(tramo, Vector3(0, 0.55, -0.87), Vector3(0.1, 1.1, 0.1), TINTA)
+	for s: float in [-1.0, 1.0]:
+		var lente := base.translated_local(Vector3(-6.4, 0, s * 2.6))
+		_g.cyl(0.09, 0.15, 1.3, lente.translated_local(Vector3(0, 0.65, 0)), _g.material(Color("3d4649")), 10, true)
+		_g.cyl(0.16, 0.2, 0.75, lente.translated_local(Vector3(0, 1.45, 0)) * Transform3D(Basis(Vector3.BACK, PI * 0.5 + 0.12), Vector3.ZERO), _g.material(Color(COBRE), 0.4, 0.5), 12)
+		_banca(base.translated_local(Vector3(-1.5, 0.05, s * 4.6)).rotated_local(Vector3.UP, -PI * 0.5))
+	# Pérgola de madera a la entrada
+	for sx: float in [1.6, 5.4]:
+		for sz: float in [-2.4, 2.4]:
+			_box(base, Vector3(sx, 1.5, sz), Vector3(0.22, 3.0, 0.22), MADERA, true)
+		_box(base, Vector3(sx, 3.0, 0), Vector3(0.2, 0.24, 6.4), MADERA)
+	for k in 9:
+		_box(base, Vector3(3.5, 3.2, (k - 4) * 0.72), Vector3(5.4, 0.14, 0.12), MADERA)
 
 
 # --- Vegetación y roca ----------------------------------------------------------------------
 
 func _estorba(p: Vector2) -> bool:
+	if ColonialMundo.actual != null and ColonialMundo.actual.ocupado(p):
+		return true
+	if Ensanche.shaping(p) > 0.6:
+		return true
 	for spot: Array in preload("res://scripts/stunt_ramps.gd").spots():
 		var at: Vector3 = spot[0]
 		if p.distance_to(Vector2(at.x, at.z)) < 20.0:
@@ -598,6 +615,8 @@ func _vegetacion() -> void:
 	# Pinos en las puntas de tierra y palmeras en las del oriente
 	for punta: Array in Costa.PUNTAS:
 		var at: Vector2 = punta[0]
+		if Ensanche.contains(at + at.normalized() * 6.0):
+			continue
 		var afuera := Vector2(signf(at.x), 0) if absf(at.x) >= _b else Vector2(0, signf(at.y))
 		for i in 26:
 			var p := at + afuera * _rng.randf_range(5.0, 78.0) + afuera.orthogonal() * _rng.randfn(0.0, float(punta[1]) * 0.42)
