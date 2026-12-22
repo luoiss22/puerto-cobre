@@ -1,27 +1,10 @@
-extends Node3D
+extends OrillaObra
 
 ## Orilla de Puerto Cobre sobre el relieve de costa.gd: marina con puente levadizo, malecón con
 ## ciclovía y canchas al oriente, muelle de carga al norte, miradores al poniente y roca en las puntas.
 
 const Levadizo := preload("res://scripts/puente_levadizo.gd")
-const SURFACE_SHADER: Shader = preload("res://shaders/surface.gdshader")
-const MALECON_SHADER: Shader = preload("res://shaders/malecon.gdshader")
-const CREMA := "ede1bc"
-const TINTA := "244254"
-const COBRE := "b4502e"
-const MADERA := "8a6140"
-const ROCAS := ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
-const PINOS := ["pino_1", "pino_2", "pino_3"]
-const SOMBRA := ["fresno_3", "fresno_4", "fresno_5", "tabachin_1", "tabachin_3", "tabachin_5"]
-
-var _g := GeoBatch.new()
-var _kits := KitBatch.new()
-var _rng := RandomNumberGenerator.new()
-var _palms: Array[Vector3]
-var _pisos := {}
-## Piedra de Quaternius, la misma de la costa de Isla Plata: [modelo, sector] -> transformaciones
-var _piedra := {}
-var _b := 456.0
+const Malecon := preload("res://scripts/malecon.gd")
 
 
 func build(palms: Array[Vector3]) -> void:
@@ -30,8 +13,10 @@ func build(palms: Array[Vector3]) -> void:
 	_rng.seed = 2612
 	_marina()
 	_cerrar(420.0)
-	_malecon()
-	_cerrar(260.0)
+	var malecon := Malecon.new()
+	malecon.name = "Malecon"
+	add_child(malecon)
+	malecon.build(palms)
 	_muelle()
 	_cerrar(520.0)
 	_miradores()
@@ -42,124 +27,6 @@ func build(palms: Array[Vector3]) -> void:
 	_kits.commit(self, 180.0, 380.0)
 	_soltar_piedra()
 	_soltar_pisos()
-
-
-## Cada tramo va en su malla. La distancia de dibujo se mide a su centro: con el malecón entero en una
-## sola, de cerca quedaba la versión lejana de maqueta.gd, sin postes y con las palapas en el aire
-func _cerrar(alcance: float) -> void:
-	_g.commit(self, alcance, true)
-	_g = GeoBatch.new()
-
-
-# --- Utilidades ---------------------------------------------------------------------------
-
-func _at(x: float, z: float, y := 0.0, yaw := 0.0) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, yaw), Vector3(x, CityGrid.ground_y(x, z) + 0.04 + y, z))
-
-
-func _box(base: Transform3D, offset: Vector3, size: Vector3, color: String, solid := false) -> void:
-	_g.box(size, base.translated_local(offset), _g.material(Color(color)), solid)
-
-
-func _palma(x: float, z: float) -> void:
-	_palms.append(Vector3(x, 0.0, z))
-
-
-func _planta(id: String, x: float, z: float, scale := 1.0, solid := false) -> void:
-	var base := Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * scale), Vector3(x, CityGrid.ground_y(x, z), z))
-	_kits.add(id, KitBatch.settle(id, base), Color(0, 0, 0), solid)
-
-
-## Piso de color que sigue el terreno. `clase` elige el material
-func _piso(clase: String, center: Vector2, half: Vector2, lift := 0.07) -> void:
-	if not _pisos.has(clase):
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		_pisos[clase] = st
-	CityTerrain.patch(_pisos[clase], center, half, lift, 4.0)
-
-
-func _material(clase: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	if clase == "olas":
-		m.shader = MALECON_SHADER
-		m.set_shader_parameter("piedra", preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"))
-		return m
-	m.shader = SURFACE_SHADER
-	match clase:
-		"pasto":
-			m.set_shader_parameter("tile_meters", 5.0)
-			m.set_shader_parameter("paving", preload("res://assets/city/coast/grass_ground_diff_1k.jpg"))
-			m.set_shader_parameter("relief", preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
-		"patio":
-			m.set_shader_parameter("tile_meters", 4.5)
-			m.set_shader_parameter("paving", preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"))
-		"arena":
-			m.set_shader_parameter("tile_meters", 6.0)
-			m.set_shader_parameter("paving", preload("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
-		_:
-			m.set_shader_parameter("base_color", Color(clase))
-	return m
-
-
-func _soltar_pisos() -> void:
-	for clase: String in _pisos:
-		var piso := MeshInstance3D.new()
-		piso.mesh = (_pisos[clase] as SurfaceTool).commit()
-		piso.material_override = _material(clase)
-		piso.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(piso)
-	_pisos.clear()
-
-
-func _letrero(base: Transform3D, texto: String, color := TINTA) -> void:
-	var ancho := maxf(3.0, texto.length() * 0.34 + 0.8)
-	for s: float in [-1.0, 1.0]:
-		_box(base, Vector3(s * (ancho * 0.5 - 0.2), 1.2, 0), Vector3(0.12, 2.4, 0.12), "6d6a63", true)
-	_box(base, Vector3(0, 2.2, 0), Vector3(ancho, 0.8, 0.1), color)
-	for s: float in [0.0, PI]:
-		_g.text(texto, 0.4, 0.02, base.translated_local(Vector3(0, 2.2, 0)).rotated_local(Vector3.UP, s).translated_local(Vector3(0, 0, 0.06)), _g.material(Color("fff1cb")))
-
-
-func _banca(base: Transform3D) -> void:
-	_box(base, Vector3(0, 0.45, 0), Vector3(2.0, 0.08, 0.5), MADERA, true)
-	_box(base, Vector3(0, 0.85, -0.24), Vector3(2.0, 0.45, 0.07), MADERA)
-	for s: float in [-0.8, 0.8]:
-		_box(base, Vector3(s, 0.22, 0), Vector3(0.1, 0.44, 0.46), "3d4649")
-
-
-func _farol(x: float, z: float) -> void:
-	var base := _at(x, z)
-	_g.cyl(0.07, 0.12, 5.2, base.translated_local(Vector3(0, 2.6, 0)), _g.material(Color("2b3f49")), 8, true)
-	_g.sphere(0.34, base.translated_local(Vector3(0, 5.4, 0)), _g.material(Color("ffdd8c"), 0.4, 0.0, 1.0), 10)
-
-
-## Palapa de hoja seca con mesa baja
-func _palapa(x: float, z: float, mesa := true) -> void:
-	var base := _at(x, z)
-	_g.cyl(0.09, 0.11, 2.7, base.translated_local(Vector3(0, 1.35, 0)), _g.material(Color(MADERA)), 8, true)
-	_g.cyl(0.12, 1.95, 1.0, base.translated_local(Vector3(0, 2.95, 0)), _g.material(Color("b8955a")), 12)
-	_g.cyl(1.95, 2.08, 0.22, base.translated_local(Vector3(0, 2.36, 0)), _g.material(Color("a27f48")), 12)
-	if mesa:
-		_g.cyl(0.62, 0.62, 0.06, base.translated_local(Vector3(0, 0.74, 0)), _g.material(Color(CREMA)), 14)
-		for i in 3:
-			var silla := base.rotated_local(Vector3.UP, TAU * i / 3.0).translated_local(Vector3(0, 0, 1.15))
-			_box(silla, Vector3(0, 0.42, 0), Vector3(0.46, 0.06, 0.46), "f2ede0")
-			_box(silla, Vector3(0, 0.72, 0.22), Vector3(0.46, 0.55, 0.05), "f2ede0")
-
-
-## Tramo de barandal de x fija entre z0 y z1
-func _barandal(x: float, z0: float, z1: float, y := 0.0) -> void:
-	var n := maxi(1, roundi((z1 - z0) / 4.0))
-	var paso := (z1 - z0) / n
-	for i in n:
-		var z := z0 + paso * (i + 0.5)
-		var base := _at(x, z, y)
-		_box(base, Vector3(0, 0.16, 0), Vector3(0.42, 0.36, paso), CREMA, true)
-		_box(base, Vector3(0, 0.98, 0), Vector3(0.3, 0.14, paso), CREMA, true)
-		for k in 6:
-			_g.cyl(0.07, 0.1, 0.6, base.translated_local(Vector3(0, 0.62, (k - 2.5) * paso / 6.0)), _g.material(Color("f5ecd2")), 6)
-		_box(base, Vector3(0, 0.62, -paso * 0.5), Vector3(0.46, 1.24, 0.46), "d9c99f", true)
 
 
 # --- Marina -------------------------------------------------------------------------------
@@ -235,183 +102,6 @@ func _marina() -> void:
 					if absf(p.y - Costa.CANAL_Z) < Costa.CANAL_HALF - 0.5:
 						continue
 					_roca(p, _rng.randf_range(1.6, 3.4))
-
-
-# --- Malecón del oriente ------------------------------------------------------------------
-
-func _malecon() -> void:
-	# Lo que interrumpe el paseo: los dos puentes y el canal
-	var libres := [Vector2(-440, -168), Vector2(-138, 12.4), Vector2(39.6, 138), Vector2(168, 440)]
-	for tramo: Vector2 in libres:
-		var z := tramo.x
-		while z < tramo.y - 1.0:
-			var fin := minf(tramo.y, (floorf(z / 52.0) + 1.0) * 52.0)
-			var medio := (z + fin) * 0.5
-			var half := (fin - z) * 0.5
-			_piso("pasto", Vector2(424.9, medio), Vector2(1.5, half))
-			_piso("a8503a", Vector2(428.2, medio), Vector2(1.6, half), 0.08)
-			_piso("olas", Vector2(434.9, medio), Vector2(4.9, half), 0.08)
-			if fin - z > 20.0:
-				_lote(z, fin, floori(z / 52.0))
-				_barandal(_b, z + 4.0, fin - 4.0)
-				_cerrar(280.0)
-			z = fin
-		var d := tramo.x + 2.0
-		while d < tramo.y - 1.0:
-			var raya := _at(428.2, d, 0.045)
-			_box(raya, Vector3.ZERO, Vector3(0.12, 0.02, 1.4), "f2ead6")
-			d += 4.0
-		var p := tramo.x + 6.0
-		while p < tramo.y - 4.0:
-			_palma(424.9, p)
-			_farol(430.2, p + 6.5)
-			p += 13.0
-			if fmod(p - tramo.x, 52.0) < 13.0:
-				_cerrar(280.0)
-		_cerrar(280.0)
-	# Playa: palapas, torres de salvavidas y lanchas en la arena
-	for i in range(-8, 8):
-		var z := i * 52.0 + 26.0
-		if absf(absf(z) - 153.0) < 22.0 or absf(z - 26.0) < 30.0:
-			continue
-		for k in 4:
-			var p := Vector2(461.0 + (k % 2) * 4.4, z - 15.0 + k * 10.0)
-			if CityGrid.ground_y(p.x, p.y) > Isla.SEA_Y + 0.7:
-				_palapa(p.x, p.y, false)
-				var silla := _at(p.x + 1.2, p.y + 1.6, 0.0, PI * 0.5)
-				_box(silla, Vector3(0, 0.3, 0), Vector3(0.62, 0.08, 1.7), ["e07b2e", "2f79b8", "d6517f", "f2ede0"][(i + k + 16) % 4])
-		if posmod(i, 3) == 0:
-			_salvavidas(467.0, z + 21.0)
-		_cerrar(280.0)
-
-
-func _salvavidas(x: float, z: float) -> void:
-	if CityGrid.ground_y(x, z) < Isla.SEA_Y + 0.5:
-		return
-	var base := _at(x, z, 0.0, PI * 0.5)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			_box(base, Vector3(sx, 1.1, sz), Vector3(0.14, 2.4, 0.14), CREMA, true)
-	_box(base, Vector3(0, 2.3, 0), Vector3(2.7, 0.14, 2.7), CREMA, true)
-	_box(base, Vector3(0, 3.3, -0.4), Vector3(2.1, 1.9, 1.7), "e2553a")
-	_box(base, Vector3(0, 3.5, 0.47), Vector3(1.5, 0.8, 0.06), TINTA)
-	_box(base, Vector3(0, 4.35, -0.1), Vector3(2.7, 0.14, 2.8), CREMA)
-
-
-## Lote de 13 m de fondo entre el paseo y el barandal
-func _lote(z0: float, z1: float, cual: int) -> void:
-	var c := Vector2(447.2, (z0 + z1) * 0.5)
-	var half := Vector2(6.8, (z1 - z0) * 0.5 - 3.6)
-	match posmod(cual, 7):
-		0, 4:
-			# Mariscos con mesas bajo palapas
-			_piso("arena", c, half)
-			_quiosco(c + Vector2(3.4, 0), ["MARISCOS EL TIMÓN", "CEVICHES LA OLA"][posmod(cual, 2)], ["d7583c", "198b9b"][posmod(cual, 2)])
-			for i in 4:
-				for s: float in [-1.0, 1.0]:
-					var z := c.y + s * (7.0 + (i / 2) * 6.0)
-					if absf(z - c.y) < half.y - 2.0:
-						_palapa(c.x - 3.6 + (i % 2) * 6.4, z)
-		1:
-			_voleibol(c, half)
-		2, 6:
-			_jardin(c, half)
-		3:
-			_basquet(c, half)
-		5:
-			_patinaje(c, half)
-
-
-func _quiosco(p: Vector2, nombre: String, color: String) -> void:
-	var base := _at(p.x, p.y, 0.0, -PI * 0.5)
-	_box(base, Vector3(0, 0.55, 0), Vector3(5.6, 1.1, 3.0), "35645e", true)
-	_box(base, Vector3(0, 1.14, 0.1), Vector3(6.0, 0.1, 3.4), "daab6a")
-	_box(base, Vector3(0, 1.9, -1.35), Vector3(5.6, 1.7, 0.2), CREMA, true)
-	for s: float in [-2.7, 2.7]:
-		_box(base, Vector3(s, 1.7, 1.3), Vector3(0.14, 3.4, 0.14), CREMA)
-	for i in 10:
-		_box(base, Vector3((i - 4.5) * 0.62, 3.2, 0.1), Vector3(0.62, 0.2, 4.0), color if i % 2 == 0 else "fff4d1")
-	_box(base, Vector3(0, 3.75, 1.5), Vector3(5.8, 0.8, 0.12), TINTA)
-	_g.text(nombre, minf(0.5, 5.0 / (nombre.length() * 0.62)), 0.03, base.translated_local(Vector3(0, 3.75, 1.57)), _g.material(Color("ffd36c"), 0.4, 0.0, 0.8))
-
-
-func _linea(a: Vector2, b: Vector2, color := "f5f0e2", ancho := 0.09) -> void:
-	var m := (a + b) * 0.5
-	var base := _at(m.x, m.y, 0.075)
-	_box(base, Vector3.ZERO, Vector3(maxf(ancho, absf(b.x - a.x)), 0.02, maxf(ancho, absf(b.y - a.y))), color)
-
-
-func _voleibol(c: Vector2, half: Vector2) -> void:
-	_piso("arena", c, half)
-	for s: float in [-1.0, 1.0]:
-		_linea(c + Vector2(s * 4.3, -8.0), c + Vector2(s * 4.3, 8.0), "2f79b8")
-		_linea(c + Vector2(-4.3, s * 8.0), c + Vector2(4.3, s * 8.0), "2f79b8")
-		var poste := _at(c.x + s * 4.9, c.y)
-		_g.cyl(0.07, 0.07, 2.7, poste.translated_local(Vector3(0, 1.35, 0)), _g.material(Color("e8b23a")), 8, true)
-	var red := _at(c.x, c.y)
-	for i in 6:
-		_box(red, Vector3(0, 1.55 + i * 0.19, 0), Vector3(9.8, 0.025, 0.025), "f7f4ea")
-	for i in 40:
-		_box(red, Vector3(-4.9 + i * 0.25, 2.02, 0), Vector3(0.02, 0.95, 0.02), "f7f4ea")
-	_box(red, Vector3(0, 2.5, 0), Vector3(9.8, 0.07, 0.04), "f7f4ea")
-	for z: float in [-14.0, 14.0]:
-		_banca(_at(c.x, c.y + z, 0.0, 0.0 if z < 0 else PI))
-
-
-func _basquet(c: Vector2, half: Vector2) -> void:
-	_piso("2f6f73", c, half)
-	_piso("c2623f", c, Vector2(5.8, 11.6), 0.075)
-	for s: float in [-1.0, 1.0]:
-		_linea(c + Vector2(s * 5.8, -11.6), c + Vector2(s * 5.8, 11.6))
-		_linea(c + Vector2(-5.8, s * 11.6), c + Vector2(5.8, s * 11.6))
-		_linea(c + Vector2(-1.8, s * 6.6), c + Vector2(1.8, s * 6.6))
-		for x: float in [-1.8, 1.8]:
-			_linea(c + Vector2(x, minf(s * 11.6, s * 6.6)), c + Vector2(x, maxf(s * 11.6, s * 6.6)))
-		var aro := _at(c.x, c.y + s * 12.4, 0.0, PI if s > 0 else 0.0)
-		_g.cyl(0.11, 0.14, 3.6, aro.translated_local(Vector3(0, 1.8, 0)), _g.material(Color(TINTA)), 10, true)
-		_box(aro, Vector3(0, 3.5, 0.5), Vector3(0.12, 0.12, 1.1), TINTA)
-		_box(aro, Vector3(0, 3.65, 1.05), Vector3(1.8, 1.1, 0.06), "f4f1e6")
-		_box(aro, Vector3(0, 3.5, 1.09), Vector3(0.6, 0.45, 0.02), "d7583c")
-		_g.torus(0.21, 0.25, aro.translated_local(Vector3(0, 3.05, 1.35)), _g.material(Color("e2662f")), 16)
-	_linea(c + Vector2(-5.8, 0), c + Vector2(5.8, 0))
-	for i in 24:
-		var a := Vector2.from_angle(TAU * i / 24.0) * 1.8
-		var b := Vector2.from_angle(TAU * (i + 1) / 24.0) * 1.8
-		var m := (a + b) * 0.5
-		var arco := _at(c.x + m.x, c.y + m.y, 0.075, -(b - a).angle())
-		_box(arco, Vector3.ZERO, Vector3(0.5, 0.02, 0.09), "f5f0e2")
-
-
-func _jardin(c: Vector2, half: Vector2) -> void:
-	_piso("pasto", c, half)
-	_piso("arena", c, Vector2(1.2, half.y), 0.085)
-	for i in 5:
-		var z := c.y + (i - 2) * half.y * 0.4
-		var s := -1.0 if i % 2 else 1.0
-		_planta(SOMBRA[_rng.randi() % SOMBRA.size()], c.x + s * 4.2, z, _rng.randf_range(0.75, 1.0))
-		_banca(_at(c.x - s * 2.3, z, 0.0, PI * 0.5 * s))
-		_planta("seto", c.x - s * 5.4, z + 3.0)
-
-
-func _patinaje(c: Vector2, half: Vector2) -> void:
-	_piso("a9a69c", c, half)
-	for s: float in [-1.0, 1.0]:
-		# Rampa curva de siete duelas
-		for i in 7:
-			var a := PI * 0.5 * i / 7.0
-			var n := PI * 0.5 * (i + 1) / 7.0
-			var p0 := Vector2(sin(a), 1.0 - cos(a)) * 2.4
-			var p1 := Vector2(sin(n), 1.0 - cos(n)) * 2.4
-			var m := (p0 + p1) * 0.5
-			var pieza := _at(c.x, c.y + s * (half.y - 5.4 + m.x), m.y)
-			pieza.basis = Basis(Vector3.RIGHT, -s * (p1 - p0).angle())
-			_g.box(Vector3(9.6, 0.16, p0.distance_to(p1) + 0.06), pieza, _g.material(Color("c9c3b4")), true)
-		var tope := _at(c.x, c.y + s * (half.y - 2.1))
-		_box(tope, Vector3(0, 1.2, 0), Vector3(9.6, 2.5, 1.8), "8f8a80", true)
-		_box(tope, Vector3(0, 3.0, s * 0.8), Vector3(9.6, 0.08, 0.08), "e8b23a")
-	var barra := _at(c.x - 2.0, c.y)
-	_box(barra, Vector3(0, 0.45, 0), Vector3(0.1, 0.1, 5.0), "e8b23a", true)
-	_box(_at(c.x + 2.6, c.y), Vector3(0, 0.25, 0), Vector3(1.6, 0.5, 5.0), "7f8f92", true)
 
 
 # --- Muelle de carga del norte --------------------------------------------------------------
@@ -598,6 +288,8 @@ func _vegetacion() -> void:
 	# Pinos en las puntas de tierra y palmeras en las del oriente
 	for punta: Array in Costa.PUNTAS:
 		var at: Vector2 = punta[0]
+		if at.x > 0.0 and absf(at.x) >= _b:
+			continue
 		var afuera := Vector2(signf(at.x), 0) if absf(at.x) >= _b else Vector2(0, signf(at.y))
 		for i in 26:
 			var p := at + afuera * _rng.randf_range(5.0, 78.0) + afuera.orthogonal() * _rng.randfn(0.0, float(punta[1]) * 0.42)
@@ -608,54 +300,6 @@ func _vegetacion() -> void:
 				_palma(p.x, p.y)
 			else:
 				_planta(PINOS[_rng.randi() % 3], p.x, p.y, _rng.randf_range(0.8, 1.25))
-	_letrero(_at(462.0, 322.0, 0.0, PI * 0.5), "PUNTA LOMAS")
-
-
-## `metros` es el lado mayor de la piedra; un tercio queda enterrado
-func _roca(p: Vector2, metros: float) -> void:
-	var y := CityGrid.ground_y(p.x, p.y)
-	var giro := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3)))
-	var id: String = ROCAS[_rng.randi() % 2 if metros > 3.0 else 2 + _rng.randi() % 3]
-	var key := [id, Vector2i((p / 128.0).floor())]
-	if not _piedra.has(key):
-		_piedra[key] = []
-	(_piedra[key] as Array).append([giro, Vector3(p.x, y - metros * 0.08, p.y), metros])
-
-
-func _soltar_piedra() -> void:
-	var mallas := {}
-	for id: String in ROCAS:
-		var root := (load("res://assets/isla/arboles/%s.gltf" % id) as PackedScene).instantiate()
-		var node := root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
-		mallas[id] = [node.mesh, IslaFachadas.material(node.get_active_material(0), Color.WHITE)]
-		root.free()
-	for key: Array in _piedra:
-		var malla: Mesh = mallas[key[0]][0]
-		var caja := malla.get_aabb()
-		var lote := MultiMesh.new()
-		lote.transform_format = MultiMesh.TRANSFORM_3D
-		lote.mesh = malla
-		var items: Array = _piedra[key]
-		lote.instance_count = items.size()
-		var choque := StaticBody3D.new()
-		for i in items.size():
-			var escala: float = float(items[i][2]) / caja.get_longest_axis_size()
-			var giro: Basis = items[i][0]
-			lote.set_instance_transform(i, Transform3D(giro.scaled(Vector3.ONE * escala), items[i][1]))
-			if float(items[i][2]) > 1.8:
-				var bola := SphereShape3D.new()
-				bola.radius = float(items[i][2]) * 0.36
-				var forma := CollisionShape3D.new()
-				forma.shape = bola
-				forma.position = items[i][1]
-				choque.add_child(forma)
-		add_child(choque)
-		var nodo := MultiMeshInstance3D.new()
-		nodo.multimesh = lote
-		nodo.material_override = mallas[key[0]][1]
-		nodo.visibility_range_end = 620.0
-		add_child(nodo)
-	_piedra.clear()
 
 
 ## Camina el contorno y deja piedra donde el terreno entra al agua: mucha en las puntas y los
@@ -677,7 +321,8 @@ func _rocas() -> void:
 				afuera = Vector2.LEFT
 			var punta := smoothstep(20.0, 50.0, Costa.saliente(base))
 			var alto := smoothstep(7.0, 18.0, CityGrid.ground_y(base.x, base.y))
-			if lado == 0 and absf(absf(t) - 153.0) < 20.0:
+			# La playa del noreste va sin piedra; en el oriente solo la hay en Punta Lomas
+			if lado == 0 and t < 312.0:
 				continue
 			if _rng.randf() > maxf(maxf(punta, alto), 0.05):
 				continue
