@@ -10,7 +10,7 @@ const COCHES := {
 }
 const PINOS := ["pino_1", "pino_2", "pino_3"]
 const SOMBRA := ["fresno_3", "fresno_4", "fresno_5"]
-const CALLES := ["Subida de los Riscos", "Paseo del Risco", "Cerrada del Mar", "Camino de la Punta"]
+const CALLES := ["Subida de los Riscos", "Paseo del Risco", "Camino de la Punta"]
 const MATAS := ["isla_mata_1", "isla_mata_2", "isla_pasto", "isla_mata_flor", "arbusto"]
 const ABETOS := ["isla_abeto_3", "isla_abeto_5", "isla_abeto_1"]
 const TROZO := 110.0

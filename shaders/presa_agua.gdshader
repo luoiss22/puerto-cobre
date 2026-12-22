@@ -25,6 +25,10 @@ void vertex() {
 }
 
 void fragment() {
+	// En la boca el río se deshace en manchones sobre el mar, sin una orilla recta
+	if (corriente > 0.0 && ruido(mundo.xz * 0.16 + TIME * 0.05) * 0.6 + ruido(mundo.xz * 0.55 - TIME * 0.09) * 0.4 < smoothstep(0.5, 0.92, COLOR.b) * 0.9 - 0.08) {
+		discard;
+	}
 	float dist = length(VERTEX);
 	float calma = 1.0 - smoothstep(60.0, 260.0, dist);
 	// En el río el dibujo baja con el agua; en el lago solo se mece

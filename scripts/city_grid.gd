@@ -308,6 +308,9 @@ static func deck_y(x: float, z: float) -> float:
 			if t > 0.0001 and t < 0.9999:
 				return level
 			# Justo en la unión de dos tramos manda el extremo más cercano
+			# En los de rasante fija, más allá de la punta ya es suelo
+			if deck.size() > 3 and absf((p - at).dot((b - a).normalized())) > 1.2:
+				continue
 			if at.distance_squared_to(p) < nearest:
 				nearest = at.distance_squared_to(p)
 				fallback = level
