@@ -270,12 +270,15 @@ func _arboleda() -> void:
 		var s := Ensanche.shore(p)
 		if s < 16.0 or sin(p.x * 0.047 + 1.0) * sin(p.y * 0.041) + _rng.randf_range(-0.55, 0.55) < -0.12 or not _libre(p):
 			continue
-		if CityTerrain.normal_at(p.x, p.y).y < 0.86 or _vista(p):
+		if CityTerrain.normal_at(p.x, p.y).y < 0.86 or _vista(p) or not Presa.libre(p, 14.0):
 			continue
 		var y := CityGrid.ground_y(p.x, p.y)
 		if y < Ensanche.SEA_Y + 3.0:
 			continue
 		var suerte := _rng.randf()
+		if Presa.en_vista(p):
+			# Frente a la presa solo matas bajas: que se vea desde la ciudad
+			suerte = 1.0
 		if suerte < 0.40 and s > 24.0:
 			_planta(PINOS[_rng.randi() % 3], p, _rng.randf_range(0.75, 1.3))
 		elif suerte < 0.50 and s > 24.0:

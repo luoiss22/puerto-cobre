@@ -1,0 +1,377 @@
+extends Node3D
+
+## Dibuja la Presa del Cobre (medidas y corte del terreno en presa.gd): el muro de tools/build_presa.py,
+## el lago, la poza, el río, las caídas de agua, la calzada de la plataforma y el puente de la Carretera
+## Panorámica sobre el río.
+
+const CARPETA := "res://assets/city/presa/modelos/"
+const AGUA: Shader = preload("res://shaders/presa_agua.gdshader")
+const CAE: Shader = preload("res://shaders/cardenillo_cascada.gdshader")
+const VIA: Shader = preload("res://shaders/presa_via.gdshader")
+## Se ve desde el Cerro de la Cruz y las azoteas, así que cambia de versión mucho más lejos que una casa
+const CERCA := 170.0
+const MEDIO := 390.0
+## Material de moderna.gdshader: [número, color]
+const CONCRETO := [1, "e0d5c0"]
+const BLANCO := [0, "ebe8e1"]
+const PISO := [5, "c4bcae"]
+const LUZ := [12, "ffdfae"]
+const METAL := [8, "2a2b2d"]
+## La misma cara que tools/build_presa.py: [cuánto sale, cota]
+const RAMPA := [Vector2(3.0, 38.95), Vector2(4.6, 38.75), Vector2(5.9, 38.0), Vector2(8.5, 34.0), Vector2(11.5, 28.6), Vector2(13.9, 23.7)]
+
+var _points := PackedVector3Array()
+var _normals := PackedVector3Array()
+var _colors := PackedColorArray()
+var _uvs := PackedVector2Array()
+var _wear := PackedVector2Array()
+var _solid := PackedVector3Array()
+var _body := StaticBody3D.new()
+
+
+func build() -> void:
+	_body.name = "Cuerpo"
+	add_child(_body)
+	_muro()
+	_lago()
+	_poza()
+	_rio()
+	_caidas()
+	_calzada()
+	_puente()
+	_letras()
+
+
+static func _en(q: float, y: float, n: float) -> Vector3:
+	var p := Presa.punto(q, n)
+	return Vector3(p.x, y, p.y)
+
+
+func _muro() -> void:
+	var xform := Transform3D(Basis(Vector3.UP, Presa.GIRO), Vector3(Presa.CENTRO.x, 0.0, Presa.CENTRO.y))
+	for step: Array in [["", 0.0, CERCA], ["_lejos", CERCA, MEDIO], ["_fondo", MEDIO, 0.0]]:
+		var node := _pintado(load(CARPETA + "presa%s.res" % step[0]), xform)
+		node.visibility_range_begin = step[1]
+		node.visibility_range_end = step[2]
+	var collider := CollisionShape3D.new()
+	collider.shape = load(CARPETA + "presa_solido.res")
+	collider.transform = xform
+	_body.add_child(collider)
+
+
+## Los datos por copia que pide moderna.gdshader solo caben en un MultiMesh
+func _pintado(mesh: Mesh, xform := Transform3D.IDENTITY) -> MultiMeshInstance3D:
+	var multi := MultiMesh.new()
+	multi.transform_format = MultiMesh.TRANSFORM_3D
+	multi.use_colors = true
+	multi.use_custom_data = true
+	multi.mesh = mesh
+	multi.instance_count = 1
+	multi.set_instance_transform(0, Transform3D.IDENTITY)
+	multi.set_instance_color(0, Color.WHITE)
+	multi.set_instance_custom_data(0, Color(1, 1, 1, 0.3))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = multi
+	node.material_override = Moderna.material()
+	node.transform = xform
+	add_child(node)
+	return node
+
+
+# --- Agua -------------------------------------------------------------------------------------
+
+func _liquido(points: PackedVector3Array, colors: PackedColorArray, uvs: PackedVector2Array, corriente := 0.0, shader := AGUA) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in points.size():
+		st.set_color(colors[i] if i < colors.size() else Color.BLACK)
+		st.set_uv(uvs[i] if i < uvs.size() else Vector2.ZERO)
+		st.add_vertex(points[i])
+	st.index()
+	st.generate_normals()
+	var material := ShaderMaterial.new()
+	material.shader = shader
+	if shader == AGUA:
+		material.set_shader_parameter("corriente", corriente)
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.set_meta("movil", true)
+	add_child(node)
+	return node
+
+
+## El terreno recorta la orilla: la superficie se pasa unos metros por debajo de él
+func _lago() -> void:
+	var outline: PackedVector2Array = Geometry2D.offset_polygon(Presa.vaso(), 3.0)[0]
+	var points := PackedVector3Array()
+	for i in Geometry2D.triangulate_polygon(outline):
+		points.append(Vector3(outline[i].x, Presa.LAGO, outline[i].y))
+	_liquido(_boca_arriba(points), PackedColorArray(), PackedVector2Array())
+
+
+static func _boca_arriba(points: PackedVector3Array) -> PackedVector3Array:
+	for i in range(0, points.size(), 3):
+		if (points[i + 1] - points[i]).cross(points[i + 2] - points[i]).y > 0.0:
+			var other := points[i + 1]
+			points[i + 1] = points[i + 2]
+			points[i + 2] = other
+	return points
+
+
+func _poza() -> void:
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	for q in range(-54, 54, 3):
+		for n in range(5, 74, 3):
+			var l := Vector2(q + 1.5, n + 1.5)
+			if Presa._en_poza(l) < -5.0 and l.y > Presa.FRENTE + 1.0:
+				continue
+			for corner: Vector2 in [Vector2(0, 0), Vector2(3, 0), Vector2(3, 3), Vector2(0, 0), Vector2(3, 3), Vector2(0, 3)]:
+				var at := Vector2(q, n) + corner
+				points.append(_en(at.x, Presa.POZA + 0.02, at.y))
+				var foam := 0.0
+				for k in [-1, 0, 1]:
+					var ancho := 5.0 + maxf(0.0, at.y - 9.0) * 0.16
+					foam = maxf(foam, (1.0 - smoothstep(ancho * 0.5, ancho, absf(at.x - k * 11.6))) * (1.0 - smoothstep(12.0, 40.0, at.y)))
+				colors.append(Color(foam, 0.35 + 0.4 * (1.0 - smoothstep(0.0, 9.0, Presa._en_poza(at))), 0.0))
+	_liquido(_boca_arriba(points), colors, PackedVector2Array())
+
+
+func _rio() -> void:
+	var line := Presa.rio()
+	var points := PackedVector3Array()
+	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	var rows := []
+	var walked := 0.0
+	for i in line.size():
+		var dir := (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized().orthogonal()
+		if i > 0:
+			walked += line[i].distance_to(line[i - 1])
+		var row := []
+		for s: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+			var p := line[i] + dir * s * (Presa.ANCHO_RIO + 2.0)
+			row.append([Vector3(p.x, Presa.nivel_rio(Presa.parte_rio(i)), p.y), Vector2(s * (Presa.ANCHO_RIO + 2.0), walked), Color(0.25 if absf(s) == 1.0 else 0.0, 0.25 + 0.6 * absf(s), smoothstep(0.66, 0.80, Presa.parte_rio(i)))])
+		rows.append(row)
+	for i in range(1, rows.size()):
+		for c in 4:
+			for corner: Array in [rows[i - 1][c], rows[i - 1][c + 1], rows[i][c + 1], rows[i - 1][c], rows[i][c + 1], rows[i][c]]:
+				points.append(corner[0])
+				uvs.append(corner[1])
+				colors.append(corner[2])
+	_liquido(points, colors, uvs, 1.3)
+
+
+## El agua baja por los tres vanos del vertedor, pasa bajo la calle y sale por los arcos del centro
+func _caidas() -> void:
+	var points := PackedVector3Array()
+	var uvs := PackedVector2Array()
+	for k in [-1, 0, 1]:
+		var down := 0.0
+		for i in range(1, RAMPA.size()):
+			var from: Vector2 = RAMPA[i - 1]
+			var to: Vector2 = RAMPA[i]
+			var step := from.distance_to(to)
+			for j in 3:
+				var corners := []
+				for c: Vector2 in [Vector2(j, 0), Vector2(j + 1, 0), Vector2(j + 1, 1), Vector2(j, 1)]:
+					var at := from.lerp(to, c.y)
+					var a: float = (k * 9.013 + lerpf(-3.55, 3.55, c.x / 3.0)) / Presa.RADIO
+					var r := Presa.RADIO - at.x
+					corners.append([_en(r * sin(a), at.y, Presa.EJE_N - r * cos(a)), Vector2(a * Presa.RADIO, down + step * c.y)])
+				for c: int in [0, 1, 2, 0, 2, 3]:
+					points.append(corners[c][0])
+					uvs.append(corners[c][1])
+			down += step
+		var salto := [Vector2(5.0, 13.9), Vector2(6.6, 13.6), Vector2(7.9, 12.4), Vector2(8.8, 10.4), Vector2(9.3, 8.2)]
+		down = 0.0
+		for i in range(1, salto.size()):
+			var from: Vector2 = salto[i - 1]
+			var to: Vector2 = salto[i]
+			var step := from.distance_to(to)
+			var corners := []
+			for c: Vector2 in [Vector2(-1, 0), Vector2(1, 0), Vector2(1, 1), Vector2(-1, 1)]:
+				var at := from.lerp(to, c.y)
+				var q: float = k * 11.6 + c.x * 3.3
+				corners.append([_en(q, at.y, at.x), Vector2(q, down + step * c.y)])
+			for c: int in [0, 1, 2, 0, 2, 3]:
+				points.append(corners[c][0])
+				uvs.append(corners[c][1])
+			down += step
+	var node := _liquido(points, PackedColorArray(), uvs, 0.0, CAE)
+	(node.material_override as ShaderMaterial).set_shader_parameter("densidad", 0.95)
+	(node.material_override as ShaderMaterial).set_shader_parameter("velocidad", 7.0)
+	# La pileta al pie del vertedor
+	var pool := PackedVector3Array()
+	for i in 8:
+		var q0 := lerpf(-13.9, 13.9, i / 8.0)
+		var q1 := lerpf(-13.9, 13.9, (i + 1) / 8.0)
+		for at: Vector2 in [Vector2(q0, 1.6), Vector2(q1, 1.6), Vector2(q1, Presa.arco(q1, 13.6)), Vector2(q0, 1.6), Vector2(q1, Presa.arco(q1, 13.6)), Vector2(q0, Presa.arco(q0, 13.6))]:
+			pool.append(_en(at.x, 24.45, at.y))
+	var colors := PackedColorArray()
+	colors.resize(pool.size())
+	colors.fill(Color(0.8, 0.6, 0.0))
+	_liquido(_boca_arriba(pool), colors, PackedVector2Array())
+
+
+# --- Calzadas -----------------------------------------------------------------------------------
+
+func _pista(line: PackedVector3Array) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in line.size():
+		var dir := line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]
+		var side := Vector3(-dir.z, 0.0, dir.x).normalized() * StreetPlan.CALLE
+		for s: float in [-1.0, 1.0]:
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(s * StreetPlan.AVENIDA, 0.0))
+			st.add_vertex(line[i] + side * s)
+	for i in line.size() - 1:
+		for k: int in [0, 2, 1, 1, 2, 3]:
+			st.add_index(i * 2 + k)
+	var material := ShaderMaterial.new()
+	material.shader = VIA
+	material.set_shader_parameter("paving", preload("res://assets/city/coast/worn_asphalt_diff_4k.jpg"))
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 620.0
+	node.set_meta("movil", true)
+	add_child(node)
+
+
+func _calzada() -> void:
+	var line := PackedVector3Array()
+	for k in 14:
+		line.append(_en(lerpf(-51.0, 51.0, k / 13.0), Presa.CAMINO + 0.03, Presa.CARRIL))
+	_pista(line)
+
+
+## Cara con el formato de moderna.gdshader
+func _cara(a: Vector3, b: Vector3, c: Vector3, d: Vector3, hacia: Vector3, tono: Array, luz := 1.0, solida := false) -> void:
+	var normal := (b - a).cross(c - a).normalized()
+	var order := [a, b, c, d]
+	if normal.dot(hacia) < 0.0:
+		order = [a, d, c, b]
+		normal = -normal
+	var t := Vector3.RIGHT if absf(normal.y) > 0.94 else Vector3(normal.z, 0.0, -normal.x).normalized()
+	var up := normal.cross(t)
+	for k: int in [0, 2, 1, 0, 3, 2]:
+		var p: Vector3 = order[k]
+		_points.append(p)
+		_normals.append(normal)
+		_colors.append(Color(tono[1]))
+		_uvs.append(Vector2(p.dot(t), p.dot(up)))
+		_wear.append(Vector2(float(tono[0]) + 0.1, 0.05 + 0.9 * luz))
+		if solida:
+			_solid.append(p)
+
+
+func _bloque(xform: Transform3D, size: Vector3, tono: Array, solido := false) -> void:
+	var h := size * 0.5
+	for axis in 3:
+		for s: float in [-1.0, 1.0]:
+			var n := Vector3.ZERO
+			n[axis] = s
+			var u := Vector3.ZERO
+			u[(axis + 1) % 3] = h[(axis + 1) % 3]
+			var v := Vector3.ZERO
+			v[(axis + 2) % 3] = h[(axis + 2) % 3]
+			var c := n * h
+			_cara(xform * (c - u - v), xform * (c + u - v), xform * (c + u + v), xform * (c - u + v), xform.basis * n, tono, 1.0, solido)
+
+
+## Puente de tres arcos rebajados. Sigue los tramos volados de la carretera, con su curva y su pendiente
+func _puente() -> void:
+	var line := PackedVector3Array()
+	for deck: Array in StreetPlan.decks:
+		if deck.size() < 4 or not Presa.TERRENO.has_point(deck[0]) or float(deck[2]) > 6.5:
+			continue
+		if line.is_empty():
+			line.append(Vector3(deck[0].x, deck[3].x, deck[0].y))
+		line.append(Vector3(deck[1].x, deck[3].y, deck[1].y))
+	if line.size() < 3:
+		push_error("La Carretera Panorámica no cruza el río")
+		return
+	var walked := PackedFloat32Array([0.0])
+	for i in range(1, line.size()):
+		walked.append(walked[i - 1] + line[i].distance_to(line[i - 1]))
+	var total := walked[-1]
+	var at := func(t: float) -> Array:
+		var i := 1
+		while i < line.size() - 1 and walked[i] < t:
+			i += 1
+		var dir := line[i] - line[i - 1]
+		return [line[i - 1] + dir * inverse_lerp(walked[i - 1], walked[i], t), Vector3(-dir.z, 0.0, dir.x).normalized(), dir.normalized()]
+	var road := PackedVector3Array()
+	var count := ceili(total / 1.5)
+	var w := total / 3.0
+	for k in count + 1:
+		road.append(at.call(total * k / count)[0] + Vector3.UP * 0.03)
+	_pista(road)
+	for k in count:
+		var t0 := total * k / count
+		var t1 := total * (k + 1) / count
+		var a: Array = at.call(t0)
+		var b: Array = at.call(t1)
+		var baja := func(t: float) -> float:
+			var u := clampf((fposmod(t, w) / w * 2.0 - 1.0) / 0.88, -1.0, 1.0) if t < total - 0.01 else 1.0
+			return 1.3 + 4.6 * (1.0 - sqrt(1.0 - u * u))
+		var da: float = baja.call(t0)
+		var db: float = baja.call(t1)
+		for s: float in [-1.0, 1.0]:
+			var p := func(e: Array, out: float, up: float) -> Vector3:
+				return e[0] + e[1] * s * out + Vector3.UP * up
+			var out: Vector3 = a[1] * s
+			_cara(p.call(a, 6.3, -da), p.call(b, 6.3, -db), p.call(b, 6.3, -0.25), p.call(a, 6.3, -0.25), out, CONCRETO)
+			_cara(p.call(a, 6.6, -0.25), p.call(b, 6.6, -0.25), p.call(b, 6.6, 0.25), p.call(a, 6.6, 0.25), out, BLANCO)
+			_cara(p.call(a, 6.3, -0.25), p.call(b, 6.3, -0.25), p.call(b, 6.6, -0.25), p.call(a, 6.6, -0.25), Vector3.DOWN, BLANCO, 0.5)
+			_cara(p.call(a, 6.4, 0.25), p.call(b, 6.4, 0.25), p.call(b, 6.4, 1.15), p.call(a, 6.4, 1.15), out, BLANCO)
+			_cara(p.call(a, 6.1, 0.15), p.call(b, 6.1, 0.15), p.call(b, 6.1, 1.15), p.call(a, 6.1, 1.15), -out, BLANCO, 1.0, true)
+			_cara(p.call(a, 6.1, 1.15), p.call(b, 6.1, 1.15), p.call(b, 6.4, 1.15), p.call(a, 6.4, 1.15), Vector3.UP, BLANCO)
+			_cara(p.call(a, 6.4, 0.25), p.call(b, 6.4, 0.25), p.call(b, 6.6, 0.25), p.call(a, 6.6, 0.25), Vector3.UP, BLANCO)
+			_cara(p.call(a, 5.0, 0.15), p.call(b, 5.0, 0.15), p.call(b, 6.1, 0.15), p.call(a, 6.1, 0.15), Vector3.UP, PISO, 1.0, true)
+			_cara(p.call(a, 5.0, 0.0), p.call(b, 5.0, 0.0), p.call(b, 5.0, 0.15), p.call(a, 5.0, 0.15), -out, PISO)
+		_cara(a[0] - a[1] * 6.3 - Vector3.UP * da, b[0] - b[1] * 6.3 - Vector3.UP * db, b[0] + b[1] * 6.3 - Vector3.UP * db, a[0] + a[1] * 6.3 - Vector3.UP * da, Vector3.DOWN, CONCRETO, 0.45)
+		_solid.append_array([a[0] - a[1] * 6.3, b[0] + b[1] * 6.3, b[0] - b[1] * 6.3, a[0] - a[1] * 6.3, a[0] + a[1] * 6.3, b[0] + b[1] * 6.3])
+	for k in 4:
+		var e: Array = at.call(clampf(k * w, 0.6, total - 0.6))
+		var foot: Vector3 = e[0]
+		var low := CityGrid.ground_y(foot.x, foot.z) - 3.0
+		var basis := Basis(e[1], Vector3.UP, (e[1] as Vector3).cross(Vector3.UP))
+		var top := foot.y - 1.2
+		if top > low + 0.5:
+			_bloque(Transform3D(basis, Vector3(foot.x, (top + low) * 0.5, foot.z)), Vector3(12.3, top - low, 2.3), CONCRETO, true)
+		for s: float in [-1.0, 1.0]:
+			var post := Transform3D(basis, foot + e[1] * s * 6.35)
+			_bloque(post.translated_local(Vector3(0, 0.1, 0)), Vector3(1.0, 2.9, 1.5), BLANCO, true)
+			_bloque(post.translated_local(Vector3(0, 3.6, 0)), Vector3(0.14, 4.2, 0.14), METAL)
+			_bloque(post.translated_local(Vector3(0, 5.8, 0)), Vector3(0.5, 0.6, 0.5), LUZ)
+			_bloque(post.translated_local(Vector3(0, 6.16, 0)), Vector3(0.7, 0.12, 0.7), METAL)
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _points
+	arrays[Mesh.ARRAY_NORMAL] = _normals
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_TEX_UV] = _uvs
+	arrays[Mesh.ARRAY_TEX_UV2] = _wear
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	_pintado(mesh).visibility_range_end = 700.0
+	var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true
+	shape.set_faces(_solid)
+	var collider := CollisionShape3D.new()
+	collider.shape = shape
+	_body.add_child(collider)
+
+
+## El nombre en letras de cobre sobre los arcos, para leerse desde la ciudad
+func _letras() -> void:
+	var g := GeoBatch.new()
+	var base := Transform3D(Basis(Vector3.UP, Presa.GIRO), _en(0.0, 19.9, Presa.FRENTE + 0.75))
+	g.text("PRESA  DEL  COBRE", 3.4, 0.35, base, g.material(Color("e08a48"), 0.45, 0.2, 0.55))
+	g.commit(self, 700.0, false).set_meta("movil", true)

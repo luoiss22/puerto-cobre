@@ -34,6 +34,10 @@ func build() -> void:
 	riscos.name = "Riscos"
 	add_child(riscos)
 	riscos.build()
+	var presa := preload("res://scripts/presa_mundo.gd").new()
+	presa.name = "Presa"
+	add_child(presa)
+	presa.build()
 	_trafico()
 	for car in Ensanche.estacionados:
 		get_parent().add_child(car)
@@ -67,6 +71,9 @@ func _paint_roads() -> Image:
 		texels[i * 3] = ROAD_FAR
 		texels[i * 3 + 1] = 3.0
 	for index in range(Ensanche.tramos.x, Ensanche.tramos.y):
+		# Los puentes llevan su propia calzada (presa_mundo.gd); solo se pintan sus dos apoyos
+		if StreetPlan.flags[index] & StreetPlan.DECK and StreetPlan.flags[index - 1] & StreetPlan.flags[mini(index + 1, StreetPlan.flags.size() - 1)] & StreetPlan.DECK:
+			continue
 		var edge := StreetPlan.segments[index]
 		var a := Vector2(edge.x, edge.y)
 		var b := Vector2(edge.z, edge.w)
@@ -106,7 +113,7 @@ func _paint_masks() -> void:
 			for lote: Array in Ensanche.lotes:
 				var q := Ensanche.en_lote(lote, p)
 				jardin = maxf(jardin, 1.0 - smoothstep(0.0, 7.0, maxf(absf(q.x) - 22.0, maxf(q.y - 20.0, -q.y - 23.0))))
-			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-500.0, -462.0, p.x)) * smoothstep(62.0, 104.0, s)
+			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-500.0, -462.0, p.x)) * smoothstep(62.0, 104.0, s) * smoothstep(24.0, 32.0, Presa.al_rio(p).x)
 			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)), valle, 1.0 - smoothstep(6.0, 34.0, s), jardin)
 
 

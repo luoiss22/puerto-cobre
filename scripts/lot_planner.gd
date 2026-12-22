@@ -60,6 +60,8 @@ func fits(polygon: PackedVector2Array, street_gap := SIDEWALK, inset := 3.0) -> 
 			return false
 		if StreetPlan.street_distance(p) < StreetPlan.AVENIDA + street_gap:
 			return false
+		if not Presa.libre(p):
+			return false
 		for zone: Array in keep_out:
 			if p.distance_to(zone[0]) < float(zone[1]):
 				return false

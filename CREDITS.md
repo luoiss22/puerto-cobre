@@ -211,6 +211,8 @@ Los edificios, la herrería, las farolas, el kiosco, las fuentes y los puestos d
 
 La Casa del Risco, las mansiones y el helipuerto se modelaron por código para Puerto Cobre (`tools/build_modernas.py`), con diseño propio. Usan texturas que ya estaban en el proyecto y que se acreditan en las secciones anteriores.
 
+La Presa del Cobre se modeló por código para Puerto Cobre (`tools/build_presa.py`), con diseño propio y las mismas texturas.
+
 ## Edificios modernos de la ciudad
 
 Las torres, los edificios de esquina, los lofts, los locales y las casas de La Cañada se modelaron por código para Puerto Cobre (`tools/build_urbanas.py`), con las mismas texturas que las casas de Los Riscos. El ladrillo, la lámina, la teja y los cristales los dibuja `shaders/moderna.gdshader`. Los nombres de los letreros son inventados.

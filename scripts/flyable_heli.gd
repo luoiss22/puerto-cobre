@@ -107,8 +107,8 @@ func landed() -> bool:
 func altitude() -> float:
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
 	# Sobre el mar cuenta la superficie del agua
-	if Isla.enabled and Isla.is_water(Vector2(global_position.x, global_position.z)):
-		ground = maxf(ground, Isla.SEA_Y)
+	if Isla.enabled:
+		ground = maxf(ground, Isla.water_y(Vector2(global_position.x, global_position.z)))
 	return global_position.y - SKIDS - ground
 
 
@@ -180,7 +180,7 @@ func _physics_process(delta: float) -> void:
 			return
 	# Fuera de la ciudad no hay suelo: bajar sobre el mar es caer al agua
 	var limit := CityGrid.border() + 1.0
-	var over_sea := Isla.is_water(Vector2(global_position.x, global_position.z)) if Isla.enabled else (absf(global_position.x) > limit or absf(global_position.z) > limit)
+	var over_sea := Isla.water_y(Vector2(global_position.x, global_position.z)) > -INF if Isla.enabled else (absf(global_position.x) > limit or absf(global_position.z) > limit)
 	if altitude() < 1.0 and over_sea:
 		crash()
 		return

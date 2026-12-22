@@ -241,12 +241,11 @@ func _physics_process(delta: float) -> void:
 	if _water_check > 0.0:
 		return
 	_water_check = 0.25
-	var limit := Isla.SEA_Y - 0.9
 	for node in get_tree().get_nodes_in_group("driveable_cars"):
 		var car := node as DriveableCar
 		if car == null or car.is_destroyed:
 			continue
-		if car.global_position.y < limit and Isla.is_water(Vector2(car.global_position.x, car.global_position.z)):
+		if car.global_position.y < Isla.water_y(Vector2(car.global_position.x, car.global_position.z)) - 0.9:
 			car.apply_damage(car.max_health * 0.5, false)
 	if _player == null and not _player_searched:
 		_player_searched = true
@@ -254,8 +253,8 @@ func _physics_process(delta: float) -> void:
 		if scene != null:
 			_player = scene.find_child("Player", true, false) as Node3D
 	var player := _player
-	if player != null and player.has_method("apply_damage") and player.global_position.y < limit - 0.4 \
-			and Isla.is_water(Vector2(player.global_position.x, player.global_position.z)):
+	if player != null and player.has_method("apply_damage") and \
+			player.global_position.y < Isla.water_y(Vector2(player.global_position.x, player.global_position.z)) - 1.3:
 		player.apply_damage(45.0)
 
 

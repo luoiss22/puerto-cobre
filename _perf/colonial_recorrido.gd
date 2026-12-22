@@ -117,7 +117,8 @@ func _slopes() -> void:
 			for k in steps:
 				var p := line[i - 1].lerp(line[i], float(k) / steps)
 				var q := line[i - 1].lerp(line[i], float(k + 1) / steps)
-				var g := (CityGrid.ground_y(q.x, q.y) - CityGrid.ground_y(p.x, p.y)) / p.distance_to(q)
+				# Sobre un puente cuenta la losa, no el fondo
+				var g := (maxf(CityGrid.ground_y(q.x, q.y), CityGrid.deck_y(q.x, q.y)) - maxf(CityGrid.ground_y(p.x, p.y), CityGrid.deck_y(p.x, p.y))) / p.distance_to(q)
 				grade = maxf(grade, absf(g))
 				if not is_nan(last) and absf(g - last) > kink:
 					kink = absf(g - last)

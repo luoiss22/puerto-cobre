@@ -115,7 +115,20 @@ func _jardin(c: Vector2, h: float) -> void:
 # --- La Loma -----------------------------------------------------------------------------------
 
 func cerro(planner: LotPlanner, area: Rect2) -> void:
+	# Junto a la cima, del lado de la presa, solo casas bajas: el mirador ve por encima de ellas
+	var ladera := Rect2(-356, -292, 58, 104)
+	if Ensanche.enabled:
+		planner.reserve_circle(Vector2(-326, -240), 17.0)
+		planner.reserve_circle(Vector2(-340, -238), 15.0)
 	m.frentes(planner, Colonial.con_uso(["lote", "loma"]) + ["l_cubo", "l_angosta", "c_cubos", "c_volado", "c_dos_aguas", "l_cubo", "l_marco"], "loma", 0.0, 99.0, 0.9)
+	if Ensanche.enabled:
+		var todo := planner.area
+		var libres := planner.keep_out.slice(-2)
+		planner.keep_out.resize(planner.keep_out.size() - 2)
+		planner.area = ladera
+		m.frentes(planner, ["c_patio", "teja_corredor", "accesoria"], "loma", 0.0, 99.0, 3.0)
+		planner.area = todo
+		planner.keep_out.append_array(libres)
 	m.interiores(planner, ["l_cubo", "l_angosta", "accesoria_alta", "alta_madera", "g_torre", "g_ele"], "loma", 7.0)
 	m.banquetas(area)
 	m.farolas(area, 20.0)

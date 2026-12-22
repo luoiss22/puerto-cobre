@@ -1078,7 +1078,10 @@ class CityMap extends Control:
 			# El fondo del Dren del Cobre está bajo el nivel del mar, pero va seco
 			var seco := StreetLayouts.DREN_SECO.has_point(Vector2(_relief_rect.position.x + (x + 0.5) * cell, z))
 			var c: Color
-			if e < sea and not seco:
+			var dulce := Presa.agua(Vector2(_relief_rect.position.x + (x + 0.5) * cell, z))
+			if dulce > e:
+				c = Color("3f8f9a").lerp(Color("1d4f60"), clampf((dulce - e) / 9.0, 0.0, 1.0))
+			elif e < sea and not seco:
 				# Mar: más oscuro con la profundidad, con agua baja clara junto a la costa
 				var depth := clampf((sea - e) / 14.0, 0.0, 1.0)
 				c = Color("3b8e93").lerp(Color("123744"), sqrt(depth))

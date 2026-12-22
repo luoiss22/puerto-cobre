@@ -193,6 +193,8 @@ func _ready() -> void:
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
 	var slope := CityTerrain.normal_at(global_position.x, global_position.z)
 	var deck := maxf(maxf(Isla.deck_y(global_position.x, global_position.z), Volcan.deck_y(global_position.x, global_position.z)), Cardenillo.deck_y(global_position.x, global_position.z))
+	if Ensanche.contains(Vector2(global_position.x, global_position.z)):
+		deck = maxf(deck, CityGrid.deck_y(global_position.x, global_position.z))
 	if deck > ground and global_position.y >= deck - 0.1:
 		ground = deck
 		var left_y := CityGrid.surface_y(global_position.x - 0.5, global_position.z, deck)

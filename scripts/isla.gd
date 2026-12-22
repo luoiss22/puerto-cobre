@@ -263,6 +263,11 @@ static func is_water(p: Vector2) -> bool:
 	return CityGrid.ground_y(p.x, p.y) < SEA_Y - 0.2
 
 
+## Superficie del agua en este punto, sea el mar o el lago, la poza y el río de la presa; -INF si está seco
+static func water_y(p: Vector2) -> float:
+	return SEA_Y if is_water(p) else Presa.agua(p)
+
+
 # --- Puente -------------------------------------------------------------------------------
 
 static func bridge_city(z: float) -> Vector2:

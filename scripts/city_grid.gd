@@ -292,6 +292,7 @@ static func deck_y(x: float, z: float) -> float:
 	# Un puente de varios tramos: manda el tramo cuya proyección cae dentro, no el
 	# primero cuyo extremo quede cerca
 	var fallback := -INF
+	var nearest := INF
 	for deck: Array in StreetPlan.decks:
 		var a: Vector2 = deck[0]
 		var b: Vector2 = deck[1]
@@ -306,7 +307,10 @@ static func deck_y(x: float, z: float) -> float:
 				level = lerpf(_road_level(a), _road_level(b), t)
 			if t > 0.0001 and t < 0.9999:
 				return level
-			fallback = level
+			# Justo en la unión de dos tramos manda el extremo más cercano
+			if at.distance_squared_to(p) < nearest:
+				nearest = at.distance_squared_to(p)
+				fallback = level
 	return fallback
 
 
@@ -322,6 +326,8 @@ static func _shaped_y(x: float, z: float) -> float:
 	var weight := _shape_weight(p)
 	if weight > 0.0:
 		height = lerpf(height, _banked(p, height), weight)
+		if Ensanche.enabled:
+			height = Presa.tajo(p, height)
 	if not _arena_ramps.is_empty() and _outside(StreetPlan.AREAS[StreetPlan.ARENA], p) < ARENA_BANK + StreetPlan.AVENIDA + 1.0:
 		height = _arena_ramp_y(p, height)
 	if StreetPlan.FABRIL in StreetPlan.active:
