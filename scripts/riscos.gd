@@ -30,6 +30,7 @@ func build() -> void:
 		_casa(i)
 	_barandal()
 	_faroles()
+	_muros()
 	_arboleda()
 	for key: Vector2i in _obras:
 		(_obras[key] as GeoBatch).commit(self, 240.0, true)
@@ -224,6 +225,30 @@ func _faroles() -> void:
 			walked -= length
 
 
+## Muretes de piedra a lo largo de las calles, con huecos en los cruces y en las entradas
+func _muros() -> void:
+	for name: String in CALLES:
+		var line: PackedVector2Array = Ensanche.calles.get(name, PackedVector2Array())
+		for i in range(1, line.size()):
+			var a := line[i - 1]
+			var dir := (line[i] - a).normalized()
+			for s: float in [-1.0, 1.0]:
+				var out := dir.orthogonal() * s
+				var n := roundi(a.distance_to(line[i]) / 2.0)
+				for k in n:
+					var p := a + dir * (k + 0.5) * a.distance_to(line[i]) / n + out * (StreetPlan.CALLE + 3.0)
+					if sin(p.x * 0.031 + s * 2.0) + sin(p.y * 0.037 + s) < -0.5 or _cruce(p) or StreetPlan.nearest_street(p, 40.0, 0)[1] < 2.6:
+						continue
+					if not _libre(p, 7.4):
+						continue
+					var g := _obra(p)
+					var y0 := CityGrid.ground_y(p.x - dir.x, p.y - dir.y)
+					var y1 := CityGrid.ground_y(p.x + dir.x, p.y + dir.y)
+					var base := Transform3D(Basis.looking_at(Vector3(dir.x * 2.0, y1 - y0, dir.y * 2.0).normalized(), Vector3.UP), Vector3(p.x, (y0 + y1) * 0.5, p.y))
+					g.box(Vector3(0.42, 1.5, 2.06), base.translated_local(Vector3(0, 0.25, 0)), g.masonry(Color("b3a48c")), true)
+					g.box(Vector3(0.52, 0.1, 2.06), base.translated_local(Vector3(0, 1.04, 0)), g.material(Color("cfc6b4")))
+
+
 func _farol(p: Vector2, hacia: Vector2) -> void:
 	var g := _obra(p)
 	var base := Transform3D(Basis(Vector3.UP, atan2(-hacia.y, hacia.x)), Vector3(p.x, CityGrid.ground_y(p.x, p.y), p.y))
@@ -238,12 +263,12 @@ func _farol(p: Vector2, hacia: Vector2) -> void:
 ## Grupos de pinos y matas en la ladera, sin tapar la vista de las casas al mar
 func _arboleda() -> void:
 	var placed := 0
-	for attempt in 5200:
-		if placed >= 760:
+	for attempt in 9000:
+		if placed >= 1250:
 			break
 		var p := Vector2(_rng.randf_range(-880.0, -462.0), _rng.randf_range(-820.0, -180.0))
 		var s := Ensanche.shore(p)
-		if s < 16.0 or sin(p.x * 0.047 + 1.0) * sin(p.y * 0.041) + _rng.randf_range(-0.45, 0.45) < 0.02 or not _libre(p):
+		if s < 16.0 or sin(p.x * 0.047 + 1.0) * sin(p.y * 0.041) + _rng.randf_range(-0.55, 0.55) < -0.12 or not _libre(p):
 			continue
 		if CityTerrain.normal_at(p.x, p.y).y < 0.86 or _vista(p):
 			continue

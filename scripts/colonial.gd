@@ -12,15 +12,16 @@ const CERCA := 38.0
 ## Y a esta, la pura silueta
 const MEDIO := 74.0
 
-## Cales deslavadas. Casi todas son blancos sucios, arenas y ocres; los rosas, verdes y azules van
-## muy bajos de color
+## Color de fachada por zona. El centro va en cantera, ocres y rojos quemados; La Cañada y el barrio, más
+## subidos pero todavía de cal; La Loma y la bahía, en blancos y piedra
 const CALES := {
-	"centro": ["d9cfba", "cdb78e", "c9a98a", "d8d3c6", "b9b79f", "c4a07c", "d2c4a2", "a9afa6", "c8b4a0", "dcd6c8"],
-	"plaza": ["d6caae", "cbb084", "d9d2c0", "c8a283"],
-	"loma": ["ddd8cb", "d4c8ad", "cfc0a4", "c6b8a8", "d9d5c9", "bfc0ae"],
-	"barrio": ["d2c6ad", "c7b08a", "d8d2c3", "bfa890", "b7b8a5", "c9b9a6", "d6cdb8"],
-	"malecon": ["dedacf", "d3cbb8", "b8c0bb", "d8cdb2", "c9bda6", "c8c9be"],
-	"aduana": ["c9bfa9", "bdb39d", "cbbf9f", "c4b9a6"],
+	"centro": ["d9cfba", "d3a04e", "b9654a", "e3d6bb", "b9b79f", "c98c6b", "e6cd9f", "a9b3a8", "c79080", "dcd6c8", "a8553f", "93a49c"],
+	"plaza": ["d9c3ad", "cfa35c", "ddd3bd", "c07b5f", "c9a497"],
+	"loma": ["ebe6da", "ddd3bd", "e6e2d8", "cfc4b2", "f0ece2", "c9cbbd", "d9b48f"],
+	"barrio": ["d9b067", "c98468", "8aaaa0", "e2d2b0", "bd7466", "a3b6bd", "dba591", "cfc8a6", "b4bc9a", "e8dfcd", "d2b89c"],
+	"malecon": ["eeebe2", "e3ddd0", "c3d1cf", "e9d9b8", "f2efe8", "b9c9cc", "e3c4a8"],
+	"aduana": ["c9bfa9", "a9a59b", "b98a62", "c4b9a6", "8f9a98", "b8624a"],
+	"canada": ["dfae5c", "cf7f60", "82aa9e", "ebcd92", "c26d5e", "9dbacb", "e6ac92", "e2d8b4", "b0bd86", "f0e7d6", "bd98a8", "d9906c", "79a3ae", "ecd6b4", "e0bfa4"],
 }
 const SEGUNDAS := ["d8d1c1", "cbb58d", "c8aa8e", "b4b5a0", "dbd6ca", "c1a684", "aab0a8", "cfc3aa"]
 const MADERAS := ["3d4a3f", "5b4433", "6b6e68", "8a8272", "4a3a30", "56656a"]
@@ -30,17 +31,19 @@ static var _mallas := {}
 static var _material: ShaderMaterial
 
 
+## Incluye los edificios modernos de Moderna.urbanas(): se colocan igual y solo cambia su material
 static func ficha() -> Dictionary:
 	if _ficha.is_empty():
 		_ficha = JSON.parse_string(FileAccess.get_file_as_string(CARPETA + "catalogo.json"))
+		_ficha.merge(Moderna.urbanas())
 	return _ficha
 
 
-## Modelos que sirven para todos los usos dados
-static func con_uso(usos: Array) -> Array:
+## Modelos que sirven para todos los usos dados: los coloniales o los modernos, no los dos juntos
+static func con_uso(usos: Array, modernos := false) -> Array:
 	var result := []
 	for id: String in ficha():
-		if usos.all(func(u: String) -> bool: return u in ficha()[id].usos):
+		if Moderna.es_urbana(id) == modernos and usos.all(func(u: String) -> bool: return u in ficha()[id].usos):
 			result.append(id)
 	return result
 
@@ -50,6 +53,8 @@ static func planta(id: String) -> Vector2:
 
 
 static func malla(id: String) -> Mesh:
+	if Moderna.es_urbana(id):
+		return Moderna.malla(id)
 	if not _mallas.has(id):
 		_mallas[id] = load(CARPETA + "modelos/%s.res" % id)
 	return _mallas[id]
@@ -98,7 +103,7 @@ static func _nodo(id: String, xform: Transform3D, data: Color) -> MultiMeshInsta
 	multi.set_instance_custom_data(0, data)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = multi
-	node.material_override = material()
+	node.material_override = Moderna.material() if Moderna.es_urbana(id) else material()
 	node.transform = xform
 	return node
 
@@ -108,19 +113,23 @@ static func _nodo(id: String, xform: Transform3D, data: Color) -> MultiMeshInsta
 static func poner(parent: Node3D, id: String, xform: Transform3D, paint: Color, seed_value: float, lejos := 190.0) -> GeometryInstance3D:
 	var l := paint.srgb_to_linear()
 	var data := Color(l.r, l.g, l.b, clampf(seed_value, 0.0, 0.999))
+	# Una torre se mide desde su centro: de cerca se ve más lejos
+	var alto := float(ficha()[id].alto) if Moderna.es_urbana(id) else 0.0
+	var cerca := CERCA + clampf((alto - 12.0) * 0.8, 0.0, 26.0)
+	var medio := MEDIO + clampf((alto - 12.0) * 1.6, 0.0, 60.0)
 	var near := _nodo(id, xform, data)
-	near.visibility_range_end = CERCA
+	near.visibility_range_end = cerca
 	near.visibility_range_end_margin = 2.0
 	parent.add_child(near)
 	var far := _nodo(id + "_lejos", xform, data)
-	far.visibility_range_begin = CERCA
+	far.visibility_range_begin = cerca
 	far.visibility_range_begin_margin = 2.0
-	far.visibility_range_end = MEDIO
+	far.visibility_range_end = medio
 	far.visibility_range_end_margin = 3.0
 	far.set_meta("intermedio", true)
 	parent.add_child(far)
 	far = _nodo(id + "_fondo", xform, data)
-	far.visibility_range_begin = MEDIO
+	far.visibility_range_begin = medio
 	far.visibility_range_begin_margin = 3.0
 	far.visibility_range_end = lejos
 	far.visibility_range_end_margin = 10.0
@@ -131,4 +140,4 @@ static func poner(parent: Node3D, id: String, xform: Transform3D, paint: Color, 
 
 
 static func forma(id: String) -> Shape3D:
-	return load(CARPETA + "modelos/%s_solido.res" % id)
+	return load((Moderna.URBANAS if Moderna.es_urbana(id) else CARPETA) + "modelos/%s_solido.res" % id)

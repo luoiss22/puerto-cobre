@@ -16,6 +16,21 @@ const PALETA := {
 	"LA ADUANA": "aduana", "PATIOS DE ADUANA": "aduana", "ZONA FABRIL": "aduana",
 }
 
+## Manzanas de la cuadrícula: probabilidad de que una torre tome la manzana completa, de que una esquina sea
+## moderna, y qué modelos se usan. Lo alto se junta en la costa y baja hacia los cerros
+const MEZCLA := {
+	"EL MALECÓN": [0.42, 0.72, ["t_vela", "t_prisma", "t_balcones", "t_gemela", "t_cobre", "t_hotel", "t_terrazas"], ["e_vidrio", "e_marcos", "e_balcones", "e_arcos", "e_cajas"]],
+	"CENTRO": [0.10, 0.42, ["t_ladrillo", "t_terrazas"], ["e_injerto", "e_injerto2", "e_lofts", "e_arcos", "e_cajas"]],
+	"BARRIO COBRE": [0.12, 0.50, ["t_balcones", "t_terrazas", "t_ladrillo", "t_gemela"], ["e_marcos", "e_cajas", "e_lofts", "e_balcones", "e_injerto2", "e_arcos"]],
+	"LA ADUANA": [0.14, 0.58, ["t_ladrillo", "t_cobre", "t_terrazas"], ["e_lofts", "n_lofts", "e_injerto2", "e_vidrio", "e_injerto"]],
+	"LA LOMA": [0.0, 0.40, [], ["e_arcos", "e_injerto2", "e_cajas"]],
+}
+const TORRES_BAHIA := ["t_hotel", "t_vela", "t_terrazas", "t_prisma", "t_gemela", "t_balcones", "t_cobre"]
+const COMERCIOS := ["CAFÉ LA NACIONAL", "FARMACIA SAN JORGE", "PAPELERÍA LUNA", "TACOS EL GÜERO", "ÓPTICA CENTRAL", "LIBRERÍA EL FARO", "FERRETERÍA DÍAZ", "ZAPATERÍA RIVAS",
+	"PANADERÍA LA ESPIGA", "MARISCOS EL ANCLA", "TELAS ORIENTE", "GIMNASIO TITÁN", "BARBERÍA 1920", "TINTORERÍA ROYAL", "ABARROTES MARY", "FOTO ESTUDIO SOL",
+	"CERVECERÍA COBRE", "GALERÍA NORTE", "CERRAJERÍA EXPRESS", "VIAJES MARINA", "NEVERÍA POLAR", "DENTISTA", "MUEBLES ALBA", "PIZZERÍA ROMA", "CASA DE CAMBIO", "FLORERÍA IRIS"]
+const EDIFICIOS := ["HOTEL MAR", "GRAN PACÍFICO", "TORRE BAHÍA", "HOTEL CORAL", "PLAZA NÁCAR", "RESIDENCIAL ALTAMAR", "BANCO DEL PUERTO", "HOTEL ALMIRANTE", "PUNTA NORTE", "TORRE ESMERALDA"]
+
 static var actual: ColonialMundo
 static var _calles := []
 
@@ -25,6 +40,12 @@ var _lejos: Array[GeometryInstance3D] = []
 var _cuerpos := {}
 var _obras := {}
 var _sueltos := {}
+var _letras := {}
+var _rotulos := {}
+var _plantas: Array[PackedVector2Array] = []
+var _nombre := 0
+## El primero de cada modelo lleva este letrero en todas sus bandas
+var _fijos := {"e_lofts": "BOMBEROS", "e_vidrio": "BANCO DEL PUERTO"}
 var _suelo: ShaderMaterial
 
 
@@ -102,6 +123,8 @@ func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta 
 	var xform := Transform3D(Basis(Vector3.UP, yaw), Vector3(center.x, base, center.y))
 	_lejos.append(Colonial.poner(self, id, xform, _pintura(paleta), _rng.randf()))
 	_chocar(Colonial.forma(id), xform)
+	_plantas.append(LotPlanner.rect_polygon(center, size, yaw))
+	_rotular(id, xform, center)
 	if not _puestos.has(id):
 		_puestos[id] = []
 	(_puestos[id] as Array).append(center)
@@ -119,6 +142,78 @@ func edificio(id: String, center: Vector2, yaw: float, paleta: String, banqueta 
 		var at := xform * Vector3(door[0], 0.0, -float(door[1]))
 		var out := (xform.basis * Vector3(door[2], 0.0, -float(door[3]))).normalized()
 		_escalones(at, out, float(door[4]), banqueta)
+
+
+## Letreros: en la banda de cada comercio moderno y, en las casas viejas, un tablero colgado junto a la puerta
+func _rotular(id: String, xform: Transform3D, center: Vector2) -> void:
+	var ficha: Dictionary = Colonial.ficha()[id]
+	var key := Vector2i((center / SECTOR).floor())
+	if not _letras.has(key):
+		_letras[key] = GeoBatch.new()
+	var g: GeoBatch = _letras[key]
+	var crema := g.material(Color("f3ead6"))
+	var fijo: String = _fijos.get(id, "")
+	_fijos.erase(id)
+	for band: Array in ficha.get("bandas", []):
+		if _rng.randf() > 0.62 and fijo == "":
+			continue
+		var caption := fijo if fijo != "" else _comercio()
+		var size := minf(0.44, (float(band[5]) - 0.4) / (caption.length() * 0.64))
+		var out := Vector3(band[2], 0.0, -float(band[3]))
+		g.text(caption, size, 0.03, xform * Transform3D(Basis(Vector3.UP, atan2(out.x, out.z)), Vector3(band[0], band[4], -float(band[1]))), crema)
+	if Moderna.es_urbana(id) or ficha.puertas.is_empty() or "manzana" in ficha.usos or id in ["templo", "capilla", "ruina"] or _rng.randf() > 0.42:
+		return
+	var door: Array = ficha.puertas[_rng.randi() % ficha.puertas.size()]
+	var out := (xform.basis * Vector3(door[2], 0.0, -float(door[3]))).normalized()
+	var side := out.cross(Vector3.UP)
+	var at := xform * Vector3(door[0], 0.0, -float(door[1])) + side * (float(door[4]) * 0.5 + 0.25) + Vector3.UP * 3.05
+	var caption := _comercio()
+	var wide := clampf(caption.length() * 0.105 + 0.2, 0.9, 1.5)
+	# El tablero sale perpendicular al muro: se lee al caminar por la banqueta
+	var board := Transform3D(Basis(Vector3.UP, atan2(out.x, out.z) + PI * 0.5), at + out * (wide * 0.5 + 0.18))
+	var paint := g.material(Color(["2f4a44", "6b2f26", "2c3b52", "5a4a2c", "3a3a38"][_nombre % 5]))
+	g.box(Vector3(wide, 0.46, 0.06), board, paint)
+	g.box(Vector3(wide + 0.3, 0.05, 0.05), board.translated_local(Vector3(0, 0.3, 0)), g.material(Color("24262a")))
+	var size := minf(0.17, (wide - 0.14) / (caption.length() * 0.64))
+	for turn: float in [0.0, PI]:
+		g.text(caption, size, 0.01, board.rotated_local(Vector3.UP, turn).translated_local(Vector3(0, 0, 0.036)), crema)
+
+
+func _comercio() -> String:
+	_nombre += 1
+	return COMERCIOS[(_nombre * 7) % COMERCIOS.size()]
+
+
+## Letras grandes sobre el podio o la azotea de una torre
+func rotulo(id: String, center: Vector2, yaw: float, caption: String) -> void:
+	var spot: Array = Colonial.ficha()[id].get("rotulo", [])
+	if spot.is_empty():
+		return
+	var key := Vector2i((center / 200.0).floor())
+	if not _rotulos.has(key):
+		_rotulos[key] = GeoBatch.new()
+	var g: GeoBatch = _rotulos[key]
+	var node := _lejos[-1]
+	var size := minf(1.9, float(spot[3]) * 0.72 / (caption.length() * 0.64))
+	var at := node.transform * Transform3D(Basis.IDENTITY, Vector3(spot[0], float(spot[2]) + size * 0.62 + 0.85, -float(spot[1]) - 0.35))
+	g.text(caption, size, 0.18, at, g.material(Color("fff0d0"), 0.4, 0.0, 0.7))
+	for k in 5:
+		g.box(Vector3(0.08, size * 0.8 + 1.0, 0.08), at.translated_local(Vector3((k - 2) * size * caption.length() * 0.14, -size * 0.35 - 0.5, -0.2)), g.material(Color("3a3d40")))
+
+
+## ¿Hay un edificio en este punto?
+func ocupado(p: Vector2) -> bool:
+	for polygon in _plantas:
+		if polygon[0].distance_squared_to(p) < 2500.0 and Geometry2D.is_point_in_polygon(p, polygon):
+			return true
+	return false
+
+
+## Lo que ya está construido no se vuelve a repartir
+func apartar(planner: LotPlanner) -> void:
+	for polygon in _plantas:
+		if planner.area.grow(20.0).has_point(polygon[0]):
+			planner.claim(polygon)
 
 
 ## Nivel más bajo y más alto del suelo bajo una planta
@@ -181,12 +276,25 @@ func manzana(center: Vector2) -> void:
 	var area := CityGrid.district(Vector3(center.x, 0.0, center.y))
 	var paleta: String = PALETA.get(area, "centro")
 	var pool := Colonial.con_uso(["esquina", paleta])
+	var mezcla: Array = MEZCLA.get(area, [0.0, 0.0, [], []])
+	var levels := _fondo(center, Vector2(29, 29), 0.0)
+	if _rng.randf() < float(mezcla[0]) and levels.y - levels.x < 4.5:
+		var torre := elegir(mezcla[2], center)
+		var giro := _rng.randi_range(0, 3) * PI * 0.5
+		edificio(torre, center, giro, "malecon", CityGrid.SIDEWALK_Y)
+		if torre != "t_ladrillo" and _rng.randf() < 0.7:
+			rotulo(torre, center, giro, EDIFICIOS[_rng.randi() % EDIFICIOS.size()])
+		return
 	var used := []
+	var viejas := 0
 	for k in 4:
 		var yaw := k * PI * 0.5
 		var offset := Vector3(-5.7, 0.0, 9.0).rotated(Vector3.UP, yaw)
 		var at := center + Vector2(offset.x, offset.z)
-		var id := elegir(pool, at, used)
+		# Siempre queda por lo menos una casa vieja en la manzana, salvo junto al mar
+		var nueva := _rng.randf() < float(mezcla[1]) and (viejas > 0 or k < 3 or area == "EL MALECÓN")
+		var id := elegir(mezcla[3] if nueva else pool, at, used)
+		viejas += 0 if nueva else 1
 		used.append(id)
 		edificio(id, at, yaw, paleta, CityGrid.SIDEWALK_Y)
 
@@ -297,9 +405,76 @@ func bardas(planner: LotPlanner, alta := 2.7, mata := 0.4) -> void:
 					from = t
 				if (not free or t + 0.5 > length + 3.0) and not is_nan(from):
 					if t - from > 0.8:
-						_barda(a + along * (from - 0.35) + normal * line, a + along * (t - 0.15) + normal * line, normal, alta, mata)
+						_lindero(planner, a + along * (from - 0.35) + normal * line, a + along * (t - 0.15) + normal * line, normal, alta, mata)
 					from = NAN
 				t += 0.5
+
+
+## Un tramo sin casa se parte en pedazos distintos: un local chico, una reja con jardín o un poco de barda
+func _lindero(planner: LotPlanner, a: Vector2, b: Vector2, normal: Vector2, alta: float, mata: float) -> void:
+	var length := a.distance_to(b)
+	var along := (b - a) / maxf(length, 0.01)
+	var yaw := atan2(-normal.x, -normal.y)
+	var locales := ["k_abarrotes", "k_taqueria", "k_taller", "k_cafe"]
+	var t := 0.0
+	var seguidas := _rng.randi_range(0, 1)
+	while t < length - 0.05:
+		var rest := length - t
+		if rest > 4.6:
+			var id := elegir(locales, a + along * t)
+			var size := Colonial.planta(id)
+			var center := a + along * (t + size.x * 0.5 + 0.1) + normal * (size.y * 0.5 - 0.2)
+			var polygon := LotPlanner.rect_polygon(center, size - Vector2.ONE * 0.1, yaw)
+			if size.x < rest and _rng.randf() < 0.55 and asienta(id, center, yaw) and planner.fits(polygon, ANCHO - 0.15, 1.0):
+				edificio(id, center, yaw, "barrio")
+				planner.claim(polygon)
+				t += size.x + 0.2
+				continue
+		var piece := minf(rest, _rng.randf_range(4.0, 7.5))
+		if rest - piece < 2.0:
+			piece = rest
+		if (_rng.randf() < 0.5 or seguidas > 0) and piece > 2.4:
+			seguidas = 0
+			_reja(a + along * t, a + along * (t + piece), normal, mata)
+		else:
+			seguidas += 1
+			_barda(a + along * t, a + along * (t + piece), normal, alta, mata)
+		t += piece
+
+
+## Murete con barrotes: deja ver el patio
+func _reja(a: Vector2, b: Vector2, normal: Vector2, mata: float) -> void:
+	var length := a.distance_to(b)
+	var along := (b - a) / length
+	var turn := Basis(Vector3.UP, atan2(-normal.x, -normal.y))
+	var work := obra((a + b) * 0.5)
+	var count := maxi(1, roundi(length / 2.4))
+	var step := length / count
+	work.tono = _rng.randi_range(0, 3)
+	for k in count:
+		var c := a + along * step * (k + 0.5)
+		var g0 := CityGrid.ground_y(c.x - along.x * step * 0.5, c.y - along.y * step * 0.5)
+		var g1 := CityGrid.ground_y(c.x + along.x * step * 0.5, c.y + along.y * step * 0.5)
+		var ground := minf(g0, g1)
+		var top := maxf(g0, g1) + 0.75
+		var low := Transform3D(turn, Vector3(c.x, (ground - 0.6 + top) * 0.5, c.y))
+		work.caja(Vector3(step + 0.02, top - ground + 0.6, 0.3), low, "mamposteria", ground)
+		work.caja(Vector3(step + 0.02, 0.08, 0.38), Transform3D(turn, Vector3(c.x, top + 0.03, c.y)), "cantera", ground)
+		for r: float in [0.18, 1.45]:
+			work.caja(Vector3(step, 0.05, 0.03), Transform3D(turn, Vector3(c.x, top + r, c.y)), "hierro", ground)
+		var bars := roundi(step / 0.2)
+		for q in bars:
+			var at := c + along * step * ((q + 0.5) / bars - 0.5)
+			work.caja(Vector3(0.028, 1.55, 0.028), Transform3D(turn, Vector3(at.x, top + 0.83, at.y)), "hierro", ground)
+		var pier := Transform3D(turn, Vector3(c.x - along.x * step * 0.5, (ground - 0.6 + top + 1.75) * 0.5, c.y - along.y * step * 0.5))
+		work.caja(Vector3(0.36, top - ground + 2.35, 0.36), pier, "muro", ground, 0.2)
+		work.caja(Vector3(0.46, 0.1, 0.46), pier.translated_local(Vector3(0, (top - ground + 2.35) * 0.5 + 0.04, 0)), "cantera", ground)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(step + 0.02, top - ground + 2.2, 0.3)
+		_chocar(shape, Transform3D(turn, Vector3(c.x, (ground - 0.6 + top + 1.6) * 0.5, c.y)))
+		if _rng.randf() < mata + 0.25:
+			var back := normal * _rng.randf_range(0.6, 1.1)
+			work.mata(Vector3(c.x + back.x, top + _rng.randf_range(0.0, 0.5), c.y + back.y), _rng.randf_range(0.7, 1.2), _rng)
 
 
 func _barda(a: Vector2, b: Vector2, normal: Vector2, alta: float, mata: float) -> void:
@@ -522,9 +697,9 @@ func bordillo(center: Vector2, half: float) -> void:
 # --- Lotes de los barrios que ya tenían su reparto ------------------------------------------------
 
 const PARECIDOS := {
-	"villa": ["quinta", "teja_corredor", "casona_patio", "alta_madera", "portal_teja", "vigia", "quinta", "teja_corredor"],
-	"nave": ["bodega_larga", "bodega_hastiales", "bodega_larga", "bodega_hastiales", "aduana", "tejas"],
-	"hotel": ["hotel_esquina", "portal_esquina", "mirador", "balcon_madera", "aduana"],
+	"villa": ["c_volado", "c_patio", "quinta", "c_cubos", "c_dos_aguas", "teja_corredor", "c_volado", "l_cubo", "c_cubos", "portal_teja", "c_dos_aguas"],
+	"nave": ["n_sierra", "bodega_larga", "n_contenedores", "n_lofts", "bodega_hastiales", "n_sierra", "e_lofts"],
+	"hotel": ["e_arcos", "e_balcones", "hotel_esquina", "e_marcos", "e_injerto"],
 }
 
 
@@ -539,8 +714,17 @@ static func parecido(model: String) -> String:
 	return list[posmod(hash(model), list.size())]
 
 
-func lote(model: String, p: Vector2, yaw: float) -> void:
-	edificio(parecido(model), p, yaw, PALETA.get(CityGrid.district(Vector3(p.x, 0.0, p.y)), "centro"))
+func lote(model: String, p: Vector2, yaw: float, title := "") -> void:
+	var id := parecido(model)
+	if CityGrid.district(Vector3(p.x, 0.0, p.y)) == "BAHÍA ESMERALDA":
+		var planner := LotPlanner.new(StreetPlan.AREAS[StreetPlan.COAST], 1)
+		apartar(planner)
+		if planner.fits(LotPlanner.rect_polygon(p, Vector2(29, 29), yaw), 1.6, 1.0):
+			id = elegir(TORRES_BAHIA, p)
+		edificio(id, p, yaw, "malecon")
+		rotulo(id, p, yaw, title if title != "" else "PUERTO COBRE")
+		return
+	edificio(id, p, yaw, PALETA.get(CityGrid.district(Vector3(p.x, 0.0, p.y)), "centro"))
 
 
 # --- Utilería ---------------------------------------------------------------------------------
@@ -640,4 +824,10 @@ func cerrar() -> void:
 			node.set_meta("movil", true)
 			add_child(node)
 	_sueltos.clear()
+	for key: Vector2i in _letras:
+		(_letras[key] as GeoBatch).commit(self, 78.0, false)
+	for key: Vector2i in _rotulos:
+		(_rotulos[key] as GeoBatch).commit(self, 420.0, false).set_meta("movil", true)
+	_letras.clear()
+	_rotulos.clear()
 	refresh_draw_distance()

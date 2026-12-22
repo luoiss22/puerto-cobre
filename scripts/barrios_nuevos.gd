@@ -53,6 +53,11 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 				continue
 		# Plazas, puentes, escalinatas y letreros se ven desde lejos; los descarta la cámara
 		_g.commit(self, 0.0, true)
+	if _colonial != null and Ensanche.enabled:
+		_g = GeoBatch.new()
+		_colonial.canada()
+		_colonial.valle()
+		_g.commit(self, 0.0, true)
 	_drawn.append_array(_kits.commit(self, 95.0, 190.0))
 	for item in _drawn:
 		item.set_meta("small", item.visibility_range_end < 100.0)

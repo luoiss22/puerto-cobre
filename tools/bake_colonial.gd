@@ -3,7 +3,8 @@ extends SceneTree
 ## Convierte los GLB de tools/build_colonial.py en mallas de una sola superficie y junta las texturas
 ## de tools/fetch_colonial.py en dos Texture2DArray:
 ##   godot --headless --path . --script res://tools/bake_colonial.gd -- --glb=<carpeta> --tex=<carpeta>
-## Con --modernas convierte los de tools/build_modernas.py, que usan otro material y otra carpeta.
+## Con --modernas convierte los de tools/build_modernas.py, que usan otro material y otra carpeta, y con
+## --urbanas los de tools/build_urbanas.py.
 ## Cada material del GLB se reconoce por su nombre: aquí se le asigna su número, su color y si
 ## toma la pintura del lote. shaders/colonial.gdshader usa el número para elegir textura y acabado.
 
@@ -31,7 +32,15 @@ const MODERNAS := {
 	"piso": [5, "c4bcae", false], "marmol": [6, "cdbf9f", false], "vidrio": [7, "50616b", false], "metal": [8, "2a2b2d", false], "cobre": [9, "9c5a35", false],
 	"agua": [10, "3aa0a6", false], "pasto": [11, "6f8048", false], "luz": [12, "ffdfae", false], "negro": [13, "15130f", false], "tela": [14, "ece7da", false],
 	"hoja": [15, "4b6334", false], "azotea": [16, "cfcac0", false],
+	# De aquí en adelante, solo tools/build_urbanas.py
+	"muro": [17, "ffffff", true], "ladrillo": [18, "a4654c", false], "cortina": [19, "6f8794", false], "acento": [20, "a8705a", false],
+	"cantera": [21, "bdb0a1", false], "sillar": [21, "c4b5a3", false], "moldura": [0, "e4ddcf", false], "mamposteria": [2, "ab9d8a", false],
+	"teja": [22, "a8623f", false], "teja_v": [22, "8d7f6d", false], "lamina": [23, "4a4e52", false], "corrida": [24, "566570", false],
+	"balcones": [25, "a9adad", false], "baranda": [26, "a8bcc2", false], "reticula": [27, "a9adad", false], "segunda": [28, "c79a72", false], "escaparate": [29, "566570", false],
+	"madera": [4, "6b4a33", false], "madera_vieja": [4, "59422f", false], "hierro": [8, "24262a", false], "lona": [14, "cbbd9f", false],
+	"barro": [21, "a86a4a", false], "tinaco": [13, "2a2b2c", false], "negro_teja": [13, "2a1c15", false], "bronce": [9, "5d5236", false], "talavera": [6, "a59a80", false],
 }
+const DESTINO_URBANAS := "res://assets/city/urbanas/"
 
 var _destino := DESTINO
 var _tabla := MATERIALES
@@ -45,6 +54,9 @@ func _init() -> void:
 			glb = arg.substr(6)
 		if arg == "--modernas":
 			_destino = DESTINO_MODERNAS
+			_tabla = MODERNAS
+		if arg == "--urbanas":
+			_destino = DESTINO_URBANAS
 			_tabla = MODERNAS
 		if arg.begins_with("--tex="):
 			tex = arg.substr(6)

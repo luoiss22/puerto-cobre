@@ -7,6 +7,9 @@ render_mode cull_back;
 //   INSTANCE_CUSTOM.a semilla de la casa
 // 0 blanco 1 concreto 2 piedra 3 basalto 4 duela 5 piso 6 mármol 7 vidrio 8 metal 9 cobre 10 agua
 // 11 pasto 12 luz 13 negro 14 tela 15 hoja 16 azotea
+// Edificios de la ciudad (tools/build_urbanas.py): 17 pintura del lote 18 ladrillo 19 muro cortina
+// 20 acento 21 cantera 22 teja 23 lámina 24 cristal corrido 25 y 27 balcones y marcos vistos de lejos
+// 26 baranda de cristal 28 segunda pintura 29 escaparate. En ellos INSTANCE_CUSTOM.rgb es la pintura del lote
 
 uniform sampler2D hormigon : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D piedra : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -23,6 +26,13 @@ varying vec3 tangente;
 varying vec3 arriba;
 varying vec3 mundo;
 varying float semilla;
+varying vec3 pintura;
+
+const vec3 ACENTOS[8] = { vec3(0.42, 0.11, 0.06), vec3(0.56, 0.31, 0.06), vec3(0.04, 0.17, 0.18), vec3(0.03, 0.06, 0.12),
+	vec3(0.17, 0.20, 0.07), vec3(0.55, 0.17, 0.09), vec3(0.05, 0.053, 0.058), vec3(0.50, 0.42, 0.28) };
+const vec3 SEGUNDAS[8] = { vec3(0.72, 0.46, 0.17), vec3(0.58, 0.23, 0.14), vec3(0.24, 0.41, 0.36), vec3(0.72, 0.38, 0.27),
+	vec3(0.33, 0.47, 0.56), vec3(0.78, 0.67, 0.48), vec3(0.50, 0.17, 0.13), vec3(0.50, 0.34, 0.41) };
+const vec3 CRISTALES[4] = { vec3(0.85, 1.0, 1.15), vec3(0.80, 1.05, 0.98), vec3(1.12, 0.98, 0.82), vec3(1.0, 1.02, 1.05) };
 
 float azar(vec2 q) {
 	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
@@ -47,6 +57,7 @@ void vertex() {
 	arriba = normalize(giro * cross(n, t));
 	mundo = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	semilla = INSTANCE_CUSTOM.a;
+	pintura = INSTANCE_CUSTOM.rgb;
 }
 
 // Un cuarto detrás del cristal: se sigue la mirada hasta la pared, el piso o el techo que toca
@@ -88,6 +99,12 @@ vec3 cuarto(vec2 uv, vec3 ojo, out float lampara) {
 	color *= 0.8 + 0.6 * exp(-dot(q - vec3(TAM.x * 0.5, 3.0, 3.6), q - vec3(TAM.x * 0.5, 3.0, 3.6)) * 0.22);
 	lampara = step(0.34, r) * mix(0.55, 1.0, r2);
 	return pow(max(color, vec3(0.0)), vec3(1.7));
+}
+
+// Raya de ancho `w` metros cada `paso`, suavizada según lo que mide un píxel
+float raya(float u, float paso, float w, float px) {
+	float d = abs(fract(u / paso + 0.5) - 0.5) * paso;
+	return (1.0 - smoothstep(w * 0.5 - px * 0.5, w * 0.5 + px, d)) * clamp(w * 2.5 / max(px, 0.0001), 0.0, 1.0);
 }
 
 void fragment() {
@@ -149,10 +166,12 @@ void fragment() {
 		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
 		// De día el cristal refleja cielo y mar; de noche se ve la sala prendida
 		vec3 cielo = mix(vec3(0.13, 0.19, 0.24), vec3(0.34, 0.45, 0.55), clamp(arriba.y * 0.5 + reflect(-VIEW, NORMAL).y * 0.5 + 0.5, 0.0, 1.0));
+		// En la ciudad las ventanas dan a la sombra: de día casi no se ve el cuarto
+		dentro *= pintura.r > 0.99 && pintura.b > 0.99 ? 1.0 : mix(0.16, 1.0, noche);
 		base = mix(dentro * 0.95, cielo * (1.0 - noche * 0.92), 0.16 + 0.66 * fresnel);
 		brillo = dentro * vec3(1.0, 0.76, 0.48) * encendido * noche * 3.4 * (1.0 - 0.7 * fresnel);
 		rugoso = 0.06;
-		espejo = 0.7;
+		espejo = pintura.r > 0.99 && pintura.b > 0.99 ? 0.7 : 0.4;
 	} else if (id == 8) {
 		rugoso = 0.42;
 		metal = 0.5;
@@ -190,6 +209,122 @@ void fragment() {
 		luz = mix(0.55, 1.0, luz);
 	} else if (id == 16) {
 		base *= mix(0.82, 1.05, grande);
+	} else if (id == 17 || id == 20 || id == 28) {
+		int k = int(floor(semilla * 7.999));
+		base = id == 17 ? pintura : (id == 20 ? ACENTOS[k] : SEGUNDAS[(k * 3 + 2) % 8]);
+		// La cal come color: sin esto los tonos salen de plástico
+		base = mix(vec3(dot(base, vec3(0.30, 0.55, 0.15))) * vec3(1.05, 1.0, 0.92), base, id == 20 ? 0.85 : 0.66) * (id == 20 ? 1.0 : 1.18);
+		base *= mix(0.88, 1.06, grande) * (1.0 - 0.07 * smoothstep(0.55, 0.92, veta)) * (1.0 - 0.12 * fract(UV2.x) * veta);
+		pend = (vec2(ruido(uv * 22.0), ruido(uv * 22.0 + 40.0)) - 0.5) * 0.07;
+	} else if (id == 18) {
+		// Ladrillo a soga con juntas claras; cada pieza con su tono
+		vec2 q = vec2(uv.x / 0.24, uv.y / 0.075);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 f = abs(fract(q) - 0.5) * vec2(0.24, 0.075);
+		float junta = max(smoothstep(0.108, 0.114, f.x), smoothstep(0.0295, 0.034, f.y)) * (1.0 - smoothstep(14.0, 45.0, dist));
+		float pieza = mix(azar(floor(q)), 0.5, smoothstep(30.0, 90.0, dist));
+		base = mix(base, base * vec3(0.72, 0.66, 0.66), semilla * 0.7) * mix(0.70, 1.28, pieza) * mix(0.85, 1.1, grande);
+		base = mix(base, vec3(0.36, 0.33, 0.29), junta * 0.75);
+		base *= 1.0 - 0.15 * smoothstep(0.55, 0.9, veta);
+		rugoso = 0.92;
+	} else if (id == 19 || id == 24 || id == 25 || id == 27) {
+		vec2 q = UV;
+		vec2 px = max(fwidth(q), vec2(0.0001));
+		float fy = fract(q.y / 3.9);
+		float encendido;
+		vec3 mira = normalize(vec3(dot(-VIEW, tangente), dot(-VIEW, arriba), dot(VIEW, NORMAL)));
+		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		vec2 panel = floor(q / vec2(1.3, 3.9));
+		float tono = azar(panel + floor(semilla * 97.0));
+		vec3 tinte = id == 19 ? CRISTALES[int(floor(fract(semilla * 5.3) * 3.999))] : vec3(1.0);
+		vec3 cielo = mix(vec3(0.10, 0.15, 0.19), vec3(0.36, 0.47, 0.57), clamp(arriba.y * 0.5 + reflect(-VIEW, NORMAL).y * 0.5 + 0.5, 0.0, 1.0)) * tinte * mix(0.86, 1.10, tono);
+		float interior = 1.0 - smoothstep(45.0, 90.0, dist);
+		vec3 dentro = vec3(0.075, 0.075, 0.072);
+		if (interior > 0.0) {
+			dentro = mix(dentro, cuarto(q, mira, encendido) * mix(0.28, 1.0, noche), interior);
+		}
+		vec2 celda = floor(q / vec2(id == 19 ? 3.9 : 5.2, 3.9));
+		float luz_c = step(id == 19 ? 0.62 : 0.55, azar(celda + floor(semilla * 97.0 + 0.5)));
+		float refleja = id == 19 ? 0.52 + 0.4 * fresnel : 0.24 + 0.6 * fresnel;
+		base = mix(dentro, cielo * (1.0 - noche * 0.92), refleja);
+		vec3 calida = mix(vec3(1.0, 0.72, 0.42), vec3(0.95, 0.93, 0.86), step(0.6, azar(celda + 5.0)) * (id == 19 ? 1.0 : 0.3));
+		brillo = mix(vec3(0.30), dentro * 2.6 + 0.05, interior) * calida * luz_c * noche * (1.0 - 0.6 * fresnel) * mix(0.7, 1.25, tono);
+		rugoso = 0.07;
+		espejo = 0.7;
+		float marco = 0.0;
+		if (id == 19) {
+			// Antepecho opaco en cada losa y perfilería fina
+			float ante = smoothstep(0.80 - px.y / 3.9, 0.80, fy);
+			base = mix(base, cielo * (1.0 - noche * 0.92) * 0.42 + 0.02, ante * 0.75);
+			brillo *= 1.0 - ante;
+			marco = max(raya(q.x, 1.3, 0.05, px.x), max(raya(q.y, 3.9, 0.07, px.y), raya(q.y + 0.78, 3.9, 0.05, px.y)));
+			base = mix(base, vec3(0.05, 0.053, 0.056), marco * 0.85);
+		} else if (id == 24) {
+			marco = max(raya(q.x, 1.6, 0.06, px.x), raya(q.y, 3.9, 0.16, px.y));
+			base = mix(base, vec3(0.028), marco * 0.9);
+		} else {
+			// Desde lejos basta el dibujo: antepecho claro y sombra bajo la losa
+			float franja = 1.0 - smoothstep(0.34 - px.y / 3.9, 0.34 + px.y / 3.9, fy);
+			marco = id == 25 ? franja : max(raya(q.y, 3.9, 0.55, px.y), raya(q.x, 3.5, 0.5, px.x));
+			base = mix(base * mix(0.55, 1.0, 1.0 - fy), vec3(0.60, 0.59, 0.56), marco * 0.92);
+		}
+		brillo *= 1.0 - marco;
+		rugoso = mix(rugoso, 0.7, marco);
+		espejo = mix(espejo, 0.35, marco);
+	} else if (id == 29) {
+		// Tienda: repisas con mercancía al fondo, piso claro y luz propia también de día
+		float encendido;
+		vec3 mira = normalize(vec3(dot(-VIEW, tangente), dot(-VIEW, arriba), dot(VIEW, NORMAL)));
+		vec3 d3 = vec3(mira.xy, max(mira.z, 0.06));
+		float hondo = 2.6 + 1.2 * azar(vec2(floor(UV.x / 6.3), floor(semilla * 97.0)));
+		vec2 q = UV + d3.xy / d3.z * hondo;
+		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		vec3 dentro = vec3(0.10, 0.095, 0.085);
+		if (q.y < 0.1) {
+			dentro = vec3(0.20, 0.19, 0.17) * (0.7 + 0.3 * step(0.04, fract((UV.x + d3.x / d3.z * (UV.y / max(-d3.y / d3.z, 0.01))) * 1.2)));
+		} else if (q.y < 3.1) {
+			vec2 rep = vec2(q.x / 0.42, q.y / 0.52);
+			vec2 f = fract(rep);
+			float s = azar(floor(rep) + floor(semilla * 97.0));
+			vec3 cosa = mix(mix(vec3(0.42, 0.12, 0.07), vec3(0.55, 0.40, 0.12), step(0.3, s)), mix(vec3(0.07, 0.19, 0.24), vec3(0.50, 0.48, 0.43), step(0.75, s)), step(0.52, s));
+			dentro = f.y < 0.10 ? vec3(0.17, 0.12, 0.08) : (f.x > 0.12 && f.x < 0.92 && f.y < 0.35 + 0.5 * fract(s * 7.3) ? mix(vec3(gris(cosa)), cosa, 0.7) * 0.6 : vec3(0.07, 0.065, 0.06));
+			dentro *= 1.0 - 0.35 * step(0.86, fract(q.x / 2.5));
+		}
+		vec3 cielo = mix(vec3(0.10, 0.13, 0.16), vec3(0.30, 0.38, 0.45), clamp(arriba.y * 0.5 + reflect(-VIEW, NORMAL).y * 0.5 + 0.5, 0.0, 1.0));
+		base = mix(dentro * mix(0.55, 1.0, noche), cielo * (1.0 - noche * 0.92), 0.08 + 0.62 * fresnel);
+		brillo = dentro * vec3(1.0, 0.84, 0.62) * mix(0.55, 2.1, noche) * step(0.25, azar(vec2(semilla, floor(UV.x / 6.3)))) * (1.0 - 0.7 * fresnel);
+		rugoso = 0.08;
+		espejo = 0.35;
+	} else if (id == 21) {
+		vec3 t = texture(hormigon, tuv / 2.9).rgb;
+		vec2 q = vec2(uv.x / 0.9, uv.y / 0.45);
+		q.x += 0.5 * mod(floor(q.y), 2.0);
+		vec2 f = (0.5 - abs(fract(q) - 0.5)) * vec2(0.9, 0.45);
+		base *= mix(1.0, gris(t) / 0.27, 0.65) * mix(0.86, 1.1, mix(azar(floor(q)), 0.5, 1.0 - cerca)) * mix(0.9, 1.06, grande);
+		base *= mix(1.0, 0.6, (1.0 - smoothstep(0.004, 0.012, min(f.x, f.y))) * cerca);
+	} else if (id == 22) {
+		float canal = abs(fract(uv.x / 0.235) - 0.5) * 2.0;
+		float hilera = fract(uv.y / 0.36);
+		base *= mix(0.55, 1.12, canal) * mix(0.75, 1.0, smoothstep(0.0, 0.18, hilera)) * mix(0.72, 1.2, azar(floor(vec2(uv.x / 0.235, uv.y / 0.36))));
+		pend = vec2(cos(uv.x / 0.235 * 6.2832) * 0.5, 0.0);
+		rugoso = 0.95;
+	} else if (id == 23) {
+		// Lámina acanalada
+		float onda = sin(uv.x / 0.2 * 6.2832);
+		base *= mix(0.72, 1.12, onda * 0.5 + 0.5) * mix(0.85, 1.1, grande);
+		pend = vec2(cos(uv.x / 0.2 * 6.2832) * 0.45, 0.0);
+		base = mix(base, vec3(0.16, 0.07, 0.035), smoothstep(0.72, 0.95, veta * 0.6 + grande * 0.45) * 0.5);
+		rugoso = 0.5;
+		metal = 0.35;
+	} else if (id == 26) {
+		float fresnel = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+		base = mix(base * 0.62, vec3(0.42, 0.52, 0.58), 0.35 + 0.5 * fresnel) * (1.0 - noche * 0.75);
+		rugoso = 0.1;
+		espejo = 0.7;
+	}
+	if (id == 0) {
+		// Los blancos de la ciudad toman un poco del tono del lote; en Los Riscos la pintura es blanca
+		base *= mix(vec3(1.0), pintura / max(max(pintura.r, max(pintura.g, pintura.b)), 0.05), 0.28) * mix(1.0, 0.86, step(pintura.r, 0.99) * fract(semilla * 3.7));
 	}
 	NORMAL = normalize(NORMAL + (tangente * pend.x + arriba * pend.y) * (id == 10 ? 1.0 : cerca));
 	base *= mix(0.42, 1.0, luz) * (id == 0 ? 0.92 : 0.74);

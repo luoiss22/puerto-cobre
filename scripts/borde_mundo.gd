@@ -574,6 +574,8 @@ func _mirador(base: Transform3D) -> void:
 # --- Vegetación y roca ----------------------------------------------------------------------
 
 func _estorba(p: Vector2) -> bool:
+	if ColonialMundo.actual != null and ColonialMundo.actual.ocupado(p):
+		return true
 	if Ensanche.shaping(p) > 0.6:
 		return true
 	for spot: Array in preload("res://scripts/stunt_ramps.gd").spots():

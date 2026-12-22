@@ -1,12 +1,13 @@
 extends Node3D
 ## Sala de muestra de los edificios coloniales, sin cargar la ciudad:
-##   godot --path . --rendering-driver opengl3 res://_perf/colonial_muestra.tscn -- --out=<carpeta> [--solo=a,b] [--lejos] [--atras] [--modernas] [--noche]
+##   godot --path . --rendering-driver opengl3 res://_perf/colonial_muestra.tscn -- --out=<carpeta> [--solo=a,b] [--lejos] [--atras] [--modernas] [--urbanas] [--noche]
 
 var _out := "."
 var _ids := []
 var _suffix := ""
 var _back := false
 var _modern := false
+var _urban := false
 var _night := false
 var _frame := 0
 var _cam: Camera3D
@@ -15,6 +16,7 @@ var _cam: Camera3D
 func _ready() -> void:
 	get_tree().physics_interpolation = false
 	_modern = "--modernas" in OS.get_cmdline_user_args()
+	_urban = "--urbanas" in OS.get_cmdline_user_args()
 	_night = "--noche" in OS.get_cmdline_user_args()
 	_ids = _ficha().keys()
 	for a in OS.get_cmdline_user_args():
@@ -61,6 +63,8 @@ func _ready() -> void:
 
 
 func _ficha() -> Dictionary:
+	if _urban:
+		return Moderna.urbanas()
 	return Moderna.ficha() if _modern else Colonial.ficha()
 
 

@@ -3,8 +3,10 @@ extends RefCounted
 
 ## Casas modernas de tools/build_modernas.py: catálogo, material y colocación. Cada una se dibuja con
 ## tres versiones (cerca, lejos y fondo) y choca con volúmenes lisos, igual que las de Colonial.
+## Los edificios de la ciudad (tools/build_urbanas.py) usan el mismo material; los coloca Colonial.
 
 const CARPETA := "res://assets/city/modernas/"
+const URBANAS := "res://assets/city/urbanas/"
 const SHADER: Shader = preload("res://shaders/moderna.gdshader")
 const CERCA := 62.0
 const MEDIO := 135.0
@@ -18,6 +20,7 @@ const TEXTURAS := {
 }
 
 static var _ficha := {}
+static var _urbanas := {}
 static var _mallas := {}
 static var _material: ShaderMaterial
 
@@ -28,9 +31,20 @@ static func ficha() -> Dictionary:
 	return _ficha
 
 
+## Torres, hoteles, lofts y casas de la ciudad: mismas fichas que Colonial, con sus usos
+static func urbanas() -> Dictionary:
+	if _urbanas.is_empty():
+		_urbanas = JSON.parse_string(FileAccess.get_file_as_string(URBANAS + "catalogo.json"))
+	return _urbanas
+
+
+static func es_urbana(id: String) -> bool:
+	return urbanas().has(id.trim_suffix("_lejos").trim_suffix("_fondo"))
+
+
 static func malla(id: String) -> Mesh:
 	if not _mallas.has(id):
-		_mallas[id] = load(CARPETA + "modelos/%s.res" % id)
+		_mallas[id] = load((URBANAS if es_urbana(id) else CARPETA) + "modelos/%s.res" % id)
 	return _mallas[id]
 
 

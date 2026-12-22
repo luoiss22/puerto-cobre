@@ -76,13 +76,13 @@ El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo 
 
 ### La tierra del poniente y el norte
 
-La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos junto a los 0.83 km² de la ciudad. La cuadrícula, las misiones y los números de los lugares no cambian. Los Riscos ya tiene casas; La Cañada y el Valle del Poniente tienen terreno, calles y tráfico.
+La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos junto a los 0.83 km² de la ciudad. La cuadrícula, las misiones y los números de los lugares no cambian. Las casas de cada zona se acomodan en `scripts/riscos.gd` y en `canada()` y `valle()` de `scripts/colonial_barrios.gd`.
 
 | Zona | Qué hay |
 | --- | --- |
 | Los Riscos | Cerro que baja a los acantilados del noroeste, con la Casa del Risco en la punta, su helipuerto y catorce mansiones. |
-| La Cañada | Barranca con calles empedradas que baja a la Cala del Norte. |
-| Valle del Poniente | Parcelas y caminos de tierra hasta Playa Poniente. |
+| La Cañada | Barranca con calles empedradas que baja a la Cala del Norte, casas chicas de color y seis callejones de escalones (`CALLEJONES` en `scripts/ensanche.gd`). |
+| Valle del Poniente | Parcelas, ranchos sueltos y caminos de tierra hasta Playa Poniente. |
 
 La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a la avenida norte. La costa, el relieve y las calles están en `scripts/ensanche.gd`; el suelo, en `scripts/ensanche_mundo.gd` y `shaders/ensanche_terreno.gdshader`. `ensanche=false` en `[mapa]` regresa la costa anterior. `_perf/colonial_recorrido.tscn -- --ensanche` revisa estorbos, pendientes y recorridos.
 
@@ -591,6 +591,27 @@ python tools/fetch_colonial.py C:/ruta/texturas
 ```
 
 `_perf/colonial_muestra.tscn` retrata cada edificio sin cargar la ciudad, `_perf/colonial_cuenta.tscn` dice cuánto pesa cada parte de una vista y `_perf/colonial_recorrido.tscn` revisa que nada estorbe en las calles. `_perf/isla_shots.tscn` acepta `--vistas=archivo.txt` con cámaras fijas.
+
+### Edificios modernos
+
+La ciudad mezcla los coloniales con 41 modelos de `tools/build_urbanas.py`: torres de una manzana, edificios de esquina, lotes, casas con jardín, naves, locales chicos y las casas de La Cañada. Algunos son injertos: fachada vieja abajo y cristal arriba.
+
+| Dónde | Qué se decide |
+| --- | --- |
+| `MEZCLA` en `scripts/colonial_mundo.gd` | Por zona de la cuadrícula: probabilidad de torre, de esquina moderna y los modelos que entran |
+| `scripts/colonial_barrios.gd` | Lo que lleva cada barrio con trazo propio |
+| `CALES` en `scripts/colonial.gd` | Colores de fachada por zona |
+| `empedrado_en()` en `shaders/colonial_suelo.gdshaderinc` | Dónde hay empedrado y cantera, y dónde asfalto y concreto |
+| `COMERCIOS` y `EDIFICIOS` en `scripts/colonial_mundo.gd` | Nombres de los letreros |
+
+`Colonial` y `Moderna` comparten catálogo: se colocan igual y cambia el material. Donde no cabe una casa, `_lindero()` alterna locales, rejas con jardín y barda.
+
+```powershell
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/build_urbanas.py -- C:/ruta/glb
+& .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --urbanas --glb=C:/ruta/glb
+```
+
+`_perf/colonial_muestra.tscn -- --urbanas` los retrata sin cargar la ciudad.
 
 ## Movimiento y rendimiento
 

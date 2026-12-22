@@ -177,7 +177,7 @@ void fragment() {
 			tint = mix(tint, crossing_paint.rgb, paint * crossing);
 		}
 	}
-	if (colonial && (asphalt || sidewalk) && max(abs(world_position.x), abs(world_position.z)) < ISLA) {
+	if (colonial && (asphalt || sidewalk) && (max(abs(world_position.x), abs(world_position.z)) < ISLA || (world_position.z < -400.0 && world_position.x < 190.0) || (world_position.x < -400.0 && world_position.z < 460.0))) {
 		// Empedrados, banquetas y patios de la isla grande (colonial_suelo.gdshaderinc)
 		vec2 q = world_position.xz;
 		vec2 rel = vec2(0.0);

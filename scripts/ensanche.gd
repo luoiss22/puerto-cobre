@@ -29,7 +29,7 @@ const ORIENTE := [[-900, 72], [-780, 86], [-660, 110], [-560, 98], [-500, 112], 
 
 ## Eje de La Cañada, de la ciudad al mar
 const EJE := [Vector2(-104, -440), Vector2(-108, -480), Vector2(-128, -530), Vector2(-102, -582), Vector2(-114, -625), Vector2(-96, -720)]
-## Punta donde va la casa grande
+## Punta donde va la casa grande (ver CASAS)
 const PUNTA := Vector2(-862, -425)
 
 ## Peñascos frente a la costa: [centro, radio, alto sobre el mar]
@@ -53,6 +53,10 @@ const CASAS := [
 	["patio_u", Vector2(-506, -420), PI * 0.5], ["cobertizos", Vector2(-556, -692), PI],
 	["pabellon", Vector2(-606, -416), -PI * 0.5], ["voladizo", Vector2(-628, -314), -PI * 0.5], ["terrazas", Vector2(-508, -564), PI * 0.5],
 	["ondas", Vector2(-478, -664), PI],
+]
+const CALLEJONES := [
+	[Vector2(-211, -476), Vector2(-108, -482)], [Vector2(-225, -556), Vector2(-113, -560)], [Vector2(-221, -612), Vector2(-111, -610)],
+	[Vector2(-318, -626), Vector2(-223, -626)], [Vector2(-105, -588), Vector2(2, -560)], [Vector2(-330, -590), Vector2(-218, -582)],
 ]
 const HELIPUERTO := Vector2(-832, -459)
 
@@ -360,6 +364,9 @@ static func build_streets() -> void:
 		StreetPlan.CALLE, Piso.TERRACERIA)
 	for k in range(1, CASAS.size()):
 		_entrada(k)
+	# Callejones con escalones entre las calles de La Cañada
+	for callejon: Array in CALLEJONES:
+		StreetPlan.stairs.append([callejon[0], callejon[1], 3.4])
 	tramos.y = StreetPlan.segments.size()
 	_recorridos()
 

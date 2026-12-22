@@ -7,7 +7,7 @@ extends RefCounted
 ## Nombre -> [número, color, toma pintura del lote], como en tools/bake_colonial.gd
 const MATERIALES := {
 	"muro": [0, "d8cdb8", true], "moldura": [1, "ddd6c8", false], "cantera": [2, "b6b0a4", false], "mamposteria": [4, "9c9080", false],
-	"ladrillo": [5, "9a6a50", false], "madera": [6, "5a5146", false], "hoja": [16, "4d5f34", false], "flor": [16, "7d4a5c", false],
+	"ladrillo": [5, "9a6a50", false], "madera": [6, "5a5146", false], "hierro": [12, "24262a", false], "hoja": [16, "4d5f34", false], "flor": [16, "7d4a5c", false],
 }
 
 var tono := 0
