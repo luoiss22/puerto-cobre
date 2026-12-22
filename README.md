@@ -12,7 +12,7 @@ En otra computadora, importa `project.godot` en Godot 4 y pulsa **F5**
 
 ## Para explorar la ciudad
 
-Con Isla Plata activa, la partida empieza en la Plaza del Estrecho, mirando hacia Aguja Plata. Para empezar en el centro de Puerto Cobre, pon `inicio_en_isla=false` en `[mapa]` de `ajustes.cfg`. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
+La partida empieza en la plaza de La Caleta, en el sur de Isla Brasa. Con `inicio_en_caleta=false` en `[mapa]` de `ajustes.cfg` empieza en la Plaza del Estrecho de Isla Plata, y si además pones `inicio_en_isla=false`, en el centro de Puerto Cobre. Morir o que te arresten te deja en el hospital o la comisaría de la ciudad.
 
 En el centro, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre.
 
@@ -129,6 +129,19 @@ Se llega por el Puente del Tizón, un viaducto de basalto de 208 m con seis arco
 | Termas de Basalto | Cala del poniente | Rotonda con óculo, cuatro albercas con vapor, vestidores y escollera. |
 | Faro del Malpaís y Las Burbujas | Punta de lava del oriente | Torre torcida de 30 m y casas de cáscara con ventanas redondas. |
 
+Del lado contrario al puente están estos lugares:
+
+| Lugar | Dónde | Qué buscar |
+| --- | --- | --- |
+| La Caleta | Sur, en los dos lados de la costera | Pueblo en tres niveles: malecón con playa de arena negra, plaza con kiosco, seis escalinatas de colores, el templo de Santa Lumbre y un muelle de 96 m con La Langosta en la punta. |
+| Río de lava y Boca del Tizón | Suroeste | Sale de una gruta en la ladera, pasa debajo de la costera y llega al mar entre columnas de vapor. Quema a quien lo pisa. El mirador tiene una plataforma volada. |
+| Camino del Sur | De la calle alta de La Caleta al Filo del Tizón | 600 m con cuatro curvas de horquilla. |
+| Autódromo del Malpaís | Sureste | Pista de 580 m con gradas, pits y carrera propia de dos vueltas. |
+| Tubo del Malpaís | De la costera del oriente al Camino al Cráter | Cueva de lava por donde cabe el coche, con grietas encendidas y derrumbes por donde entra la luz. |
+| Parque Eólico Barlovento | Llano del oriente, entre la costera y el Tubo del Malpaís | Diez aerogeneradores de 27 m de aspa, uno más a medio montar con su grúa, subestación, casa de control y un aspa en exhibición. |
+| Base Cuervo | Noroeste | Pista corta, círculo para helicóptero, hangar, torre y un búnker con rifle, escopeta, munición, blindaje y vida. |
+| Parajes chicos | Por la costera del sur | Carguero encallado, Las Pozas, Panteón del Mar, campamento de surfistas, un fortín en ruinas y una milpa. |
+
 Los desvíos de los cuatro barrios vuelven a la costera. También puedes dejar el coche y seguir los andadores hasta las plazas. En el mapa de pausa, mueve la rueda sobre la lista de lugares y haz clic en un nombre para centrarlo.
 
 A pie, usa **S o triángulo** sobre un aro turquesa. La comida recupera vida. También hay ceviche en la lonja de Puerto Ceniza y café de olla en el Café Burbuja. El elevador comunica La Caldera con el puente del Filo del Tizón. Durante una persecución se cierra el acceso de subida.
@@ -163,11 +176,12 @@ El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edific
 | `scripts/brasa_subida.gd` | Muros, postes, fumarolas y los cuatro parajes del Camino al Cráter |
 | `scripts/brasa_crisol.gd`, `shaders/brasa_colada.gdshader` | Mecanismo del crisol, caída del metal y chispas |
 | `scripts/brasa_costa.gd` | Los parajes de afuera |
+| `scripts/brasa_sur.gd` | La Caleta, el río de lava, el Autódromo, el Tubo, la Base Cuervo y los parajes del sur. Las calles están en `Volcan._lado_sur` |
 | `scripts/brasa_barrios.gd` | Plazas, andadores, paradas de carretera y puntos de interacción |
 | `scripts/brasa_casas.gd` | Los seis tipos de casa y las casas cueva |
 | `scripts/brasa_taller.gd` | Materiales y piezas: bóvedas, cascarones, tubos, arcos y vanos |
 
-`_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`. `--set=volcan_subida` recorre el Camino al Cráter, sus parajes y el filo, y `--set=volcan_dentro`, La Caldera.
+`_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`. `--set=volcan_subida` recorre el Camino al Cráter, sus parajes y el filo, y `--set=volcan_dentro`, La Caldera. `--set=volcan_sur` cubre el lado contrario al puente.
 
 ## Isla Cardenillo
 
@@ -612,8 +626,8 @@ No atienden con estrellas. Los precios están en `[cartera]` de `ajustes.cfg`
 
 ## Carrera
 
-En la avenida del sur hay una bandera con el letrero CARRERA; en el radar y en el mapa es la bandera a cuadros
-Frena dentro con cualquier coche, espera la cuenta de 3 y pasa por los 10 anillos azules hasta la META
+En la avenida del sur hay una bandera con el letrero CARRERA y en la recta del Autódromo del Malpaís otra con el letrero AUTÓDROMO; en el radar y en el mapa es la bandera a cuadros
+Frena dentro con cualquier coche, espera la cuenta de 3 y pasa por los anillos azules hasta la META
 El circuito siempre es el mismo para la misma semilla. Vencer el tiempo paga `premio_carrera` más $10 por segundo de sobra y el mejor tiempo queda en `user://puerto_cobre_record.cfg`
 Num 8 o bajarte del coche cancelan la carrera
 

@@ -288,6 +288,39 @@ func _letrero_alto(w: float, y1: float) -> void:
 	_rotulo += 1
 
 
+## La misma fachada en una casa suelta de planta recta, con el frente en +Z. `hondo` es cuánto
+## baja el muro para llegar al suelo
+func casa_calle(marco: Transform3D, w: float, d: float, pisos: int, i: int, hondo: float) -> void:
+	frame = marco
+	var alto := PISO_BAJO + ALTO_PISO * (pisos - 1) + 0.5
+	var color: Color = _pick(TONOS)
+	var muro: String = _pick(["aplanado", "aplanado", "aplanado", "tezontle", "ladrillo"])
+	if muro != "aplanado":
+		color = W if muro == "tezontle" else color.lerp(CAL, 0.55)
+	var estilo: int = _pick([BALCONES, REJILLA, BALCONES, MIRADORES_CAJA])
+	var madera: Color = _pick([VERDE, PATINA, HIERRO, Color("823734"), Color("264874"), CAL])
+	var plan := PackedVector2Array([Vector2(-w * 0.5, 0), Vector2(w * 0.5, 0), Vector2(w * 0.5, -d), Vector2(-w * 0.5, -d)])
+	extrude(muro, plan, -hondo, alto, color, "hormigon", CENIZA)
+	prisma(plan, -hondo, alto)
+	_planta_baja(w - 0.1, i, true, madera)
+	_pisos(w - 0.1, PISO_BAJO, alto, estilo, madera, color)
+	for cara: Array in [[Vector3(w * 0.5, 0, -d * 0.5), PI * 0.5, d], [Vector3(-w * 0.5, 0, -d * 0.5), -PI * 0.5, d], [Vector3(0, 0, -d), PI, w]]:
+		frame = marco * Transform3D(Basis(Vector3.UP, cara[1]), cara[0])
+		var ancho: float = cara[2]
+		for f in pisos:
+			for j in 2:
+				if (f * 3 + j + i) % 4 != 1:
+					_hueco(Vector3((j - 0.5) * ancho * 0.46, 1.9 if f == 0 else PISO_BAJO + (f - 0.45) * ALTO_PISO, 0), 1.2, 1.75, madera)
+		if hondo > 4.4 and float(cara[1]) == PI:
+			for j in 2:
+				_hueco(Vector3((j - 0.5) * ancho * 0.46, -1.5, 0), 1.2, 1.5, madera)
+		box("aplanado", Vector3(0, alto + 0.1, 0.02), Vector3(ancho, 0.6, 0.3), CAL)
+	frame = marco
+	box("aplanado", Vector3(0, alto + 0.1, 0.02), Vector3(w, 0.62, 0.5), CAL)
+	frame = marco * Transform3D(Basis.IDENTITY, Vector3(0, 0, 4.0 - d * 0.5))
+	_remate(w, alto, i)
+
+
 ## Remate de azotea. El origen queda al centro del lote
 func _remate(w: float, y: float, i: int) -> void:
 	var c := Vector3(0, y, -4.0)
