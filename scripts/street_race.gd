@@ -27,6 +27,12 @@ var _gate_ring := MeshInstance3D.new()
 var _gate_label := Label3D.new()
 var _warned := false
 
+## Con un circuito propio (vuelta cerrada) la salida y los puntos salen de él, no de la cuadrícula
+var circuito := PackedVector2Array()
+var vueltas := 2
+var salida := Vector2.ZERO
+var clave := "carrera"
+
 var active: bool:
 	get:
 		return phase != Phase.IDLE
@@ -36,12 +42,16 @@ func _ready() -> void:
 	var half := CityGrid.half_extent()
 	# En el carril norte de la avenida del sur, mirando al oeste, a media cuadra
 	position = CityGrid.lift(Vector3(CityGrid.PITCH * 1.5, 0.12, half - 3.6))
-	_build_course()
+	if circuito.is_empty():
+		_build_course()
+	else:
+		position = CityGrid.lift(Vector3(salida.x, 0.12, salida.y))
+		_build_circuit()
 	_start_ring.mesh = _ring_mesh(START_RADIUS, Color("f4ead6"))
 	_start_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_start_ring)
 	_start_ring.global_basis = _road_tilt(global_position, START_RADIUS)
-	_setup_label(_start_label, "CARRERA", Color("f4ead6"))
+	_setup_label(_start_label, "CARRERA" if circuito.is_empty() else "AUTÓDROMO", Color("f4ead6"))
 	add_child(_start_label)
 	_gate_ring.mesh = _ring_mesh(GATE_RADIUS, Color("7fe0ff"))
 	_gate_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -54,7 +64,7 @@ func _ready() -> void:
 	add_child(_gate_label)
 	var record := ConfigFile.new()
 	if record.load(RECORD_PATH) == OK:
-		best_time = float(record.get_value("carrera", "mejor_tiempo", 0.0))
+		best_time = float(record.get_value(clave, "mejor_tiempo", 0.0))
 
 
 func _build_course() -> void:
@@ -92,6 +102,34 @@ func _build_course() -> void:
 		_gates.append(CityGrid.lift(Vector3(roads[node.x], 0.12, roads[node.y])))
 		length += CityGrid.PITCH
 	par_time = roundf(length / 16.0 + float(_gates.size()) * 0.8 + 3.0)
+
+
+## Un punto cada 65 metros de pista, empezando después de la salida
+func _build_circuit() -> void:
+	var total := 0.0
+	var points: Array[Vector2] = []
+	var walked := 0.0
+	var first := 0
+	for i in circuito.size():
+		if circuito[i].distance_squared_to(salida) < circuito[first].distance_squared_to(salida):
+			first = i
+	var n := circuito.size()
+	for k in n:
+		var a := circuito[(first + k) % n]
+		var b := circuito[(first + k + 1) % n]
+		total += a.distance_to(b)
+		walked += a.distance_to(b)
+		if walked >= 65.0:
+			points.append(b)
+			walked = 0.0
+	if points[-1].distance_to(salida) < 30.0:
+		points.pop_back()
+	_gates.clear()
+	for lap in vueltas:
+		for p in points:
+			_gates.append(CityGrid.lift(Vector3(p.x, 0.12, p.y)))
+		_gates.append(global_position if is_inside_tree() else position)
+	par_time = roundf(total * vueltas / 17.0 + 4.0)
 
 
 func _setup_label(label: Label3D, text: String, color: Color) -> void:
@@ -246,7 +284,7 @@ func _flat_distance(a: Vector3, b: Vector3) -> float:
 func _save_record() -> void:
 	var record := ConfigFile.new()
 	record.load(RECORD_PATH)
-	record.set_value("carrera", "mejor_tiempo", snappedf(best_time, 0.1))
+	record.set_value(clave, "mejor_tiempo", snappedf(best_time, 0.1))
 	if record.save(RECORD_PATH) != OK:
 		push_warning("No se pudo guardar el récord de la carrera en " + RECORD_PATH)
 

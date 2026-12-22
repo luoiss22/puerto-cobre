@@ -15,6 +15,7 @@ const Casas := preload("res://scripts/brasa_casas.gd")
 const Caldera := preload("res://scripts/brasa_caldera.gd")
 const Laderas := preload("res://scripts/brasa_laderas.gd")
 const Anillo := preload("res://scripts/brasa_anillo.gd")
+const Sur := preload("res://scripts/brasa_sur.gd")
 const Costa := preload("res://scripts/brasa_costa.gd")
 const Subida := preload("res://scripts/brasa_subida.gd")
 const PENAS := "res://assets/isla_brasa/rocas/"
@@ -58,6 +59,9 @@ var _pozos: Array[Vector2] = []
 ## Lo que los parajes de la subida piden sembrar: [tipo, punto, tamaño]
 var _plantas: Array[Array] = []
 var _crisol: Node3D
+var _botes: Array[Array] = []
+var _armas: Array[Array] = []
+var _palmas: Array[Vector3] = []
 var _troncos: StaticBody3D
 ## Tiempo por cuadro para agregar piezas, en microsegundos: lejos de la isla y cerca de ella
 const PRESUPUESTO := 2500
@@ -84,7 +88,7 @@ func build() -> void:
 
 ## Todo lo construido, en orden: las reservas de terreno de un paso las respeta el siguiente
 func _levantar() -> void:
-	for paso: Callable in [_caldera, _anillo, _laderas, _parajes, _subida, _plazas, _pueblo, _caserios, _carreteras, _ladera, _vegetacion, _commit]:
+	for paso: Callable in [_sur, _caldera, _anillo, _laderas, _parajes, _subida, _plazas, _pueblo, _caserios, _carreteras, _ladera, _vegetacion, _commit]:
 		if _cancelado:
 			return
 		paso.call()
@@ -227,6 +231,199 @@ func _caldera() -> void:
 	_raise(_barrios, 220.0)
 
 
+# --- Lado sur -----------------------------------------------------------------------------
+
+## La Caleta y lo demás del lado contrario al puente. Va primero: ahí empieza la partida
+func _sur() -> void:
+	var s := Sur.new()
+	for name: String in ["caleta", "templo", "base", "panteon", "pozas", "surf", "mirador_lava", "milpa"]:
+		var site: Array = Volcan.sites[name]
+		_take(site[0], (site[1] as Vector2).length() + 3.0)
+	for part: Array in [[s.caleta, 480.0], [s.calles_caleta, 380.0], [s.muelle, 900.0], [s.templo, 900.0], [s.playa, 320.0]]:
+		if _cancelado:
+			return
+		(part[0] as Callable).call()
+		_raise(s, part[1])
+	for tramo: Array in [[126.4, 536.0, 126.4, 469.0], [121.4, 518.0, 121.2, 466.0], [120.9, 455.0, 120.7, 452.0], [116.6, 488.0, 116.2, 465.0], [132.0, 556.0, 131.4, 474.0], [123.6, 541.0, 124.8, 556.0]]:
+		var a := Volcan.rumbo(tramo[0], tramo[1])
+		var b := Volcan.rumbo(tramo[2], tramo[3])
+		s.escalinata(a, b, 3.4)
+		for k in 12:
+			_take(a.lerp(b, k / 11.0), 3.2)
+	_raise(s, 360.0)
+	var deg := 121.0
+	while deg < 140.0:
+		var a := deg_to_rad(deg)
+		_take(Volcan.rumbo(deg, Volcan.shore_radius(a) - 9.0), 8.0)
+		_take(Volcan.rumbo(deg, Volcan.shore_radius(a) - 22.0), 8.0)
+		deg += 1.0
+	_casas_caleta()
+	for part: Array in [[s.rio, 1500.0], [s.mirador_lava, 560.0], [s.surf, 340.0], [s.encallado, 1000.0], [s.pista, 800.0], [s.tubo, 800.0], [s.base, 760.0], [s.panteon, 380.0], [s.pozas, 420.0], [s.milpa, 320.0]]:
+		if _cancelado:
+			return
+		(part[0] as Callable).call()
+		_raise(s, part[1])
+	_parque_eolico(s)
+	s.fortin(Volcan.rumbo(94.0, 414.0), deg_to_rad(90.0 - 94.0))
+	_raise(s, 700.0)
+	_take(Volcan.rumbo(94.0, 414.0), 19.0)
+	for item: Array in Sur.recorrer(Volcan.pista, 12.0):
+		_take(item[0], 13.0)
+	var recta := Sur.recta()
+	for x in range(-60, 61, 12):
+		for z: float in [16.0, -20.0]:
+			var p := recta * Vector3(x, 0, z)
+			_take(Vector2(p.x, p.z), 9.0)
+	for item: Array in Sur.recorrer(Volcan.tubo, 10.0, 0.17, 0.83):
+		_take(item[0], 15.0)
+	for item: Array in Sur.recorrer(Volcan.rio, 10.0):
+		_take(item[0], 11.0)
+	_barrios.walks.append_array(s.walks)
+	_barrios.parked.append_array(s.parked)
+	_barrios.stops.append_array(s.stops)
+	_botes = s.botes
+	_armas = s.armas
+	_palmas = s.palmas
+
+
+func _parque_eolico(s: Sur) -> void:
+	s.veredas_parque()
+	_raise(s, 340.0)
+	s.parque()
+	_raise(s, 520.0)
+	s.turbina_en_obra()
+	_raise(s, 1100.0)
+	_take(Volcan.sites["parque"][0], 30.0)
+	_take(Sur.EN_OBRA, 27.0)
+	for k in Sur.TURBINAS.size():
+		if _cancelado:
+			return
+		s.turbina(k)
+		_raise(s, 1800.0)
+		_take(Sur.TURBINAS[k][0], 11.0)
+	var rotores: Array = s.rotors.duplicate()
+	s.rotors.clear()
+	_girar(rotores, {"aspas_grandes": s.aspas(Sur.ASPA)})
+
+
+## Pone a girar lo que un paraje dejó en `rotors`
+func _girar(rotores: Array, mallas: Dictionary) -> void:
+	en_turno(func() -> void:
+		for item: Array in rotores:
+			var node := MeshInstance3D.new()
+			node.mesh = mallas[item[1]]
+			node.transform = item[0]
+			var lento: bool = item[1] == "aspas_grandes"
+			node.transform = node.transform * Transform3D(Basis(Vector3.BACK, _rotors.size() * 1.3), Vector3.ZERO) if lento else node.transform
+			node.visibility_range_end = 1800.0 if lento else (1600.0 if item[1] == "aspas" else 300.0)
+			node.set_meta("movil", true)
+			add_child(node)
+			var velocidad := 0.62 + 0.035 * (_rotors.size() % 7) if lento else (0.85 + 0.07 * (_rotors.size() % 8) if item[1] == "aspas" else 4.0)
+			_rotors.append([node, Vector3.UP if item[1] == "ventilador" else Vector3.BACK, velocidad]))
+
+
+## Las casas de La Caleta: hileras a los dos lados de sus calles y más casas en la ladera de en medio
+func _casas_caleta() -> void:
+	var t := Casas.new()
+	var torres := Anillo.new()
+	var costera := Volcan.ring.slice(113, 133)
+	var k := 0
+	for fila: Array in [
+			[Volcan.caleta_baja, -1.0, 0.18, 0.93, 0.62, 10.4], [costera, 1.0, 0.1, 0.97, 0.45, 10.6], [costera, -1.0, 0.06, 0.97, 0.3, 10.8],
+			[Volcan.caleta_alta, 1.0, 0.06, 0.9, 0.2, 10.4], [Volcan.caleta_alta, -1.0, 0.04, 0.9, 0.2, 10.8]]:
+		var pasos := Sur.recorrer(fila[0], 1.0, fila[2], fila[3])
+		_rng.seed = 60100 + k * 97
+		k += 1
+		var i := 0
+		var n := 0
+		while i < pasos.size() and not _cancelado:
+			var torre := _rng.randf() < float(fila[4])
+			var w := _rng.randf_range(7.6, 10.4) if torre else _rng.randf_range(8.0, 11.5)
+			var d := _rng.randf_range(8.5, 10.5)
+			var medio := i + int(w * 0.5)
+			if medio >= pasos.size():
+				break
+			var p: Vector2 = pasos[medio][0]
+			var afuera := (pasos[medio][1] as Vector2).orthogonal()
+			if afuera.dot(p - Volcan.CENTER) < 0.0:
+				afuera = -afuera
+			afuera *= float(fila[1])
+			var frente := p + afuera * (float(fila[5]) + _rng.randf_range(0.0, 0.8))
+			var centro := frente + afuera * d * 0.5
+			var yaw := atan2(-afuera.x, -afuera.y)
+			var semilla := 61000 + k * 1000 + n * 37
+			if not _free(centro, minf(w, d) * 0.46):
+				i += 2
+				continue
+			var listo := _torre_caleta(torres, frente, yaw, w, d, semilla, n) if torre else _casa(frente, yaw, w, d, [Casas.CUBOS, Casas.BALCON, Casas.BOVEDAS, Casas.HORNO, Casas.BALCON][n % 5], semilla, t, 7.5)
+			if not listo and torre:
+				listo = _casa(frente, yaw, w, d, Casas.CUBOS, semilla, t, 7.5)
+			if not listo:
+				i += 2
+				continue
+			_take(centro, minf(w, d) * 0.5)
+			i += int(w + _rng.randf_range(0.5, 1.6))
+			n += 1
+			if n % 15 == 0:
+				_soltar(t, torres)
+		_soltar(t, torres)
+	# La ladera entre la costera y la calle de arriba, y la que queda abajo del Camino del Sur
+	var n := 0
+	for r: float in [446.0, 476.0, 489.0, 502.0, 515.0, 528.0, 541.0, 556.0, 570.0]:
+		var deg := 112.6
+		while deg < 137.5 and not _cancelado:
+			_rng.seed = 62000 + n * 53 + int(r)
+			n += 1
+			var w := _rng.randf_range(7.6, 10.0)
+			var d := _rng.randf_range(7.6, 9.6)
+			var out := Vector2.from_angle(deg_to_rad(deg))
+			var frente := Volcan.rumbo(deg, r + _rng.randf_range(-2.0, 2.0))
+			var centro := frente - out * d * 0.5
+			deg += rad_to_deg((w + 1.2) / r)
+			if not _free(centro, maxf(w, d) * 0.47):
+				continue
+			if _casa(frente, atan2(out.x, out.y) + _rng.randf_range(-0.12, 0.12), w, d, [Casas.CUBOS, Casas.HORNO, Casas.CUBOS, Casas.BOVEDAS][n % 4], 63000 + n * 41, t, 6.0):
+				_take(centro, maxf(w, d) * 0.48)
+			if n % 26 == 0:
+				_soltar(t, torres)
+	_soltar(t, torres)
+	for spot: Array in [[159.4, 548.0], [165.6, 552.0]]:
+		var q := Volcan.rumbo(spot[0], spot[1])
+		var out := Vector2.from_angle(deg_to_rad(spot[0]))
+		if _free(q, 6.0) and _casa(q, atan2(out.x, out.y), 11.0, 9.5, Casas.PATIO, 64000 + int(spot[0]), t):
+			_take(q, 8.0)
+	_soltar(t, torres)
+
+
+func _soltar(t: Casas, torres: Anillo) -> void:
+	if not t.order.is_empty():
+		t.raise(self, 420.0)
+	if not torres.order.is_empty():
+		_raise(torres, 520.0)
+
+
+func _torre_caleta(t: Anillo, frente: Vector2, yaw: float, w: float, d: float, semilla: int, i: int) -> bool:
+	var basis := Basis(Vector3.UP, yaw)
+	var alto := -INF
+	var bajo := INF
+	for x: float in [-0.5, 0.0, 0.5]:
+		for z: float in [0.1, 0.0, -0.5, -1.0]:
+			var q := basis * Vector3(x * w, 0, z * d)
+			var p := frente + Vector2(q.x, q.z)
+			if StreetPlan.street_distance(p) < 8.6 or Volcan.shore(p) < 16.0:
+				return false
+			var y := CityGrid.ground_y(p.x, p.y)
+			alto = maxf(alto, y)
+			bajo = minf(bajo, y)
+	var paso := basis * Vector3(0, 0, 1.2)
+	var piso := CityGrid.ground_y(frente.x + paso.x, frente.y + paso.z) + 0.16
+	if alto - bajo > 8.0 or piso - bajo > 6.4:
+		return false
+	t.rng.seed = semilla
+	t.casa_calle(Transform3D(basis, Vector3(frente.x, piso, frente.y)), w, d, 2 + _rng.randi() % 3, i, piso - bajo + 1.0)
+	return true
+
+
 ## El centro de La Caldera: manzanas de torres a los dos lados de la ronda, casas puente encima de
 ## ella y las dos caídas de lava junto a La Fragua
 func _anillo() -> void:
@@ -304,7 +501,7 @@ func _parajes() -> void:
 		k += 1
 	# Aerogeneradores en la costa del poniente, donde pega el viento
 	k = 0
-	for deg: float in [118.0, 129.0, 140.0, 151.0, 162.0, 173.0]:
+	for deg: float in [110.0, 151.0, 163.0, 173.0, 182.0, 191.0]:
 		var a := deg_to_rad(deg)
 		var p := Volcan.CENTER + Vector2.from_angle(a) * (Volcan.shore_radius(a) - 26.0)
 		if not _free(p, 6.0) or StreetPlan.street_distance(p) < 14.0:
@@ -316,15 +513,7 @@ func _parajes() -> void:
 	var blade: ArrayMesh = c.aspas(19.0)
 	var fan: ArrayMesh = c.ventilador()
 	var rotors: Array = c.rotors
-	en_turno(func() -> void:
-		for item: Array in rotors:
-			var node := MeshInstance3D.new()
-			node.mesh = blade if item[1] == "aspas" else fan
-			node.transform = item[0]
-			node.visibility_range_end = 1600.0 if item[1] == "aspas" else 300.0
-			node.set_meta("movil", true)
-			add_child(node)
-			_rotors.append([node, Vector3.BACK if item[1] == "aspas" else Vector3.UP, 0.85 + 0.07 * _rotors.size() if item[1] == "aspas" else 4.0]))
+	_girar(rotors, {"aspas": blade, "ventilador": fan})
 	# Lanchas amarradas al muelle y varadas en la arena negra
 	var site: Transform3D = Volcan.site_frame("puerto")
 	var sizes := {"Boat": 9.0, "BoatWSail": 8.0, "Lifeboat": 7.0}
@@ -397,7 +586,7 @@ func _beside(index: int, side: float, gap: float) -> Array:
 
 # --- Puerto Ceniza y fincas -----------------------------------------------------------------
 
-func _casa(front: Vector2, yaw: float, w: float, d: float, kind: int, seed_value: int, t: Casas) -> bool:
+func _casa(front: Vector2, yaw: float, w: float, d: float, kind: int, seed_value: int, t: Casas, desnivel := 4.2) -> bool:
 	var basis := Basis(Vector3.UP, yaw)
 	var high := -INF
 	var low := INF
@@ -410,7 +599,7 @@ func _casa(front: Vector2, yaw: float, w: float, d: float, kind: int, seed_value
 			var y := CityGrid.ground_y(p.x, p.y)
 			high = maxf(high, y)
 			low = minf(low, y)
-	if high - low > 4.2:
+	if high - low > desnivel:
 		return false
 	var step := basis * Vector3(0, 0, 1.4)
 	var floor_y := CityGrid.ground_y(front.x + step.x, front.y + step.z) + 0.4
@@ -1094,6 +1283,7 @@ func _vegetacion() -> void:
 		for q: Vector3 in spot[1]:
 			var p := frame * q
 			palms.append(Vector3(p.x, -0.08, p.z))
+	palms.append_array(_palmas)
 	en_turno(func() -> void:
 		var coast := preload("res://scripts/coastal_palms.gd").new()
 		add_child(coast)
@@ -1323,6 +1513,17 @@ func _vida() -> void:
 		for step in range(1, coast_length):
 			tour.append(ring[posmod(int(branch.fin) - step, ring.size())])
 		trips.append([Isla.lane(tour, 2.15), 1])
+	# Lado sur: vuelta al pueblo, el zigzag, el tubo y tres que no salen de la pista
+	var pueblo := Volcan.caleta_baja.duplicate()
+	for i in range(130, 120, -1):
+		pueblo.append(Volcan.ring[i])
+	var parque := Volcan.parque_calle.duplicate()
+	var sale := Volcan.ring.find(parque[0])
+	for i in range(Volcan.ring.find(parque[parque.size() - 1]) - 1, sale, -1):
+		parque.append(Volcan.ring[i])
+	trips.append([Isla.lane(parque, 2.15), 1])
+	trips.append_array([[Isla.lane(pueblo, 2.15), 2], [Isla.there_and_back(Volcan.caleta_alta), 1], [Isla.there_and_back(Volcan.camino_sur), 2],
+		[Isla.there_and_back(Volcan.tubo), 1], [Isla.lane(Volcan.pista.slice(0, Volcan.pista.size() - 1), 1.4), 3]])
 	for item: Array in trips:
 		var path: PackedVector2Array = item[0]
 		var route := PackedVector3Array()
@@ -1344,6 +1545,14 @@ func _vida() -> void:
 				car.transform = pose
 				world.add_child(car))
 			index += 1
+	for item: Array in _botes:
+		en_turno(_boat.bind(item[0], Transform3D(Basis(Vector3.UP, item[2]).scaled(Vector3.ONE * float(item[3])), item[1])))
+	for item: Array in _armas:
+		en_turno(func() -> void:
+			var pickup := Pickup.new()
+			pickup.kind = item[0]
+			pickup.position = item[1]
+			world.add_child(pickup))
 	# Estacionados: patio del beneficio, la planta, las termas, el pueblo y La Caldera
 	var parked: Array[Transform3D] = _barrios.parked.duplicate()
 	for item: Array in [["beneficio", Vector3(-28, 0, -18), 0.1], ["beneficio", Vector3(-31.5, 0, -18), 0.05], ["puerto", Vector3(-3, 0, 10.6), 1.57], ["puerto", Vector3(-27, 0, 8.0), 0.2], ["azufrera", Vector3(-16, 0, 4), 0.6]]:
@@ -1400,6 +1609,15 @@ func _vida() -> void:
 		inner.append(Volcan.caldera(deg, 86.0))
 	inner.append(inner[0])
 	walks.append_array([inner, inner])
+	# La Caleta: malecón y calle de arriba
+	for road: PackedVector2Array in [Volcan.caleta_baja, Volcan.caleta_alta]:
+		for lado: float in [-1.0, 1.0]:
+			var acera := PackedVector2Array()
+			for item: Array in Sur.recorrer(road, 9.0, 0.14, 0.86):
+				acera.append((item[0] as Vector2) + (item[1] as Vector2).orthogonal() * lado * 7.0)
+			for j in range(acera.size() - 2, 0, -1):
+				acera.append(acera[j])
+			walks.append(acera)
 	var street := PackedVector2Array()
 	for i in range(-18, 6, 2):
 		street.append(_beside(i, 1.0, 8.6)[0])
@@ -1461,4 +1679,7 @@ func _physics_process(delta: float) -> void:
 
 
 func _burning(p: Vector3) -> bool:
+	var at := Vector2(p.x, p.z)
+	if Volcan.rio_distancia(at) < Volcan.RIO_HALF + 0.8 and p.y < CityGrid.ground_y(p.x, p.z) + 1.9 and StreetPlan.street_distance(at) > 10.4:
+		return true
 	return Vector2(p.x, p.z).distance_squared_to(Volcan.VENT) < Volcan.POZA_R * Volcan.POZA_R and p.y < Volcan.caldera_y() - 3.6

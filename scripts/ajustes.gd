@@ -205,6 +205,7 @@ const DEFAULTS := {
 		"volcan": 1,
 		"brasa_en_segundo_plano": true,
 		"inicio_en_isla": true,
+		"inicio_en_caleta": true,
 	},
 }
 

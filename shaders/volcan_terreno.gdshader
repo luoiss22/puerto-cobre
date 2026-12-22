@@ -139,6 +139,9 @@ void fragment() {
 	black_sand *= mix(0.72, 1.0, smoothstep(sea_level + 0.1, sea_level + 0.9, wp.y));
 	// La orilla de la arena ondula con el ruido para que no quede un renglón parejo
 	float shore_top = mix(sea_level + 1.9, sea_level + 3.0, cove) + (noise(wp.xz / 6.0) - 0.5) * 0.8;
+	// La Caleta: la arena sube hasta el malecón
+	float bearing = atan(wp.z - 1270.0, wp.x - 170.0);
+	shore_top += 2.7 * smoothstep(2.09, 2.15, bearing) * (1.0 - smoothstep(2.37, 2.44, bearing));
 	ground = mix(black_sand, ground, smoothstep(shore_top - 1.0, shore_top + 0.8, wp.y));
 	// Bajo el agua la arena se oscurece todavía más
 	ground = mix(ground, black_sand * vec3(0.6, 0.72, 0.74), 1.0 - smoothstep(sea_level - 0.6, sea_level + 0.2, wp.y));
