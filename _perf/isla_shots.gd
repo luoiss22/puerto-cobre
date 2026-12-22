@@ -119,6 +119,10 @@ func _views() -> Array:
 	return views
 
 func _process(_d: float) -> void:
+	if frames == 0 and Engine.get_process_frames() % 600 == 0:
+		var m := main.find_child("Maqueta", true, false)
+		var b := main.find_child("Brasa", true, false)
+		print("ESPERA brasa ", b == null or b.lista, " maqueta espera ", m._espera, " revisar ", m._revisar, " cursor ", m._cursor, "/", m._nodos.size(), " hilo ", m._hilo != null and m._hilo.is_alive(), " listas ", m._listas.size(), " t ", Time.get_ticks_msec() / 1000)
 	# Isla Brasa se arma en segundo plano: las capturas esperan a que termine
 	var brasa := main.find_child("Brasa", true, false)
 	if frames < 30 and brasa != null and not brasa.lista:

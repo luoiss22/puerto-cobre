@@ -76,15 +76,33 @@ El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo 
 
 ### La tierra del poniente y el norte
 
-La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos junto a los 0.83 km² de la ciudad. La cuadrícula, las misiones y los números de los lugares no cambian. Por ahora solo tiene terreno, calles y tráfico.
+La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos junto a los 0.83 km² de la ciudad. La cuadrícula, las misiones y los números de los lugares no cambian. Los Riscos ya tiene casas; La Cañada y el Valle del Poniente tienen terreno, calles y tráfico.
 
 | Zona | Qué hay |
 | --- | --- |
-| Los Riscos | Cerro que baja a los acantilados del noroeste, con la Punta del Risco y peñascos en el mar. |
+| Los Riscos | Cerro que baja a los acantilados del noroeste, con la Casa del Risco en la punta, su helipuerto y catorce mansiones. |
 | La Cañada | Barranca con calles empedradas que baja a la Cala del Norte. |
 | Valle del Poniente | Parcelas y caminos de tierra hasta Playa Poniente. |
 
 La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a la avenida norte. La costa, el relieve y las calles están en `scripts/ensanche.gd`; el suelo, en `scripts/ensanche_mundo.gd` y `shaders/ensanche_terreno.gdshader`. `ensanche=false` en `[mapa]` regresa la costa anterior. `_perf/colonial_recorrido.tscn -- --ensanche` revisa estorbos, pendientes y recorridos.
+
+#### Casas de Los Riscos
+
+La Casa del Risco vuela sobre el acantilado y las mansiones salen de diez modelos. Los interiores se simulan en el cristal: se ven desde afuera y no se puede entrar.
+
+| Archivo | Contenido |
+| --- | --- |
+| `tools/build_modernas.py` | Modelos: `casa_risco`, `helipuerto` y las diez mansiones |
+| `scripts/moderna.gd`, `shaders/moderna.gdshader` | Catálogo, distancias y material: concreto, cobre, duela, alberca y cristal con cuarto simulado |
+| `scripts/riscos.gd` | Casas, portales, setos, palmeras, arboleda, faroles, guardarraíl y coches estacionados |
+| `CASAS` y `HELIPUERTO` en `scripts/ensanche.gd` | Modelo, centro y giro de cada casa; de ahí salen la explanada, el jardín y la entrada |
+
+```powershell
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/build_modernas.py -- C:/ruta/glb
+& .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --modernas --glb=C:/ruta/glb
+```
+
+`_perf/colonial_muestra.tscn -- --modernas` las retrata sin cargar la ciudad; `--noche` enciende las luces.
 
 ## Isla Plata
 

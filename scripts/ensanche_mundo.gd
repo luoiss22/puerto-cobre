@@ -30,7 +30,13 @@ func build() -> void:
 	_paint()
 	_collision()
 	_terrain()
+	var riscos := preload("res://scripts/riscos.gd").new()
+	riscos.name = "Riscos"
+	add_child(riscos)
+	riscos.build()
 	_trafico()
+	for car in Ensanche.estacionados:
+		get_parent().add_child(car)
 
 
 # --- Calles y máscaras --------------------------------------------------------------------
@@ -51,7 +57,7 @@ func _paint() -> void:
 
 
 ## Textura de 1 m: r = distancia al eje en metros de avenida, g = la misma con signo para la raya
-## del centro, b = clase de piso (0 asfalto, 1 terracería, 2 empedrado)
+## del centro, b = clase de piso (0 asfalto, 1 terracería, 2 empedrado, 3 losa)
 func _paint_roads() -> Image:
 	var origin := Ensanche.BOUNDS.position
 	var size := Vector2i(Ensanche.BOUNDS.size) + Vector2i.ONE
@@ -84,7 +90,7 @@ func _paint_roads() -> Image:
 	return image
 
 
-## r = playa, g = campo del valle, b = roca de los riscos
+## r = playa, g = campo del valle, b = roca de los riscos, a = jardín de las casas
 func _paint_masks() -> void:
 	var count := Ensanche.cache_count()
 	_mask_count = Vector2i((count.x - 1) / 2 + 1, (count.y - 1) / 2 + 1)
@@ -92,11 +98,16 @@ func _paint_masks() -> void:
 	for row in _mask_count.y:
 		for col in _mask_count.x:
 			var p := Ensanche.BOUNDS.position + Vector2(col, row) * Ensanche.CACHE_CELL * 2.0
+			_masks[row * _mask_count.x + col] = Color(0, 0, 0, 0)
 			if not Ensanche.contains(p):
 				continue
 			var s := Ensanche.shore(p)
+			var jardin := 0.0
+			for lote: Array in Ensanche.lotes:
+				var q := Ensanche.en_lote(lote, p)
+				jardin = maxf(jardin, 1.0 - smoothstep(0.0, 7.0, maxf(absf(q.x) - 22.0, maxf(q.y - 20.0, -q.y - 23.0))))
 			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-500.0, -462.0, p.x)) * smoothstep(62.0, 104.0, s)
-			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)), valle, 1.0 - smoothstep(6.0, 34.0, s))
+			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)), valle, 1.0 - smoothstep(6.0, 34.0, s), jardin)
 
 
 func _mask_at(col: int, row: int) -> Color:
@@ -142,6 +153,7 @@ func _material() -> ShaderMaterial:
 	m.set_shader_parameter("sand", preload("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
 	m.set_shader_parameter("rock", load("res://assets/isla/arboles/Rocks_Diffuse.png"))
 	m.set_shader_parameter("strata", load("res://assets/isla_brasa/superficies/corte_diff.jpg"))
+	m.set_shader_parameter("losa", preload("res://assets/isla_cardenillo/losa.jpg"))
 	ColonialMundo.vestir_suelo(m)
 	m.set_shader_parameter("sea_level", Ensanche.SEA_Y)
 	m.set_shader_parameter("road_map", _road_texture)

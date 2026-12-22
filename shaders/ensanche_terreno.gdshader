@@ -1,13 +1,14 @@
 shader_type spatial;
 
-// Suelo de la tierra nueva de Puerto Cobre. COLOR: r = playa, g = campo del valle, b = borde de roca
+// Suelo de la tierra nueva de Puerto Cobre. COLOR: r = playa, g = campo del valle, b = borde de roca, a = jardín regado
 uniform sampler2D paving : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D losa : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D strata : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-// Por pixel: r = distancia a la calle, g = la misma con signo, b = piso (0 asfalto, 1 tierra, 2 empedrado)
+// Por pixel: r = distancia a la calle, g = la misma con signo, b = piso (0 asfalto, 1 tierra, 2 empedrado, 3 losa)
 uniform sampler2D road_map : filter_linear, repeat_disable;
 uniform vec4 road_rect = vec4(0.0, 0.0, 1.0, 1.0);
 uniform float sea_level = -1.6;
@@ -34,8 +35,13 @@ void fragment() {
 	vec3 seco = vec3(dot(verde, vec3(0.3333))) * vec3(1.30, 1.10, 0.66);
 	vec3 tierra = texture(sand, p / 5.5).rgb;
 	tierra = mix(tierra, vec3(dot(tierra, vec3(0.3333))), 0.5) * vec3(0.60, 0.53, 0.43);
-	vec3 suelo = mix(verde * vec3(0.92, 0.96, 0.78), seco, smoothstep(0.38, 0.72, ancho));
+	vec3 suelo = mix(verde * vec3(0.80, 0.94, 0.66), seco * 0.92, smoothstep(0.46, 0.82, ancho) * 0.75);
 	suelo = mix(suelo, tierra, smoothstep(0.66, 0.84, ancho * 0.6 + medio * 0.4) * 0.8);
+
+	// Césped cortado de las casas, con las franjas de la podadora
+	float regado = smoothstep(0.35, 0.65, COLOR.a + (medio - 0.5) * 0.25);
+	vec3 cesped = verde * vec3(0.62, 0.95, 0.42) * mix(0.90, 1.06, step(0.5, fract((p.x + p.y) / 3.6)) * (1.0 - smoothstep(50.0, 140.0, dist)));
+	suelo = mix(suelo, cesped, regado * (1.0 - COLOR.b * 0.6));
 
 	// Campo del valle: parcelas con distinto cultivo y sus surcos
 	vec2 giro = vec2(p.x * 0.94 - p.y * 0.34, p.x * 0.34 + p.y * 0.94);
@@ -83,7 +89,11 @@ void fragment() {
 		vec3 via;
 		vec2 via_rel = vec2(0.0);
 		float via_rough = 0.9;
-		if (road.b > 1.5) {
+		if (road.b > 2.5) {
+			vec3 c = texture(losa, p / 4.8).rgb;
+			via = mix(vec3(dot(c, vec3(0.3333))), c, 0.6) * vec3(1.12, 1.07, 0.98) * mix(0.88, 1.05, medio);
+			via *= mix(1.0, 0.7, smoothstep(6.2, 6.5, d));
+		} else if (road.b > 1.5) {
 			// El desfase evita la zona norte que colonial_suelo pinta de asfalto
 			via = calle(p - vec2(1000.0, 0.0), min(d, 7.0), 6, dist, via_rel, via_rough);
 		} else if (road.b > 0.5) {

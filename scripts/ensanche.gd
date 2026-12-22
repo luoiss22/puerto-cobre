@@ -45,7 +45,18 @@ const MIRADORES := {
 	"MIRADOR EL VIENTO": [-585.0, NORTE], "MIRADOR DEL MINERO": [-345.0, NORTE], "MIRADOR LA CALETA": [44.0, NORTE],
 }
 
-enum Piso { ASFALTO, TERRACERIA, EMPEDRADO }
+## Casas de Los Riscos: modelo de Moderna, centro y giro. Con giro 0 la vista da al sur; -90° es el poniente
+const CASAS := [
+	["casa_risco", Vector2(-878, -425), -PI * 0.5], ["voladizo", Vector2(-722, -562), -PI * 0.5], ["terrazas", Vector2(-706, -400), -PI * 0.5],
+	["ondas", Vector2(-704, -330), -PI * 0.5], ["arcos", Vector2(-702, -272), -PI * 0.5], ["torreon", Vector2(-618, -500), -PI * 0.5],
+	["mariposa", Vector2(-628, -572), -PI * 0.5], ["pabellon", Vector2(-823, -664), -PI * 0.5], ["puente", Vector2(-622, -784), PI],
+	["patio_u", Vector2(-506, -420), PI * 0.5], ["cobertizos", Vector2(-556, -692), PI],
+	["pabellon", Vector2(-606, -416), -PI * 0.5], ["voladizo", Vector2(-628, -314), -PI * 0.5], ["terrazas", Vector2(-508, -564), PI * 0.5],
+	["ondas", Vector2(-478, -664), PI],
+]
+const HELIPUERTO := Vector2(-832, -459)
+
+enum Piso { ASFALTO, TERRACERIA, EMPEDRADO, LOSA }
 
 static var enabled := false
 static var _cache := PackedFloat32Array()
@@ -59,6 +70,11 @@ static var calles: Dictionary = {}
 static var pisos: Array[Vector3i] = []
 static var recorridos: Array[PackedVector2Array] = []
 static var tramos := Vector2i.ZERO
+## Explanada de cada casa: [centro, derecha, frente, media planta, nivel, origen de la casa, cuánto baja el frente]
+static var lotes: Array[Array] = []
+## Coches que ensanche_mundo.gd pone cuando la escena ya tiene suelo
+static var estacionados: Array[Node3D] = []
+const LOTE_MARGEN := 10.0
 
 
 static func refresh() -> void:
@@ -72,6 +88,22 @@ static func refresh() -> void:
 		_norte = _tabla(NORESTE, BOUNDS.position.x, BOUNDS.end.x, 2.0)
 		_sur = _tabla(SUR, BOUNDS.position.x, BOUNDS.end.x, 4.0)
 		_este = _tabla(ORIENTE, BOUNDS.position.y, BOUNDS.end.y, 6.0)
+	lotes.clear()
+	estacionados.clear()
+	if enabled:
+		var nuevos: Array[Array] = []
+		for casa: Array in CASAS:
+			var at: Vector2 = casa[1]
+			var yaw: float = casa[2]
+			var frente := Vector2(sin(yaw), cos(yaw))
+			var grande: bool = casa[0] == "casa_risco"
+			# La de terrazas baja la ladera: su explanada solo llega al piso de arriba
+			var baja: bool = casa[0] == "terrazas"
+			var centro := at - frente * (13.0 if grande else (10.5 if baja else 4.5))
+			var orilla := centro.clamp(Vector2(-MURO, -MURO), Vector2(MURO, MURO))
+			nuevos.append([centro, Vector2(cos(yaw), -sin(yaw)), frente, Vector2(29, 21) if grande else Vector2(17, 8.5 if baja else 14.5),
+				relieve(centro, CityGrid._city_natural(orilla.x, orilla.y), SEABED), at, 7.45 if baja else 0.0])
+		lotes = nuevos
 
 
 ## Pasa una lista de puntos a una tabla cada 2 m con curva suave y orilla irregular
@@ -135,6 +167,12 @@ static func _empalme(p: Vector2) -> float:
 	return maxf(smoothstep(-540.0, -470.0, p.y) * smoothstep(60.0, 112.0, p.x), smoothstep(-540.0, -470.0, p.x) * smoothstep(380.0, 440.0, p.y))
 
 
+## Punto visto desde una casa: x a su derecha, y hacia su vista
+static func en_lote(lote: Array, p: Vector2) -> Vector2:
+	var d := p - (lote[5] as Vector2)
+	return Vector2(d.dot(lote[1]), d.dot(lote[2]))
+
+
 static func _canada(p: Vector2) -> float:
 	var best := INF
 	for i in range(1, EJE.size()):
@@ -172,6 +210,21 @@ static func relieve(p: Vector2, edge: float, sea: float) -> float:
 		tierra = lerpf(tierra, norte, smoothstep(-470.0, -320.0, p.x))
 	var fuera := p.distance_to(p.clamp(Vector2(-MURO, -MURO), Vector2(MURO, MURO)))
 	tierra = lerpf(edge, tierra, smoothstep(0.0, 118.0, fuera))
+	for lote: Array in lotes:
+		var d := p - (lote[0] as Vector2)
+		if d.length_squared() > 2400.0:
+			continue
+		var media: Vector2 = lote[3]
+		var q := Vector2(absf(d.dot(lote[1])), absf(d.dot(lote[2]))) - media
+		var hueco := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
+		if hueco < LOTE_MARGEN:
+			tierra = lerpf(float(lote[4]), tierra, smoothstep(0.0, LOTE_MARGEN, hueco))
+		# Delante de la casa solo se rebaja: la alberca puede volar sobre la ladera, pero no quedar enterrada
+		var v := en_lote(lote, p)
+		var lado := Vector2(maxf(absf(v.x) - media.x - 1.0, 0.0), maxf(v.y - 21.0, 0.0)).length()
+		if v.y > -2.0 and lado < LOTE_MARGEN:
+			var tope := float(lote[4]) - 0.25 - float(lote[6]) * clampf((v.y + 2.0) / 15.0, 0.0, 1.0)
+			tierra = minf(tierra, lerpf(tope, tierra, smoothstep(0.0, LOTE_MARGEN, lado)))
 	# El cantil cae casi a plomo, con repisas; la playa entra tendida
 	var caida := lerpf(9.0 + 3.0 * sin(p.x * 0.11 + p.y * 0.09), 62.0, arena)
 	return maxf(vieja, lerpf(SEA_Y - 0.6, tierra, smoothstep(0.0, caida, s)))
@@ -286,8 +339,9 @@ static func build_streets() -> void:
 		Vector2(-668, -455), Vector2(-688, -520), Vector2(-690, -580), Vector2(-672, -650), Vector2(-655, -748)], StreetPlan.CALLE, Piso.ASFALTO)
 	_trazo("Paseo del Risco", [Vector2(-588, -330), Vector2(-562, -400), Vector2(-544, -478), Vector2(-556, -560), Vector2(-600, -628), Vector2(-672, -650)],
 		StreetPlan.CALLE, Piso.ASFALTO)
+	_trazo("Cerrada del Mar", [Vector2(-636, -390), Vector2(-660, -356), Vector2(-671, -300), Vector2(-664, -240)], StreetPlan.CALLE, Piso.ASFALTO)
 	# Entrada a la casa de la punta
-	_trazo("Camino de la Punta", [Vector2(-800, -425), Vector2(-822, -428), Vector2(-850, -425)], StreetPlan.CALLE, Piso.ASFALTO)
+	_trazo("Camino de la Punta", [Vector2(-800, -425), Vector2(-828, -428), Vector2(-857, -424)], StreetPlan.CALLE, Piso.LOSA)
 	# La Cañada: la calle del fondo, las dos de las lomas y la que cruza
 	_trazo("Calle del Agua", [Vector2(-104, -416), Vector2(-106, -466), Vector2(-126, -528), Vector2(-103, -580), Vector2(-113, -622), Vector2(-100, -652)],
 		StreetPlan.CALLE, Piso.EMPEDRADO)
@@ -304,6 +358,8 @@ static func build_streets() -> void:
 	_trazo("Camino a la Playa", [Vector2(-616, 12), Vector2(-690, 28), Vector2(-764, 60)], StreetPlan.CALLE, Piso.TERRACERIA)
 	_trazo("Camino del Sur", [Vector2(-680, 180), Vector2(-712, 250), Vector2(-700, 326), Vector2(-632, 372), Vector2(-552, 366), Vector2(-486, 326), Vector2(-416, 312)],
 		StreetPlan.CALLE, Piso.TERRACERIA)
+	for k in range(1, CASAS.size()):
+		_entrada(k)
 	tramos.y = StreetPlan.segments.size()
 	_recorridos()
 
@@ -368,6 +424,26 @@ static func _cruce(p: Vector2) -> Vector2:
 				reach = q.distance_to(p)
 				best = q
 	return best
+
+
+## Entrada de coches: del cruce más cercano al patio de la casa
+static func _entrada(k: int) -> void:
+	var at: Vector2 = CASAS[k][1]
+	var frente: Vector2 = lotes[k][2]
+	var patio := at - frente * 17.0
+	var curva := at - frente * 25.0
+	var best := Vector2.INF
+	for index in range(tramos.x, StreetPlan.segments.size()):
+		if piso(index) == Piso.LOSA:
+			continue
+		var edge := StreetPlan.segments[index]
+		for q: Vector2 in [Vector2(edge.x, edge.y), Vector2(edge.z, edge.w)]:
+			if (q - patio).dot(frente) < -6.0 and q.distance_squared_to(curva) < best.distance_squared_to(curva):
+				best = q
+	if best == Vector2.INF:
+		return
+	var points := [best, curva, patio] if best.distance_to(curva) > 9.0 else [best, patio]
+	_trazo("Entrada %d" % k, points, StreetPlan.CALLEJON, Piso.LOSA)
 
 
 ## Pedazo de una calle entre los nodos más cercanos a dos puntos, en el sentido de a hacia b
@@ -458,4 +534,4 @@ static func labels() -> Dictionary:
 static func places() -> Dictionary:
 	if not enabled:
 		return {}
-	return {"Punta del Risco": PUNTA, "Cala del Norte": Vector2(-96, -684), "Playa Poniente": Vector2(-800, 170)}
+	return {"Casa del Risco · H": HELIPUERTO, "Cala del Norte": Vector2(-96, -684), "Playa Poniente": Vector2(-800, 170)}

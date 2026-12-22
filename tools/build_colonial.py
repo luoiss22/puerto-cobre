@@ -1556,4 +1556,5 @@ def main():
     json.dump(datos, open(ficha, 'w', encoding='utf-8'), indent=1, ensure_ascii=False, sort_keys=True)
 
 
-main()
+if __name__ == '__main__':
+    main()
