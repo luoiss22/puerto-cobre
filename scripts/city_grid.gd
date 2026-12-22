@@ -87,6 +87,7 @@ static func prepare_terrain() -> void:
 	Isla.build_streets()
 	# Isla Brasa, al sur, unida por el Puente del Tizón
 	Volcan.build_streets()
+	Costa.build_streets()
 	# Isla Cardenillo, al sureste, unida a Isla Plata por la Calzada del Aro
 	Cardenillo.build_streets()
 	var landing := helipad()
@@ -316,6 +317,8 @@ static func _shaped_y(x: float, z: float) -> float:
 		height = _arena_ramp_y(p, height)
 	if StreetPlan.FABRIL in StreetPlan.active:
 		height -= StreetLayouts.dren_depth(p)
+	if Costa.activa():
+		height = Costa.carve(p, height)
 	if absf(z - _pad.y) < 26.0 and absf(x - _pad.x) < 26.0:
 		var distance := p.distance_to(_pad)
 		return lerpf(_pad_height, height, smoothstep(11.0, 26.0, distance))

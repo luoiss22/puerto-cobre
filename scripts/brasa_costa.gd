@@ -731,21 +731,20 @@ func burbujas() -> void:
 
 # --- Aerogeneradores ------------------------------------------------------------------------
 
-func aerogenerador(p: Vector2, hub_h: float, yaw: float, grande := false) -> void:
+func aerogenerador(p: Vector2, hub_h: float, yaw: float) -> void:
 	stand(p, yaw)
-	var g := 1.4 if grande else 1.0
 	var ground := suelo()
 	var low := 0.0
 	for k in 8:
 		low = minf(low, float(ground.call(cos(k * TAU / 8.0) * 4.0, sin(k * TAU / 8.0) * 4.0)))
 	extrude("basalto", disc(Vector3.ZERO, 4.2, 10), low - 0.6, 0.6, W, "hormigon", CENIZA)
-	revolve("pintura", Vector3(0, 0.4, 0), [Vector2(1.7 * g, 0), Vector2(1.35 * g, hub_h * 0.4), Vector2(0.85 * g, hub_h)], CAL, 18)
-	revolve("pintura", Vector3(0, 0.4, 0), [Vector2(1.72 * g, 0.6), Vector2(1.7 * g, 2.4)], Color("b4532f"), 18)
-	solid(Vector3(0, hub_h * 0.5, 0), Vector3(2.6 * g, hub_h, 2.6 * g))
-	box("pintura", Vector3(0, hub_h + 0.9 * g, -0.6 * g), Vector3(1.8, 1.9, 5.2) * g, CAL, Basis.IDENTITY, false)
-	box("luz_roja", Vector3(0, hub_h + 2.0 * g, -2.4 * g), Vector3(0.3, 0.3, 0.3), W)
-	door(Vector3(0, 0.6, 1.66 * g), Vector3.RIGHT, Vector3.BACK, 0.9, 1.9, HIERRO, false, "corten", W)
-	rotors.append([frame * Transform3D(Basis.IDENTITY, Vector3(0, hub_h + 0.9 * g, 2.5 * g)), "aspas_grandes" if grande else "aspas"])
+	revolve("pintura", Vector3(0, 0.4, 0), [Vector2(1.7, 0), Vector2(1.35, hub_h * 0.4), Vector2(0.85, hub_h)], CAL, 18)
+	revolve("pintura", Vector3(0, 0.4, 0), [Vector2(1.72, 0.6), Vector2(1.7, 2.4)], Color("b4532f"), 18)
+	solid(Vector3(0, 8, 0), Vector3(2.6, 17, 2.6))
+	box("pintura", Vector3(0, hub_h + 0.9, -0.6), Vector3(1.8, 1.9, 5.2), CAL, Basis.IDENTITY, false)
+	box("luz_roja", Vector3(0, hub_h + 2.0, -2.4), Vector3(0.3, 0.3, 0.3), W)
+	door(Vector3(0, 0.6, 1.66), Vector3.RIGHT, Vector3.BACK, 0.9, 1.9, HIERRO, false, "corten", W)
+	rotors.append([frame * Transform3D(Basis.IDENTITY, Vector3(0, hub_h + 0.9, 2.5)), "aspas"])
 
 
 ## Malla de las tres aspas, centrada en su eje (gira alrededor de Z)

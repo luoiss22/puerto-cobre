@@ -207,6 +207,12 @@ const DEFAULTS := {
 		"brasa_en_segundo_plano": true,
 		"inicio_en_isla": true,
 		"inicio_en_caleta": true,
+		"inicio_en_helipuerto": true,
+	},
+	"helicoptero_cobre": {
+		"velocidad": 62.0,
+		"subida": 15.0,
+		"bajada": 26.0,
 	},
 }
 

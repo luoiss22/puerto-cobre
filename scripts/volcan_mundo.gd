@@ -198,7 +198,7 @@ func _paint_masks() -> void:
 				mask.g = Volcan.coffee(p, Volcan.cone(p, false))
 				if Volcan.pad_center != Vector2.INF:
 					mask.b = 1.0 - smoothstep(-2.0, 6.0, Volcan._pad_gap(p))
-				mask.a = maxf(Volcan._beach_coast((p - Volcan.CENTER).angle()), Volcan._lobe((p - Volcan.CENTER).angle(), deg_to_rad(129.0), 0.17))
+				mask.a = maxf(Volcan.arena_coast((p - Volcan.CENTER).angle()), Volcan._lobe((p - Volcan.CENTER).angle(), deg_to_rad(129.0), 0.17))
 				# El patio del beneficio es de grava, sin surcos de cafetal
 				if Volcan.sites.has("beneficio"):
 					var yard: Array = Volcan.sites["beneficio"]
@@ -517,17 +517,21 @@ func views(set_name: String) -> Array:
 			return list
 		"volcan_viento":
 			var q := func(x: float, z: float, y: float) -> Vector3: return Vector3(x, CityGrid.ground_y(x, z) + y, z)
+			var primera: Vector2 = preload("res://scripts/brasa_sur.gd").aerogeneradores()[1]
 			return [
-				["viento_aire", q.call(860, 1330, 90.0), q.call(670, 1318, 10.0)],
-				["viento_costera", _on_ground(Volcan.ring[34]) + Vector3(0, 3.4, 0), q.call(735, 1290, 22.0)],
-				["viento_calle", _on_ground(Volcan.parque_calle[6]) + Vector3(0, 3.2, 0), _on_ground(Volcan.parque_calle[14]) + Vector3(0, 9.0, 0)],
-				["viento_entrada", q.call(708, 1331, 3.4), q.call(676, 1316, 5.0)],
-				["viento_subestacion", q.call(684, 1290, 7.0), q.call(660, 1312, 2.0)],
-				["viento_control", q.call(683, 1318, 2.4), q.call(660, 1333, 4.0)],
-				["viento_obra", q.call(712, 1330, 4.0), q.call(752, 1348, 24.0)],
-				["viento_pie", q.call(740, 1312, 2.0), q.call(740, 1292, 24.0)],
-				["viento_ladera", q.call(588, 1262, 8.0), q.call(680, 1330, 20.0)],
-				["viento_sur", q.call(735, 1455, 14.0), q.call(690, 1330, 20.0)],
+				["viento_aire", Vector3(1130, 120, 1420), Vector3(760, 10, 1290)],
+				["viento_tierra", Vector3(840, 62, 1190), q.call(680, 1330, 14.0)],
+				["viento_costera", _on_ground(Volcan.ring[37]) + Vector3(0, 3.4, 0), q.call(760, 1330, 18.0)],
+				["viento_calle", _on_ground(Volcan.parque_calle[8]) + Vector3(0, 3.2, 0), _on_ground(Volcan.parque_calle[18]) + Vector3(0, 9.0, 0)],
+				["viento_mar", q.call(830, 1300, 3.0), Vector3(960, 26, 1230)],
+				["viento_entrada", q.call(700, 1327, 3.4), q.call(652, 1319, 5.0)],
+				["viento_pie", q.call(primera.x + 22.0, primera.y + 16.0, 2.0), q.call(primera.x, primera.y, 38.0)],
+				["viento_cerca", q.call(primera.x + 34.0, primera.y + 14.0, 58.0), q.call(primera.x, primera.y, 60.0)],
+				["viento_ladera", q.call(566, 1250, 22.0), Vector3(800, 20, 1330)],
+				["viento_punta", Vector3(850, 40, 1450), Vector3(990, 6, 1280)],
+				["viento_camino", _on_ground(Volcan.punta_calle[10]) + Vector3(0, 3.2, 0), _on_ground(Volcan.punta_calle[20]) + Vector3(0, 8.0, 0)],
+				["viento_cabo", Vector3(1120, 26, 1130), Vector3(960, 14, 1330)],
+				["viento_arriba", Vector3(960, 520, 1290), Vector3(900, 0, 1289)],
 			]
 		"volcan_sur":
 			var r := func(deg: float, rr: float, y: float) -> Vector3: return _on_ground(Volcan.rumbo(deg, rr)) + Vector3(0, y, 0)

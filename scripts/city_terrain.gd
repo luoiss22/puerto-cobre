@@ -85,7 +85,7 @@ static func sidewalk(center: Vector2, half: float, top: float, curb: float, cell
 
 ## Una sola cuadrícula alimenta tanto a Jolt como a las mallas visibles.
 ## Cada sector se descarta por separado y los cruces comparten vértices.
-static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: Material) -> void:
+static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: Material, edge: Array[Material] = []) -> void:
 	var count := ceili(half / COLLISION_CELL) * 2 + 1
 	var origin := -float(count - 1) * 0.5 * COLLISION_CELL
 	var heights := PackedFloat32Array()
@@ -118,7 +118,7 @@ static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: M
 	for row in range(0, count - 1, sector):
 		for col in range(0, count - 1, sector):
 			var cells := Vector2i(mini(sector, count - 1 - col), mini(sector, count - 1 - row))
-			var mesh := _sector(heights, count, origin, Vector2i(col, row), cells, street, limit, asphalt, sand)
+			var mesh := _sector(heights, count, origin, Vector2i(col, row), cells, street, limit, asphalt, sand, edge)
 			var tile := MeshInstance3D.new()
 			tile.mesh = mesh
 			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -126,13 +126,16 @@ static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: M
 
 
 static func _sector(heights: PackedFloat32Array, count: int, origin: float, start: Vector2i,
-		cells: Vector2i, street: PackedByteArray, limit: float, asphalt: Material, sand: Material) -> ArrayMesh:
+		cells: Vector2i, street: PackedByteArray, limit: float, asphalt: Material, sand: Material, edge: Array[Material]) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var road_data := PackedVector2Array()
 	var concrete := PackedVector2Array()
 	var road_indices := PackedInt32Array()
 	var sand_indices := PackedInt32Array()
+	var costa := Costa.activa()
+	# Pasto, andador y concreto de la franja del borde, en el orden de Costa.Suelo
+	var edge_indices: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array(), PackedInt32Array(), PackedInt32Array()]
 	var width := cells.x + 1
 	for row in cells.y + 1:
 		var rz := start.y + row
@@ -148,7 +151,9 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 			var at := Vector2(x, z)
 			var area := StreetPlan.zone(at, -0.1)
 			# Los taludes del dren son de concreto: la máscara va en UV y no cambia el barrio
-			concrete.append(Vector2(clampf(StreetLayouts.dren_depth(at) / 1.5, 0.0, 1.0) if area == StreetPlan.FABRIL else 0.0, 0.0))
+			# Y la profundidad en metros en UV.y, para manchar el fondo y la marca del agua
+			var hondo := StreetLayouts.dren_depth(at) if area == StreetPlan.FABRIL else 0.0
+			concrete.append(Vector2(clampf(hondo / 1.5, 0.0, 1.0), hondo))
 			if area != StreetPlan.GRID:
 				road_data.append(Vector2(StreetPlan.street_distance(at), float(area)))
 			else:
@@ -156,11 +161,20 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 			if row == cells.y or col == cells.x:
 				continue
 			var road := street[cx] != 0 or street[rz] != 0 or area != StreetPlan.GRID
+			var kind := -1
+			var mx := x + COLLISION_CELL * 0.5
+			var mz := z + COLLISION_CELL * 0.5
+			if costa and Costa.franja(mx, mz):
+				road = Costa.calle(mx, mz)
+				kind = Costa.suelo(mx, mz)
 			# La losa de la banqueta ya cubre el interior de cada manzana.
 			if not road and x >= -limit and x < limit and z >= -limit and z < limit:
 				continue
 			var indices := road_indices if road else sand_indices
 			var a := row * width + col
+			if kind >= 0 and not road:
+				edge_indices[kind].append_array([a, a + 1, a + width, a + 1, a + width + 1, a + width])
+				continue
 			# Misma diagonal que el HeightMapShape3D de Jolt: si no, en laderas
 			# empinadas lo que se ve y lo que se pisa difieren medio metro.
 			indices.append(a)
@@ -183,6 +197,12 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 		arrays[Mesh.ARRAY_INDEX] = indices
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, asphalt if road else sand)
+	for kind in edge_indices.size():
+		if edge_indices[kind].is_empty():
+			continue
+		arrays[Mesh.ARRAY_INDEX] = edge_indices[kind]
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		mesh.surface_set_material(mesh.get_surface_count() - 1, edge[kind])
 	return mesh
 
 

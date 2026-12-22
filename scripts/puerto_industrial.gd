@@ -116,7 +116,7 @@ func statue(parent: Node3D) -> void:
 
 func ship(parent: Node3D) -> void:
 	var p := StreetLayouts.CRUISE
-	site(parent, "Reina del Cobre", p, CityGrid.ground_y(p.x, p.y) + 0.15)
+	site(parent, "Reina del Cobre", p, Isla.SEA_Y - 0.25 if Costa.activa() else CityGrid.ground_y(p.x, p.y) + 0.15)
 	# El casco se estrecha hacia la proa. La cubierta superior lleva alberca a popa.
 	var sections := [Vector2(-30, 4), Vector2(-27, 6.7), Vector2(19, 6.7), Vector2(26, 4.3), Vector2(31, 0.05)]
 	for i in sections.size() - 1:

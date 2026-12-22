@@ -12,9 +12,10 @@ const Controles := preload("res://scripts/controles.gd")
 const MODEL: PackedScene = preload("res://assets/models/police_heli.glb")
 ## Del origen del modelo a la base de los patines
 const SKIDS := 1.44
-const FORWARD_SPEED := 36.0
-const SIDE_SPEED := 14.0
-const CLIMB_SPEED := 10.0
+const SIDE_SPEED := 22.0
+## Bajando a fondo, cada metro libre bajo los patines permite esta velocidad más la de contacto
+const FLARE := 0.8
+const TOUCHDOWN := 3.5
 const TURN_SPEED := 1.5
 const CEILING := 160.0
 const CRASH_SPEED := 14.0
@@ -23,6 +24,9 @@ const TITLE := "HELICÓPTERO COBRE"
 ## Colores de la versión civil sobre los materiales del helicóptero policial
 const LIVERY := {"Azul marino policial": Color("b5653a"), "Franja azul claro": Color("1f3f46")}
 
+var forward_speed := Ajustes.num("helicoptero_cobre", "velocidad")
+var climb_speed := Ajustes.num("helicoptero_cobre", "subida")
+var descent_speed := Ajustes.num("helicoptero_cobre", "bajada")
 var piloted := false
 var wrecked := false
 var ground_speed := 0.0
@@ -103,9 +107,22 @@ func landed() -> bool:
 func altitude() -> float:
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
 	# Sobre el mar cuenta la superficie del agua
-	if Isla.enabled:
+	if Isla.enabled and Isla.is_water(Vector2(global_position.x, global_position.z)):
 		ground = maxf(ground, Isla.SEA_Y)
 	return global_position.y - SKIDS - ground
+
+
+## Metros libres bajo los patines, contando azoteas, puentes y coches
+func _clearance() -> float:
+	var free := maxf(0.0, altitude())
+	var space := get_world_3d().direct_space_state
+	for corner: Vector3 in [Vector3.ZERO, Vector3(1.3, 0, -2.4), Vector3(-1.3, 0, -2.4), Vector3(1.3, 0, 2.2), Vector3(-1.3, 0, 2.2)]:
+		var from := global_transform * corner
+		var ray := PhysicsRayQueryParameters3D.create(from, from + Vector3.DOWN * 40.0, collision_mask, [get_rid()])
+		var hit := space.intersect_ray(ray)
+		if not hit.is_empty():
+			free = minf(free, maxf(0.0, from.y - SKIDS - (hit["position"] as Vector3).y))
+	return free
 
 
 func _physics_process(delta: float) -> void:
@@ -138,13 +155,15 @@ func _physics_process(delta: float) -> void:
 		# En el suelo no patina: hay que despegar para moverse
 		horizontal = horizontal.move_toward(Vector3.ZERO, 20.0 * delta)
 	else:
-		var wish := forward * -stick.y * FORWARD_SPEED + right * (stick.x if strafe else 0.0) * SIDE_SPEED
-		horizontal = horizontal.lerp(wish * power, 1.0 - exp(-0.9 * delta))
+		var wish := forward * -stick.y * forward_speed + right * (stick.x if strafe else 0.0) * SIDE_SPEED
+		horizontal = horizontal.lerp(wish * power, 1.0 - exp(-1.2 * delta))
 	var climb := velocity.y
 	if power < 0.05:
 		climb -= 9.8 * delta
 	else:
-		var goal := lift * CLIMB_SPEED
+		var goal := lift * climb_speed
+		if lift < 0.0:
+			goal = lift * minf(descent_speed, TOUCHDOWN + _clearance() * FLARE)
 		# Sobre Isla Brasa el techo sube para poder librar el filo del volcán y bajar a La Caldera
 		var ceiling := CEILING + (90.0 if Volcan.contains(Vector2(global_position.x, global_position.z)) else 0.0)
 		if global_position.y > ceiling:
@@ -169,7 +188,7 @@ func _physics_process(delta: float) -> void:
 	signed_speed = velocity.dot(forward)
 	# Se inclina hacia donde avanza y se ladea al girar
 	var local := global_basis.inverse() * velocity
-	var pitch := clampf(local.z / FORWARD_SPEED, -1.0, 1.0) * 0.3
+	var pitch := clampf(local.z / forward_speed, -1.0, 1.0) * 0.3
 	var roll := _yaw_rate * 0.25 - clampf(local.x / SIDE_SPEED, -1.0, 1.0) * 0.2
 	var blend := 1.0 - exp(-3.0 * delta)
 	_model.rotation.x = lerpf(_model.rotation.x, pitch, blend)
