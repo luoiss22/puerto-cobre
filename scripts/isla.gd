@@ -256,6 +256,8 @@ static func cache_count() -> Vector2i:
 
 
 static func is_water(p: Vector2) -> bool:
+	if StreetLayouts.DREN_SECO.has_point(p):
+		return false
 	return CityGrid.ground_y(p.x, p.y) < SEA_Y - 0.2
 
 

@@ -687,6 +687,8 @@ func _sea() -> void:
 	material.shader = SEA_SHADER
 	material.set_shader_parameter("shore", ImageTexture.create_from_image(image))
 	material.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
+	var seco := StreetLayouts.DREN_SECO
+	material.set_shader_parameter("seco", Vector4(seco.position.x, seco.position.y, seco.size.x, seco.size.y))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(9000, 9000)
 	plane.subdivide_width = 8

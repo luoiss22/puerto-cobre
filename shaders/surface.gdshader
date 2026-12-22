@@ -21,6 +21,30 @@ const vec3 DISTRICTS[12] = {
 	vec3(0.58, 0.45, 0.34), vec3(0.42, 0.41, 0.39), vec3(0.20, 0.40, 0.15), vec3(0.62, 0.61, 0.57)
 };
 
+const vec2 DREN[5] = { vec2(118.0, -290.0), vec2(180.0, -292.0), vec2(260.0, -286.0), vec2(340.0, -292.0), vec2(410.0, -290.0) };
+
+float hash2(vec2 q) {
+	return fract(sin(dot(q, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float ruido(vec2 q) {
+	vec2 i = floor(q);
+	vec2 f = fract(q);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+
+// Distancia al eje del dren, sin los escalones de la malla de 2 m
+float eje_dren(vec2 p) {
+	float best = 1e6;
+	for (int i = 0; i < 4; i++) {
+		vec2 ab = DREN[i + 1] - DREN[i];
+		float t = clamp(dot(p - DREN[i], ab) / dot(ab, ab), 0.0, 1.0);
+		best = min(best, distance(p, DREN[i] + ab * t));
+	}
+	return best;
+}
+
 float grain(vec3 point) {
 	return fract(sin(dot(point, vec3(127.1, 311.7, 74.7))) * 43758.5453);
 }
@@ -83,6 +107,42 @@ void fragment() {
 		float paint = (1.0 - smoothstep(45.0, 130.0, length(VERTEX))) * (zone == 6 ? 0.0 : 1.0);
 		tint = mix(tint, crossing_paint.rgb, edge * paint * 0.85);
 		tint = mix(tint, lane_paint.rgb, center * paint * 0.82);
+		if (zone == 9 && UV.y > 0.02) {
+			// Dren del Cobre: todo el cauce es concreto colado, con el agua escurrida al centro
+			vec2 q = world_position.xz;
+			float e = eje_dren(q);
+			float cerca = 1.0 - smoothstep(60.0, 160.0, length(VERTEX));
+			float mancha = ruido(q * 0.22) * 0.55 + ruido(q * 0.9) * 0.3 + ruido(q * 5.0) * 0.15;
+			vec3 colado = vec3(0.60, 0.585, 0.54) * mix(0.72, 1.12, mancha);
+			float corte = abs(fract(q.x / 6.0) - 0.5) * 6.0;
+			float largo = min(abs(e - 4.6), abs(e - 9.0));
+			float junta = max(smoothstep(2.94, 2.98, corte), 1.0 - smoothstep(0.02, 0.07, largo));
+			colado *= 1.0 - 0.38 * junta * cerca;
+			// Escurrimientos en el talud y la marca de hasta donde subió la última crecida
+			float talud = smoothstep(9.0, 9.8, e);
+			colado *= 1.0 - 0.34 * talud * smoothstep(0.52, 0.85, ruido(vec2(q.x * 1.3, e * 0.12)));
+			float nivel = world_position.y + (ruido(vec2(q.x * 0.5, 3.0)) - 0.5) * 0.35;
+			colado = mix(colado, colado * vec3(0.60, 0.64, 0.52), (1.0 - smoothstep(-5.6, -5.2, nivel)) * talud);
+			// Dos huellas de llanta a cada lado
+			float huella = 1.0 - smoothstep(0.1, 0.5, abs(abs(e - 5.4) - 0.8));
+			colado *= 1.0 - 0.16 * huella * ruido(vec2(q.x * 0.08, 7.0));
+			float orilla = e + (ruido(q * 0.7) - 0.5) * 0.9;
+			// En las rampas de los extremos el piso ya va seco
+			float plano = smoothstep(5.2, 6.4, UV.y);
+			float humedo = (1.0 - smoothstep(1.4, 3.2, orilla)) * plano;
+			float agua = 1.0 - smoothstep(0.0, 0.25, orilla - 1.0 * plano + (1.0 - plano));
+			colado *= 1.0 - 0.42 * humedo;
+			colado = mix(colado, vec3(0.13, 0.20, 0.19), agua * 0.9);
+			float dentro = smoothstep(0.25, 1.1, UV.y);
+			float bajo = smoothstep(1.0, 3.0, UV.y);
+			tint = mix(tint, colado, dentro);
+			ROUGHNESS = mix(ROUGHNESS, mix(0.9, mix(0.55, 0.06, agua), humedo * bajo), dentro);
+			SPECULAR = mix(0.5, 0.75, agua * bajo);
+			if (agua > 0.0) {
+				float onda = ruido(vec2(q.x * 1.1 + TIME * 1.6, q.y * 2.6)) - 0.5;
+				NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(onda * 0.10, 0.0, onda * 0.07) * agua * bajo);
+			}
+		}
 	} else if (asphalt) {
 		// Coordenadas de la calzada, comunes a calles horizontales y verticales
 		vec2 p = abs(world_position.xz);

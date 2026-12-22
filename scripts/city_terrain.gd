@@ -148,7 +148,9 @@ static func _sector(heights: PackedFloat32Array, count: int, origin: float, star
 			var at := Vector2(x, z)
 			var area := StreetPlan.zone(at, -0.1)
 			# Los taludes del dren son de concreto: la máscara va en UV y no cambia el barrio
-			concrete.append(Vector2(clampf(StreetLayouts.dren_depth(at) / 1.5, 0.0, 1.0) if area == StreetPlan.FABRIL else 0.0, 0.0))
+			# Y la profundidad en metros en UV.y, para manchar el fondo y la marca del agua
+			var hondo := StreetLayouts.dren_depth(at) if area == StreetPlan.FABRIL else 0.0
+			concrete.append(Vector2(clampf(hondo / 1.5, 0.0, 1.0), hondo))
 			if area != StreetPlan.GRID:
 				road_data.append(Vector2(StreetPlan.street_distance(at), float(area)))
 			else:

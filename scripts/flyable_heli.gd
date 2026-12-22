@@ -103,7 +103,7 @@ func landed() -> bool:
 func altitude() -> float:
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
 	# Sobre el mar cuenta la superficie del agua
-	if Isla.enabled:
+	if Isla.enabled and Isla.is_water(Vector2(global_position.x, global_position.z)):
 		ground = maxf(ground, Isla.SEA_Y)
 	return global_position.y - SKIDS - ground
 

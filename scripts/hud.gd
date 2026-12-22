@@ -1065,11 +1065,14 @@ class CityMap extends Control:
 		var cell := 2.0
 		var light := Vector3(-0.55, 0.7, -0.45).normalized()
 		var sea := Isla.SEA_Y + 0.05
+		var z := _relief_rect.position.y + (y + 0.5) * cell
 		for x in w:
 			var k := y * w + x
 			var e := _heights[k]
+			# El fondo del Dren del Cobre está bajo el nivel del mar, pero va seco
+			var seco := StreetLayouts.DREN_SECO.has_point(Vector2(_relief_rect.position.x + (x + 0.5) * cell, z))
 			var c: Color
-			if e < sea:
+			if e < sea and not seco:
 				# Mar: más oscuro con la profundidad, con agua baja clara junto a la costa
 				var depth := clampf((sea - e) / 14.0, 0.0, 1.0)
 				c = Color("3b8e93").lerp(Color("123744"), sqrt(depth))
@@ -1089,7 +1092,9 @@ class CityMap extends Control:
 				var band := floori(e / 8.0)
 				if band != floori(right / 8.0) or band != floori(down / 8.0):
 					c = c.darkened(0.16)
-				if right < sea or down < sea or left < sea or up < sea:
+				if seco and e < sea + 1.0:
+					c = Color(0.62, 0.6, 0.55) * shade
+				elif not seco and (right < sea or down < sea or left < sea or up < sea):
 					c = Color("23464a")
 			_relief_data[k * 3] = int(clampf(c.r, 0.0, 1.0) * 255.0)
 			_relief_data[k * 3 + 1] = int(clampf(c.g, 0.0, 1.0) * 255.0)

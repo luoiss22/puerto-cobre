@@ -23,6 +23,9 @@ static func spots() -> Array:
 		[Vector3(-pitch * 1.5 + 14.0, 0.0, -strip), Vector3.LEFT],
 		[Vector3(-strip, 0.0, pitch * 0.5 - 14.0), Vector3.BACK],
 		[Vector3(strip - 6.0, 0.0, -pitch * 1.5 + 14.0), Vector3.FORWARD],
+		# Dos en el fondo del Dren del Cobre, una por sentido
+		[Vector3(226.0, 0.0, -282.6), Vector3.RIGHT],
+		[Vector3(298.0, 0.0, -294.6), Vector3.LEFT],
 	]
 
 

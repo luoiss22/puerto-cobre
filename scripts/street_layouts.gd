@@ -45,6 +45,8 @@ const SIGHTS := {
 }
 ## Zona Fabril: eje del dren. La calzada del fondo baja DREN_DEPTH metros
 const DREN := [Vector2(118, -290), Vector2(180, -292), Vector2(260, -286), Vector2(340, -292), Vector2(410, -290)]
+## Zona bajo el nivel del mar que está seca: ahí no se dibuja el agua ni se ahoga nadie
+const DREN_SECO := Rect2(112, -318, 304, 56)
 const DREN_DEPTH := 7.0
 const DREN_FLOOR := 9.0
 const DREN_TOP := 17.0
