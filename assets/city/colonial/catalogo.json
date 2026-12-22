@@ -1,0 +1,314 @@
+{
+ "aduana": {
+  "alto": 12.9,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "aduana",
+   "centro",
+   "malecon"
+  ]
+ },
+ "alta_madera": {
+  "alto": 10.71,
+  "ancho": 9.2,
+  "fondo": 10,
+  "usos": [
+   "lote",
+   "centro",
+   "loma",
+   "malecon"
+  ]
+ },
+ "angosta": {
+  "alto": 15.1,
+  "ancho": 6.2,
+  "fondo": 11,
+  "usos": [
+   "lote",
+   "centro"
+  ]
+ },
+ "baja_a": {
+  "alto": 6.3,
+  "ancho": 8,
+  "fondo": 10,
+  "usos": [
+   "lote",
+   "centro",
+   "barrio"
+  ]
+ },
+ "baja_b": {
+  "alto": 8.1,
+  "ancho": 10.6,
+  "fondo": 11,
+  "usos": [
+   "lote",
+   "centro",
+   "barrio"
+  ]
+ },
+ "bajas": {
+  "alto": 7.48,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "barrio",
+   "loma"
+  ]
+ },
+ "balcon_madera": {
+  "alto": 11.61,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "malecon",
+   "loma"
+  ]
+ },
+ "bodega_hastiales": {
+  "alto": 7.82,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "aduana"
+  ]
+ },
+ "bodega_larga": {
+  "alto": 10.11,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "aduana"
+  ]
+ },
+ "capilla": {
+  "alto": 12.27,
+  "ancho": 8.4,
+  "fondo": 15,
+  "usos": [
+   "lote",
+   "capilla"
+  ]
+ },
+ "casona_patio": {
+  "alto": 12.5,
+  "ancho": 17,
+  "fondo": 16,
+  "usos": [
+   "lote",
+   "centro",
+   "quinta"
+  ]
+ },
+ "casona_y_casa": {
+  "alto": 9.23,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "barrio",
+   "loma"
+  ]
+ },
+ "corrido": {
+  "alto": 11.23,
+  "ancho": 12.4,
+  "fondo": 11,
+  "usos": [
+   "lote",
+   "centro",
+   "malecon"
+  ]
+ },
+ "hotel_esquina": {
+  "alto": 19.94,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "malecon",
+   "centro"
+  ]
+ },
+ "mirador": {
+  "alto": 14.92,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "malecon",
+   "loma"
+  ]
+ },
+ "ochavo": {
+  "alto": 11.7,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "barrio"
+  ]
+ },
+ "ochavo_chico": {
+  "alto": 7.4,
+  "ancho": 11,
+  "fondo": 11,
+  "usos": [
+   "lote",
+   "centro",
+   "barrio"
+  ]
+ },
+ "portal_alto": {
+  "alto": 11.85,
+  "ancho": 13.6,
+  "fondo": 12,
+  "usos": [
+   "lote",
+   "plaza"
+  ]
+ },
+ "portal_esquina": {
+  "alto": 12.1,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "malecon"
+  ]
+ },
+ "portal_teja": {
+  "alto": 6.71,
+  "ancho": 11,
+  "fondo": 11.4,
+  "usos": [
+   "lote",
+   "plaza",
+   "barrio"
+  ]
+ },
+ "quinta": {
+  "alto": 7.16,
+  "ancho": 16,
+  "fondo": 14,
+  "usos": [
+   "lote",
+   "quinta"
+  ]
+ },
+ "ruina": {
+  "alto": 7.01,
+  "ancho": 9.6,
+  "fondo": 9,
+  "usos": [
+   "lote",
+   "centro",
+   "barrio"
+  ]
+ },
+ "ruina_y_angosta": {
+  "alto": 14.1,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "barrio",
+   "aduana"
+  ]
+ },
+ "sesgada": {
+  "alto": 11.3,
+  "ancho": 9.8,
+  "fondo": 10,
+  "usos": [
+   "lote",
+   "centro",
+   "barrio"
+  ]
+ },
+ "teja_chica": {
+  "alto": 6.35,
+  "ancho": 9,
+  "fondo": 8.6,
+  "usos": [
+   "lote",
+   "barrio",
+   "loma"
+  ]
+ },
+ "teja_corredor": {
+  "alto": 6.11,
+  "ancho": 12.4,
+  "fondo": 10,
+  "usos": [
+   "lote",
+   "barrio",
+   "loma",
+   "quinta"
+  ]
+ },
+ "tejas": {
+  "alto": 6.36,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "barrio",
+   "loma"
+  ]
+ },
+ "templo": {
+  "alto": 24.93,
+  "ancho": 21,
+  "fondo": 34,
+  "usos": [
+   "templo"
+  ]
+ },
+ "tienda_toldos": {
+  "alto": 10.51,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "centro",
+   "barrio",
+   "malecon"
+  ]
+ },
+ "vecindad": {
+  "alto": 10.5,
+  "ancho": 18,
+  "fondo": 11.4,
+  "usos": [
+   "esquina",
+   "barrio",
+   "centro"
+  ]
+ },
+ "vigia": {
+  "alto": 13.96,
+  "ancho": 10.4,
+  "fondo": 11,
+  "usos": [
+   "lote",
+   "centro",
+   "malecon",
+   "loma"
+  ]
+ }
+}
