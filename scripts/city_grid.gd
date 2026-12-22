@@ -70,6 +70,7 @@ static func prepare_terrain() -> void:
 	_border_cache = border()
 	Isla.refresh()
 	Volcan.refresh()
+	Cardenillo.refresh()
 	# Al hornear el relieve solo interesan las explanadas que alcanzan esta fila.
 	_pads_by_row.clear()
 	_prepare_pads()
@@ -86,6 +87,8 @@ static func prepare_terrain() -> void:
 	Isla.build_streets()
 	# Isla Brasa, al sur, unida por el Puente del Tizón
 	Volcan.build_streets()
+	# Isla Cardenillo, al sureste, unida a Isla Plata por la Calzada del Aro
+	Cardenillo.build_streets()
 	var landing := helipad()
 	_pad = Vector2(landing.x, landing.z)
 	_pad_height = _natural_y(landing.x, landing.z)
@@ -94,7 +97,7 @@ static func prepare_terrain() -> void:
 	# cambian los scripts del terreno o los ajustes del mapa
 	Horneado.sellar([_shapers, _shaper_offsets, _shaper_profiles, _pads, _arena_ramps, _pad, _pad_height, border(),
 		Isla.enabled, Volcan.enabled, Volcan.sites, Volcan.pad_center, Volcan.pad_half, Volcan.pad_angle, Volcan.pad_level,
-		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels])
+		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels, Cardenillo.enabled])
 	var saved := Horneado.leer("relieve")
 	if saved.size() == 8:
 		_cache_origin = saved[0]
@@ -248,6 +251,9 @@ static func ground_y(x: float, z: float) -> float:
 		var volcano := Volcan.cached_y(x, z)
 		if not is_nan(volcano):
 			return volcano
+		var islet := Cardenillo.cached_y(x, z)
+		if not is_nan(islet):
+			return islet
 	return _shaped_y(x, z)
 
 
@@ -267,7 +273,7 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 ## Altura de la losa del puente que pasa por (x, z), o -INF si no hay
 static func deck_y(x: float, z: float) -> float:
 	if Isla.enabled and x >= Isla.BRIDGE_START.x:
-		return Isla.deck_y(x, z)
+		return maxf(Isla.deck_y(x, z), Cardenillo.deck_y(x, z))
 	if Volcan.enabled:
 		var tizon := Volcan.deck_y(x, z)
 		if tizon > -INF:
@@ -689,6 +695,8 @@ static func near_loose_ground(point: Vector3) -> bool:
 	var p := Vector2(point.x, point.z)
 	if Isla.on_crossing(p):
 		return false
+	if Cardenillo.contains(p):
+		return Cardenillo.ground(p) == Ground.GRASS
 	if Isla.contains(p) or Volcan.contains(p):
 		return StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.5
 	if maxf(absf(point.x), absf(point.z)) > _street_limit + ASPHALT_HALF - 3.0:
@@ -701,6 +709,8 @@ static func ground_at(point: Vector3) -> Ground:
 	if Isla.on_crossing(position):
 		return Ground.PAVEMENT
 	var zone := StreetPlan.zone(position)
+	if zone == Cardenillo.ZONE:
+		return Cardenillo.ground(position)
 	if zone != StreetPlan.GRID:
 		if StreetPlan.street_distance(position) <= 9.0:
 			return Ground.PAVEMENT
@@ -865,6 +875,9 @@ static func loop_route(center: Vector2) -> PackedVector3Array:
 
 # Nombre del barrio para el HUD. El mar queda al este y los cerros al oeste
 static func district(point: Vector3) -> String:
+	var islet := Cardenillo.district(Vector2(point.x, point.z))
+	if islet != "":
+		return islet
 	var sea := Isla.district(Vector2(point.x, point.z))
 	if sea != "":
 		return sea

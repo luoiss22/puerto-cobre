@@ -203,6 +203,7 @@ const DEFAULTS := {
 		"rampas": true,
 		"isla": 1,
 		"volcan": 1,
+		"cardenillo": 1,
 		"brasa_en_segundo_plano": true,
 		"inicio_en_isla": true,
 	},

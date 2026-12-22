@@ -851,6 +851,8 @@ class CityMap extends Control:
 			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
 		if Volcan.enabled:
 			world = world.merge(Volcan.AREA.grow(30.0))
+		if Cardenillo.enabled:
+			world = world.merge(Cardenillo.AREA.grow(30.0))
 		return world
 
 	func _fit() -> float:
@@ -1133,6 +1135,7 @@ class CityMap extends Control:
 			_place_offset = places.size()
 			_show_brasa = false
 		places.merge(Volcan.places())
+		places.merge(Cardenillo.places())
 		for site: Vector2 in StreetLayouts.SIGHTS:
 			if maxf(absf(site.x), absf(site.y)) < CityGrid.half_extent() and StreetPlan.zone(site) == StreetPlan.GRID:
 				places[StreetLayouts.SIGHTS[site]] = site
@@ -1603,6 +1606,8 @@ class CityMap extends Control:
 		var land := "Puerto Cobre" if player.x < (Isla.BRIDGE_START.x if Isla.enabled else INF) else "Isla Plata"
 		if Volcan.enabled and Volcan.AREA.has_point(Vector2(player.x, player.z)):
 			land = "Isla Brasa"
+		elif StreetPlan.zone(Vector2(player.x, player.z)) == Cardenillo.ZONE:
+			land = "Isla Cardenillo"
 		draw_string(GameHud.BODY_FONT, Vector2(18, 164), land, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.83, 0.6))
 		_draw_legend(font)
 		_draw_place_list(font)

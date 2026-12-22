@@ -169,6 +169,17 @@ Los edificios, el túnel, la maquinaria y las plantas se modelaron por código p
 
 Las rocas usan los modelos de Quaternius y las lanchas los del Ships Pack que ya estaban en Isla Plata. Las palmeras son las del malecón.
 
+## Isla Cardenillo
+
+El patio, el órgano, El Aro, la calzada, el muelle y las lanchas se modelaron por código para Puerto Cobre (`tools/build_cardenillo.py`). El sonido de los tubos, la cascada y la campana es sintetizado. Los modelos y texturas de [Poly Haven](https://polyhaven.com/license) son [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) ([copia](assets/isla_cardenillo/LICENSE.txt)) y se tomaron de la copia pública [zuujis-cc0](https://github.com/zuujis-cc0), simplificados y reducidos a 512 px (el acantilado a 1024 px).
+
+- Árboles: [Island Tree 01](https://polyhaven.com/a/island_tree_01) y [Island Tree 02](https://polyhaven.com/a/island_tree_02).
+- Rocas: [Namaqualand Boulder 02](https://polyhaven.com/a/namaqualand_boulder_02), [03](https://polyhaven.com/a/namaqualand_boulder_03), [05](https://polyhaven.com/a/namaqualand_boulder_05), [06](https://polyhaven.com/a/namaqualand_boulder_06) y [Rock Moss Set 02](https://polyhaven.com/a/rock_moss_set_02).
+- Obra: [Medieval Blocks 05](https://polyhaven.com/a/medieval_blocks_05), [Concrete Pavement](https://polyhaven.com/a/concrete_pavement), [Concrete Wall 008](https://polyhaven.com/a/concrete_wall_008) y [Brown Planks 03](https://polyhaven.com/a/brown_planks_03).
+- Suelo: [Aerial Grass Rock](https://polyhaven.com/a/aerial_grass_rock), [Withered Grass](https://polyhaven.com/a/withered_grass), [Rocky Trail](https://polyhaven.com/a/rocky_trail), [Coast Sand 01](https://polyhaven.com/a/coast_sand_01), [Marble Cliff 03](https://polyhaven.com/a/marble_cliff_03) y [Marble Cliff 05](https://polyhaven.com/a/marble_cliff_05).
+
+Las matas y el pasto alto son los de Isla Plata.
+
 ## Sonidos
 
 Grabaciones de [OpenGameArt](https://opengameart.org/) publicadas bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `tools/build_sonidos.py` las baja, las recorta, las mezcla y las deja en `assets/sonidos/`. La lista de archivos está en `assets/sonidos/sources.json`.
