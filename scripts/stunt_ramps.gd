@@ -22,7 +22,8 @@ static func spots() -> Array:
 		[Vector3(pitch * 1.5 - 14.0, 0.0, strip), Vector3.RIGHT],
 		[Vector3(-pitch * 1.5 + 14.0, 0.0, -strip), Vector3.LEFT],
 		[Vector3(-strip, 0.0, pitch * 0.5 - 14.0), Vector3.BACK],
-		[Vector3(strip - 6.0, 0.0, -pitch * 1.5 + 14.0), Vector3.FORWARD],
+		# La del oriente pasó al muelle de carga cuando ahí se hizo el malecón
+		[Vector3(342.0, 0.0, -461.0), Vector3.RIGHT] if Costa.activa() else [Vector3(strip - 6.0, 0.0, -pitch * 1.5 + 14.0), Vector3.FORWARD],
 		# Dos en el fondo del Dren del Cobre, una por sentido
 		[Vector3(226.0, 0.0, -282.6), Vector3.RIGHT],
 		[Vector3(298.0, 0.0, -294.6), Vector3.LEFT],

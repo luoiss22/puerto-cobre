@@ -629,8 +629,10 @@ func _terrain_sector(heights: PackedFloat32Array, count: Vector2i, start: Vector
 func _skirt() -> void:
 	var b := CityGrid.border()
 	var cell := 4.0
-	var reach := b + 84.0
+	var costa := Costa.activa()
+	var reach := b + (152.0 if costa else 84.0)
 	var count := ceili(reach * 2.0 / cell) + 1
+	var levels := {}
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var inner := b + 1.5
@@ -650,8 +652,11 @@ func _skirt() -> void:
 			for c: Vector2 in [Vector2(0, 0), Vector2(cell, 0), Vector2(cell, cell), Vector2(0, cell)]:
 				var x := x0 + c.x
 				var z := z0 + c.y
-				corners.append(Vector3(x, CityGrid.ground_y(x, z), z))
-			if corners[0].y < Isla.SEA_Y - 3.0 and corners[2].y < Isla.SEA_Y - 3.0:
+				var key := Vector2i(roundi(x * 4.0), roundi(z * 4.0))
+				if not levels.has(key):
+					levels[key] = CityGrid.ground_y(x, z)
+				corners.append(Vector3(x, levels[key], z))
+			if minf(corners[0].y, corners[1].y) < Isla.SEA_Y - 3.0 and minf(corners[2].y, corners[3].y) < Isla.SEA_Y - 3.0 and maxf(maxf(corners[0].y, corners[1].y), maxf(corners[2].y, corners[3].y)) < Isla.SEA_Y - 3.0:
 				continue
 			for index: int in [0, 1, 2, 0, 2, 3]:
 				var v := corners[index]
@@ -663,6 +668,11 @@ func _skirt() -> void:
 	tile.material_override = _terrain_material()
 	tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(tile)
+	if costa:
+		# A las puntas se sale a pie y en coche
+		var piso := CollisionShape3D.new()
+		piso.shape = tile.mesh.create_trimesh_shape()
+		_body.add_child(piso)
 
 
 func _sea() -> void:

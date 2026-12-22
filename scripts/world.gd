@@ -10,6 +10,10 @@ const CIVILIAN_CARS: Array[VehicleDefinition] = [
 ]
 const ASPHALT := Color("3c494d")
 const SIDEWALK := Color("d2bfa1")
+## Concreto del muelle de carga
+const PATIO := Color("8f8d86")
+## Losa del malecón; la de las banquetas pinta de amarillo su borde
+const PASEO := Color("cdbf9f")
 
 var _materials: Dictionary = {}
 var _instances: Dictionary = {}
@@ -26,7 +30,8 @@ func _ready() -> void:
 	_rng.seed = Ajustes.entero("mapa", "semilla")
 	var border := CityGrid.border()
 	CityGrid.prepare_terrain()
-	CityTerrain.build_ground(self, border + 2.0, _material(ASPHALT), _material(Color("b6a38a")))
+	var edge: Array[Material] = [_material(Color("b6a38a")), _material(Color("6d8a55")), _material(PASEO), _material(PATIO)]
+	CityTerrain.build_ground(self, border + 2.0, _material(ASPHALT), _material(Color("b6a38a")), edge)
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
@@ -69,7 +74,7 @@ func _ready() -> void:
 	ramps.build()
 	_border_wall(border)
 	var palm_z := -border + 12.0
-	while palm_z < border - 10.0:
+	while palm_z < border - 10.0 and not Costa.activa():
 		if not Isla.enabled or Isla.bridge_clearance(palm_z) > 6.0:
 			_palm_bases.append(Vector3(border - 8.0, 0.0, palm_z))
 		if absf(palm_z) > 10.0:
@@ -84,6 +89,12 @@ func _ready() -> void:
 	barrios.build(_palm_bases, neighborhoods)
 	neighborhoods.finish()
 	neighborhoods.refresh_draw_distance()
+	if Costa.activa():
+		# Antes que las palmeras: agrega las del malecón y las puntas
+		var orilla := preload("res://scripts/borde_mundo.gd").new()
+		orilla.name = "Borde"
+		add_child(orilla)
+		orilla.build(_palm_bases)
 	palms.build(street_lots, _palm_bases)
 	var landmarks := CityLandmarks.new()
 	add_child(landmarks)
@@ -157,6 +168,20 @@ func _border_wall(border: float) -> void:
 	for side in 4:
 		var from := corners[side]
 		var to := corners[(side + 1) % 4]
+		if Costa.activa():
+			# Al oriente hay barandal con pasos a la playa y al norte el muelle; se sale a las puntas por aberturas
+			if side == 1:
+				continue
+			if side == 0:
+				CityTerrain.wall(st, from, Vector2(-304.0, -border), 1.0, 1.5, 4.0)
+				CityTerrain.wall(st, Vector2(-296.0, -border), Vector2(58.0, -border), 1.0, 1.5, 4.0)
+				CityTerrain.wall(st, Vector2(66.0, -border), Vector2(Costa.MUELLE.x, -border), 1.0, 1.5, 4.0)
+				CityTerrain.wall(st, Vector2(Costa.MUELLE.y, -border), to, 1.0, 1.5, 4.0)
+				continue
+			if side == 3:
+				for paso: Array in Costa.PASOS:
+					CityTerrain.wall(st, from, Vector2(-border, float(paso[0]) + float(paso[1])), 1.0, 1.5, 4.0)
+					from = Vector2(-border, float(paso[0]) - float(paso[1]))
 		# La misma abertura en la malla y la colisión del muro.
 		if Isla.enabled and side == 1:
 			var gap := Isla.BRIDGE_HALF + 0.8
@@ -537,6 +562,8 @@ func _material(color: Color) -> ShaderMaterial:
 		elif color == SIDEWALK:
 			_paving(material, 4.5, preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"))
 			material.set_shader_parameter("sidewalk", true)
+		elif color == PATIO or color == PASEO:
+			_paving(material, 4.5, preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"))
 		elif color == Color("6d8a55"):
 			_paving(material, 5.0, preload("res://assets/city/coast/grass_ground_diff_1k.jpg"), preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
 		elif color == Color("c9b48f") or color == Color("b6a38a"):

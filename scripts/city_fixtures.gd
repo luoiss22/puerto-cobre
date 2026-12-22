@@ -392,6 +392,9 @@ func _contenedor(g: GeoBatch, local: Vector3) -> void:
 # --- Malecón ------------------------------------------------------------------------------
 
 func _beach(border: float) -> void:
+	# Con la costa nueva el malecón lo amuebla borde_mundo.gd
+	if Costa.activa():
+		return
 	# Mesas de picnic y bancas de madera entre las palmeras del malecón
 	var z := -border + 22.0
 	var i := 0

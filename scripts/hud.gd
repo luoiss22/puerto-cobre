@@ -847,6 +847,8 @@ class CityMap extends Control:
 	func _world() -> Rect2:
 		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
 		var world := Rect2(-limit, -limit, limit * 2.0, limit * 2.0)
+		if Costa.activa():
+			world = world.grow(70.0)
 		if Isla.enabled:
 			world = world.merge(Rect2(Isla.BOUNDS.position.x + 340.0, -limit, Isla.BOUNDS.end.x - 1.0 - Isla.BOUNDS.position.x - 340.0, limit * 2.0))
 		if Volcan.enabled:

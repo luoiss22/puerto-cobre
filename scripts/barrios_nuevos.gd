@@ -796,8 +796,10 @@ func _palm(p: Vector2) -> void:
 ## Galeón restaurante en la marina y lanchas amarradas a los muelles
 func _malecon() -> void:
 	var lagoon := Vector2(365, 11)
-	var water_y := CityGrid.ground_y(lagoon.x, lagoon.y) + 0.105
-	var ship := Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.85), Vector3(lagoon.x + 23.0, water_y - 1.6, lagoon.y + 12.0))
+	# La boca del canal queda libre: el galeón se amarra al poniente
+	var abierta := Costa.activa()
+	var water_y := Isla.SEA_Y if abierta else CityGrid.ground_y(lagoon.x, lagoon.y) + 0.105
+	var ship := Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.85), Vector3(lagoon.x + (-18.0 if abierta else 23.0), water_y - 1.6, lagoon.y + (8.0 if abierta else 12.0)))
 	_kits.add("galeon", ship)
 	_kits.collider(Vector3(8.5, 6.0, 24.0), Transform3D(Basis(Vector3.UP, PI * 0.5), ship.origin + Vector3(0, 3.0, 0)))
 	var boats := ["barco_008", "barco_010", "barco_015", "barco_018", "barco_022", "barco_028", "barco_012", "barco_020"]
@@ -807,7 +809,7 @@ func _malecon() -> void:
 			if i == 2 and j > 0:
 				continue
 			_kits.add(boats[(i * 3 + j) % boats.size()], Transform3D(Basis(Vector3.UP, PI * (0.5 if j % 2 else -0.5) + _rng.randf_range(-0.1, 0.1)), at))
-	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x - 8.0, water_y - 0.6, lagoon.y + 5.0)))
+	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x + (9.0 if abierta else -8.0), water_y - 0.6, lagoon.y + (2.0 if abierta else 5.0))))
 	# Sombrillas de los restaurantes del paseo
 	for z in range(-110, 130, 26):
 		var p := Vector2(326, z)

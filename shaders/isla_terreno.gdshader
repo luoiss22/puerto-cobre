@@ -38,7 +38,9 @@ void fragment() {
 		lawn *= vec3(1.08, 1.02, 0.84);
 	}
 	// Roca proyectada de lado en las laderas para que no se estire
-	vec3 side_rock = texture(rock, vec2(wp.x + wp.z, wp.y) / 9.0).rgb;
+	// de cada cara se toma el eje que corre a lo largo: con x + z salían rayas en las laderas diagonales
+	float cara = smoothstep(0.4, 0.6, abs(world_normal.x) / max(0.001, abs(world_normal.x) + abs(world_normal.z)));
+	vec3 side_rock = mix(texture(rock, wp.xy / 9.0).rgb, texture(rock, wp.zy / 9.0).rgb, cara);
 	vec3 top_rock = texture(rock, wp.xz / 9.0).rgb;
 	vec3 stone = mix(top_rock, side_rock, smoothstep(0.3, 0.7, slope)) * vec3(0.78, 0.76, 0.74);
 	vec3 beach = texture(sand, wp.xz / 6.0).rgb * vec3(1.05, 0.98, 0.86);

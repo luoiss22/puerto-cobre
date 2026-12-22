@@ -33,6 +33,8 @@ func build(parks: Array[Vector2]) -> void:
 ## Fuera del muro ya no hay nada: el mar, el muelle y las boyas se quitaron
 func _waterfront(border: float) -> void:
 	# Bancas del malecón junto al muro, cada una con su bote, entre las palmeras y lejos de las calles
+	if Costa.activa():
+		return
 	var to_wall := Basis(Vector3.UP, PI * 0.5)
 	for z: float in [-126.0, -86.0, 20.0, 32.0, 74.0, 134.0, 174.0]:
 		_bench(Transform3D(to_wall, CityGrid.lift(Vector3(border - 3.4, 0.0, z))))

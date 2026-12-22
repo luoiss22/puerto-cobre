@@ -9,7 +9,7 @@ extends RefCounted
 
 const CARPETA := "user://horneado/"
 const FUENTES := ["res://scripts/city_grid.gd", "res://scripts/street_plan.gd", "res://scripts/street_layouts.gd",
-	"res://scripts/isla.gd", "res://scripts/volcan.gd"]
+	"res://scripts/isla.gd", "res://scripts/volcan.gd", "res://scripts/costa.gd"]
 
 static var _sello := ""
 
