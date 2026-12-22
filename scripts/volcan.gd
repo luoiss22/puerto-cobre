@@ -72,6 +72,11 @@ const PARAJES_SUBIDA := {
 	"cantera": [0.845, 27.5, Vector2(15.0, 21.0), 13.0, 0.3, "Cantera El Rojo"],
 	"respiro": [0.952, -22.5, Vector2(10.0, 19.0), 17.0, -0.2, "El Respiro"],
 }
+## Río de lava del suroeste: [ángulo desde el cráter, distancia]. Corre encima de la colada
+## vieja, por un cauce de CAUCE metros de hondo, y pasa por debajo de la costera
+const RIO := [[149.5, 332.0], [147.0, 370.0], [145.0, 404.0], [147.4, 452.0], [149.0, 500.0], [147.6, 556.0], [146.0, 610.0], [146.6, 680.0], [146.8, 752.0]]
+const RIO_HALF := 4.4
+const CAUCE := 3.4
 ## Cafetales: ventana de ángulos (desde el cráter) y franja de alturas del cono
 const COFFEE_DEG := Vector2(172.0, 248.0)
 const COFFEE_BAND := Vector2(24.0, 118.0)
@@ -136,6 +141,16 @@ const BARRIOS := {
 	"Las Cometas": 2.94,
 }
 static var ramales: Dictionary = {}
+static var rio := PackedVector2Array()
+static var _rio_caja := Rect2()
+## El lado sur: calles de La Caleta, el Camino del Sur, el circuito y el Tubo del Malpaís
+static var caleta_alta := PackedVector2Array()
+static var caleta_baja := PackedVector2Array()
+static var camino_sur := PackedVector2Array()
+static var pista := PackedVector2Array()
+static var tubo := PackedVector2Array()
+## Tramos de la pista dentro de StreetPlan.segments: no llevan raya amarilla
+static var pista_tramos := Vector2i.ZERO
 ## Nodo del camino donde entra cada paraje de la subida y su separación del eje
 static var parajes_subida: Dictionary = {}
 
@@ -164,9 +179,20 @@ static func refresh() -> void:
 		for i in range(1, line.size()):
 			total += line[i - 1].distance_to(line[i])
 		_flow_length.append(total)
+	var cauce := PackedVector2Array()
+	for node: Array in RIO:
+		cauce.append(VENT + Vector2.from_angle(deg_to_rad(node[0])) * float(node[1]))
+	rio = _smooth(cauce, 3)
+	_rio_caja = Rect2(rio[0], Vector2.ZERO)
+	for p in rio:
+		_rio_caja = _rio_caja.expand(p)
+	_rio_caja = _rio_caja.grow(16.0)
 	var box := Rect2(outline()[0], Vector2.ZERO)
 	for p in outline():
 		box = box.expand(p)
+	# Punta Barlovento sale del contorno de la isla
+	box = box.expand(Vector2(1096.0, 1280.0))
+	punta.clear()
 	AREA = box
 	# Margen para el fondo del mar y el arranque de la calzada junto al muro de la ciudad
 	BOUNDS = box.grow(70.0).merge(Rect2(CAUSE_X - 60.0, CityGrid.border() - 16.0, 120.0, 80.0))
@@ -509,12 +535,60 @@ static func natural_y(x: float, z: float) -> float:
 		var reach := lerpf(lerpf(16.0, 52.0, beach), 5.0, cliff)
 		# Las puntas de lava terminan en acantilado bajo; las calas en playa tendida
 		h = lerpf(SEA_Y - 0.6, land, smoothstep(0.0, reach, s))
+	if _rio_caja.has_point(p):
+		h -= CAUCE * (1.0 - smoothstep(RIO_HALF, RIO_HALF + 4.6, rio_distancia(p))) * smoothstep(0.0, 14.0, p.distance_to(rio[0]))
+	if not punta.is_empty() and PUNTA_CAJA.has_point(p):
+		h = maxf(h, _punta_y(p))
 	# Terraplenes en las dos orillas del puente; bajo el tablero corre el agua
 	if absf(x - CAUSE_X) < 60.0 and z > CityGrid.border() - 20.0 and z < CENTER.y - 300.0:
 		var side := absf(x - CAUSE_X) - CAUSE_HALF
 		var under := minf(z - puente.x, puente.y - z)
 		h = maxf(h, CAUSE_Y - maxf(side, 0.0) * 0.8 - maxf(under - 1.0, 0.0) * 1.1)
 	return h
+
+
+## Tierra baja bajo los aerogeneradores del mar: tres lenguas paralelas a la costa, con canales
+## en medio, unidas entre ellas y a la isla. Cada tramo es [inicio, fin, medio ancho]
+static var punta: Array[Array] = []
+const PUNTA_CAJA := Rect2(780, 1060, 330, 450)
+const PUNTA_PASO := 1322.0
+
+
+static func _trazar_punta() -> void:
+	punta.clear()
+	for fila: Array in [[128.0, 1140.0, 1420.0], [186.0, 1112.0, 1448.0], [244.0, 1140.0, 1420.0]]:
+		var antes := Vector2.INF
+		for k in 6:
+			var z := lerpf(fila[1], fila[2], k / 5.0)
+			var p := Vector2(costera_x(z) + float(fila[0]), z)
+			if antes != Vector2.INF:
+				punta.append([antes, p, 9.0])
+			antes = p
+	for paso: Array in [[20.0, 244.0, PUNTA_PASO], [128.0, 186.0, 1182.0], [186.0, 244.0, 1406.0], [186.0, 244.0, 1154.0]]:
+		var x := costera_x(paso[2])
+		punta.append([Vector2(x + float(paso[0]), paso[2]), Vector2(x + float(paso[1]), paso[2]), 6.5])
+
+
+static func _punta_y(p: Vector2) -> float:
+	var d := 1e6
+	for tramo: Array in punta:
+		var e := Geometry2D.get_closest_point_to_segment(p, tramo[0], tramo[1]).distance_to(p) - float(tramo[2])
+		# Unión suave, para que las esquinas queden como ensenadas
+		var mezcla := clampf(0.5 + 0.5 * (d - e) / 9.0, 0.0, 1.0)
+		d = lerpf(d, e, mezcla) - 9.0 * mezcla * (1.0 - mezcla)
+	d += 2.6 * sin(p.x * 0.11 + p.y * 0.07) + 2.0 * sin(p.y * 0.19 - p.x * 0.05)
+	var alto := 2.9 + 0.35 * sin(p.x * 0.09) * sin(p.y * 0.08)
+	return lerpf(SEA_Y + alto, SEA_Y - 3.2, smoothstep(0.0, 17.0, d)) - maxf(0.0, d - 17.0) * 0.32
+
+
+## Distancia al eje del río de lava, o INF lejos de él
+static func rio_distancia(p: Vector2) -> float:
+	if not _rio_caja.has_point(p):
+		return INF
+	var best := INF
+	for i in range(1, rio.size()):
+		best = minf(best, Geometry2D.get_closest_point_to_segment(p, rio[i - 1], rio[i]).distance_squared_to(p))
+	return sqrt(best)
 
 
 # --- Altura horneada ----------------------------------------------------------------------
@@ -854,10 +928,102 @@ static func build_streets() -> void:
 		else:
 			coffee_road.append(farm_end)
 	_graded(Array(coffee_road), StreetPlan.CALLE)
+	_lado_sur()
 	_level_sites()
 	for barrio: String in BARRIOS:
 		_barrio(barrio, BARRIOS[barrio])
 	street_range = Vector2i(first, StreetPlan.segments.size())
+
+
+## Punto en polares desde el centro de la isla, en grados y metros
+static func rumbo(deg: float, r: float) -> Vector2:
+	return CENTER + Vector2.from_angle(deg_to_rad(deg)) * r
+
+
+static func _polar_line(points: Array) -> PackedVector2Array:
+	var line := PackedVector2Array()
+	for item: Variant in points:
+		line.append(item if item is Vector2 else rumbo(item[0], item[1]))
+	return line
+
+
+## Todo lo que llena el lado contrario al puente. Los rumbos se miden desde el centro de la isla:
+## 90 es el sur, 180 el poniente.
+## La x de la costera del oriente a la altura de `z`
+static func costera_x(z: float) -> float:
+	for i in range(1, ring.size()):
+		if ring[i].x > 650.0 and ring[i - 1].x > 650.0 and (ring[i - 1].y - z) * (ring[i].y - z) <= 0.0 and ring[i].y != ring[i - 1].y:
+			return remap(z, ring[i - 1].y, ring[i].y, ring[i - 1].x, ring[i].x)
+	return 780.0
+
+
+## El llano del parque eólico, a los dos lados de la costera: ahí no se levantan casas
+static func en_parque(p: Vector2) -> bool:
+	return (p.x > 560.0 and p.y > 1182.0 and p.y < 1428.0 and p.x < 860.0) or Rect2(860, 1085, 240, 390).has_point(p)
+
+
+## Calle del Parque Eólico Barlovento
+static var parque_calle := PackedVector2Array()
+
+
+## Media vuelta de 10 m de radio en polares, bajando de radio. `lado` es hacia dónde abre
+static func _horquilla(deg: float, r: float, lado: float) -> Array:
+	var puntos := []
+	for k in 7:
+		var t := PI * (k / 6.0 - 0.5)
+		puntos.append([deg + rad_to_deg(lado * cos(t) * 10.5 / r), r - sin(t) * 10.5])
+	return puntos
+
+
+static func _lado_sur() -> void:
+	# La Caleta: la costera es la calle de en medio. Arriba, una calle a nivel por la ladera;
+	# abajo, el malecón
+	_add_site("caleta", rumbo(130.6, 583.0), Vector2(21.0, 10.0), deg_to_rad(40.6), 4.6, 12.0)
+	_add_site("templo", rumbo(120.6, 441.0), Vector2(8.0, 11.0), deg_to_rad(30.6), 29.0, 9.0)
+	caleta_alta = _smooth(_polar_line([ring[114], [113.6, 453.0], [118.0, 458.0], [122.0, 461.0], [126.0, 462.0], [131.0, 467.0], [135.6, 488.0], [138.8, 527.0], [138.6, 570.0], ring[129]]), 2)
+	_graded(Array(caleta_alta), StreetPlan.CALLE)
+	caleta_baja = _smooth(_polar_line([ring[120], [124.4, 556.0], [127.2, 582.0], [130.8, 606.0], [134.6, 626.0], [138.2, 638.0], ring[131]]), 2)
+	_graded(Array(caleta_baja), StreetPlan.CALLE)
+	# Camino del Sur: cinco tramos en zigzag, del pueblo al Camino del Filo
+	var salida := caleta_alta[_nearest_index(caleta_alta, rumbo(124.4, 461.0))]
+	camino_sur = _smooth(_polar_line([salida, [124.7, 449.0], [126.6, 440.5], [130.0, 437.5], [133.4, 435.5]]
+		+ _horquilla(136.0, 424.0, 1.0) + [[130.0, 410.5], [124.0, 407.0]]
+		+ _horquilla(117.2, 393.0, -1.0) + [[122.0, 379.0], [129.0, 374.0]]
+		+ _horquilla(134.6, 361.0, 1.0) + [[130.0, 347.0], [126.0, 342.5]]
+		+ _horquilla(122.2, 329.5, -1.0) + [[126.0, 312.0], [130.0, 302.5], [133.0, 294.0], rim_road[9]]), 2)
+	_graded(Array(camino_sur), StreetPlan.CALLE)
+	# Autódromo del Malpaís: recta junto a la costera y regreso por la ladera
+	var vuelta := _smooth(_polar_line([[41.0, 640.0], [46.0, 628.0], [52.0, 615.0], [58.0, 603.0], [61.4, 591.0], [62.4, 573.0], [60.4, 557.0],
+		[57.2, 561.0], [54.2, 549.0], [51.4, 531.0], [48.4, 521.0], [46.0, 533.0], [43.6, 553.0], [40.8, 556.0], [38.4, 571.0], [37.2, 596.0], [38.2, 625.0]]), 2, true)
+	pista = vuelta.duplicate()
+	pista.append(vuelta[0])
+	var before := StreetPlan.segments.size()
+	_graded(Array(pista), 6.4)
+	var acceso := pista[_nearest_index(pista, rumbo(48.5, 622.0))]
+	_graded([ring[75], acceso], StreetPlan.CALLE)
+	pista_tramos = Vector2i(before, StreetPlan.segments.size())
+	# Tubo del Malpaís: de la costera al Camino al Cráter, techado a la mitad
+	tubo = _smooth(_polar_line([ring[58], [20.8, 662.0], [18.4, 612.0], [19.4, 562.0], [22.0, 516.0], [21.0, 470.0], [17.4, 438.0], [14.8, 404.0], climb[50]]), 2)
+	_graded(Array(tubo), StreetPlan.CALLE)
+	_trazar_punta()
+	# Parque Eólico Barlovento: calle de servicio paralela a la costera, 72 m tierra adentro
+	var servicio := [ring[_nearest_index(ring, Vector2(767, 1229))], Vector2(742, 1236)]
+	for z: float in [1258.0, 1285.0, 1312.0, 1339.0, 1366.0, 1388.0]:
+		servicio.append(Vector2(costera_x(z) - 72.0, z))
+	servicio.append_array([Vector2(774, 1410), ring[_nearest_index(ring, Vector2(819, 1415))]])
+	parque_calle = _smooth(_polar_line(servicio), 2)
+	_graded(Array(parque_calle), StreetPlan.CALLE)
+	_add_site("parque", Vector2(costera_x(1320.0) - 144.0, 1320.0), Vector2(17.0, 22.0), 0.0, 6.6, 12.0)
+	# Base Cuervo, abandonada: explanada larga para la pista corta
+	_add_site("base", rumbo(219.5, 566.0), Vector2(62.0, 19.0), deg_to_rad(309.5), 5.2, 24.0)
+	var puerta := ring[_nearest_index(ring, rumbo(221.5, 602.0))]
+	_graded([puerta, rumbo(221.3, 586.0), rumbo(221.3, 574.0)], StreetPlan.CALLE)
+	# Explanadas chicas frente al mar
+	_add_site("panteon", rumbo(62.6, 661.0), Vector2(12.0, 8.0), deg_to_rad(-27.4), 5.0, 8.0)
+	_add_site("pozas", rumbo(157.4, 652.0), Vector2(15.0, 11.0), deg_to_rad(67.4), 4.4, 10.0)
+	_add_site("surf", rumbo(139.4, 662.0), Vector2(14.0, 8.0), deg_to_rad(49.4), 4.0, 9.0)
+	_add_site("mirador_lava", rumbo(144.0, 700.0), Vector2(10.0, 8.0), deg_to_rad(54.0), 9.0, 8.0)
+	_add_site("milpa", rumbo(163.0, 568.0), Vector2(26.0, 15.0), deg_to_rad(73.0), 6.6, 16.0)
 
 
 ## El eje X sigue la fachada del barrio y +Z mira al mar. Se busca un tramo
@@ -1056,6 +1222,25 @@ static func district(p: Vector2) -> String:
 	for title: String in ramales:
 		if p.distance_squared_to(sites[title][0]) < 78.0 * 78.0:
 			return title.to_upper()
+	if rio_distancia(p) < 22.0:
+		return "RÍO DE LAVA"
+	if sites.has("caleta"):
+		var v := p - CENTER
+		var deg := fposmod(rad_to_deg(v.angle()), 360.0)
+		if deg > 111.0 and deg < 141.0 and v.length() > 425.0:
+			return "LA CALETA"
+		if deg > 114.0 and deg < 138.0 and v.length() > 292.0 and v.length() <= 425.0:
+			return "CAMINO DEL SUR"
+		if deg > 36.0 and deg < 64.0 and v.length() > 515.0 and v.length() < 662.0:
+			return "AUTÓDROMO DEL MALPAÍS"
+		if p.distance_to(sites["base"][0]) < 74.0:
+			return "BASE CUERVO"
+		if en_parque(p):
+			return "PARQUE EÓLICO BARLOVENTO"
+		if p.distance_to(sites["pozas"][0]) < 32.0:
+			return "LAS POZAS"
+		if p.distance_to(sites["panteon"][0]) < 26.0:
+			return "PANTEÓN DEL MAR"
 	if sites.has("termas") and p.distance_to(sites["termas"][0]) < 60.0:
 		return "TERMAS DE BASALTO"
 	if sites.has("beneficio") and p.distance_to(sites["beneficio"][0]) < 60.0:
@@ -1102,6 +1287,8 @@ static func labels() -> Dictionary:
 		"EL CERRITO": CINDER + Vector2(0, 60),
 		"LA CALDERA": VENT,
 		"PUERTO CENIZA": ring[0] + Vector2(-70, 40),
+		"LA CALETA": rumbo(127.0, 505.0),
+		"RÍO DE LAVA": rio[rio.size() / 2],
 	}
 
 
@@ -1125,6 +1312,14 @@ static func places() -> Dictionary:
 		"Puente del Tizón": Vector2(CAUSE_X, (puente.x + puente.y) * 0.5),
 		"Elevador del Filo": caldera(-30, 138),
 		"Las Burbujas": sites["burbujas"][0],
+		"La Caleta": sites["caleta"][0],
+		"Boca del Tizón": sites["mirador_lava"][0],
+		"Autódromo del Malpaís": rumbo(50.0, 620.0),
+		"Tubo del Malpaís": tubo[tubo.size() / 2],
+		"Base Cuervo": sites["base"][0],
+		"Las Pozas": sites["pozas"][0],
+		"Panteón del Mar": sites["panteon"][0],
+		"Parque Eólico Barlovento": sites["parque"][0],
 	}
 	for title: String in ramales:
 		points[title] = sites[title][0]

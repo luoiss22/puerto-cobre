@@ -172,7 +172,7 @@ func _paint_road_texture() -> Image:
 					best[i] = d
 					pairs[i * 2] = d
 					# En la bifurcación del túnel se enciman tres calles: ahí no se pinta raya central
-					pairs[i * 2 + 1] = 3.0 if p.distance_squared_to(Volcan.climb[-1]) < 1000.0 else clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
+					pairs[i * 2 + 1] = 3.0 if (index >= Volcan.pista_tramos.x and index < Volcan.pista_tramos.y) or p.distance_squared_to(Volcan.climb[-1]) < 1000.0 else clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
 	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_RGF, pairs.to_byte_array())
 	image.convert(Image.FORMAT_RGH)
 	return image
@@ -198,7 +198,7 @@ func _paint_masks() -> void:
 				mask.g = Volcan.coffee(p, Volcan.cone(p, false))
 				if Volcan.pad_center != Vector2.INF:
 					mask.b = 1.0 - smoothstep(-2.0, 6.0, Volcan._pad_gap(p))
-				mask.a = Volcan._beach_coast((p - Volcan.CENTER).angle())
+				mask.a = maxf(Volcan._beach_coast((p - Volcan.CENTER).angle()), Volcan._lobe((p - Volcan.CENTER).angle(), deg_to_rad(129.0), 0.17))
 				# El patio del beneficio es de grava, sin surcos de cafetal
 				if Volcan.sites.has("beneficio"):
 					var yard: Array = Volcan.sites["beneficio"]
@@ -514,6 +514,59 @@ func views(set_name: String) -> Array:
 			for deg: float in [62.0, 118.0, -75.0]:
 				var p := Volcan.caldera(deg, Volcan.RIM_R - 6.0)
 				list.append(["mirador_%d" % roundi(deg), _on_ground(p) + Vector3(0, 2.0, 0), Vector3(v.x, Volcan.FLOOR_H + 20.0, v.y)])
+			return list
+		"volcan_viento":
+			var q := func(x: float, z: float, y: float) -> Vector3: return Vector3(x, CityGrid.ground_y(x, z) + y, z)
+			var turbinas: Array = preload("res://scripts/brasa_sur.gd").aerogeneradores()
+			var primera: Vector2 = turbinas[1][0]
+			return [
+				["viento_aire", Vector3(1130, 120, 1420), Vector3(760, 10, 1290)],
+				["viento_tierra", Vector3(840, 62, 1190), q.call(680, 1330, 14.0)],
+				["viento_costera", _on_ground(Volcan.ring[37]) + Vector3(0, 3.4, 0), q.call(760, 1330, 18.0)],
+				["viento_calle", _on_ground(Volcan.parque_calle[8]) + Vector3(0, 3.2, 0), _on_ground(Volcan.parque_calle[18]) + Vector3(0, 9.0, 0)],
+				["viento_mar", q.call(830, 1300, 3.0), Vector3(960, 26, 1230)],
+				["viento_entrada", q.call(700, 1327, 3.4), q.call(652, 1319, 5.0)],
+				["viento_pie", q.call(primera.x + 22.0, primera.y + 16.0, 2.0), q.call(primera.x, primera.y, 38.0)],
+				["viento_cerca", q.call(primera.x + 34.0, primera.y + 14.0, 58.0), q.call(primera.x, primera.y, 60.0)],
+				["viento_ladera", q.call(566, 1250, 22.0), Vector3(800, 20, 1330)],
+				["viento_paso", q.call(800, 1322, 3.6), Vector3(960, 14, 1316)],
+				["viento_punta", Vector3(850, 34, 1420), Vector3(990, 6, 1290)],
+				["viento_hilera", q.call(Volcan.costera_x(1340) + 177.0, 1340, 2.4), q.call(Volcan.costera_x(1250) + 180.0, 1250, 12.0)],
+			]
+		"volcan_sur":
+			var r := func(deg: float, rr: float, y: float) -> Vector3: return _on_ground(Volcan.rumbo(deg, rr)) + Vector3(0, y, 0)
+			var list := [
+				["sur_pueblo_mar", Vector3(Volcan.rumbo(131.0, 760.0).x, 34, Volcan.rumbo(131.0, 760.0).y), r.call(125.0, 480.0, 6.0)],
+				["sur_pueblo_alto", r.call(114.0, 400.0, 26.0), r.call(130.0, 560.0, 4.0)],
+				["sur_plaza", r.call(131.2, 597.0, 2.6), r.call(128.0, 520.0, 14.0)],
+				["sur_malecon", _on_ground(Volcan.caleta_baja[8]) + Vector3(0, 3.2, 0), _on_ground(Volcan.caleta_baja[18]) + Vector3(0, 2.4, 0)],
+				["sur_calle_alta", _on_ground(Volcan.caleta_alta[6]) + Vector3(0, 3.2, 0), _on_ground(Volcan.caleta_alta[14]) + Vector3(0, 2.4, 0)],
+				["sur_costera", _on_ground(Volcan.ring[117]) + Vector3(0, 3.4, 0), _on_ground(Volcan.ring[121]) + Vector3(0, 2.4, 0)],
+				["sur_escalinata", r.call(126.4, 540.0, 1.8), r.call(126.4, 480.0, 5.0)],
+				["sur_templo", r.call(121.5, 474.0, 5.0), r.call(120.6, 444.0, 8.0)],
+				["sur_muelle", Vector3(Volcan.rumbo(131.8, 640.0).x, 6.6, Volcan.rumbo(131.8, 640.0).y), Vector3(Volcan.rumbo(131.8, 724.0).x, 6.0, Volcan.rumbo(131.8, 724.0).y)],
+				["sur_zigzag", r.call(127.0, 640.0, 70.0), r.call(126.0, 370.0, 0.0)],
+				["sur_zigzag_coche", _on_ground(Volcan.camino_sur[40]) + Vector3(0, 3.4, 0), _on_ground(Volcan.camino_sur[46]) + Vector3(0, 2.0, 0)],
+				["sur_rio_aire", r.call(139.0, 560.0, 60.0), r.call(148.0, 640.0, 0.0)],
+				["sur_rio_puente", _on_ground(Volcan.ring[132]) + Vector3(0, 3.4, 0), _on_ground(Volcan.ring[136]) + Vector3(0, 1.4, 0)],
+				["sur_rio_boca", Vector3(Volcan.rumbo(143.0, 800.0).x, 22, Volcan.rumbo(143.0, 800.0).y), r.call(147.0, 700.0, 0.0)],
+				["sur_mirador", Volcan.site_frame("mirador_lava") * Vector3(-14, 3.4, -4), Volcan.site_frame("mirador_lava") * Vector3(14, 1.0, 1)],
+				["sur_pista_aire", r.call(49.0, 700.0, 70.0), r.call(50.0, 580.0, 0.0)],
+				["sur_pista_recta", _on_ground(Volcan.pista[2]) + Vector3(0, 3.2, 0), _on_ground(Volcan.pista[9]) + Vector3(0, 2.6, 0)],
+				["sur_pista_curva", _on_ground(Volcan.pista[24]) + Vector3(0, 3.2, 0), _on_ground(Volcan.pista[29]) + Vector3(0, 1.6, 0)],
+				["sur_tubo_boca", _on_ground(Volcan.tubo[3]) + Vector3(0, 3.4, 0), _on_ground(Volcan.tubo[7]) + Vector3(0, 4.0, 0)],
+				["sur_tubo_dentro", _on_ground(Volcan.tubo[13]) + Vector3(0, 3.0, 0), _on_ground(Volcan.tubo[18]) + Vector3(0, 3.0, 0)],
+				["sur_tubo_aire", r.call(12.0, 560.0, 50.0), r.call(20.5, 520.0, 0.0)],
+				["sur_base", Volcan.site_frame("base") * Vector3(-66, 30, -44), Volcan.site_frame("base") * Vector3(6, 0, 4)],
+				["sur_base_pie", Volcan.site_frame("base") * Vector3(10, 2.0, -12), Volcan.site_frame("base") * Vector3(34, 4.0, 8)],
+				["sur_base_bunker", Volcan.site_frame("base") * Vector3(-44, 2.0, 5), Volcan.site_frame("base") * Vector3(-47, 1.4, 16)],
+				["sur_panteon", Volcan.site_frame("panteon") * Vector3(-3, 5.0, -18), Volcan.site_frame("panteon") * Vector3(0, 0.6, 3)],
+				["sur_pozas", Volcan.site_frame("pozas") * Vector3(-6, 7.0, -20), Volcan.site_frame("pozas") * Vector3(0, 0.6, 2)],
+				["sur_surf", Volcan.site_frame("surf") * Vector3(13, 4.0, 14), Volcan.site_frame("surf") * Vector3(-3, 0.6, -1)],
+				["sur_milpa", Volcan.site_frame("milpa") * Vector3(-20, 7.0, 26), Volcan.site_frame("milpa") * Vector3(4, 0.6, -2)],
+				["sur_encallado", r.call(105.0, 505.0, 6.0), Vector3(Volcan.rumbo(101.0, 527.0).x, 3, Volcan.rumbo(101.0, 527.0).y)],
+				["sur_fortin", r.call(97.0, 452.0, 5.0), r.call(94.0, 414.0, 4.0)],
+			]
 			return list
 		"volcan_dentro":
 			# La Caldera a pie, desde el coche y desde el filo

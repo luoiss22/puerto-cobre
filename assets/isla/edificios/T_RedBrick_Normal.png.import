@@ -2,30 +2,29 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://clvfs0e6rag0b"
-path.s3tc="res://.godot/imported/T_RedBrick_Normal.png-75bcd100f68303cb42651cb7b12d157a.s3tc.ctex"
+uid="uid://bvvora8nj4xn0"
+path="res://.godot/imported/T_RedBrick_Normal.png-75bcd100f68303cb42651cb7b12d157a.ctex"
 metadata={
-"imported_formats": ["s3tc_bptc"],
-"vram_texture": true
+"vram_texture": false
 }
 
 [deps]
 
 source_file="res://assets/isla/edificios/T_RedBrick_Normal.png"
-dest_files=["res://.godot/imported/T_RedBrick_Normal.png-75bcd100f68303cb42651cb7b12d157a.s3tc.ctex"]
+dest_files=["res://.godot/imported/T_RedBrick_Normal.png-75bcd100f68303cb42651cb7b12d157a.ctex"]
 
 [params]
 
-compress/mode=2
+compress/mode=0
 compress/high_quality=false
 compress/high_quality_mode=0
 compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
-compress/normal_map=1
+compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

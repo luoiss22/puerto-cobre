@@ -2,13 +2,10 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b36ih6uwe7a4n"
+uid="uid://05e1ifw3lj21"
 path="res://.godot/imported/boxy-off-roader_sq.png-9204cfd41d0ef6a422ea3e26c26dece9.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "e5eff5808e192b7fa70d234d5c7d4539"
 }
 
 [deps]
@@ -27,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

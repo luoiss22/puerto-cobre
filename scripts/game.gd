@@ -32,6 +32,8 @@ var _port_shop: PaintShop
 var _taxi := preload("res://scripts/taxi_job.gd").new()
 var _wallet := preload("res://scripts/wallet.gd").new()
 var _race := preload("res://scripts/street_race.gd").new()
+## Todas las carreras. `_race` es la que está en curso o la de salida más cercana
+var _races := [_race]
 var _vigilante := preload("res://scripts/vigilante.gd").new()
 var _race_counting := false
 var _armory := preload("res://scripts/armory.gd").new()
@@ -73,6 +75,15 @@ func _ready() -> void:
 			car.stopping_for_entry = false)
 	add_child(_entry)
 	_race.paid.connect(_wallet.add)
+	if Volcan.enabled:
+		var circuit := preload("res://scripts/street_race.gd").new()
+		circuit.circuito = Volcan.pista.slice(0, Volcan.pista.size() - 1)
+		var start := preload("res://scripts/brasa_sur.gd").recta() * Vector3(-3.0, 0, 0)
+		circuit.salida = Vector2(start.x, start.z)
+		circuit.clave = "autodromo"
+		add_child(circuit)
+		circuit.paid.connect(_wallet.add)
+		_races.append(circuit)
 	add_child(_vigilante)
 	_vigilante.paid.connect(_wallet.add)
 	_paint_shop.wallet = _wallet
@@ -84,6 +95,15 @@ func _ready() -> void:
 	if Isla.enabled and Ajustes.valor("mapa", "inicio_en_isla"):
 		_home = ISLAND_SPAWN
 		player.visual.rotation.y = -PI * 0.5
+	if Volcan.enabled and Ajustes.valor("mapa", "inicio_en_caleta"):
+		var plaza := Volcan.site_frame("caleta")
+		_home = plaza * Vector3(4.6, 0, 6.6)
+		_home.y = 0.12
+		player.visual.rotation.y = plaza.basis.get_euler().y
+	if Ajustes.valor("mapa", "inicio_en_helipuerto"):
+		# Junto a la puerta del Helicóptero Cobre, viéndolo de frente: S lo aborda sin caminar
+		_home = CityGrid.helipad() + Vector3(3.1, 0.15, 0.4)
+		player.visual.rotation.y = PI * 0.5
 	player.global_position = CityGrid.lift(_home)
 	player.reset_physics_interpolation()
 	add_child(_paint_shop)
@@ -131,12 +151,16 @@ func _ready() -> void:
 	_spawn_heli()
 	hud.prepare_map()
 	camera_rig.follow(player, false)
-	if _home == ISLAND_SPAWN:
+	if _home != PLAYER_SPAWN:
 		camera_rig.snap_to_target(0.12)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	get_tree().create_timer(1.5).timeout.connect(func() -> void:
-		if _home == ISLAND_SPAWN:
+		if Ajustes.valor("mapa", "inicio_en_helipuerto"):
+			_notice("Helipuerto   ·   S para subir al helicóptero   ·   Pausa para ver el mapa", 6.0)
+		elif _home == ISLAND_SPAWN:
 			_notice("Isla Plata   ·   S en los aros turquesa   ·   F6 noche   ·   Pausa para ver el mapa", 6.0)
+		elif _home != PLAYER_SPAWN:
+			_notice("La Caleta   ·   Autódromo por la costera del oriente, río de lava al poniente   ·   Pausa para ver el mapa", 6.0)
 		else:
 			_notice("Pausa para ver el mapa: taller, armería, carrera, rampas y helipuerto", 6.0))
 
@@ -260,6 +284,10 @@ func _update_drive_actions(delta: float) -> void:
 		var vigilante_message: String = _vigilante.update(_current_vehicle, _wanted.stars, delta)
 		if not vigilante_message.is_empty():
 			_notice(vigilante_message)
+	if not _race.active:
+		for other in _races:
+			if other.start_position().distance_squared_to(_current_vehicle.global_position) < _race.start_position().distance_squared_to(_current_vehicle.global_position):
+				_race = other
 	var race_message: String = _race.update(_current_vehicle, _delivery.active or _taxi.active or _vigilante.active, delta)
 	if not race_message.is_empty():
 		_notice(race_message)
@@ -816,7 +844,8 @@ func _radar_blips(center: Vector3) -> Array:
 	if _race.active:
 		blips.append({"position": _race.next_gate(), "kind": "delivery"})
 	else:
-		blips.append({"position": _race.start_position(), "kind": "race"})
+		for other in _races:
+			blips.append({"position": other.start_position(), "kind": "race"})
 	# Con estrellas el taller de pintura se marca en el borde del radar aunque esté lejos
 	var nearest := _paint_shop
 	if _port_shop != null and center.distance_squared_to(_port_shop.entrance()) < center.distance_squared_to(_paint_shop.entrance()):

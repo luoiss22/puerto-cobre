@@ -44,7 +44,8 @@ func build(palms: Array[Vector3]) -> void:
 	_soltar_pisos()
 
 
-## Cada zona va en su malla, para que la cámara descarte las que no se ven
+## Cada tramo va en su malla. La distancia de dibujo se mide a su centro: con el malecón entero en una
+## sola, de cerca quedaba la versión lejana de maqueta.gd, sin postes y con las palapas en el aire
 func _cerrar(alcance: float) -> void:
 	_g.commit(self, alcance, true)
 	_g = GeoBatch.new()
@@ -253,6 +254,7 @@ func _malecon() -> void:
 			if fin - z > 20.0:
 				_lote(z, fin, floori(z / 52.0))
 				_barandal(_b, z + 4.0, fin - 4.0)
+				_cerrar(280.0)
 			z = fin
 		var d := tramo.x + 2.0
 		while d < tramo.y - 1.0:
@@ -264,6 +266,9 @@ func _malecon() -> void:
 			_palma(424.9, p)
 			_farol(430.2, p + 6.5)
 			p += 13.0
+			if fmod(p - tramo.x, 52.0) < 13.0:
+				_cerrar(280.0)
+		_cerrar(280.0)
 	# Playa: palapas, torres de salvavidas y lanchas en la arena
 	for i in range(-8, 8):
 		var z := i * 52.0 + 26.0
@@ -277,6 +282,7 @@ func _malecon() -> void:
 				_box(silla, Vector3(0, 0.3, 0), Vector3(0.62, 0.08, 1.7), ["e07b2e", "2f79b8", "d6517f", "f2ede0"][(i + k + 16) % 4])
 		if posmod(i, 3) == 0:
 			_salvavidas(467.0, z + 21.0)
+		_cerrar(280.0)
 
 
 func _salvavidas(x: float, z: float) -> void:
@@ -544,6 +550,7 @@ func _miradores() -> void:
 		_letrero(_at(-438.0, z + 9.0, 0.0, PI * 0.5), nombres[z])
 		_farol(-446.0, z - 9.0)
 		_piso("arena", Vector2(-436.0, z), Vector2(12.0, 2.4), 0.09)
+		_cerrar(300.0)
 	# Andador de grava a lo largo de la franja
 	var a := -432.0
 	while a < 432.0:

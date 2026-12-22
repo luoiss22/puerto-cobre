@@ -1231,6 +1231,12 @@ class CityMap extends Control:
 					draw_line(a, b, Color("231d1b"), maxf(2.0, width), true)
 					draw_circle(b, maxf(1.0, width * 0.5), Color("231d1b"))
 				walked += piece
+		var hot := PackedVector2Array()
+		for at in Volcan.rio:
+			if Volcan.shore(at) > -8.0:
+				hot.append(to_map.call(at.x, at.y))
+		if hot.size() > 1:
+			draw_polyline(hot, Color("ff6a26"), maxf(2.0, 9.0 * scale_px), true)
 		var crater := PackedVector2Array()
 		for i in 25:
 			var at := Volcan.VENT + Vector2.from_angle(TAU * i / 24.0) * Volcan.RIM_R
