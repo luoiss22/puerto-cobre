@@ -160,6 +160,8 @@ static func area(id: int) -> Rect2:
 		return Volcan.AREA
 	if id == Cardenillo.ZONE:
 		return Cardenillo.AREA
+	if Ensanche.AREAS.has(id):
+		return Ensanche.AREAS[id]
 	return AREAS[id] if AREAS.has(id) else Isla.AREAS.get(id, Rect2())
 
 
@@ -168,6 +170,8 @@ static func area_name(id: int) -> String:
 		return Volcan.NAME
 	if id == Cardenillo.ZONE:
 		return Cardenillo.NAME
+	if Ensanche.AREAS.has(id):
+		return "TIERRA DEL PONIENTE" if id == Ensanche.PONIENTE else "LA CAÑADA"
 	return NAMES[id] if id < NAMES.size() else String(Isla.NAMES.get(id, ""))
 
 
@@ -176,6 +180,8 @@ static func area_color(id: int) -> Color:
 		return Color(Volcan.MAP_COLOR)
 	if id == Cardenillo.ZONE:
 		return Color(Cardenillo.MAP_COLOR)
+	if Ensanche.AREAS.has(id):
+		return Color(Ensanche.MAP_COLOR)
 	return Color(MAP_COLORS[id] if id < MAP_COLORS.size() else String(Isla.MAP_COLORS.get(id, "555555")))
 
 

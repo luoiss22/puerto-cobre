@@ -70,9 +70,21 @@ En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris 
 | --- | --- |
 | Oriente | Malecón de mosaico con ciclovía, canchas de voleibol y básquet, pista de patinaje, puestos de mariscos y playa con palapas. La marina es una dársena con canal al mar; el Puente de la Marina se levanta cuando no hay nadie cerca y deja pasar una lancha. El faro está en la punta de la escollera sur. Más al sur sale Punta Lomas. |
 | Norte | Muelle de carga con dos grúas pórtico, patio de contenedores, el carguero Estrella del Norte y una rampa de salto. |
-| Poniente | Cinco miradores sobre el acantilado y tres salidas a las puntas de tierra, a pie o en coche. |
+| Poniente | Con `ensanche=false`, cinco miradores sobre el acantilado y tres salidas a las puntas de tierra. Con la tierra nueva, los miradores están en su costa. |
 
 El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo construido, en `scripts/borde_mundo.gd` y `scripts/puente_levadizo.gd`. El sur conserva su orilla recta porque comparte relieve con Isla Brasa.
+
+### La tierra del poniente y el norte
+
+La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos junto a los 0.83 km² de la ciudad. La cuadrícula, las misiones y los números de los lugares no cambian. Por ahora solo tiene terreno, calles y tráfico.
+
+| Zona | Qué hay |
+| --- | --- |
+| Los Riscos | Cerro que baja a los acantilados del noroeste, con la Punta del Risco y peñascos en el mar. |
+| La Cañada | Barranca con calles empedradas que baja a la Cala del Norte. |
+| Valle del Poniente | Parcelas y caminos de tierra hasta Playa Poniente. |
+
+La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a la avenida norte. La costa, el relieve y las calles están en `scripts/ensanche.gd`; el suelo, en `scripts/ensanche_mundo.gd` y `shaders/ensanche_terreno.gdshader`. `ensanche=false` en `[mapa]` regresa la costa anterior. `_perf/colonial_recorrido.tscn -- --ensanche` revisa estorbos, pendientes y recorridos.
 
 ## Isla Plata
 

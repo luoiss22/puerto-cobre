@@ -110,6 +110,11 @@ func _ready() -> void:
 	if ColonialMundo.actual != null:
 		ColonialMundo.actual.cerrar()
 	GeoBatch.sobrio = false
+	if Ensanche.enabled:
+		var ensanche := preload("res://scripts/ensanche_mundo.gd").new()
+		ensanche.name = "Ensanche"
+		add_child(ensanche)
+		ensanche.build()
 	if Isla.enabled:
 		var isla := preload("res://scripts/isla_mundo.gd").new()
 		isla.name = "Isla"
@@ -184,6 +189,13 @@ func _border_wall(border: float) -> void:
 		if Costa.activa():
 			# Al oriente hay barandal con pasos a la playa y al norte el muelle; se sale a las puntas por aberturas
 			if side == 1:
+				continue
+			if side == 0 and Ensanche.enabled:
+				# La ciudad sigue hacia el norte: el muro solo queda junto al muelle
+				CityTerrain.wall(st, Vector2(128.0, -border), Vector2(Costa.MUELLE.x, -border), 1.0, 1.5, 4.0)
+				CityTerrain.wall(st, Vector2(Costa.MUELLE.y, -border), to, 1.0, 1.5, 4.0)
+				continue
+			if side == 3 and Ensanche.enabled:
 				continue
 			if side == 0:
 				CityTerrain.wall(st, from, Vector2(-304.0, -border), 1.0, 1.5, 4.0)

@@ -4,6 +4,7 @@ extends Node
 ##  - caja: pasa un volumen del tamaño de un coche por los dos carriles de cada calle, en los dos sentidos
 ##  - coches: pone un coche del juego en cada circuito, primero en un sentido y luego en el otro, y mide
 ##    cuánto avanza
+##  - con --ensanche hace lo mismo en las calles de la tierra nueva y mide su pendiente
 ##  - peatones: cuántos siguen de pie sobre el suelo después del recorrido
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const MODEL: VehicleDefinition = preload("res://assets/vehicles/blue-sedan-car.tres")
@@ -15,6 +16,7 @@ var cars := []
 var people := {}
 var pending := []
 var only := -1
+var nueva := false
 var camera: Camera3D
 
 
@@ -22,6 +24,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--segundos="):
 			seconds = float(a.substr(11))
+		if a == "--ensanche":
+			nueva = true
 		if a.begins_with("--circuito="):
 			only = int(a.substr(11))
 	main = load("res://scenes/main.tscn").instantiate()
@@ -60,7 +64,9 @@ func _sweep() -> void:
 		var edge := StreetPlan.segments[index]
 		var a := Vector2(edge.x, edge.y)
 		var b := Vector2(edge.z, edge.w)
-		if maxf(maxf(absf(a.x), absf(b.x)), maxf(absf(a.y), absf(b.y))) > 417.0:
+		if nueva != (index >= Ensanche.tramos.x and index < Ensanche.tramos.y):
+			continue
+		if not nueva and maxf(maxf(absf(a.x), absf(b.x)), maxf(absf(a.y), absf(b.y))) > 417.0:
 			continue
 		var half := StreetPlan.half_widths[index]
 		var length := a.distance_to(b)
@@ -93,6 +99,43 @@ func _sweep() -> void:
 	print("CAJA posiciones ", tested, " con estorbo ", found.values().reduce(func(n: int, l: Array) -> int: return n + l.size(), 0))
 	for key: String in found:
 		print("   ", key, " ", found[key].size(), " ", (found[key] as Array).slice(0, 12))
+
+
+## Pendiente a lo largo, quiebre entre tramos de 2 m e inclinación de lado a lado
+func _slopes() -> void:
+	for nombre: String in Ensanche.calles:
+		var line: PackedVector2Array = Ensanche.calles[nombre]
+		var largo := 0.0
+		var grade := 0.0
+		var kink := 0.0
+		var tilt := 0.0
+		var donde := Vector2.ZERO
+		var last := NAN
+		for i in range(1, line.size()):
+			var steps := maxi(1, roundi(line[i - 1].distance_to(line[i]) / 2.0))
+			largo += line[i - 1].distance_to(line[i])
+			for k in steps:
+				var p := line[i - 1].lerp(line[i], float(k) / steps)
+				var q := line[i - 1].lerp(line[i], float(k + 1) / steps)
+				var g := (CityGrid.ground_y(q.x, q.y) - CityGrid.ground_y(p.x, p.y)) / p.distance_to(q)
+				grade = maxf(grade, absf(g))
+				if not is_nan(last) and absf(g - last) > kink:
+					kink = absf(g - last)
+					donde = p
+				last = g
+				var side := (q - p).normalized().orthogonal() * 4.4
+				tilt = maxf(tilt, absf(CityGrid.ground_y(p.x + side.x, p.y + side.y) - CityGrid.ground_y(p.x - side.x, p.y - side.y)) / 8.8)
+		print("CALLE %s: %.0f m, pendiente %.1f %%, quiebre %.1f %% en %s, de lado %.1f %%" % [nombre, largo, grade * 100.0, kink * 100.0, donde.round(), tilt * 100.0])
+	var tierra := 0
+	for x in range(-980, 184, 4):
+		for z in range(-900, 540, 4):
+			if Ensanche.contains(Vector2(x, z)) and CityGrid.ground_y(x, z) > Isla.SEA_Y:
+				tierra += 1
+	print("TIERRA NUEVA %.2f km2, ciudad %.2f km2" % [tierra * 16.0 / 1e6, pow(CityGrid.border() * 2.0, 2.0) / 1e6])
+
+
+func _circuits() -> Array[PackedVector2Array]:
+	return Ensanche.recorridos if nueva else StreetPlan.loops
 
 
 ## Un coche en el circuito que toca y la cámara encima, porque lejos de ella el tráfico se congela
@@ -141,9 +184,13 @@ func _physics_process(delta: float) -> void:
 		camera = Camera3D.new()
 		add_child(camera)
 		_sweep()
-		for i in StreetPlan.loops.size():
-			var ring := StreetPlan.loops[i]
-			if (only < 0 or i == only) and absf(ring[0].x) <= 417.0 and absf(ring[0].y) <= 417.0:
+		if nueva:
+			_slopes()
+		for i in _circuits().size():
+			var ring := _circuits()[i]
+			if nueva and (only < 0 or i == only):
+				pending.append([i, false])
+			elif not nueva and (only < 0 or i == only) and absf(ring[0].x) <= 417.0 and absf(ring[0].y) <= 417.0:
 				pending.append_array([[i, false], [i, true]])
 		# El tráfico de fondo va siempre en un sentido: en contra, el coche de prueba se lo topaba de frente
 		for node in get_tree().get_nodes_in_group("driveable_cars"):
@@ -157,6 +204,8 @@ func _physics_process(delta: float) -> void:
 		var car: DriveableCar = item.car
 		if not is_instance_valid(car):
 			continue
+		if nueva:
+			camera.global_position = car.global_position + Vector3(0, 60, 0)
 		var step := car.global_position.distance_to(item.last)
 		item.path += step
 		item.last = car.global_position
@@ -169,7 +218,7 @@ func _physics_process(delta: float) -> void:
 	_report()
 	if not pending.is_empty():
 		var next: Array = pending.pop_front()
-		_launch(StreetPlan.loops[next[0]], next[0], next[1])
+		_launch(_circuits()[next[0]], next[0], next[1])
 		return
 	var bad := 0
 	for node: Node3D in people:
