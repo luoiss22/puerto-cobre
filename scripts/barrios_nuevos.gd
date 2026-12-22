@@ -20,6 +20,8 @@ var _drawn: Array[GeometryInstance3D] = []
 ## Árboles de Quaternius para laderas y jardines
 const TREES := ["fresno_3", "fresno_4", "fresno_5", "fresno_5", "tabachin_1", "tabachin_3", "tabachin_4", "tabachin_5"]
 var _palms: Array[Vector3]
+const ColonialBarrios := preload("res://scripts/colonial_barrios.gd")
+var _colonial: ColonialBarrios
 var _lawn_material: ShaderMaterial
 
 
@@ -28,6 +30,8 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 	_buildings = buildings
 	_palms = palms
 	_rng.seed = Ajustes.entero("mapa", "semilla") * 31 + 5
+	if ColonialMundo.actual != null:
+		_colonial = ColonialBarrios.new(ColonialMundo.actual, self)
 	for zone in StreetPlan.active:
 		_g = GeoBatch.new()
 		match zone:
@@ -44,6 +48,8 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 			StreetPlan.COAST:
 				_malecon()
 			_:
+				if _colonial != null:
+					_colonial_extra(zone)
 				continue
 		# Plazas, puentes, escalinatas y letreros se ven desde lejos; los descarta la cámara
 		_g.commit(self, 0.0, true)
@@ -51,6 +57,18 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 	for item in _drawn:
 		item.set_meta("small", item.visibility_range_end < 100.0)
 	refresh_draw_distance()
+
+
+func _colonial_extra(zone: int) -> void:
+	match zone:
+		StreetPlan.ROTONDA:
+			_colonial.glorieta()
+		StreetPlan.HILLS:
+			_colonial.curvas()
+		StreetPlan.ARENA:
+			_colonial.estadio()
+		StreetPlan.PORT:
+			_colonial.patios_aduana()
 
 
 ## Misma distancia de dibujo que los demás edificios; el perfil Rendimiento la acorta
@@ -260,6 +278,9 @@ func _scatter(planner: LotPlanner, area: Rect2, count: int, ids: Array) -> void:
 # --- Centro histórico ----------------------------------------------------------------------
 
 func _historico() -> void:
+	if _colonial != null:
+		_colonial.historico()
+		return
 	var area: Rect2 = StreetPlan.AREAS[StreetPlan.HISTORICO]
 	var planner := LotPlanner.new(area, 101)
 	var c := StreetLayouts.PLAZA
@@ -359,8 +380,11 @@ func _cerro() -> void:
 	var build_home := func(id: String, p: Vector2, yaw: float, size: Vector2) -> void:
 		if _bounds(p, size, yaw).y - _bounds(p, size, yaw).x < 5.0:
 			_house(_varied(id, homes, p, size), p, yaw, size, _paint(LOMA), Color("8f7d66"), true)
-	planner.fill_frontage(homes, _kit_size, build_home, 0.3, 0.1)
-	planner.fill_interior(homes, _kit_size, build_home, 9.0)
+	if _colonial != null:
+		_colonial.cerro(planner, area)
+	else:
+		planner.fill_frontage(homes, _kit_size, build_home, 0.3, 0.1)
+		planner.fill_interior(homes, _kit_size, build_home, 9.0)
 	for flight: Array in CityGrid.flights:
 		_stairs(flight)
 	_mirador(peak)
@@ -380,8 +404,9 @@ func _cerro() -> void:
 			_prop(["roca_rock_largeA", "roca_rock_tallE", "roca_stone_largeA"][_rng.randi() % 3], p, _rng.randf() * TAU, _rng.randf_range(0.6, 1.0))
 		else:
 			_prop(["arbusto", "arbusto_grande", "arbusto_flores"][_rng.randi() % 3], p, _rng.randf() * TAU)
-	_along_streets(area, 18.0, 0.9, func(p: Vector2, yaw: float) -> void:
-		_prop("farol_colonial", p, yaw), StreetPlan.CALLE)
+	if _colonial == null:
+		_along_streets(area, 18.0, 0.9, func(p: Vector2, yaw: float) -> void:
+			_prop("farol_colonial", p, yaw), StreetPlan.CALLE)
 	_sign(StreetLayouts.polar(peak, 118, 62), 0.4, "SUBIDA DE LA CRUZ", "395333")
 
 
@@ -480,6 +505,10 @@ func _popular() -> void:
 	var planner := LotPlanner.new(area, 301)
 	var market := StreetLayouts.MARKET
 	planner.reserve_circle(market, 25.0)
+	if _colonial != null:
+		_colonial.popular(planner, area, market)
+		_sign(m_letrero(market), PI * 0.25, "MERCADO DEL MINERO", "4a3a30")
+		return
 	# El tianguis ocupa las banquetas de su calle
 	var tianguis_area := Rect2(-210, 180, 110, 40)
 	var homes := ["popular_a", "popular_b", "popular_c", "popular_d", "popular_e", "popular_f", "popular_g",
@@ -510,6 +539,10 @@ func _popular() -> void:
 		var p := Vector2(_rng.randf_range(area.position.x + 8, area.end.x - 8), _rng.randf_range(area.position.y + 8, area.end.y - 8))
 		if _free_ground(p, 2.0) and planner.fits(LotPlanner.rect_polygon(p, Vector2(4, 4), 0.0), 2.0, 2.0):
 			_prop(["tabachin_4", "fresno_5", "nopal_alto", "arbusto"][_rng.randi() % 4], p, _rng.randf() * TAU)
+
+
+func m_letrero(market: Vector2) -> Vector2:
+	return market + Vector2(-20, -18)
 
 
 ## Plaza del mercado: lonas en hileras, la fuente al centro y carretas de frutas
@@ -578,6 +611,8 @@ func _fabril() -> void:
 	_along_streets(area, 22.0, 1.0, func(p: Vector2, yaw: float) -> void:
 		_prop("luminaria", p, yaw + PI), StreetPlan.CALLE)
 	_sign(Vector2(124, -308), PI * 0.5, "DREN DEL COBRE", "283746")
+	if _colonial != null:
+		_colonial.fabril(area, planner)
 
 
 func _container_stack(p: Vector2, count: int) -> void:
@@ -745,6 +780,8 @@ func _lomas() -> void:
 		if _free_ground(p, 2.0) and StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 2.0:
 			_prop("roca_costa" if _rng.randf() < 0.3 else "roca_rock_largeC", p, _rng.randf() * TAU, _rng.randf_range(0.5, 0.9))
 	# Los retornos van sin fuente: quedaba encima del asfalto, en medio del arroyo
+	if _colonial != null:
+		_colonial.lomas(area)
 
 
 
@@ -795,6 +832,8 @@ func _palm(p: Vector2) -> void:
 
 ## Galeón restaurante en la marina y lanchas amarradas a los muelles
 func _malecon() -> void:
+	if _colonial != null:
+		_colonial.bahia()
 	var lagoon := Vector2(365, 11)
 	# La boca del canal queda libre: el galeón se amarra al poniente
 	var abierta := Costa.activa()

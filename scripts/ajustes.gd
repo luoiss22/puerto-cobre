@@ -193,6 +193,7 @@ const DEFAULTS := {
 		"porcentaje_parques": 0.18,
 		"semilla": 7,
 		"distancia_dibujo": 150.0,
+		"colonial": true,
 		"trafico_extra": 18,
 		"estacionados_extra": 30,
 		"peatones_extra": 40,

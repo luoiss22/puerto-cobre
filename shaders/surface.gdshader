@@ -7,6 +7,7 @@ uniform sampler2D paving : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D matte : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile_meters = 0.0;
+#include "res://shaders/colonial_suelo.gdshaderinc"
 uniform float road_pitch = 52.0;
 uniform float city_limit = 208.0;
 uniform float road_half = 7.0;
@@ -59,6 +60,7 @@ void vertex() {
 
 void fragment() {
 	vec3 tint = base_color.rgb;
+	vec3 llano = NORMAL;
 	ROUGHNESS = 0.87;
 	if (tile_meters > 0.0) {
 		vec2 uv = world_position.xz / tile_meters;
@@ -173,6 +175,43 @@ void fragment() {
 			float paint = (0.77 + 0.19 * fine) * (1.0 - smoothstep(58.0, 135.0, length(VERTEX)));
 			tint = mix(tint, lane_paint.rgb, paint * line);
 			tint = mix(tint, crossing_paint.rgb, paint * crossing);
+		}
+	}
+	if (colonial && (asphalt || sidewalk) && max(abs(world_position.x), abs(world_position.z)) < ISLA) {
+		// Empedrados, banquetas y patios de la isla grande (colonial_suelo.gdshaderinc)
+		vec2 q = world_position.xz;
+		vec2 rel = vec2(0.0);
+		float rough = 0.9;
+		float lejos = length(VERTEX);
+		int zona = asphalt ? int(UV2.y + 0.5) : 0;
+		bool dren = zona == 9 && UV.x > 0.01;
+		if (sidewalk) {
+			tint = banqueta(q, UV2.x, lejos, rel, rough);
+		} else if (!dren) {
+			float d = UV2.x;
+			float cruce = 0.0;
+			if (zona == 0) {
+				vec2 aq = abs(q);
+				vec2 al = abs(aq - min(round(aq / road_pitch) * road_pitch, vec2(city_limit)));
+				d = min(al.x, al.y);
+				float franja = abs(fract(d + 0.5) - 0.5);
+				cruce = (1.0 - smoothstep(0.24, 0.28 + clamp(fwidth(d), 0.0, 0.2), franja)) * (1.0 - smoothstep(1.0, 1.08, abs(max(al.x, al.y) - crosswalk_offset))) * step(d, road_half - 0.4) * step(max(aq.x, aq.y), city_limit - road_half);
+			}
+			tint = calle(q, d, zona, lejos, rel, rough);
+			tint = mix(tint, vec3(0.46, 0.44, 0.39), cruce * smoothstep(0.30, 0.62, mota(q * 2.3) * 0.6 + mota(q * 9.0) * 0.4) * 0.8 * (1.0 - smoothstep(60.0, 135.0, lejos)));
+			if (zona > 0) {
+				vec2 rt;
+				vec3 patio = terreno(q, zona, rt);
+				float borde = smoothstep(6.95, 7.5, d + (mota(q * 1.6) - 0.5) * 0.7);
+				tint = mix(tint, patio, borde);
+				rel = mix(rel, rt * 0.6, borde);
+				rough = mix(rough, 0.95, borde);
+			}
+		}
+		if (!dren) {
+			NORMAL = normalize(llano + mat3(VIEW_MATRIX) * vec3(rel.x, 0.0, -rel.y) * (1.0 - smoothstep(20.0, 70.0, lejos)));
+			ROUGHNESS = rough;
+			SPECULAR = 0.35;
 		}
 	}
 	ALBEDO = tint;

@@ -71,6 +71,12 @@ def cuerpo(M, poly, pisos, lados, z0=0., mat='muro', tono=0, zoc='cantera', impo
                 for v in vs:
                     v.setdefault('muro', mat)
                     vano(M, mu, v, rnd)
+                if isinstance(spec, Lat):
+                    if n:
+                        moldura(M, [mu.p(u0, 0, 0)[:2], mu.p(u1, 0, 0)[:2]], z, CORNISAS['imposta'] if not M.det else [(0, -.1), (.07, 0), (0, .05)], 'moldura')
+                    nv = max(1, len(vs))
+                    for q in range(nv + 1):
+                        pilastra(M, mu, min(max(mu.l * q / nv, .25), mu.l - .25), z + (.1 if n else 0), z + h - (.5 if n == len(pisos) - 1 else .2), .36, .06, mat, False)
                 if n == 0 and zoc and z0 < .1:
                     zocalo(M, mu, vs, .8, .035, zoc, u0, u1)
                 z += h
@@ -211,14 +217,15 @@ def tragaluz(M, x, y, z):
 
 
 def follaje(M, x, y, z, r, rnd, n=26):
+    n = int(n * 1.7)
     """Mata que sale de una ruina o de un patio."""
     if M.det:
-        n = 8
+        n = 12
     for i in range(n):
         a, b = rnd.uniform(0, TAU), rnd.uniform(-.2, 1.2)
         c = Vector((x + math.cos(a) * math.cos(b) * r * rnd.uniform(.4, 1), y + math.sin(a) * math.cos(b) * r * rnd.uniform(.4, 1), z + math.sin(b) * r * .8))
-        t = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-.4, .6))).normalized() * r * .34
-        s = t.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 1))).normalized() * r * .2
+        t = Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(-.4, .6))).normalized() * r * (.21 if not M.det else .4)
+        s = t.cross(Vector((rnd.uniform(-1, 1), rnd.uniform(-1, 1), 1))).normalized() * r * (.13 if not M.det else .26)
         for sg in (1, -1):
             M.cara([c - t, c - s, c + t, c + s], 'hoja', (0, 0, sg))
 
@@ -723,9 +730,13 @@ def tienda_toldos(M, r):
 # =====================================================================================
 #  Lotes sueltos para calles torcidas
 # =====================================================================================
+class Lat(list):
+    """Costado de un lote: lleva imposta entre pisos y pilastras en los extremos."""
+
+
 def lat(L, n=2, alto=1, **k):
     """Costado con ventanas, por si el vecino no lo tapa."""
-    return [[W_(u, 1.0, 1.6, 1.3, reja=True, **k) for u in centros(.6, L - .6, n)]] * 1 + [[W_(u, **k) for u in centros(.6, L - .6, n)] for _ in range(alto - 1)]
+    return Lat([[W_(u, 1.0, 1.6, 1.3, reja=True, **k) for u in centros(.6, L - .6, n)]] + [[W_(u, **k) for u in centros(.6, L - .6, n)] for _ in range(alto - 1)])
 
 
 @modelo(8, 10, 'lote', 'centro', 'barrio')
@@ -997,6 +1008,42 @@ def sesgada(M, r):
     cuarto(M, -2, 2.6, al, 3.2, 2.8, 2.6, 1, rnd=r)
 
 
+@modelo(7, 6.2, 'lote', 'centro', 'barrio', 'poco_fondo')
+def accesoria(M, r):
+    p = rect(-3.5, -3.1, 3.5, 3.1)
+    al = cuerpo(M, p, [4.7], [[[P_(1.4, 1.2, 2.9), R_(3.6, h=2.3, cejilla=True), P_(5.7, 1.3, 2.9, t='puerta_vidrio')]], lat(6.2, 1), [[P_(3)]], lat(6.2, 1)], rnd=r)
+    m = Muro(p[0], p[1])
+    azotea(M, p, al - .05)
+    cornisa(M, p, al, 'ladrillo', cerrado=True)
+    pretil(M, [p[1], p[2], p[3], p[0]], al, .5)
+    forma(M, m, al, escalonado(7, 1.25, .5))
+    gargola(M, m, 2.5, al - .5)
+
+
+@modelo(6.4, 6.6, 'lote', 'centro', 'loma', 'malecon', 'poco_fondo')
+def accesoria_alta(M, r):
+    p = rect(-3.2, -3.3, 3.2, 3.3)
+    al = cuerpo(M, p, [4.3, 3.9], [[[P_(1.6, 1.5, 3.1, t='porton', arco='rebajado'), P_(4.6, 1.4, 3.0, t='puerta_vidrio')], [B_(1.7, balcon=True, cejilla=True), B_(4.7, balcon=True, cejilla=True)]],
+                                  lat(6.6, 1, 2), [[P_(3)], [W_(3)]], lat(6.6, 1, 2)], tono=1, zoc='mamposteria', rnd=r)
+    cornisa(M, [p[0], p[1]], 4.2, 'imposta')
+    dos_aguas(M, -3.2, 3.2, -3.3, 3.3, al, 1.7, .45, .14)
+
+
+@modelo(9.4, 6.4, 'lote', 'centro', 'barrio', 'malecon', 'poco_fondo')
+def tendajon(M, r):
+    p = rect(-4.7, -3.2, 4.7, 3.2)
+    al = cuerpo(M, p, [4.9], [[[P_(1.8, 1.8, 3.2, t='puerta_vidrio', arco='rebajado', marco='moldura', toldo='lona'), P_(4.7, 1.8, 3.2, t='porton', arco='rebajado', marco='moldura'), P_(7.6, 1.8, 3.2, t='puerta_vidrio', arco='rebajado', marco='moldura', toldo='lona')]],
+                               lat(6.4, 1), [[P_(3), W_(6)]], lat(6.4, 1)], tono=1, rnd=r)
+    m = Muro(p[0], p[1])
+    for u in (.2, 3.25, 6.15, 9.2):
+        pilastra(M, m, u, 0, al - .5, .3, .07)
+    azotea(M, p, al - .05)
+    cornisa(M, p, al, 'sencilla', cerrado=True)
+    pretil(M, [p[1], p[2], p[3], p[0]], al, .55)
+    forma(M, m, al, ondas(9.4, 1.0, 3, .5))
+    cuarto(M, 2, 1, al, 2.6, 2.4, 2.3, 2, rnd=r)
+
+
 @modelo(16, 14, 'lote', 'quinta')
 def quinta(M, r):
     g = 2.6
@@ -1170,6 +1217,163 @@ def templo(M, r):
 
 
 # =====================================================================================
+#  Utilería
+# =====================================================================================
+def caja_en(M, x=0., y=0.):
+    return lambda u, o, z: Vector((x + u, y - o, z))
+
+
+@modelo(.6, .6, 'prop')
+def farola(M, r):
+    """Farola de fundición con linterna de cuatro vidrios."""
+    f = caja_en(M)
+    M.torno((0, 0, 0), [(.2, 0), (.2, .1), (.15, .16), (.15, .5), (.11, .58), (.085, .66), (.06, .74), (.048, 1.5), (.062, 1.54), (.045, 1.6), (.036, 2.75), (.06, 2.82), (.03, 2.88)], 10, 'hierro')
+    M.caja(f, (0, 0, 2.62), (.62, .03, .03), 'hierro', 0)
+    M.torno((0, 0, 2.88), [(.05, 0), (.1, .06), (.165, .5)], 4, 'luz')
+    for k in range(4):
+        t = TAU * k / 4
+        M.barra((.1 * math.cos(t), .1 * math.sin(t), 2.94), (.172 * math.cos(t), .172 * math.sin(t), 3.38), .012)
+    M.torno((0, 0, 3.38), [(.21, 0), (.2, .03), (.1, .15), (.06, .17), (.06, .22), (.02, .3), (0, .34)], 4, 'hierro')
+    M.solidos.append((rect(-.12, -.12, .12, .12), 0, 2.6))
+
+
+@modelo(1.9, .7, 'prop')
+def banca(M, r):
+    """Banca de cantera con respaldo de hierro."""
+    f = caja_en(M)
+    for u in (-.7, .7):
+        M.caja(f, (u, 0, .2), (.22, .46, .4), 'cantera', .03)
+    M.caja(f, (0, 0, .44), (1.8, .52, .1), 'cantera', .03)
+    for k in range(13):
+        u = -.84 + .14 * k
+        M.barra((u, .2, .49), (u, .27, .92), .009)
+    M.barra((-.86, .27, .93), (.86, .27, .93), .016)
+    M.barra((-.86, .22, .6), (.86, .22, .6), .011)
+    M.solidos.append((rect(-.9, -.26, .9, .26), 0, .5))
+
+
+@modelo(2.6, 2.2, 'prop')
+def puesto(M, r):
+    """Puesto de mercado: madera vieja, toldo de lona cruda y canastos."""
+    f = caja_en(M)
+    for u in (-1.2, 1.2):
+        for o, h in ((.9, 2.15), (-.9, 2.5)):
+            M.caja(f, (u, o, h / 2), (.08, .08, h), 'madera_vieja', .01)
+    n = 1 if M.det else 4
+    for i in range(n):
+        g = lambda t: (1.2 - 2.4 * t, 2.12 + .42 * t - .1 * math.sin(math.pi * t))
+        (a, za), (b, zb) = g(i / n), g((i + 1) / n)
+        P = [(-1.42, -a, za), (1.42, -a, za), (1.42, -b, zb), (-1.42, -b, zb)]
+        M.cara(P, 'lona', (0, -.2, 1))
+        M.cara(P, 'lona', (0, .2, -1), ao=[.5] * 4)
+    M.cara([(-1.42, -1.2, 2.12), (1.42, -1.2, 2.12), (1.42, -1.21, 1.9), (-1.42, -1.21, 1.9)], 'lona', (0, -1, 0))
+    M.caja(f, (0, .35, .82), (2.4, .95, .06), 'madera_vieja', .01)
+    M.caja(f, (0, .78, .45), (2.4, .04, .68), 'madera_vieja', 0)
+    if not M.det:
+        for k in range(4):
+            x = -.9 + .6 * k
+            M.torno((x, -.35, .85), [(.17, 0), (.25, .18), (.27, .19), (.23, .13), (0, .15)], 9, 'barro' if k % 2 else 'madera_vieja')
+            for j in range(6):
+                t = TAU * j / 6 + k
+                M.torno((x + .12 * math.cos(t), -.35 + .12 * math.sin(t), .95), [(.0, 0), (.065, .05), (.05, .11), (0, .13)], 6, ('fruta', 'hoja', 'barro', 'fruta')[k])
+        M.torno((-1.55, .1, 0), [(.22, 0), (.3, .3), (.31, .32), (.26, .25), (0, .27)], 10, 'madera_vieja')
+    M.solidos.append((rect(-1.25, -.85, 1.25, .2), 0, 1.0))
+
+
+@modelo(6, 6, 'prop')
+def fuente(M, r):
+    """Fuente de cantera de ocho lados con dos platos."""
+    oct_ = [(2.9 * math.cos(TAU * (k + .5) / 8), 2.9 * math.sin(TAU * (k + .5) / 8)) for k in range(8)]
+    moldura(M, oct_, 0, [(.12, -.4), (.12, .1), (0, .16), (0, .55), (.1, .62), (.1, .74), (-.32, .74), (-.32, .3)], 'cantera', True)
+    M.tapa([(x * .9, y * .9) for x, y in oct_], .52, 'agua')
+    M.torno((0, 0, .3), [(.5, 0), (.5, .3), (.3, .42), (.22, .8), (.3, 1.1), (1.15, 1.32), (1.2, 1.42), (1.1, 1.42), (1.0, 1.36), (.0, 1.34)], 16, 'cantera')
+    M.torno((0, 0, 1.64), [(.98, .0), (0, .0)], 16, 'agua')
+    M.torno((0, 0, 1.6), [(.2, 0), (.13, .2), (.13, .55), (.6, .72), (.62, .8), (.5, .8), (.1, .74), (.12, .95), (.2, 1.1), (.05, 1.3), (0, 1.32)], 14, 'cantera')
+    M.solidos.append((oct_, -.4, .74))
+    M.solidos.append((rect(-.5, -.5, .5, .5), 0, 2.6))
+
+
+@modelo(11, 11, 'prop')
+def kiosco(M, r):
+    """Kiosco de ocho lados: base de cantera, columnas de fundición y techo de lámina con linternilla."""
+    P = lambda R, z=None: [(R * math.cos(TAU * (k + .5) / 8), R * math.sin(TAU * (k + .5) / 8)) for k in range(8)]
+    b = P(4.6)
+    moldura(M, b, 0, [(.14, -.8), (.14, .18), (.03, .24), (.03, .95), (.12, 1.0), (.12, 1.12), (0, 1.14)], 'cantera', True)
+    M.tapa(b, 1.13, 'azotea')
+    for i in range(8):
+        mu = Muro(b[i], b[(i + 1) % 8])
+        M.caja(mu.p, (mu.l / 2, .02, .6), (mu.l * .62, .08, .5), 'sillar', .02, ('atras',))
+        c = P(4.3)[i]
+        M.torno((*c, 1.13), [(.16, 0), (.16, .12), (.09, .2), (.06, .3), (.05, 1.5), (.075, 1.54), (.05, 1.6), (.05, 2.7), (.11, 2.86), (.11, 2.92)], 8, 'hierro')
+        q0, q1 = P(4.3)[i], P(4.3)[(i + 1) % 8]
+        m2 = Muro(q0, q1)
+        if i != 5:
+            barandal(M, [q0, q1], 1.13, .92, aros=True)
+        M.caja(m2.p, (m2.l / 2, 0, 4.02), (m2.l, .07, .16), 'hierro', 0)
+        if not M.det:
+            C = [(.1 + (m2.l - .2) * t, 3.92 - .55 * (abs(2 * t - 1)) ** 2.4) for t in [k / 10 for k in range(11)]]
+            for p, q in zip(C, C[1:]):
+                M.barra(m2.p(p[0], 0, p[1]), m2.p(q[0], 0, q[1]), .014)
+            for k in range(1, 10):
+                M.barra(m2.p(C[k][0], 0, C[k][1]), m2.p(C[k][0], 0, 3.95), .008, n=3)
+    a, c, d = P(5.1), P(2.6), P(1.1)
+    for i in range(8):
+        j = (i + 1) % 8
+        for (A, za), (B, zb) in (((a, 3.98), (c, 5.1)), ((c, 5.1), (d, 5.75))):
+            M.cara([(*A[i], za), (*A[j], za), (*B[j], zb), (*B[i], zb)], 'lamina', (A[i][0] + A[j][0], A[i][1] + A[j][1], 6))
+            M.cara([(*A[i], za - .05), (*A[j], za - .05), (*B[j], zb - .05), (*B[i], zb - .05)], 'madera_vieja', (0, 0, -1), ao=[.5, .5, .3, .3])
+        M.barra((*a[i], 4.0), (*c[i], 5.13), .035)
+        M.barra((*c[i], 5.13), (*d[i], 5.78), .035)
+        mu = Muro(a[i], a[j])
+        for k in range(1 if M.det else 9):
+            w = mu.l / (1 if M.det else 9)
+            M.cara([mu.p(w * k, 0, 3.98), mu.p(w * (k + 1), 0, 3.98), mu.p(w * (k + .5), 0, 3.74)], 'hierro', mu.n3)
+    M.torno((0, 0, 5.7), [(1.0, 0), (.85, .1), (.85, .7), (1.1, .78), (.6, 1.2), (.15, 1.45), (.12, 1.7), (.02, 2.2), (0, 2.25)], 8, 'lamina')
+    m = Muro(b[5], b[6])
+    for k in range(6):
+        M.caja(m.p, (m.l / 2, .15 + .3 * (5 - k) , .19 * k + .0), (2.2, .34, .22), 'cantera', .02, ('atras',))
+    M.solidos.append((b, -.8, 1.13))
+    f0, f1 = m.p(m.l / 2 - 1.1, 0, 0), m.p(m.l / 2 + 1.1, 0, 0)
+    M.rampas = [[tuple(m.p(m.l / 2 - 1.1, 0, 1.13)), tuple(m.p(m.l / 2 + 1.1, 0, 1.13)), tuple(m.p(m.l / 2 + 1.1, 1.95, -.05)), tuple(m.p(m.l / 2 - 1.1, 1.95, -.05))]]
+    for q in P(4.3):
+        M.solidos.append((rect(q[0] - .1, q[1] - .1, q[0] + .1, q[1] + .1), 1.13, 4.))
+
+
+@modelo(30, 30, 'manzana')
+def mercado(M, r):
+    """Mercado municipal de una manzana: arcos en los cuatro lados y nave central con linternilla."""
+    w = 15.
+    h, g = 5.4, 3.4
+    p = rect(-w, -w, w, w)
+    d = rect(-w + g, -w + g, w - g, w - g)
+    us = centros(.3, 22.9, 6)
+    lad = lambda: [[P_(u, 2.1, 3.7, t='porton' if k in (2, 3) else 'puerta_vidrio', arco='rebajado') for k, u in enumerate(us)]]
+    al = cuerpo(M, d, [7.4], [lad() for _ in range(4)], mat='muro', rnd=r)
+    arcada(M, p, (0, 1, 2, 3), h, g, 'cantera', (9, 9, 9, 9), 2.35)
+    piso_portal(M, p)
+    M.solidos.append((p, -HONDO, .015))
+    cornisa(M, p, h, 'sencilla', 'cantera', cerrado=True)
+    pretil(M, p, h, .45, 'cantera', cerrado=True)
+    for i in range(4):
+        a, b = Vector(p[i]), Vector(p[(i + 1) % 4])
+        c, e = Vector(d[i]), Vector(d[(i + 1) % 4])
+        n = Muro(p[i], p[(i + 1) % 4]).n3
+        M.cara([(*a, h + .1), (*b, h + .1), (*e, h + 1.1), (*c, h + 1.1)], 'teja', n * .3 + Vector((0, 0, 1)))
+        M.cara([(*a, h - .1), (*b, h - .1), (*e, h - .1), (*c, h - .1)], 'madera_vieja', (0, 0, -1), ao=[.35] * 4)
+        mu = Muro(p[i], p[(i + 1) % 4])
+        forma(M, mu, h + .02, [(0, .45), (10.5, .45)] + [(10.5 + a_, b_) for a_, b_ in campana(9, 3.0, .45)] + [(19.5, .45), (30, .45)], 'muro', .4, 'cantera')
+        for u in (10.4, 19.6):
+            pinaculo(M, mu.p(u, -.2, h + .5), 1.0)
+        for u in (.3,):
+            pinaculo(M, mu.p(u, -.3, h + .5), 1.1)
+    cornisa(M, d, al, 'sencilla', cerrado=True)
+    cuatro_aguas(M, d[0][0], d[1][0], d[0][1], d[2][1], al, 3.6, .4)
+    q = rect(-3.4, -3.4, 3.4, 3.4)
+    a2 = cuerpo(M, q, [2.0], [[[V(u=u, w=1.5, z=.5, h=1.1, t='persiana', d=.1) for u in centros(.3, 6.5, 3)]] for _ in range(4)], al + 2.4, 'madera', 0, None, base=False, rnd=r)
+    cuatro_aguas(M, -3.4, 3.4, -3.4, 3.4, a2, 1.6, .5)
+
+
+# =====================================================================================
 #  Exportar
 # =====================================================================================
 def objeto(nombre, M):
@@ -1213,7 +1417,22 @@ def solido(nombre, M):
         S.tapa(poly, z1, 'solido')
         if z0 > .1:
             S.tapa(poly, z0, 'solido', False)
+    for P in getattr(M, 'rampas', []):
+        S.cara(P, 'solido', (0, 0, 1))
     return objeto(nombre, S)
+
+
+def oclusor(M):
+    """La caja más grande que cabe dentro del volumen principal, para tapar lo que queda atrás."""
+    mejor = None
+    for poly, z0, z1 in M.solidos:
+        if len(poly) != 4 or z1 - max(z0, 0) < 2.4:
+            continue
+        xs, ys = [p[0] for p in poly], [p[1] for p in poly]
+        a = (max(xs) - min(xs)) * (max(ys) - min(ys)) * (z1 - max(z0, 0))
+        if min(max(xs) - min(xs), max(ys) - min(ys)) > 3 and (mejor is None or a > mejor[0]):
+            mejor = (a, [round(q, 2) for q in (min(xs) + .5, min(ys) + .5, max(0, z0), max(xs) - .5, max(ys) - .5, z1 - .1)])
+    return mejor[1] if mejor else []
 
 
 def main():
@@ -1233,11 +1452,12 @@ def main():
             o, n = objeto(nombre + sufijo, M)
             cuenta.append(n)
             if det == 0:
+                puertas, tapa = M.puertas, oclusor(M)
                 alto = max(p.z for c in M.caras for p in c[0])
                 solido(nombre + '_solido', M)
         bpy.ops.export_scene.gltf(filepath=os.path.join(destino, nombre + '.glb'), export_format='GLB', export_yup=True, export_apply=False,
                                   export_materials='EXPORT', export_normals=True, export_tangents=False, export_texcoords=True, export_animations=False)
-        datos[nombre] = {'ancho': w, 'fondo': d, 'alto': round(alto, 2), 'usos': list(usos)}
+        datos[nombre] = {'ancho': w, 'fondo': d, 'alto': round(alto, 2), 'usos': list(usos), 'puertas': puertas, 'oclusor': tapa}
         print(f'MODELO {nombre}: {cuenta[0]} de cerca, {cuenta[1]} de lejos, {alto:.1f} m')
     json.dump(datos, open(ficha, 'w', encoding='utf-8'), indent=1, ensure_ascii=False, sort_keys=True)
 

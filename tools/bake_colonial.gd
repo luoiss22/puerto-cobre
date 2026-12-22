@@ -10,15 +10,17 @@ const DESTINO := "res://assets/city/colonial/"
 ## Mismo orden que EDIFICIOS en tools/fetch_colonial.py
 const CAPAS := ["white_plaster_rough_01", "red_brick_plaster_patch_02", "seaworn_sandstone_brick", "coral_stone_wall",
 	"distressed_painted_planks", "clay_roof_tiles_02", "concrete_floor_worn_001", "weathered_planks"]
-const CALLES := ["cobblestone_05", "rock_tile_floor", "grassy_cobblestone"]
+## Las dos últimas ya estaban en el juego
+const CALLES := ["cobblestone_05", "rock_tile_floor", "grassy_cobblestone", "grass_ground", "sandy_gravel"]
+const DEL_JUEGO := "res://assets/city/coast/"
 ## nombre -> [número, color, toma pintura del lote]
 const MATERIALES := {
-	"muro": [0, "d8cdb8", true], "moldura": [1, "ddd6c8", false], "cantera": [2, "b8a891", false], "sillar": [3, "b8a88c", false],
+	"muro": [0, "d8cdb8", true], "moldura": [1, "ddd6c8", false], "cantera": [2, "b6b0a4", false], "sillar": [3, "b5ac9b", false],
 	"mamposteria": [4, "9c9080", false], "ladrillo": [5, "9a6a50", false], "madera": [6, "5a5146", false], "madera_vieja": [7, "5c4c3e", false],
 	"teja": [8, "a3745c", false], "teja_v": [9, "8d7f6d", false], "talavera": [9, "a59a80", false], "azotea": [10, "a08a76", false],
 	"vidrio": [11, "2c3438", false], "hierro": [12, "24262a", false], "negro": [13, "15130f", false], "negro_teja": [13, "2a1c15", false],
 	"lona": [14, "cbbd9f", false], "luz": [15, "ffdc9a", false], "hoja": [16, "4d5f34", false], "barro": [17, "9c6a4c", false],
-	"tinaco": [18, "4a4a48", false], "bronce": [19, "5d5236", false],
+	"tinaco": [18, "4a4a48", false], "fruta": [18, "b8762e", false], "lamina": [20, "4c5a50", false], "agua": [21, "2d4a48", false], "bronce": [19, "5d5236", false],
 }
 
 
@@ -48,9 +50,9 @@ func _texturas(folder: String, names: Array, out: String) -> void:
 	var relief: Array[Image] = []
 	var means := []
 	for name: String in names:
-		var diff := Image.load_from_file(folder.path_join(name + "_diff.jpg"))
-		var nor := Image.load_from_file(folder.path_join(name + "_nor.jpg"))
-		var rough := Image.load_from_file(folder.path_join(name + "_rough.jpg"))
+		var diff := _imagen([folder.path_join(name + "_diff.jpg"), DEL_JUEGO + name + "_diff_1k.jpg"], Color.WHITE)
+		var nor := _imagen([folder.path_join(name + "_nor.jpg"), DEL_JUEGO + name + "_nor_gl_1k.jpg"], Color(0.5, 0.5, 1.0))
+		var rough := _imagen([folder.path_join(name + "_rough.jpg")], Color(0.92, 0.92, 0.92))
 		for image: Image in [diff, nor, rough]:
 			image.convert(Image.FORMAT_RGB8)
 			if image.get_width() != 1024 or image.get_height() != 1024:
@@ -82,6 +84,16 @@ func _texturas(folder: String, names: Array, out: String) -> void:
 		pack.set_meta("capas", pair[0])
 		ResourceSaver.save(pack, DESTINO + out + pair[1] + ".res", ResourceSaver.FLAG_COMPRESS)
 	print("TEXTURAS ", out, " medias lineales ", means)
+
+
+func _imagen(paths: Array, flat: Color) -> Image:
+	for path: String in paths:
+		var file := ProjectSettings.globalize_path(path)
+		if FileAccess.file_exists(file):
+			return Image.load_from_file(file)
+	var image := Image.create_empty(1024, 1024, false, Image.FORMAT_RGB8)
+	image.fill(flat)
+	return image
 
 
 func _modelo(path: String) -> void:

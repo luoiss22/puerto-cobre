@@ -24,11 +24,12 @@ varying float alto;
 varying vec3 mundo;
 
 // Capa de textura, metros que cubre, fuerza del relieve y cuÃ¡nto manda la textura sobre el color
-const vec4 FICHA[20] = {
+const vec4 FICHA[22] = {
 	vec4(0.0, 2.6, 0.55, 0.0), vec4(0.0, 2.2, 0.45, 0.0), vec4(6.0, 1.9, 0.7, 0.0), vec4(2.0, 2.3, 0.9, 0.0), vec4(3.0, 2.4, 1.0, 0.0),
 	vec4(1.0, 2.2, 1.0, 0.0), vec4(4.0, 1.3, 0.7, 0.0), vec4(7.0, 1.6, 0.8, 0.0), vec4(5.0, 2.1, 1.1, 0.0), vec4(5.0, 1.4, 0.9, 0.0),
 	vec4(6.0, 2.8, 0.6, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(0.0, 1.1, 0.25, 0.0),
-	vec4(-1.0, 1.0, 0.0, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(6.0, 1.2, 0.4, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(6.0, 1.2, 0.4, 0.0)
+	vec4(-1.0, 1.0, 0.0, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(6.0, 1.2, 0.4, 0.0), vec4(-1.0, 1.0, 0.0, 0.0), vec4(6.0, 1.2, 0.4, 0.0),
+	vec4(-1.0, 1.0, 0.0, 0.0), vec4(-1.0, 1.0, 0.0, 0.0)
 };
 // Medias lineales de cada capa (las imprime tools/bake_colonial.gd)
 const vec3 MEDIA[8] = {
@@ -98,7 +99,7 @@ void fragment() {
 		float grande = ruido(uv * 0.23) * 0.6 + ruido(uv * 0.71 + 9.0) * 0.4;
 		float medio = ruido(uv * 1.9 + 31.0);
 		float grano = dot(tex, vec3(0.3333));
-		vec3 color = cal * mix(1.0, grano, 0.42);
+		vec3 color = cal * mix(1.0, grano, 0.55);
 		// Remiendo encalado sin igualar el color
 		float parche = smoothstep(0.62, 0.66, ruido(floor(uv * vec2(0.42, 0.55)) + semilla * 50.0)) * smoothstep(0.42, 0.5, medio + 0.2 * grande);
 		color = mix(color, color * 0.55 + vec3(0.30, 0.285, 0.25) * grano, parche * 0.45 + smoothstep(0.52, 0.85, grande) * 0.34);
@@ -113,7 +114,7 @@ void fragment() {
 		// Escurrimientos: vetas verticales que nacen arriba y se deshacen
 		float veta = ruido(vec2(uv.x * 5.5, uv.y * 0.22)) * 0.65 + ruido(vec2(uv.x * 15.0, uv.y * 0.5 + 4.0)) * 0.35;
 		float chorro = smoothstep(0.34, 0.8, veta) * mancha;
-		color *= 1.0 - 0.62 * chorro * vec3(0.85, 0.95, 1.05);
+		color *= 1.0 - 0.70 * chorro * vec3(0.85, 0.95, 1.05);
 		color *= 1.0 - 0.10 * smoothstep(0.55, 0.9, veta);
 		rugoso = mix(0.93, 0.8, humedo);
 		// Descarapelado: sale el ladrillo, con el canto del aplanado mÃ¡s claro
@@ -169,17 +170,31 @@ void fragment() {
 	} else if (id == 15) {
 		brillo = vec3(1.0, 0.70, 0.36) * mix(0.12, 2.2, noche);
 	} else if (id == 16) {
-		base *= mix(0.62, 1.35, azar(floor(mundo.xz * 3.0) + floor(mundo.y * 3.0)));
+		base *= mix(1.3, 2.6, azar(floor(mundo.xz * 3.0) + floor(mundo.y * 3.0)));
+		luz = mix(0.55, 1.0, luz);
 		rugoso = 0.8;
+	} else if (id == 20) {
+		// Lámina engargolada, con óxido en las juntas
+		float junta = abs(fract(uv.x / 0.55) - 0.5);
+		base *= mix(0.72, 1.0, smoothstep(0.0, 0.06, 0.5 - junta)) * mix(0.8, 1.1, ruido(uv * 0.8));
+		base = mix(base, vec3(0.13, 0.06, 0.03), smoothstep(0.62, 0.85, ruido(uv * vec2(3.0, 0.7))) * 0.6);
+		rugoso = 0.5;
+		metal = 0.2;
+	} else if (id == 21) {
+		float onda = ruido(mundo.xz * 5.0 + TIME * 0.7) - ruido(mundo.zx * 6.0 - TIME * 0.6);
+		base = vec3(0.035, 0.075, 0.07);
+		rel.xy = vec2(0.5 + onda * 0.12, 0.5 - onda * 0.1);
+		fuerza = 1.0;
+		rugoso = 0.06;
 	} else if (id != 13) {
 		// Cantera, sillar, mamposterÃ­a, ladrillo, azotea y barro
 		vec3 lum = vec3(dot(tex, vec3(0.3333)));
-		base *= mix(lum, tex, id == 5 ? 0.6 : 0.3);
+		base *= mix(lum, tex, id == 5 ? 0.6 : 0.3) * (id == 2 || id == 3 ? 0.62 : 1.0);
 		float grande = ruido(uv * 0.35) * 0.6 + ruido(uv * 1.3) * 0.4;
 		base *= mix(0.80, 1.14, grande);
 		if (id <= 5) {
 			float humedo = 1.0 - smoothstep(0.0, 0.7 + 1.3 * grande, alto);
-			base = mix(base, base * vec3(0.50, 0.50, 0.44), humedo * 0.75);
+			base = mix(base, base * vec3(0.48, 0.47, 0.44), humedo * 0.75);
 			// Musgo y hollÃ­n en lo que mira al cielo
 			float veta = ruido(vec2(uv.x * 6.0, uv.y * 0.3));
 			base *= 1.0 - 0.45 * mancha * veta;
@@ -197,7 +212,11 @@ void fragment() {
 	NORMAL = normalize(NORMAL + tangente * pend.x + arriba * pend.y);
 	base *= mix(0.42, 1.0, luz);
 	// El sol del juego es fuerte: con cales claras a tope las fachadas salían quemadas
-	ALBEDO = clamp(base * (capa >= 0 ? 0.56 : 0.8), vec3(0.0), vec3(0.6));
+	base *= (capa >= 0 ? 0.60 : 0.8) * vec3(1.02, 1.0, 0.95);
+	// Se topa el brillo sin tocar el tono: recortar canal por canal ponía verde la cantera
+	float tope = max(max(base.r, max(base.g, base.b)), 0.001);
+	float suave = tope < 0.26 ? tope : 0.26 + 0.34 * (1.0 - exp(-(tope - 0.26) / 0.34));
+	ALBEDO = max(base, vec3(0.0)) * suave / tope;
 	AO = mix(0.35, 1.0, luz);
 	ROUGHNESS = rugoso;
 	METALLIC = metal;

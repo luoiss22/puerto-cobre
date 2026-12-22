@@ -16,6 +16,7 @@ class Malla:
         s.det = det
         s.caras = []  # (puntos, material, uv, uv2, normales)
         s.solidos = []  # (polígono, z0, z1)
+        s.puertas = []  # (x, y, nx, ny, ancho) de lo que se abre a la calle
         s.tono = 0
 
     def cara(s, P, mat, ref=None, man=None, ao=None, nor=None, uv=None):
@@ -89,7 +90,7 @@ class Malla:
     def torno(s, c, perf, n, mat, a0=0., a1=TAU):
         """Pieza torneada: perf = [(radio, z)] de abajo hacia arriba."""
         c = Vector(c)
-        n = max(5, n // 2) if s.det else n
+        n = max(4, n // 3) if s.det else n
         cerrado = abs(a1 - a0 - TAU) < 1e-6
         ang = [a0 + (a1 - a0) * k / n for k in range(n + 1)]
         nz = []
@@ -435,7 +436,7 @@ def reja(M, mu, v, sal=.2, mat='hierro'):
     a, b, z0, z1 = v.u - v.w / 2 - .07, v.u + v.w / 2 + .07, v.z, v.z + v.h + .02
     f = mu.p
     hierro = mat == 'hierro'
-    paso = (.115 if hierro else .13) * (1 if not M.det else 3.4)
+    paso = (.115 if hierro else .13) * (1 if not M.det else 4.2)
     n = max(3, round((b - a) / paso))
     r = .011 if hierro else .022
     for k in range(n + 1):
@@ -515,12 +516,15 @@ def vano(M, mu, v, rnd):
     w = v.jamba or .16
     if v.repisa or (v.t in ('ventana', 'persiana') and v.z > .3 and not v.reja):
         M.caja(f, (v.u, .02, v.z - .055), (v.w + 2 * w + .1, .3, .11), 'moldura' if m == 'plano' else m, .02, ('atras',))
+    if v.umbral and v.z < .01:
+        c = mu.p(v.u, 0, 0)
+        M.puertas.append([round(q, 3) for q in (c.x, c.y, mu.n.x, mu.n.y, v.w + 2 * w)])
     if v.umbral:
         M.caja(f, (v.u, .1, v.z - .07 + .0), (v.w + 2 * w + .1, .62, .16), 'cantera', .025, ('atras',))
     if v.cejilla:
         # Cornisa corta sobre el marco
         o = .16
-        for h, s, z in ((.06, o * .6, z1 + w + .05), (.07, o, z1 + w + .11), (.03, o * 1.25, z1 + w + .16)):
+        for h, s, z in ((.06, o * .6, z1 + w + .05), (.07, o, z1 + w + .11), (.03, o * 1.25, z1 + w + .16)) if not M.det else ((.14, o, z1 + w + .1),):
             M.caja(f, (v.u, s / 2, z), (v.w + 2 * w + s * 1.4, s, h), m if m != 'plano' else 'moldura', .012, ('atras',))
     if v.fronton and not M.det:
         z = z1 + w + .18
@@ -544,22 +548,22 @@ def vano(M, mu, v, rnd):
 # --------------------------------------------------------------------- balcones y herrería
 def barandal(M, P, z, h=.95, aros=False):
     """Barandal de hierro sobre una línea de puntos en planta."""
-    r = .009 if not M.det else .015
+    r = .009 if not M.det else .022
     P = [Vector(p) for p in P]
     for i in range(len(P) - 1):
         a, b = P[i], P[i + 1]
         l = (b - a).length
         if l < .05:
             continue
-        n = max(1, round(l / (.115 if not M.det else .42)))
+        n = max(1, round(l / (.115 if not M.det else .95)))
         d = (b - a) / l
         q = lambda u, zz: Vector((a.x + d.x * u, a.y + d.y * u, zz))
         f = lambda u, o, zz: Vector((a.x + d.x * u + d.y * o, a.y + d.y * u - d.x * o, zz))
         for k in range(n + (1 if i == len(P) - 2 else 0)):
             M.barra(q(l * k / n, z + .06), q(l * k / n, z + h), r, n=4 if not M.det else 3)
         M.caja(f, (l / 2, 0, z + h + .012), (l + .04, .05, .026), 'hierro', 0)
-        M.caja(f, (l / 2, 0, z + .07), (l, .025, .014), 'hierro', 0)
         if not M.det:
+            M.caja(f, (l / 2, 0, z + .07), (l, .025, .014), 'hierro', 0)
             M.caja(f, (l / 2, 0, z + h - .17), (l, .02, .012), 'hierro', 0)
             if aros:
                 for k in range(0, n, 2):
@@ -594,7 +598,7 @@ def balcon(M, mu, a, b, z, sal=.72, tipo='hierro', cada=1.5, aros=False):
     pl = lambda u, o: Vector(mu.p(u, o, 0)[:2])
     losa(M, [pl(a, -.02), pl(a, sal), pl(b, sal), pl(b, -.02)], z)
     barandal(M, [pl(a + .05, .0), pl(a + .05, sal - .05), pl(b - .05, sal - .05), pl(b - .05, .0)], z, aros=aros)
-    k = max(1, round((b - a - .5) / cada))
+    k = max(1, round((b - a - .5) / (cada * (1 if not M.det else 2.6))))
     for i in range(k + 1):
         mensula(M, mu, a + .25 + (b - a - .5) * i / k, z - .17)
 
@@ -630,7 +634,7 @@ def galeria(M, mu, a, b, z, alto, sal=1.15, techo=True, extremos=(True, True)):
         g = lambda u, o, zz, p=p, d=d: Vector((p.x + d.x * u + d.y * o, p.y + d.y * u - d.x * o, zz))
         M.caja(g, (l / 2, 0, z + .97), (l, .09, .07), 'madera', .012, ('der', 'izq'))
         M.caja(g, (l / 2, 0, z + .13), (l, .07, .06), 'madera', 0, ('der', 'izq'))
-        m = max(2, round(l / (.17 if not M.det else .55)))
+        m = max(2, round(l / (.17 if not M.det else .8)))
         for i in range(m):
             c = p + d * (l * (i + .5) / m)
             if M.det:
@@ -761,7 +765,7 @@ def balaustrada(M, camino, z, h=.82, mat='cantera', cada=2.3):
             M.caja(mu.p, (u, -.14, z + h / 2 + .03), (.34, .34, h + .06), mat, .02, ('abajo',))
         for k in range(n):
             u0, u1 = mu.l * k / n + .3, mu.l * (k + 1) / n - .3
-            m = max(2, round((u1 - u0) / (.25 if not M.det else .5)))
+            m = max(2, round((u1 - u0) / (.25 if not M.det else .72)))
             for i in range(m):
                 c = mu.p(u0 + (u1 - u0) * (i + .5) / m, -.14, z + .12)
                 H = h - .24
