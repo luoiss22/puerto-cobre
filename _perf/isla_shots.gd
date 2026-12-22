@@ -12,6 +12,11 @@ var set_name := "puente"
 ## "x,z;x,z": una vista por punto, a la altura de la cámara del coche, desde 12 m atrás por la
 ## calle más cercana
 var puntos := ""
+## --vistas=archivo.txt: una vista por línea, "nombre x alto z  x alto z" (cámara y objetivo). El alto
+## va sobre el suelo, así la misma lista sirve antes y después de un cambio
+var vistas := ""
+## --noche prende las luces antes de tomar las capturas
+var noche := false
 ## --sin_niebla quita la niebla para ver el relieve lejano en las vistas aéreas
 var clear := false
 ## --niebla=densidad,r,g,b[,cielo] prueba otra niebla sin tocar main.tscn
@@ -22,7 +27,9 @@ func _ready() -> void:
 		if a.begins_with("--set="): set_name = a.substr(6)
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--puntos="): puntos = a.substr(9)
+		if a.begins_with("--vistas="): vistas = a.substr(9)
 		if a == "--sin_niebla": clear = true
+		if a == "--noche": noche = true
 		if a.begins_with("--niebla="): fog = a.substr(9)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -30,6 +37,17 @@ func _ready() -> void:
 func _views() -> Array:
 	var b := CityGrid.border()
 	var views := []
+	if vistas != "":
+		for line: String in FileAccess.get_file_as_string(vistas).split("\n", false):
+			var n := line.strip_edges().split(" ", false)
+			if n.size() < 7 or n[0].begins_with("#"):
+				continue
+			var from := Vector3(float(n[1]), float(n[2]), float(n[3]))
+			var to := Vector3(float(n[4]), float(n[5]), float(n[6]))
+			from.y += CityGrid.ground_y(from.x, from.z)
+			to.y += CityGrid.ground_y(to.x, to.z)
+			views.append([n[0], from, to])
+		return views
 	if puntos != "":
 		for item: String in puntos.split(";"):
 			var xy := item.split(",")
@@ -105,8 +123,14 @@ func _process(_d: float) -> void:
 	var brasa := main.find_child("Brasa", true, false)
 	if frames < 30 and brasa != null and not brasa.lista:
 		return
+	# La maqueta lejana se rehace en segundo plano si la ciudad cambió
+	var maqueta := main.find_child("Maqueta", true, false)
+	if vistas != "" and frames < 30 and maqueta != null and not maqueta.lista():
+		return
 	frames += 1
 	if frames == 30:
+		if noche:
+			main.find_child("Plata", true, false).toggle_night(main.get_node("WorldEnvironment"), main.get_node("Sun"))
 		shots = _views()
 		if clear:
 			for env: Node in main.find_children("*", "WorldEnvironment", true, false):

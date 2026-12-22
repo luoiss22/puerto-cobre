@@ -290,7 +290,7 @@ func _begin() -> SurfaceTool:
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> void:
 	var normal := (c - a).cross(b - a).normalized()
-	st.set_color(color)
+	st.set_color(GeoBatch.tono_de(color))
 	st.set_normal(normal)
 	for vertex: Vector3 in [a, b, c, a, c, d]:
 		st.add_vertex(vertex)
@@ -315,7 +315,7 @@ func _cylinder(st: SurfaceTool, bottom: float, top: float, height: float, base: 
 		var d0 := Vector3(sin(a0), 0.0, cos(a0))
 		var d1 := Vector3(sin(a1), 0.0, cos(a1))
 		var slope := (bottom - top) / height
-		st.set_color(color)
+		st.set_color(GeoBatch.tono_de(color))
 		var v := [base + d0 * bottom, base + d1 * bottom, base + up + d1 * top, base + up + d0 * top]
 		var n := [(d0 + Vector3.UP * slope).normalized(), (d1 + Vector3.UP * slope).normalized()]
 		for pair: Array in [[v[0], n[0]], [v[2], n[1]], [v[1], n[1]], [v[0], n[0]], [v[3], n[0]], [v[2], n[1]]]:

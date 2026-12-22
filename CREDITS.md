@@ -199,3 +199,10 @@ Modelos y texturas de [Poly Haven](https://polyhaven.com/license) con licencia [
 - Rocas en `assets/isla_brasa/rocas/`: [Rock 07](https://polyhaven.com/a/rock_07), [Rock 09](https://polyhaven.com/a/rock_09), [Moon Rock 02](https://polyhaven.com/a/moon_rock_02), [03](https://polyhaven.com/a/moon_rock_03), [04](https://polyhaven.com/a/moon_rock_04), [06](https://polyhaven.com/a/moon_rock_06). Las lunares se tiñen de basalto y de tezontle.
 - [Dead Quiver Trunk](https://polyhaven.com/a/dead_quiver_trunk): dragos secos.
 - Suelos en `assets/isla_brasa/superficies/`: [Terrain Red 01](https://polyhaven.com/a/terrain_red_01) (`picon`), [Red Laterite Soil Stones](https://polyhaven.com/a/red_laterite_soil_stones) (`escoria`), [Rocky Trail](https://polyhaven.com/a/rocky_trail) (`pedregal`) y [Cliff Side](https://polyhaven.com/a/cliff_side) (`corte`).
+
+## Ciudad colonial
+
+Los edificios, la herrería, las farolas, el kiosco, las fuentes y los puestos de la isla grande se modelaron por código para Puerto Cobre (`tools/build_colonial.py`). Las texturas son de [Poly Haven](https://polyhaven.com/license) con licencia [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), en 1K. `tools/fetch_colonial.py` las descarga y `tools/bake_colonial.gd` las guarda en `assets/city/colonial/`.
+
+- Edificios: [White Plaster Rough 01](https://polyhaven.com/a/white_plaster_rough_01), [Red Brick Plaster Patch 02](https://polyhaven.com/a/red_brick_plaster_patch_02), [Seaworn Sandstone Brick](https://polyhaven.com/a/seaworn_sandstone_brick), [Coral Stone Wall](https://polyhaven.com/a/coral_stone_wall), [Distressed Painted Planks](https://polyhaven.com/a/distressed_painted_planks), [Clay Roof Tiles 02](https://polyhaven.com/a/clay_roof_tiles_02), [Concrete Floor Worn 001](https://polyhaven.com/a/concrete_floor_worn_001) y [Weathered Planks](https://polyhaven.com/a/weathered_planks).
+- Calles: [Cobblestone 05](https://polyhaven.com/a/cobblestone_05) y [Rock Tile Floor](https://polyhaven.com/a/rock_tile_floor). El pasto y la terracería son los que ya usaba la ciudad.

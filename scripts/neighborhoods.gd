@@ -277,6 +277,9 @@ func _span(model: String) -> float:
 
 
 func build_block(center: Vector2) -> void:
+	if ColonialMundo.actual != null:
+		ColonialMundo.actual.manzana(center)
+		return
 	var batch := GeoBatch.new()
 	if _complexes.has(center):
 		var model := _complexes[center]
@@ -353,6 +356,9 @@ func _ground_bounds(p: Vector2, half: Vector2) -> Vector2:
 # En los barrios con calles curvas, cada lote se recorta por distancia junto
 # con sus letreros. El resto del barrio se ve desde mucho más lejos.
 func place_lot(model: String, p: Vector2, yaw: float, meters: float, title := "") -> void:
+	if ColonialMundo.actual != null:
+		ColonialMundo.actual.lote(model, p, yaw)
+		return
 	var batch := GeoBatch.new()
 	_place(batch, model, p, yaw, meters, 0.04, title)
 	_visible.append(batch.commit(self, 0.0, false))
@@ -360,6 +366,8 @@ func place_lot(model: String, p: Vector2, yaw: float, meters: float, title := ""
 
 ## Planta en metros de un modelo del catálogo con la escala dada: (frente, fondo)
 func footprint(model: String, meters: float) -> Vector2:
+	if ColonialMundo.actual != null:
+		return Colonial.planta(ColonialMundo.parecido(model))
 	var size := _models[model].get_aabb().size * meters
 	return Vector2(size.x, size.z)
 

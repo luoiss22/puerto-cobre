@@ -245,7 +245,8 @@ func _poles_side(center: Vector2, outward: Vector2, built: bool) -> void:
 			if not _free(spot, 0.4):
 				continue
 		var g := _geo()
-		var key := g.material(Color("9c9a92"), 0.9)
+		# En la ciudad colonial los postes son de madera
+		var key := g.material(Color("5d4f41") if ColonialMundo.actual != null else Color("9c9a92"), 0.9)
 		var base := _at(spot)
 		g.cyl(0.1, 0.17, 10.6, base.translated_local(Vector3(0, 5.3, 0)), key, 8)
 		g.collider_box(Vector3(0.34, 2.4, 0.34), base.translated_local(Vector3(0, 1.2, 0)))
@@ -326,11 +327,12 @@ func _puesto(g: GeoBatch, local: Vector3) -> void:
 	for cx: float in [-1.0, 1.0]:
 		for cz: float in [-1.0, 1.0]:
 			g.box(Vector3(0.04, h, 0.04), _at(local + Vector3(cx * w * 0.5, h * 0.5, cz * d * 0.5)), steel)
-	var pink := g.material(Color("e0447e"), 0.95)
+	var colonial := ColonialMundo.actual != null
+	var pink := g.material(Color("c9bb9d") if colonial else Color("e0447e"), 0.95)
 	g.box(Vector3(w + 0.5, 0.03, d + 0.5), _at(local + Vector3(0, h + 0.05, 0), 0.0, 1.0, Basis(Vector3.RIGHT, deg_to_rad(6.0))), pink)
 	g.box(Vector3(w + 0.5, 0.25, 0.02), _at(local + Vector3(0, h - 0.1, d * 0.5 + 0.27)), pink)
 	g.box(Vector3(w - 0.1, 0.05, d - 0.3), _at(local + Vector3(0, 0.82, 0.05)), g.material(Color("8a6a46")))
-	g.box(Vector3(w - 0.2, 0.8, 0.03), _at(local + Vector3(0, 0.4, d * 0.5 - 0.08)), g.material(Color("2f6aa8")))
+	g.box(Vector3(w - 0.2, 0.8, 0.03), _at(local + Vector3(0, 0.4, d * 0.5 - 0.08)), g.material(Color("6b5a45") if colonial else Color("2f6aa8")))
 	g.collider_box(Vector3(w, 1.0, d), _at(local + Vector3(0, 0.5, 0)))
 	var fruits := ["fruta_mango", "fruta_avocado", "fruta_lemon", "fruta_apple"]
 	var sizes := {"fruta_mango": 0.13, "fruta_avocado": 0.1, "fruta_lemon": 0.08, "fruta_apple": 0.1}

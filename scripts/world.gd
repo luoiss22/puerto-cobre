@@ -35,6 +35,11 @@ func _ready() -> void:
 	var centers := CityGrid.block_centers()
 	_build_sidewalks(centers)
 	var tower_block := MegaTower.block()
+	ColonialMundo.actual = null
+	if Ajustes.valor("mapa", "colonial"):
+		add_child(ColonialMundo.new())
+		ColonialMundo.actual.usar_suelo(_material(SIDEWALK))
+	GeoBatch.sobrio = ColonialMundo.actual != null
 	var specials: Array[Vector2] = []
 	var neighborhoods := preload("res://scripts/neighborhoods.gd").new()
 	add_child(neighborhoods)
@@ -102,6 +107,9 @@ func _ready() -> void:
 	var iconic := preload("res://scripts/iconic_places.gd").new()
 	add_child(iconic)
 	iconic.build(specials, border)
+	if ColonialMundo.actual != null:
+		ColonialMundo.actual.cerrar()
+	GeoBatch.sobrio = false
 	if Isla.enabled:
 		var isla := preload("res://scripts/isla_mundo.gd").new()
 		isla.name = "Isla"
@@ -573,6 +581,8 @@ func _material(color: Color) -> ShaderMaterial:
 			_paving(material, 5.0, preload("res://assets/city/coast/grass_ground_diff_1k.jpg"), preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
 		elif color == Color("c9b48f") or color == Color("b6a38a"):
 			_paving(material, 6.0, preload("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
+		if (color == ASPHALT or color == SIDEWALK) and Ajustes.valor("mapa", "colonial"):
+			ColonialMundo.vestir_suelo(material)
 		_materials[color] = material
 	return _materials[color]
 

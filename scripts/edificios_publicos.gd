@@ -13,7 +13,18 @@ func build(p: Vector2) -> void:
 			_cemetery()
 
 
+## Los dos edificios vienen de tools/build_colonial.py; aquí quedan sus letreros
+func _colonial(id: String) -> bool:
+	if ColonialMundo.actual == null:
+		return false
+	ColonialMundo.actual.edificio(id, Vector2(root.position.x, root.position.z), 0.0, "plaza", CityGrid.SIDEWALK_Y, true)
+	return true
+
+
 func _palace() -> void:
+	if _colonial("palacio"):
+		signboard("PALACIO DE GOBIERNO", Vector3(0, 11.52, 13.58), 0.62, "3a3a36")
+		return
 	var stone := "d8bb8d"
 	box(Vector3(0, 6, -3.9), Vector3(31, 12, 21.8), "b65b42", true)
 	for y: float in [0.6, 6.15, 11.95]:
@@ -53,6 +64,15 @@ func _palace() -> void:
 
 
 func _hospital() -> void:
+	if _colonial("hospital"):
+		signboard("HOSPITAL GENERAL", Vector3(0, 4.32, 13.5), 0.55, "3a3a36")
+		box(Vector3(0, 14.02, -4.5), Vector3(13, 0.06, 13), "8f8a7c")
+		for s: float in [-1, 1]:
+			box(Vector3(s * 2.4, 14.07, -4.5), Vector3(0.9, 0.04, 6.4), IVORY)
+		box(Vector3(0, 14.07, -4.5), Vector3(4.2, 0.04, 0.9), IVORY)
+		for s: float in [-1, 1]:
+			vehicle(Vector3(s * 6.5, 0, 16.0), "e6ede9", false, true)
+		return
 	var white := "e6ede9"
 	var teal := "11847f"
 	box(Vector3(0, 12.8, -5), Vector3(31, 25.6, 20), white, true)

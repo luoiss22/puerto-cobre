@@ -129,7 +129,7 @@ func _considerar(node: GeometryInstance3D) -> void:
 		if (box.size * scale).length() < 14.0:
 			node.visibility_range_end = CORTE_CHICOS
 		return
-	if reach < ALCANCE.x or reach > ALCANCE.y or node.visibility_range_begin > 0.0 or not mesh is ArrayMesh or not node.visible:
+	if reach < ALCANCE.x or reach > ALCANCE.y or (node.visibility_range_begin > 0.0 and not node.has_meta("lejano")) or not mesh is ArrayMesh or not node.visible:
 		return
 	if node.has_meta("movil"):
 		return
@@ -150,7 +150,7 @@ func _considerar(node: GeometryInstance3D) -> void:
 		zona = "plata"
 	if not _piezas.has(zona):
 		return
-	_piezas[zona].append({"node": node, "mesh": mesh, "center": center, "reach": reach - node.visibility_range_end_margin, "tall": tall})
+	_piezas[zona].append({"node": node, "mesh": mesh, "center": center, "reach": reach - node.visibility_range_end_margin, "tall": tall, "burdo": node.has_meta("lejano")})
 
 
 ## Cambia si un edificio aparece, se mueve, cambia de forma o se apaga a otra distancia
@@ -230,7 +230,7 @@ func _juntar(parts: Array) -> Array:
 func _reducir(piece: Dictionary, chunks: Dictionary, known: Dictionary) -> void:
 	var places: Array = piece.places
 	var scale := (places[0][0] as Transform3D).basis.get_scale().y
-	var cell := clampf(float(piece.reach) * 0.0095, 1.7, 3.5)
+	var cell := clampf(float(piece.reach) * 0.0095, 1.7, 3.5) if not piece.burdo else 3.9
 	# Un objeto angosto o un árbol no puede quedar en una sola celda
 	cell = minf(cell, float(piece.tall) * 0.3) / maxf(scale, 0.0001)
 	var id := [piece.mesh, piece.materials, snappedf(cell, 0.0001)]
@@ -414,6 +414,10 @@ func _aspecto(material: Material) -> Dictionary:
 			look.kind = 0.3
 		elif path.ends_with("isla_triplanar.gdshader"):
 			look.color = _promedio((material as ShaderMaterial).get_shader_parameter("surface_tex")) * 1.25
+		elif path.ends_with("colonial.gdshader"):
+			look.kit = true
+			look.color = Color(0.84, 0.84, 0.84)
+			look.kind = 0.2
 		elif path == "" or path.ends_with("kit.gdshader"):
 			look.kit = true
 			look.color = Color.WHITE
