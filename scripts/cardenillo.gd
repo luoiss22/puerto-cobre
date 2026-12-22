@@ -99,11 +99,14 @@ static func deck_y(x: float, z: float) -> float:
 	if r < float(patio[0]):
 		if r > float(patio[1]) - 0.5:
 			return rampa_y(atan2(-d.y, d.x))
-		return float(patio[3]) + SEA_Y if r > 26.2 or r < 5.4 else -INF
+		# Tres escalones bajan al agua desde el andador y desde el islote
+		var edge := minf(r - 5.4, 26.2 - r)
+		var steps := ceili(edge / 1.1) if edge > 0.0 else 0
+		return maxf(float(patio[7]), float(patio[3]) - 0.305 * steps) + SEA_Y
 	var bridge: Array = datos["puente"]
 	var at := mundo(bridge[0], bridge[1])
-	if absf(p.x - at.x) < 8.3 and absf(p.y - at.y) < 2.4:
-		return float(bridge[2]) + SEA_Y - 0.25 * sin(PI * clampf((p.x - at.x + 8.0) / 16.2, 0.0, 1.0))
+	if absf(p.x - at.x) < 8.3 and absf(p.y - at.y) < 2.95:
+		return float(bridge[2]) + SEA_Y - 0.25 * sin(PI * clampf((p.x - at.x + 8.2) / 16.4, 0.0, 1.0)) + 0.045
 	return -INF
 
 

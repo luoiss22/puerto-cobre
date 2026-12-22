@@ -100,7 +100,8 @@ def sweep(prof, a0, a1, n, c, z0=0):
 # ---------------------------------------------------------------- terreno
 OC = np.array([-188., 4.]); OHALF = math.radians(50); STEP0 = 34.; NST = 10; TREAD = 1.6; RISE = .42; PLAZA = 3.7
 STEP1 = STEP0+NST*TREAD; PL1 = 58.
-PAT = np.array([18., -12.]); PRO = 36.; PRI = 31.; PTOP = 12.5; PFLO = .75; WOUT = 1.15          # patio de 72 m
+PAT = np.array([18., -12.]); PRO = 36.; PRI = 31.; PTOP = 12.5; PFLO = 1.3; WOUT = 1.15           # patio de 72 m
+AGUA_P = .85; FONDO_P = .08; NSUB = 9                                # agua y piso de la poza del patio; escalones del organo bajo el mar
 PG0 = math.radians(33); PG1 = math.radians(75)                       # hueco de la cascada: ahi no hay rampa
 TAJ = math.radians(-72); TAJD = np.array([math.cos(TAJ), math.sin(TAJ)])  # tajo que mete el mar
 CEN = np.array([-66., 60.]); TANK = np.array([82., 70.]); TANKZ = 19.
@@ -113,9 +114,9 @@ def Rcoast(a):
     return r+4*np.sin(11*a+1)+3*np.sin(19*a)+2*np.sin(31*a+2)+1.2*np.sin(53*a)
 # caminos de tierra
 PATHS_ = [[(8,122),(15,104),(31,84),(35,60),(29,42),(27.6,27.2)],
-          [(27.6,27.2),(8,33),(-14,28),(-33,18),(-48,24),(-72,30),(-92,17),(-112,5),(-129,4)],
-          [(-134,-24),(-124,-46),(-104,-62),(-84,-84),(-52,-88),(-24,-86),(4,-82),(28,-82),(50,-86),(74,-72),(84,-44),(98,-22),(110,8),(104,36),(96,56),(80,82),(58,92),(35,86)],
-          [(-72,30),(-82,44),(-86,58)], [(16,108),(-14,102),(-44,106),(-76,100),(-88,106)]]
+          [(27.6,27.2),(8,33),(-14,27),(-34,19),(-54,12),(-76,5),(-98,-4),(-118,-9),(-132.9,-10.7)],
+          [(-118,-9),(-117,-26),(-110,-44),(-98,-62),(-80,-82),(-52,-88),(-24,-86),(4,-82),(24,-84.5),(37,-86.3),(57,-86.3),(76,-73),(86,-46),(93,-22),(97,2),(98,24),(101,42),(101,62),(93,84),(76,95),(56,96),(33,84)],
+          [(-54,12),(-61,26),(-78,35),(-93,45),(-95,57)], [(16,108),(-14,102),(-44,106),(-76,100),(-88,106)]]
 def catmull(P, step=1.):
     P = [np.array(p, float) for p in P]; P = [2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; o = []
     for i in range(1, len(P)-2):
@@ -160,8 +161,8 @@ def ground(x, y, cut=True):
     dd = np.maximum(side, np.maximum(0, ro-PL1)); h = np.where(ro > STEP1-8, level(h, dd, .5, 18, PLAZA-.07), h)
     if cut:
         c = cenote(x, y); h = np.where(c < 5, h+(-6.5-h)*(1-smooth(-2.6, 1.5, c+1.1*fbm(x, y, .16, 3))), h)
-        t, n_, w = tajo(x, y); h = np.where((t > PRO-2) & (n_ < w+6), np.minimum(h, h+(-2.6-h)*(1-smooth(-.6, 3.0, n_-w))), h)
-        h = np.where((ao < OHALF+.01) & (ro < STEP1-.8), -4., h); h = np.where(dp < PRO+.35, -2.6, h)
+        t, n_, w = tajo(x, y); lecho = -2.15-.5*smooth(41, 58, t); h = np.where((t > PRO-2) & (n_ < w+6), np.minimum(h, h+(lecho-h)*(1-smooth(-.6, 3.0, n_-w))), h)
+        h = np.where((ao < OHALF+.01) & (ro < STEP1-.8), np.where(ro > STEP0-NSUB*TREAD-.3, -5.2, np.minimum(h, -3.95)), h); h = np.where(dp < PRO+.35, -2.6, h)
     return h, s, cliff
 PATHS = [catmull(p) for p in PATHS_]
 PH = []
@@ -179,11 +180,12 @@ def full(x, y, cut=True):
     k = 1-smooth(2.7, 8, d); t, n_, w = tajo(x, y); k = np.where((h < 1.2) | (cenote(x, y) < 3) | (laguna(x, y) < 3) | ((t > PRO-2) & (n_ < w+3.5)) | (np.hypot(x-PAT[0], y-PAT[1]) < PRO+3), 0, k); return h+(z-.07-h)*k, s, c, d
 AC_ = catmull([(TANK[0]-6.4, TANK[1]+2), (62, 74), (44, 70), (24, 52), (2, 42), (-20, 35), (-40, 32), (-60, 24.5), (-82, 17), (-104, 7.5), (-122, 4), (-137.2, 4)], .8)  # acequia
 za = np.minimum.accumulate(np.convolve(np.pad(ground(AC_[:, 0], AC_[:, 1], False)[0], 6, 'edge'), np.ones(13)/13, 'valid')); za = np.maximum(za, PLAZA)+.02
+ac_ok = path_near(AC_[:, 0], AC_[:, 1])[0] > 3.5                      # donde cruza un camino va por debajo
 def acequia(x, y, h):
     x = np.asarray(x, float); y = np.asarray(y, float); d = np.full(x.shape, 1e3).ravel(); zz = np.zeros(d.shape); xf, yf = x.ravel(), y.ravel(); m_ = np.where((np.abs(yf-38) < 52) & (np.abs(xf+30) < 125))[0]
     for k0 in range(0, len(m_), 20000):
         ii = m_[k0:k0+20000]; q = (xf[ii, None]-AC_[None, :, 0])**2+(yf[ii, None]-AC_[None, :, 1])**2; k_ = q.argmin(1); d[ii] = np.sqrt(q[np.arange(len(ii)), k_]); zz[ii] = za[k_]
-    d = d.reshape(x.shape); zz = zz.reshape(x.shape); return np.where(d < 9, zz-.05+(h-zz+.05)*smooth(.95, 8, d), h)
+    d = d.reshape(x.shape); zz = zz.reshape(x.shape); g_ = np.where(d < 9, zz-.05+(h-zz+.05)*smooth(.95, 8, d), h); return h+(g_-h)*smooth(3.0, 5.2, path_near(x, y)[0].reshape(x.shape))
 STEP = 1.; ax = np.arange(-LADO, LADO+.5, STEP); X, Y = np.meshgrid(ax, ax, indexing='ij'); n = len(ax)
 H, SS, CL, PD = full(X, Y)
 H = np.where(np.hypot(X-OC[0], Y-OC[1]) < PL1+.5, H, acequia(X, Y, H)); gx, gy = np.gradient(H, STEP); slope = np.hypot(gx, gy)
@@ -221,6 +223,9 @@ def ribbon(P, z, w, prof_, bb):
         for i in range(len(P)): v += [(*(P[i]+nn[i]*o0*w), z[i]+z0), (*(P[i]+nn[i]*o1*w), z[i]+z1)]
         for i in range(len(P)-1): f.append((2*i, 2*i+1, 2*i+3, 2*i+2))
         bb.add(v, f, m)
+SOL = B()                                                            # colisiones lisas; no se dibujan
+def losa_sol(quads):
+    for q in quads: SOL.add(q, [(0, 1, 2, 3)], 'solido')
 b = B()                                                              # aljibe
 v, f = sweep([(6.3, -3), (6.3, .55), (5.5, .55), (5.5, -1.2)], 0, TAU, 72, TANK, TANKZ); b.add(v, [tuple(reversed(q)) for q in f], 'muro')
 v, f = sweep([(.01, .12), (5.6, .12)], 0, TAU, 64, TANK, TANKZ); b.add(v, f, 'canal')
@@ -242,9 +247,23 @@ f = [q for q in f if not (min(v[q[0]][k_] for k_ in (0,)) > 1e9)]
 mid = math.atan2(SP0[1]-PAT[1], SP0[0]-PAT[0]); f = [q for q in f if abs(math.atan2(v[q[0]][1]-PAT[1], v[q[0]][0]-PAT[0])-mid) > 2.1/PRO]; b.add(v, [tuple(reversed(q)) for q in f], 'muro')
 v, f = sweep([(PRO-.28, PTOP+.16), (PRO+2.7, PTOP+.18)], PG0+.01, PG1-.01, 40, PAT); b.add(v, f, 'canal')
 v, f = sweep([(PRO, PTOP-1), (PRO, PTOP+.12), (PRO+.5, PTOP+.12)], PG0, PG1, 40, PAT); b.add(v, f, 'muro')
-ribbon(AC_, za, 1., [(-.52, .52, .06, .06, 'canal'), (-.55, -.55, -.5, .20, 'muro'), (-.55, -.90, .20, .20, 'muro'), (-.90, -.90, .20, -.8, 'muro'), (.55, .55, .20, -.5, 'muro'), (.90, .55, .20, .20, 'muro'), (.90, .90, -.8, .20, 'muro')], b)
+PERFIL_AC = [(-.52, .52, .06, .06, 'canal'), (-.55, -.55, -.5, .20, 'muro'), (-.55, -.90, .20, .20, 'muro'), (-.90, -.90, .20, -.8, 'muro'), (.55, .55, .20, -.5, 'muro'), (.90, .55, .20, .20, 'muro'), (.90, .90, -.8, .20, 'muro')]
+def con_pasos(P, z, ok, perfil, ancho):
+    """Dibuja el canal por tramos; en cada corte junto a un camino, una boca de piedra."""
+    k0 = None
+    for i in range(len(P)+1):
+        dentro = i < len(P) and ok[i]
+        if dentro and k0 is None: k0 = i
+        if not dentro and k0 is not None:
+            if i-k0 > 2:
+                ribbon(P[k0:i], z[k0:i], 1., perfil, b)
+                for q, vec in ((k0, 1), (i-1, -1)):
+                    if 0 < q < len(P)-1:
+                        d_ = P[min(q+1, len(P)-1)]-P[max(q-1, 0)]; b.box((.45, ancho, .9), T(P[q][0], P[q][1], z[q]-.17, math.atan2(d_[1], d_[0])), 'muro')
+            k0 = None
+con_pasos(AC_, za, ac_ok, PERFIL_AC, 2.3)
 AR = catmull(AR_, .8); zr = np.minimum.accumulate(gz(AR[:, 0], AR[:, 1])+.03); zr = np.minimum(zr, LAGZ+.02); zr = np.maximum(zr, gz(AR[:, 0], AR[:, 1])+.02)
-ribbon(AR, zr, 1., [(-.70, .70, .16, .16, 'canal')], b)
+con_pasos(AR, zr, path_near(AR[:, 0], AR[:, 1])[0] > 3.5, [(-.70, .70, .16, .16, 'canal')], 1.9)
 b.out('Recorrido_del_agua', 'Agua', sm=True)
 la = np.linspace(0, TAU, 160, endpoint=False); lr = 17+3.2*np.sin(2*la+2.1)+2.6*np.sin(3*la+.4)+1.2*np.sin(5*la+1)+1.6
 mesh('Laguna', [(LAG[0], LAG[1], LAGZ)]+[(LAG[0]+1.18*q*math.cos(a), LAG[1]+q*math.sin(a), LAGZ) for a, q in zip(la, lr)], [(0, i+1, (i+1) % 160+1) for i in range(160)], 'laguna', 'Agua')
@@ -257,7 +276,7 @@ f = [(9*i+k_, 9*i+k_+1, 9*i+k_+10, 9*i+k_+9) for i in range(len(pts)-1) for k_ i
 # ---------------------------------------------------------------- Patio de los Ausentes
 b = B(); D = PTOP-PFLO; SW = TAU-(PG1-PG0); NR = 300; AW = 3.1/PRO
 def rz(a): return PTOP-D*np.clip(((a-PG1) % TAU)/SW, 0, 1)           # altura de la rampa
-def arch(a, hw, h0=2.0, rise=1.5):
+def arch(a, hw, h0=2.7, rise=1.6):
     d = abs(math.atan2(math.sin(a-TAJ), math.cos(a-TAJ)))/hw; return h0+rise*math.sqrt(1-d*d) if d < 1 else None
 def wall(R, a0, a1, n_, top, bot, inward, hw):
     v = []; f = []
@@ -288,32 +307,63 @@ for i in range(n_+1):
     a = TAJ+(-1+2*i/n_)*.999*AW; z = arch(a, AW); off = (a-TAJ)*PRO
     for R_ in (PRI-.45, PRO+.0, PRO+3.0): k_ = off/R_; v.append((PAT[0]+R_*math.cos(TAJ+k_), PAT[1]+R_*math.sin(TAJ+k_), z))
 f = [(3*i+j, 3*i+j+1, 3*i+j+4, 3*i+j+3) for i in range(n_) for j in (0, 1)]; b.add(v, f, 'muro')
-for sg in (-1, 1): k_ = sg*AW*PRO; b.add([(PAT[0]+R_*math.cos(TAJ+k_/R_), PAT[1]+R_*math.sin(TAJ+k_/R_), z) for R_, z in ((PRI-.45, -2.6), (PRO+3, -2.6), (PRO+3, 2.05), (PRI-.45, 2.05))], [(0, 1, 2, 3)], 'muro')
+for sg in (-1, 1): k_ = sg*AW*PRO; b.add([(PAT[0]+R_*math.cos(TAJ+k_/R_), PAT[1]+R_*math.sin(TAJ+k_/R_), z) for R_, z in ((PRI-.45, -2.6), (PRO+3, -2.6), (PRO+3, 2.75), (PRI-.45, 2.75))], [(0, 1, 2, 3)], 'muro')
 da = np.linspace(TAJ-7.5/PRO, TAJ+7.5/PRO, 40); v = []; f = []       # portada del tajo por afuera
 for a in da: z0 = arch(a, AW); z0 = -2.6 if z0 is None else z0; v += [(PAT[0]+(PRO+3)*math.cos(a), PAT[1]+(PRO+3)*math.sin(a), z0), (PAT[0]+(PRO+3)*math.cos(a), PAT[1]+(PRO+3)*math.sin(a), PTOP+.1)]
 b.add(v, [(2*i, 2*i+2, 2*i+3, 2*i+1) for i in range(39)], 'muro'); v = []
 for a in da: v += [(PAT[0]+r*math.cos(a), PAT[1]+r*math.sin(a), PTOP+.1) for r in (PRO, PRO+3)]
 b.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(39)], 'losa')
-v, f = sweep([(PRO+3.3, PTOP-.45), (PRO+3.3, PTOP), (PRO+.05, PTOP)], PG1-.02, PG0+TAU+.02, 150, PAT); b.add(v, [tuple(reversed(q)) for q in f], 'losa')   # andador del borde
+v, f = sweep([(PRO+4.3, PTOP-.32), (PRO+3.2, PTOP), (PRO+.05, PTOP)], PG1-.02, PG0+TAU+.02, 150, PAT); b.add(v, [tuple(reversed(q)) for q in f], 'losa')   # andador del borde
 r3 = random.Random(3); a = PG1+.14                                  # pretil de afuera, de bloques desiguales
 while a < PG0+TAU-.01:
     w_ = r3.uniform(.8, 1.7); am = a+w_/2/PRO; h_ = .62+r3.uniform(-.09, .10)
     if r3.random() > .035: b.box((WOUT+r3.uniform(-.12, .12), w_-.03, h_+.7), T(PAT[0]+(PRO+WOUT/2-.02)*math.cos(am), PAT[1]+(PRO+WOUT/2-.02)*math.sin(am), PTOP+h_/2-.45, am+r3.gauss(0, .012)), 'muro')
     a += w_/PRO
-RW = 26.2                                                            # andador al ras del agua
-v, f = sweep([(RW, -.6), (RW, PFLO), (PRI-.4, PFLO)], PG1, PG1+TAU-.0, 160, PAT); f = [q for q in f if not (PG0+.03 < (math.atan2(sum(v[k_][1] for k_ in q)/4-PAT[1], sum(v[k_][0] for k_ in q)/4-PAT[0]) % TAU) < PG1-.03)]; b.add(v, [tuple(reversed(q)) for q in f], 'losa')
-v, f = sweep([(RW, -.6), (RW, PFLO), (RW+2.4, PFLO), (RW+2.4, -.6)], PG0, PG1, 30, PAT); b.add(v, [tuple(reversed(q)) for q in f], 'losa')
-v = [(PAT[0]+r*math.cos(PG0+d_), PAT[1]+r*math.sin(PG0+d_), PFLO+.005) for r in (RW, PRO) for d_ in (-.10, .035)]; b.add(v, [(0, 2, 3, 1)], 'losa')
-v = []                                                               # costado de la rampa al llegar al agua
+b.out('Patio', 'Patio'); b = B()
+RW = 26.2; IS = 5.4; HU = 1.1; ESC = [PFLO-.305*k for k in range(1, 4)]   # escalones que bajan al agua por los dos lados
+def bajada(r0, sg, hu):                                              # del borde r0 hacia el fondo
+    v_, s_ = [(r0, PFLO)], [(r0, PFLO)]
+    for k, z in enumerate(ESC+[FONDO_P]):
+        a_ = r0+sg*hu*k; v_ += [(a_, z)]+([(a_+sg*hu, z)] if z > FONDO_P else []); s_ += [(a_+sg*.42, z)]+([(a_+sg*hu, z)] if z > FONDO_P else [])
+    return v_, s_
+iv, is_ = bajada(IS, 1, HU); av, as_ = bajada(RW, -1, HU); gv, gs = bajada(RW+2.4, 1, .9)
+for pf, donde in (([(.01, PFLO)]+iv+av[::-1]+[(PRI-.4, PFLO)], b), ([(.01, PFLO)]+is_+as_[::-1]+[(PRI-.4, PFLO)], SOL)):
+    v, f = sweep([q for q in pf if q[0] <= RW+2.41]+[(RW+2.4, PFLO)], PG0, PG1, 30, PAT); donde.add(v, f, 'losa')
+    v, f = sweep(pf, PG1, PG0+TAU, 150, PAT); donde.add(v, f, 'losa')
+G0 = PG0+.16; GS = [PG0+.04*k for k in range(1, 5)]                   # poza de la cascada, con escalones tambien del lado de la rampa
+for pf, donde in ((gv+[(PRO+.1, FONDO_P)], b), (gs+[(PRO+.1, FONDO_P)], SOL)): v, f = sweep(pf, G0, PG1, 26, PAT); donde.add(v, f, 'losa')
+def cuna(a0, a1, z0, z1): return [(PAT[0]+r_*math.cos(a_), PAT[1]+r_*math.sin(a_), z_) for r_, a_, z_ in ((RW+2.4, a0, z0), (PRO+.1, a0, z0), (PRO+.1, a1, z1), (RW+2.4, a1, z1))]
+niveles = [PFLO]+ESC+[FONDO_P]
+for k in range(4):
+    a0 = PG0+.04*k; a1 = a0+.04; z = niveles[k]; b.add(cuna(a0, a1, z, z), [(0, 1, 2, 3)], 'losa'); b.add(cuna(a1, a1+1e-4, z, niveles[k+1]), [(0, 1, 2, 3)], 'losa')
+    b.add([(PAT[0]+(RW+2.4)*math.cos(q), PAT[1]+(RW+2.4)*math.sin(q), h_) for q, h_ in ((a0, PFLO), (a1, PFLO), (a1, z), (a0, z))], [(0, 1, 2, 3)], 'losa')
+losa_sol([cuna(PG0-.002, PG0+.02, PFLO, PFLO), cuna(PG0+.02, G0, PFLO, FONDO_P)])
+for a0, a1, r0_, r1_ in ((PG0-.12, PG0+.002, RW, PRO), (PG1-.03, PG1+.08, RW, PRI+.3)):   # descanso al pie de la rampa y remate del otro lado
+    q = [(PAT[0]+r_*math.cos(a_), PAT[1]+r_*math.sin(a_), PFLO+.004) for r_, a_ in ((r0_, a0), (r1_, a0), (r1_, a1), (r0_, a1))]; b.add(q, [(0, 1, 2, 3)], 'losa')
+    if r1_ == PRO: losa_sol([q])
+b.add([(PAT[0]+r_*math.cos(PG1-.03), PAT[1]+r_*math.sin(PG1-.03), z_) for r_, z_ in ((RW+2.4, PFLO), (PRI+.3, PFLO), (PRI+.3, FONDO_P), (RW+2.4, FONDO_P))], [(0, 1, 2, 3)], 'losa')
+v = []                                                               # costado de la rampa al llegar abajo
 for a in np.linspace(PG1+SW*.95, PG1+SW, 24): zz = PTOP-D*((a-PG1)/SW); v += [(PAT[0]+PRI*math.cos(a), PAT[1]+PRI*math.sin(a), zz), (PAT[0]+PRI*math.cos(a), PAT[1]+PRI*math.sin(a), PFLO-.3)]
 b.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(23)], 'losa'); v = []
-for a in np.linspace(PG1+SW*.94, PG1+SW+.06, 24): v += [(PAT[0]+q*math.cos(a), PAT[1]+q*math.sin(a), PFLO-.004) for q in (PRI-.9, PRI+.05)]
-b.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(23)], 'losa')
-v = [(PAT[0]+q*math.cos(PG1+d_), PAT[1]+q*math.sin(PG1+d_), PFLO-.006) for q in (RW, PRI+.3) for d_ in (-.075, .05)]; b.add(v, [(0, 2, 3, 1)], 'losa')
-IS = 5.4; v, f = sweep([(IS+1.1, -.6), (IS+1.1, .32), (IS, .32), (IS, PFLO), (.01, PFLO)], 0, TAU, 72, PAT); b.add(v, [tuple(reversed(q)) for q in f], 'losa')
+for a in np.linspace(PG1+SW*.94, PG1+SW+.03, 24): v += [(PAT[0]+q*math.cos(a), PAT[1]+q*math.sin(a), PFLO-.004) for q in (PRI-.9, PRI+.05)]
+b.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(23)], 'losa'); SOL.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(23)], 'losa')
+v = []                                                               # la rampa baja suave los ultimos centimetros hacia el andador
+for a in np.linspace(PG1+SW*.955, PG1+SW, 12): zz = PTOP-D*((a-PG1)/SW); v += [(PAT[0]+(PRI+.02)*math.cos(a), PAT[1]+(PRI+.02)*math.sin(a), zz), (PAT[0]+(PRI-1.3)*math.cos(a), PAT[1]+(PRI-1.3)*math.sin(a), PFLO)]
+SOL.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(11)], 'losa')
+# la poza se derrama por el tajo: escalera ancha que baja hasta el fondo del mar
+def tj(u, n_, z): return (PAT[0]+TAJD[0]*u-TAJD[1]*n_, PAT[1]+TAJD[1]*u+TAJD[0]*n_, z)
+U0 = PRI-.5; HT = .8; RT = .3; NT = 11; pv = [(U0-.5, PFLO)]; ps = [(U0-.5, PFLO)]
+for k in range(1, NT+1): u0 = U0+HT*(k-1); z0, z1 = PFLO-RT*(k-1), PFLO-RT*k; pv += [(u0, z0), (u0, z1)]; ps += [(u0+(.13 if k == 1 else 0), z0), (u0+.55, z1)]
+pv += [(U0+HT*NT+1.5, PFLO-RT*NT)]; ps += [(U0+HT*NT+3, PFLO-RT*NT-.2)]
+for pf, donde in ((pv, b), (ps, SOL)):
+    v = [tj(u, n_, z) for u, z in pf for n_ in (-3.1, 3.1)]; donde.add(v, [(2*i, 2*i+1, 2*i+3, 2*i+2) for i in range(len(pf)-1)], 'losa')
+ag = [(U0+.2, AGUA_P+.02)]+[q for k in range(2, 6) for q in ((U0+HT*k-.02, PFLO-RT*k+.07), (U0+HT*k+.10, PFLO-RT*(k+1)+.05))]; ag = [q for q in ag if q[1] > -.12]; ag[0] = (U0+.2, AGUA_P+.02); ag.insert(1, (U0+HT+.1, AGUA_P+.02))
+v = [tj(u, n_, z) for u, z in ag for n_ in (-2.7, -1.3, 0, 1.3, 2.7)]; b.add(v, [(5*i+j, 5*i+j+1, 5*i+j+6, 5*i+j+5) for i in range(len(ag)-1) for j in range(4)], 'canal')
+v, f = sweep([(IS, AGUA_P), (RW+.05, AGUA_P)], 0, TAU, 120, PAT); b.add(v, f, 'poza'); v, f = sweep([(RW+2.3, AGUA_P), (PRO, AGUA_P)], PG0+.01, PG1, 30, PAT); b.add(v, f, 'poza')
 wa = math.radians(218); u_ = np.array([math.cos(wa), math.sin(wa)])  # piedras de paso hacia la campana
-for i in range(15): d_ = IS+.05+(RW-IS+.1)*(i+.5)/15; b.box((1.2, 2.1+.25*r3.uniform(-1, 1), .9), T(PAT[0]+u_[0]*d_, PAT[1]+u_[1]*d_, PFLO-.47+r3.uniform(-.03, .03), wa+r3.gauss(0, .03)), 'losa')
-b.out('Patio', 'Patio')
+for i in range(15): d_ = IS+.05+(RW-IS+.1)*(i+.5)/15; b.box((1.2, 2.1+.25*r3.uniform(-1, 1), 1.3), T(PAT[0]+u_[0]*d_, PAT[1]+u_[1]*d_, PFLO-.66+r3.uniform(-.02, .01), wa+r3.gauss(0, .03)), 'losa')
+losa_sol([[(PAT[0]+u_[0]*q-u_[1]*n_, PAT[1]+u_[1]*q+u_[0]*n_, PFLO-z_) for q, n_, z_ in e] for e in ([(IS-.3, -1, 0), (RW+.3, -1, 0), (RW+.3, 1, 0), (IS-.3, 1, 0)], [(IS, 1, 0), (RW, 1, 0), (RW, 1.45, 1.25), (IS, 1.45, 1.25)], [(IS, -1, 0), (RW, -1, 0), (RW, -1.45, 1.25), (IS, -1.45, 1.25)])])
+b.out('Fondo_patio', 'Patio')
 b = B(); r3 = random.Random(9)                                       # nichos, con huecos y alturas desiguales
 def nicho(r, a, z, k_):
     m4 = T(PAT[0]+r*math.cos(a), PAT[1]+r*math.sin(a), z, a+math.pi) @ Matrix.Scale(k_, 4)
@@ -344,20 +394,25 @@ def curtain(name, mt_, r0, out, a0, a1, top, bot, seed, gap):        # cortina d
         if gap(i/na): continue
         for k_ in range(nz): p = i*(nz+1)+k_; f.append((p, p+1, p+nz+2, p+nz+1))
     mesh(name, v, f, mt_, 'Patio', sm=True, uv=uv)
-curtain('Cascada_1', 'caida', PRO-.28, 1.5, PG0+.03, PG1-.03, PTOP+.17, -.05, 1, lambda u: False)
-curtain('Cascada_2', 'caida2', PRO-.33, 2.0, PG0+.05, PG1-.05, PTOP+.16, -.05, 5, lambda u: .43 < u < .50)
-curtain('Cascada_3', 'caida2', PRO-.2, 1.0, PG0+.04, PG1-.04, PTOP+.15, -.05, 8, lambda u: False)
+curtain('Cascada_1', 'caida', PRO-.28, 1.5, PG0+.03, PG1-.03, PTOP+.17, AGUA_P-.04, 1, lambda u: False)
+curtain('Cascada_2', 'caida2', PRO-.33, 2.0, PG0+.05, PG1-.05, PTOP+.16, AGUA_P-.04, 5, lambda u: .43 < u < .50)
+curtain('Cascada_3', 'caida2', PRO-.2, 1.0, PG0+.04, PG1-.04, PTOP+.15, AGUA_P-.04, 8, lambda u: False)
 
 # ---------------------------------------------------------------- puente del tajo, muelle, lanchas
 b = B(); c3 = PATHS[2]; t3, n3, _ = tajo(c3[:, 0], c3[:, 1]); cx_ = c3[np.argmin(np.where(t3 > PRO, n3, 1e9))].copy()   # donde el camino cruza el tajo
-zb = float(np.max(gz(cx_[0]+np.array([-8., 8.]), cx_[1]+np.array([0., 0.]))))+.12
-for i in range(46): b.box((.34, 4.6, .09), T(cx_[0]-8+i*.36, cx_[1]-(i-23)*.02, zb-.25*math.sin(math.pi*i/45)+random.gauss(0, .008), random.gauss(0, .02)), 'madera')
+mx_, my_ = np.meshgrid(np.arange(-8.2, 8.3, .4), np.arange(-3, 3.1, .5)); zb = float(np.max(gz(cx_[0]+mx_, cx_[1]+my_)+.25*np.sin(np.pi*(mx_+8.2)/16.4)))+.06   # ninguna roca asoma sobre las tablas
+for i in range(46): b.box((.34, 6.0, .09), T(cx_[0]-8+i*.36, cx_[1]-(i-23)*.02, zb-.25*math.sin(math.pi*i/45)+random.gauss(0, .008), random.gauss(0, .02)), 'madera')
+pf = [(-11.5, float(gz(cx_[0]-11.5, cx_[1]))-.08)]+[(-8.2+16.4*i/8, zb+.045-.25*math.sin(math.pi*i/8)) for i in range(9)]+[(11.5, float(gz(cx_[0]+11.5, cx_[1]))-.08)]
+losa_sol([[(cx_[0]+x0, cx_[1]-2.95, z0), (cx_[0]+x1, cx_[1]-2.95, z1), (cx_[0]+x1, cx_[1]+2.95, z1), (cx_[0]+x0, cx_[1]+2.95, z0)] for (x0, z0), (x1, z1) in zip(pf, pf[1:])])
+for sg in (-1, 1): losa_sol([[(cx_[0]-8.1, cx_[1]+sg*2.95, zb-.4), (cx_[0]+8.1, cx_[1]+sg*2.95, zb-.4), (cx_[0]+8.1, cx_[1]+sg*2.95, zb+1.1), (cx_[0]-8.1, cx_[1]+sg*2.95, zb+1.1)]])
 for sg in (-1, 1):
-    for i in range(9): b.tube(.06, .06, 1.15, T(cx_[0]-8+i*2.02, cx_[1]+sg*2.25, zb-.25*math.sin(math.pi*i/8)), 'madera', 8)
+    for i in range(9): b.tube(.06, .06, 1.15, T(cx_[0]-8+i*2.02, cx_[1]+sg*2.95, zb-.25*math.sin(math.pi*i/8)), 'madera', 8)
     for h_ in (.6, 1.1):
-        for i in range(8): z0, z1 = (zb-.25*math.sin(math.pi*k_/8)+h_ for k_ in (i, i+1)); b.box((2.06, .05, .06), T(cx_[0]-7+i*2.02, cx_[1]+sg*2.25, (z0+z1)/2, 0, 0, -math.atan2(z1-z0, 2.02)), 'madera')
+        for i in range(8): z0, z1 = (zb-.25*math.sin(math.pi*k_/8)+h_ for k_ in (i, i+1)); b.box((2.06, .05, .06), T(cx_[0]-7+i*2.02, cx_[1]+sg*2.95, (z0+z1)/2, 0, 0, -math.atan2(z1-z0, 2.02)), 'madera')
 da_ = DOCK; dr = float(Rcoast(np.array(da_))); u_ = np.array([math.cos(da_), math.sin(da_)]); n_ = np.array([-u_[1], u_[0]])
 DKU, DKN, DKR = u_.copy(), n_.copy(), dr
+q0, q1, q2 = u_*(dr-9.5), u_*(dr-6.8), u_*(dr+19.6)
+for (a_, za_), (c_, zc_) in (((q0, float(gz(*q0))-.1), (q1, 1.30)), ((q1, 1.30), (q2, 1.30))): losa_sol([[(*(a_-n_*1.2), za_), (*(c_-n_*1.2), zc_), (*(c_+n_*1.2), zc_), (*(a_+n_*1.2), za_)]])
 for i in range(74): p = u_*(dr-7+i*.36); b.box((.33, 2.4+random.uniform(-.1, .1), .08), T(*p, 1.25+random.gauss(0, .01), da_+random.gauss(0, .012)), 'madera')
 for i in range(8):
     for sg in (-1, 1): p = u_*(dr-5+i*3.4)+n_*sg*1.15; b.tube(.13, .12, 4.4+.35*((i*3+sg) % 2), T(*p, -2.6), 'madera', 10)
@@ -380,14 +435,17 @@ p = u_*(dr-5.5)+n_*9; lancha(p[0], p[1], float(gz(p[0], p[1]))+.24, da_+.6, 'lan
 p = np.array([CEN[0]-17.0, CEN[1]-4.5]); zc = float(gz(p[0]-2.5, p[1])); b = B()                     # plataforma del cenote
 for i in range(13): b.box((.42, 3.4, .1), T(p[0]-2.4+i*.45, p[1], zc+.18), 'madera')
 for sg in (-1, 1): b.box((6, .18, .22), T(p[0]+.2, p[1]+sg*1.4, zc+.03), 'madera'); b.tube(.10, .10, 8, T(p[0]+2.6, p[1]+sg*1.4, zc-7), 'madera', 10)
+losa_sol([[(p[0]-4.2, p[1]+y_, zc-.1) if i_ == 0 else (p[0]+(-2.6 if i_ == 1 else 3.2), p[1]+y_, zc+.235) for i_, y_ in e] for e in ([(0, -1.7), (1, -1.7), (1, 1.7), (0, 1.7)], [(1, -1.7), (2, -1.7), (2, 1.7), (1, 1.7)])])
 b.out('Plataforma_cenote', 'Muelle')
 
 # ---------------------------------------------------------------- órgano de mar
-prof = [(STEP0, -5.)]
-for i in range(NST):
-    prof += [(STEP0+i*TREAD, -.5+RISE*(i+1)-.42+.0 if i == 0 else -.5+RISE*i), (STEP0+i*TREAD, -.5+RISE*(i+1))]
-    prof[-2] = (STEP0+i*TREAD, -5. if i == 0 else -.5+RISE*i)
-prof = prof[1:]+[(PL1, PLAZA), (PL1, PLAZA-.6)]
+prof = [(STEP0-NSUB*TREAD, -5.4)]; liso = [(STEP0-NSUB*TREAD-1.2, -.5+RISE*(1-NSUB)-.75)]
+for i in range(-NSUB, NST):                                          # siguen bajo el agua hasta el lecho
+    r_ = STEP0+i*TREAD; z_ = -.5+RISE*(i+1); prof += [(r_, z_-RISE), (r_, z_)] if i > -NSUB else [(r_, z_)]
+    if i > -NSUB: liso += [(r_-.5, z_-RISE)]
+    liso += [(r_, z_)]
+prof += [(PL1, PLAZA), (PL1+3.5, PLAZA-1.1)]; liso += [(PL1, PLAZA), (PL1+3.5, PLAZA-1.1)]
+v, f = sweep(liso, -OHALF, OHALF, 80, OC); SOL.add(v, f, 'losa')
 v, f = sweep(prof, -OHALF, OHALF, 160, OC)
 b = B(); b.add(v, [tuple(reversed(q)) for q in f], 'concreto')
 for i in range(1, NST):                                              # filos de cobre
@@ -396,29 +454,27 @@ for i in range(1, NST):                                              # filos de 
         v, f = sweep([(r-.015, z-.09), (r-.015, z+.012), (r+.13, z+.012), (r+.13, z-.05)], -OHALF, OHALF, 160, OC); b.add(v, [tuple(reversed(q)) for q in f], 'cobre')
 for sgn in (-1, 1):                                                  # muros laterales
     a = sgn*(OHALF+.012); u = Vector((math.cos(a), math.sin(a), 0)); w = Vector((-u.y, u.x, 0))*.5; c = Vector((*OC, 0))
-    pts = [(STEP0-1.5, -5), (STEP0-1.5, .55), (STEP1, PLAZA+.55), (PL1, PLAZA+.55), (PL1, -5)]
+    pts = [(STEP0-NSUB*TREAD-.5, -5.4), (STEP0-NSUB*TREAD-.5, -3.3), (STEP0-1.5, .55), (STEP1, PLAZA+.55), (PL1, PLAZA+.55), (PL1, -5.4)]
     v = [c+u*r+w*k_+Vector((0, 0, z)) for k_ in (-1, 1) for r, z in pts]
-    b.add(v, [(0,1,2,3,4), (9,8,7,6,5)]+[(i, i+5, (i+1) % 5+5, (i+1) % 5) for i in range(5)], 'concreto')
-for deg in (-40, -22, 22, 40, 4.6, -4.6):                              # pasillos con medio escalon para subir a pie
-    a_ = math.radians(deg)
-    for i in range(NST):
-        r_ = STEP0+i*TREAD; z_ = -.5+RISE*(i+1)
-        if i < NST-1: b.box((TREAD/2, 1.3, RISE/2), T(OC[0]+(r_+TREAD*.75)*math.cos(a_), OC[1]+(r_+TREAD*.75)*math.sin(a_), z_+RISE/4, a_), 'concreto')
-b.out('Escalinata', 'Organo')
+    f = [(0,1,2,3,4,5), (11,10,9,8,7,6)]+[(i, i+6, (i+1) % 6+6, (i+1) % 6) for i in range(6)]; b.add(v, f, 'concreto'); SOL.add(v, f, 'concreto')
+b.out('Escalinata', 'Organo'); b = B()
+v, f = sweep([(STEP0-NSUB*TREAD-1, .035), (STEP0+TREAD-.02, .035)], -OHALF+.012, OHALF-.012, 60, OC); b.add(v, f, 'orilla'); b.out('Orilla_organo', 'Organo'); b = B()
+for k_ in range(30):                                                 # bocas en el agua
+    a = -OHALF+2*OHALF*(k_+.5)/30; b.tube(.24, .24, 2.6, T(OC[0]+(STEP0+.4)*math.cos(a), OC[1]+(STEP0+.4)*math.sin(a), .02, a) @ Matrix.Rotation(-math.pi/2-.09, 4, 'Y'), 'tubo', 16, .04)
+b.out('Bocas', 'Organo')
 b = B(); gl = B()
 for i in (2, 4, 5, 7, 8):                                            # ranuras por donde sale el sonido
     r = STEP0+i*TREAD; z = -.5+RISE*(i+.52); cnt = int(r*2*OHALF/1.9)
     for k_ in range(cnt):
         a = -OHALF+2*OHALF*(k_+.5)/cnt; m4 = T(OC[0]+r*math.cos(a), OC[1]+r*math.sin(a), z, a)
         b.box((.05, .62, .19), m4, 'cobre'); b.box((.07, .52, .09), m4, 'negro')
-for k_ in range(30):                                                 # bocas en el agua
-    a = -OHALF+2*OHALF*(k_+.5)/30; b.tube(.24, .24, 2.6, T(OC[0]+(STEP0+.4)*math.cos(a), OC[1]+(STEP0+.4)*math.sin(a), .02, a) @ Matrix.Rotation(-math.pi/2-.09, 4, 'Y'), 'tubo', 16, .04)
 RP = 54.6; NP = 65; TOPS = []
-v, f = sweep([(RP-.95, PLAZA-.1), (RP-.95, PLAZA+.46), (RP+.75, PLAZA+.46), (RP+.75, PLAZA-.1)], math.radians(3.6), OHALF-.05, 70, OC); b.add(v, [tuple(reversed(q)) for q in f]+[(0,1,2,3), tuple(range(len(v)-1, len(v)-5, -1))], 'concreto')
-v, f = sweep([(RP-.95, PLAZA-.1), (RP-.95, PLAZA+.46), (RP+.75, PLAZA+.46), (RP+.75, PLAZA-.1)], -OHALF+.05, -math.radians(3.6), 70, OC); b.add(v, [tuple(reversed(q)) for q in f]+[(0,1,2,3), tuple(range(len(v)-1, len(v)-5, -1))], 'concreto')
+G2 = (math.radians(-17.8), math.radians(-12.2)); BANCAS = [(math.radians(3.6), OHALF-.05), (G2[1], -math.radians(3.6)), (-OHALF+.05, G2[0])]   # al centro pasa el agua; por el otro hueco, el camino
+for a0_, a1_ in BANCAS:
+    v, f = sweep([(RP-.95, PLAZA-.1), (RP-.95, PLAZA+.46), (RP+.75, PLAZA+.46), (RP+.75, PLAZA-.1)], a0_, a1_, max(6, int(80*(a1_-a0_))), OC); b.add(v, [tuple(reversed(q)) for q in f]+[(0,1,2,3), tuple(range(len(v)-1, len(v)-5, -1))], 'concreto')
 for i in range(NP):                                                  # tubos en forma de ola
     u = i/(NP-1); a = (-1+2*u)*(OHALF-.075)
-    if abs(a) < math.radians(4.2): continue
+    if abs(a) < math.radians(4.2) or G2[0]-.008 < a < G2[1]+.008: continue
     h = 2.6+6.8*(.5+.5*math.sin(u*TAU*1.55-.55))**1.25+1.6*math.sin(u*TAU*4.1+1)*.35; h = max(2.2, h)
     r = .235+.031*h+(.03 if i % 2 else 0); p = (OC[0]+RP*math.cos(a), OC[1]+RP*math.sin(a)); z = PLAZA+.46
     m4 = T(*p, z, a+math.pi)                                         # +X local mira al mar
@@ -432,15 +488,15 @@ for i in range(NP):                                                  # tubos en 
     gl.tube(.09, .09, .03, m4 @ T(r+.24, 0, .0), 'luz_tubo', 10)
 o = b.out('Organo_de_Mar', 'Organo', sm=True)
 gc = B()
-for a0_, a1_ in ((math.radians(4), OHALF-.06), (-OHALF+.06, -math.radians(4))):
-    v, f = sweep([(RP-.86, PLAZA+.475), (RP-.74, PLAZA+.475)], a0_, a1_, 80, OC); gl.add(v, [tuple(reversed(q)) for q in f], 'luz_tubo')
+for a0_, a1_ in BANCAS:
+    v, f = sweep([(RP-.86, PLAZA+.475), (RP-.74, PLAZA+.475)], a0_+.01, a1_-.01, max(6, int(80*(a1_-a0_))), OC); gl.add(v, [tuple(reversed(q)) for q in f], 'luz_tubo')
 for i in (2, 5, 8):                                                  # luz calida bajo el filo de los escalones
     r_ = STEP0+i*TREAD; z_ = -.5+RISE*(i+1)-.10; v, f = sweep([(r_-.03, z_), (r_-.03, z_+.035)], -OHALF, OHALF, 120, OC); gl.add(v, [tuple(reversed(q)) for q in f], 'luz')
 gl.out('Luces_organo', 'Organo')
 
 # ---------------------------------------------------------------- El Aro
 R0 = 20.6; N = 160; v = []; uv = []; f = []; K = 4*6
-yaw = 0.; AC = Vector((*AROC, 3.7+R0-2.06))
+yaw = 0.; AC = Vector((*AROC, 3.7+R0-2.42))
 MA = Matrix.Translation(AC) @ Matrix.Rotation(yaw, 4, 'Z')
 def sect(t):
     lo = .5+.5*math.cos(t)                                           # 1 abajo, 0 arriba
@@ -478,9 +534,11 @@ for y in range(150, y1, 9): b.box((.13, 3.2, .02), T(cx, y, 3.72), 'blanco')
 for y in range(148, y1, 26):
     b.tube(.09, .06, 5.2, T(cx+5.0, y, 3.7), 'cobre', 10); b.box((1.5, .12, .10), T(cx+4.35, y, 8.85), 'cobre'); b.box((.55, .2, .06), T(cx+3.8, y, 8.78), 'luz')
 b.box((9, 9, .4), T(PARK[0], PARK[1]+5.5, 3.5), 'asfalto')
-b.tube(9, 9, .5, T(*PADH, 9.32), 'losa', 64); v, f = sweep([(7.4, .51), (8.0, .51)], 0, TAU, 72, PADH, 9.32); b.add(v, f, 'blanco')
+b.tube(11, 9, .5, T(*PADH, 9.32), 'losa', 64); SOL.tube(11, 9, .5, T(*PADH, 9.32), 'losa', 32); v, f = sweep([(7.4, .51), (8.0, .51)], 0, TAU, 72, PADH, 9.32); b.add(v, f, 'blanco')
 for x, y, w, h in ((-1.6, 0, .7, 5), (1.6, 0, .7, 5), (0, 0, 3.2, .7)): b.box((w, h, .02), T(PADH[0]+x, PADH[1]+y, 9.83), 'blanco')
 for i in range(12): a = TAU*i/12; b.tube(.12, .12, .12, T(PADH[0]+8.5*math.cos(a), PADH[1]+8.5*math.sin(a), 9.8), 'luz', 10)
+for (a_, za_), (c_, zc_) in zip(((126, 3.42), (136, 3.71), (524, 3.71)), ((136, 3.71), (524, 3.71), (533, 3.50))): losa_sol([[(cx-5.0, a_, za_), (cx+5.0, a_, za_), (cx+5.0, c_, zc_), (cx-5.0, c_, zc_)]])
+for sg in (-1, 1): losa_sol([[(cx+sg*4.72, 140, 3.2), (cx+sg*4.72, 524, 3.2), (cx+sg*4.72, 524, 4.35), (cx+sg*4.72, 140, 4.35)], [(cx+sg*4.72, 140, 4.35), (cx+sg*4.72, 524, 4.35), (cx+sg*5.2, 524, 4.35), (cx+sg*5.2, 140, 4.35)], [(cx+sg*5.2, 136, 1.2), (cx+sg*5.2, 524, 1.2), (cx+sg*5.2, 524, 4.35), (cx+sg*5.2, 136, 4.35)]])
 b.out('Calzada', 'Calzada')
 
 # ---------------------------------------------------------------- rocas
@@ -489,7 +547,9 @@ def inst(kind, x, y, z, s, where=None, rot=None):
     if kind.startswith('isla_mata'): s = tuple(q*.55 for q in s) if isinstance(s, tuple) else s*.55
     LUGARES.setdefault(kind, []).append([round(float(q), 3) for q in (x, y, z, *(rot or (0, 0, random.random()*TAU)), *(s if isinstance(s, tuple) else (s, s, s)))])
 RO = ['roca_%d' % i for i in range(6)]
-def rock(x, y, z, s): inst(random.choice(RO), x, y, z-.12*s, s, 'Rocas', (random.gauss(0, .3), random.gauss(0, .3), random.random()*TAU))
+def rock(x, y, z, s):
+    if path_near([x], [y])[0][0] < 3.0+1.15*s: return
+    inst(random.choice(RO), x, y, z-.12*s, s, 'Rocas', (random.gauss(0, .3), random.gauss(0, .3), random.random()*TAU))
 def in_org(x, y, m=0.): 
     r = math.hypot(x-OC[0], y-OC[1]); return abs(math.atan2(y-OC[1], x-OC[0])) < OHALF+m/40 and r < PL1+m
 for k_ in range(1500):
@@ -542,7 +602,7 @@ pp = []; tries = 0
 while len(pp) < 330 and tries < 60000:                               # manchones: densos a sotavento y junto al cenote
     tries += 1; x, y = random.uniform(-150, 165), random.uniform(-165, 145); near = max(math.exp(-((cenote(x, y)-5)/9)**2), .8*math.exp(-((laguna(x, y)-4)/7)**2))
     k_ = float(fbm(x, y, .030, 2))*2.2+.40*float(smooth(-70, 90, x))-.10+.9*near
-    if random.random() > k_ or not free(x, y, 3.2) or blocks(x, y) or any(math.hypot(x-a, y-c) < 3.4 for a, c in pp): continue
+    if random.random() > k_ or not free(x, y, 3.2) or path_near([x], [y])[0][0] < 5.2 or blocks(x, y) or any(math.hypot(x-a, y-c) < 3.4 for a, c in pp): continue
     pp.append((x, y)); inst(random.choice(PI), x, y, float(gz(x, y))-.12, random.uniform(1.1, 2.0)*(1+.15*near), 'Arboles')
 # pasto
 xs = rng.uniform(-155, 172, 70000); ys = rng.uniform(-178, 150, 70000); d, _ = path_near(xs, ys); i_ = ((xs+LADO)/STEP).astype(int); j_ = ((ys+LADO)/STEP).astype(int)
@@ -556,13 +616,14 @@ for k_ in range(260):                                                # tules en 
 # ---------------------------------------------------------------- salida para Godot
 import json, os
 def escribir(out):
+    SOL.out('Solidos', 'Solidos')
     os.makedirs(out, exist_ok=True)
     # Fila por fila de norte a sur, como HeightMapShape3D: z de Godot = -y
     alturas = Hf.T[::-1]; alturas.astype('<f4').tofile(out+'/relieve.bin')
     capas = np.stack([rockm, beach, camino, np.clip(1-smooth(0, 5, np.abs(laguna(X, Y))), 0, 1)], -1).transpose(1, 0, 2)[::-1]
     np.clip(capas*255, 0, 255).astype('u1').tofile(out+'/suelo.bin')
     datos = {'lado': LADO, 'centro_patio': PAT.tolist(), 'cenote': CEN.tolist(), 'laguna': LAG.tolist(), 'laguna_y': LAGZ, 'aljibe': [*TANK.tolist(), TANKZ], 'organo': [*OC.tolist(), STEP0, STEP1, PL1, OHALF],
-             'aro': AROC.tolist(), 'muelle': [*(DKU*DKR).tolist(), DOCK], 'puente': [float(cx_[0]), float(cx_[1]), float(zb)], 'helipuerto': [*PADH.tolist(), 9.83], 'patio': [PRO, PRI, PTOP, PFLO, PG0, PG1, TAJ],
+             'aro': AROC.tolist(), 'muelle': [*(DKU*DKR).tolist(), DOCK], 'puente': [float(cx_[0]), float(cx_[1]), float(zb)], 'helipuerto': [*PADH.tolist(), 9.83], 'patio': [PRO, PRI, PTOP, PFLO, PG0, PG1, TAJ, FONDO_P],
              'estacionamiento': PARK.tolist(), 'calzada': [float(cx), float(y0), float(y1)], 'caminos': [[[round(float(a), 2), round(float(b), 2), round(float(c), 2)] for (a, b), c in zip(P[::6].tolist()+[P[-1].tolist()], PH[i][::6].tolist()+[float(PH[i][-1])])] for i, P in enumerate(PATHS)],
              'acequia': [[round(float(q), 2) for q in (*p, z)] for p, z in zip(AC_[::8], za[::8])], 'arroyo': [[round(float(q), 2) for q in (*p, z)] for p, z in zip(AR[::6], zr[::6])], 'lugares': LUGARES}
     json.dump(datos, open(out+'/lugares.json', 'w'), separators=(',', ':'))

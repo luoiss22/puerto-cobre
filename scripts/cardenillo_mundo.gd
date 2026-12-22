@@ -8,6 +8,8 @@ const TERRENO: Shader = preload("res://shaders/cardenillo_terreno.gdshader")
 const PIEDRA: Shader = preload("res://shaders/cardenillo_piedra.gdshader")
 const CASCADA: Shader = preload("res://shaders/cardenillo_cascada.gdshader")
 const AGUA: Shader = preload("res://shaders/cardenillo_agua.gdshader")
+const POZA: Shader = preload("res://shaders/cardenillo_poza.gdshader")
+const ORILLA: Shader = preload("res://shaders/cardenillo_orilla.gdshader")
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const PARKED: Array[VehicleDefinition] = [
 	preload("res://assets/vehicles/blue-sedan-car.tres"),
@@ -20,7 +22,10 @@ const LOD_RANGES := [0.0, 170.0, 420.0, 0.0]
 const SKIRT := 4.0
 const LIFT := CityTerrain.COLLISION_LIFT
 ## Superficies que se ven pero no se pisan
-const SIN_CUERPO := ["canal", "negro", "luz", "luz_aro", "luz_tubo", "luz_nicho", "caida", "caida2", "laguna", "cobre"]
+const SIN_CUERPO := ["canal", "negro", "luz", "luz_aro", "luz_tubo", "luz_nicho", "caida", "caida2", "laguna", "cobre", "poza", "orilla"]
+## Piezas que solo se ven. Lo que se pisa en ellas viene liso en solidos.glb: con los cantos de las
+## tablas, los escalones o las rayas del carril un coche se frenaba en seco
+const SOLO_VISTA := ["Calzada", "Escalinata", "Bocas", "Fondo_patio", "Muelle", "Plataforma_cenote"]
 
 var _body: StaticBody3D
 var _materials := {}
@@ -214,6 +219,16 @@ func _material(name: String) -> Material:
 		"canal":
 			m = ShaderMaterial.new()
 			m.shader = AGUA
+		"poza":
+			m = ShaderMaterial.new()
+			m.shader = POZA
+		"orilla":
+			var organ: Array = Cardenillo.datos["organo"]
+			m = ShaderMaterial.new()
+			m.shader = ORILLA
+			m.set_shader_parameter("centro", Cardenillo.mundo(organ[0], organ[1]))
+			m.set_shader_parameter("radio", organ[2])
+			m.set_shader_parameter("piedra", _tex("concreto.jpg"))
 		"laguna":
 			m = ShaderMaterial.new()
 			m.shader = AGUA
@@ -274,12 +289,14 @@ func _models() -> void:
 			node.mesh = mesh
 			node.transform = (parts[name][1] as Transform3D).translated(root)
 			node.visibility_range_end = 260.0 if name.begins_with("Luces") else item[1]
-			if item[0] in ["nichos", "agua"] or name.begins_with("Cascada") or name.begins_with("Lu"):
+			if item[0] in ["nichos", "agua"] or name.begins_with("Cascada") or name.begins_with("Lu") or name.begins_with("Orilla"):
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(node)
-			if item[0] != "nichos":
+			if item[0] != "nichos" and name not in SOLO_VISTA:
 				_solid(mesh, node.transform)
-	_ramps()
+	var solids := _parts("solidos")
+	for name: String in solids:
+		_solid(_dress(solids[name][0]), (solids[name][1] as Transform3D).translated(root))
 	var boats := _parts("lanchas")
 	for name: String in boats:
 		var boat := MeshInstance3D.new()
@@ -302,8 +319,15 @@ func _solid(mesh: Mesh, pose: Transform3D) -> void:
 			continue
 		var arrays := mesh.surface_get_arrays(s)
 		var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-		for i: int in arrays[Mesh.ARRAY_INDEX]:
-			faces.append(vertices[i])
+		var ids: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+		for i in range(0, ids.size(), 3):
+			var a := vertices[ids[i]]
+			var b := vertices[ids[i + 1]]
+			var c := vertices[ids[i + 2]]
+			# La base de El Aro cruza por debajo de la calzada: ahí manda el tablero
+			if name == "aro" and maxf(a.y, maxf(b.y, c.y)) < 5.0:
+				continue
+			faces.append_array([a, b, c])
 	if faces.is_empty():
 		return
 	var shape := ConcavePolygonShape3D.new()
@@ -313,27 +337,6 @@ func _solid(mesh: Mesh, pose: Transform3D) -> void:
 	collider.shape = shape
 	collider.transform = pose
 	_body.add_child(collider)
-
-
-## Los pasillos de medio escalón del órgano llevan una rampa invisible para subir caminando
-func _ramps() -> void:
-	var organ: Array = Cardenillo.datos["organo"]
-	var from: float = organ[2]
-	var to: float = organ[3]
-	for deg: float in [-40.0, -22.0, -4.6, 4.6, 22.0, 40.0]:
-		var dir := Vector2.from_angle(deg_to_rad(deg))
-		var side := Vector2(-dir.y, dir.x) * 0.8
-		var points := PackedVector3Array()
-		for end: Array in [[from - 0.05, -0.08], [to - 1.6, 3.71]]:
-			for s: float in [-1.0, 1.0]:
-				var q := Vector2(organ[0], organ[1]) + dir * float(end[0]) + side * s
-				points.append(_at(q.x, q.y, end[1]))
-				points.append(_at(q.x, q.y, float(end[1]) - 0.6))
-		var shape := ConvexPolygonShape3D.new()
-		shape.points = points
-		var collider := CollisionShape3D.new()
-		collider.shape = shape
-		_body.add_child(collider)
 
 
 # --- Naturaleza ---------------------------------------------------------------------------
@@ -579,7 +582,7 @@ func _process(_delta: float) -> void:
 		(item[0] as MeshInstance3D).transform = Transform3D(tilt * rest.basis, rest.origin + Vector3(0, sin(t * 1.1 + phase) * 0.08, 0))
 
 
-## Quien cae a pie al cenote, al patio o al tajo sale empapado a la orilla. En mar abierto
+## Quien se hunde en el cenote o en el tajo sale empapado a la orilla. En mar abierto
 ## y en coche manda la regla de siempre (isla_mundo.gd)
 func _physics_process(_delta: float) -> void:
 	if _player == null:
@@ -599,14 +602,11 @@ func _shore(p: Vector2) -> Vector3:
 	var cenote := Cardenillo.lugar("cenote")
 	if p.distance_to(cenote) < 24.0:
 		# A la plataforma de madera del poniente
-		var edge := cenote + Vector2(-21.5, 4.5)
+		var edge := cenote + Vector2(-24.0, 4.5)
 		return CityGrid.lift(Vector3(edge.x, 0.3, edge.y))
 	var center := Cardenillo.lugar("centro_patio")
 	var d := p - center
 	var tajo: float = Cardenillo.datos["patio"][6]
-	if d.length() < 37.0:
-		var dry := center + (d.normalized() if d.length() > 1.0 else Vector2.DOWN) * 28.3
-		return Vector3(dry.x, float(Cardenillo.datos["patio"][3]) + Cardenillo.SEA_Y + 0.3, dry.y)
 	# El tajo corre hacia el sur; se sale por el andador del patio
 	if absf(angle_difference(atan2(-d.y, d.x), tajo)) < 0.28 and d.length() < 118.0:
 		var inside := center + Vector2.from_angle(-tajo) * 28.3
@@ -618,6 +618,8 @@ func _shore(p: Vector2) -> Vector3:
 
 ## Vistas para _perf/isla_shots.tscn -- --set=cardenillo
 func views(set_name: String) -> Array:
+	if set_name == "cardenillo_x":
+		return views("cardenillo").filter(func(v: Array) -> bool: return v[0] in ["c_escalones", "c_paso", "c_paso_acequia", "c_puente"])
 	if set_name == "cardenillo_noche":
 		_plata.toggle_night(get_node("../../WorldEnvironment"), get_node("../../Sun"))
 		return views("cardenillo").filter(func(v: Array) -> bool: return v[0] in ["c_patio_abajo", "c_patio", "c_organo", "c_organo_mar", "c_aro"]).map(func(v: Array) -> Array: return [v[0] + "_noche", v[1], v[2]])
@@ -628,6 +630,10 @@ func views(set_name: String) -> Array:
 		["c_patio_abajo", _at(-2.6, -30.2, 2.75), _at(30, 5, 5)],
 		["c_organo", _at(-157.5, 39.5, 5.6), _at(-135, -26, 5.6)],
 		["c_organo_mar", _at(-193, -14, 7.6), _at(-136, 7, 4.2)],
+		["c_poza", _at(30, -28, 4.2), _at(12, -18, 0.4)],
+		["c_escalones", _at(-151, 22, 5.6), _at(-161, -2, -1.5)],
+		["c_paso", _at(-66, -84, 11), _at(-86, -72, 5)],
+		["c_paso_acequia", _at(27, 74, 17), _at(35, 58, 12.5)],
 		["c_cenote", _at(-60, 38, 12.5), _at(-69, 66, 1)],
 		["c_aro", Vector3(1185.6, 5.6, 422), Vector3(1188.5, 17.5, 465)],
 		["c_laguna", _at(-160, -124, 30), _at(-74, -66, 0)],
