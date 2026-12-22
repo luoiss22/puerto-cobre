@@ -213,7 +213,8 @@ func commit(lods := false) -> ArrayMesh:
 		if not m.begins_with("pintura") and not m.begins_with("metal"):
 			st.generate_tangents()
 		st.commit(mesh)
-		mesh.surface_set_material(mesh.get_surface_count() - 1, material(m))
+		# Algunas superficies registradas traen shader propio
+		mesh.surface_set_material(mesh.get_surface_count() - 1, _materials[m] if _materials.has(m) else material(m))
 	if lods:
 		return IslaFachadas.with_lods(mesh)
 	return mesh

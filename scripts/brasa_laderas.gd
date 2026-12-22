@@ -1,7 +1,7 @@
 extends "res://scripts/brasa_caldera.gd"
 
 ## Barrios de la pared interior. Ángulos desde la boca del túnel, en el marco de La Caldera.
-## La ronda queda a 74 m. Se conservan libres la boca, el puente del elevador (-30°),
+## La ronda queda a 112 m. Se conservan libres la boca, el puente del elevador (-30°),
 ## el Hotel Caldera (-134° a -64°) y el patio de La Fragua en el extremo opuesto.
 enum { TELA, AZAHAR, RELOJ, FORJA, HUERTAS }
 const CALLES := [
@@ -14,7 +14,13 @@ const CALLES := [
 	[TELA, -24, -13, [-20]],
 ]
 const NOMBRES := ["LOS TELARES", "EL AZAHAR", "DEL RELOJ", "LA FORJA", "LAS HUERTAS"]
-const FRENTES := [98.5, 103.7, 108.9, 114.1]
+const FRENTES := [136.5, 141.7, 146.9, 152.1]
+## Hueco de cada escalinata en la fila de casas y en el barandal de arriba, en metros sobre la curva
+const PASO_ANTES := 6.28
+const PASO_DESPUES := 9.63
+const BARANDAL_ANTES := 4.99
+const BARANDAL_DESPUES := 9.2
+const MEDIA_ESCALERA := 5.33
 const PISO := 6.2
 const COLORES := [
 	[Color("c95346"), Color("e6ac49"), Color("298b92"), Color("e28e82"), CAL],
@@ -33,12 +39,15 @@ const LOCALES := [
 # Cada manzana alta ocupa una franja diferente de la ladera. Los cortes dejan ver la roca.
 # [radio, altura de la acera, tramos de casas]
 const ALTOS := [
-	[117.7, 26.1, [[16, 47], [50, 84], [89, 132], [134, 153], [157, 177], [-179, -160], [-157, -138], [-62, -39]]],
-	[121.2, 34.5, [[12, 35], [38, 67], [71, 99], [105, 133], [145, 156], [158, 182], [-176, -159], [-156, -136], [-61, -37], [-22, -9]]],
-	[124.7, 42.8, [[19, 44], [47, 78], [90, 115], [121, 134], [145, 163], [165, 192], [-161, -141], [-133, -107], [-93, -73], [-67, -44], [-23, -11]]],
-	[128.2, 51.4, [[23, 53], [65, 89], [96, 114], [122, 150], [156, 169], [-168, -150], [-143, -111], [-102, -74], [-62, -40], [-21, -11]]],
-	[131.8, 59.0, [[29, 46], [77, 96], [130, 151], [-154, -126], [-94, -81], [-55, -42]]],
+	[155.7, 26.1, [[16, 47], [50, 84], [89, 132], [134, 156], [170, 177], [-179, -169], [-156, -138], [-62, -39]]],
+	[159.2, 34.5, [[12, 35], [38, 67], [71, 99], [105, 133], [145, 156], [169, 182], [-177, -169], [-156, -136], [-61, -37], [-22, -9]]],
+	[162.7, 42.8, [[19, 44], [47, 78], [90, 115], [121, 134], [145, 157], [169, 191], [-157, -141], [-133, -107], [-93, -73], [-67, -44], [-23, -11]]],
+	[166.2, 51.4, [[23, 53], [65, 89], [96, 114], [122, 157], [-157, -148], [-143, -111], [-102, -74], [-62, -40], [-21, -11]]],
+	[169.8, 59.0, [[29, 46], [77, 96], [130, 151], [-154, -126], [-94, -81], [-55, -42]]],
 ]
+
+## Rumbos donde el filo tiene mirador u observatorio: ahí las azoteas quedan abajo del barandal
+const MIRADORES := [62.0, 118.0, -75.0, 180.0]
 
 var paseos: Array[PackedVector3Array] = []
 var _locales_usados := {}
@@ -58,9 +67,9 @@ func calle(datos: Array) -> void:
 			_fila(barrio, inicio, fin, r, y, nivel)
 			continue
 		var centro: float = subidas[nivel]
-		_fila(barrio, inicio, centro - 3.65, r, y, nivel)
+		_fila(barrio, inicio, centro - rad_to_deg(PASO_ANTES / r), r, y, nivel)
 		_escalinata(centro, r, y, barrio)
-		_fila(barrio, centro + 5.6, fin, r, y, nivel)
+		_fila(barrio, centro + rad_to_deg(PASO_DESPUES / r), fin, r, y, nivel)
 	# Peatones sobre la calle alta. Usan la cota de la losa, no la del terreno de abajo.
 	if fin - inicio > 18.0:
 		var ruta := PackedVector3Array()
@@ -79,7 +88,7 @@ func _anden(desde: float, hasta: float, nivel: int, escalera: float) -> void:
 	var r: float = FRENTES[nivel - 1]
 	var a := deg_to_rad(desde)
 	var b := deg_to_rad(hasta)
-	var n := ceili((hasta - desde) / 3.0)
+	var n := ceili((hasta - desde) / 2.2)
 	var ancho := 6.4
 	var radio := r - 0.85 + ancho * 0.5
 	extrude("basalto", sector(a, b, r - 0.85, r + 5.55, n), y - 0.39, y, W, "adoquin", W, true)
@@ -88,7 +97,7 @@ func _anden(desde: float, hasta: float, nivel: int, escalera: float) -> void:
 		var dir := Vector3(cos(ang), 0, sin(ang))
 		solid(dir * radio + Vector3.UP * (y - 0.2), Vector3(ancho, 0.4, (b - a) * (r + 5.55) / n + 0.05), Basis(Vector3.UP, -ang))
 	# Dos tramos con un hueco exacto frente al descanso.
-	for tramo: Vector2 in [Vector2(desde, escalera + 2.9), Vector2(escalera + 5.35, hasta)]:
+	for tramo: Vector2 in [Vector2(desde, escalera + rad_to_deg(BARANDAL_ANTES / r)), Vector2(escalera + rad_to_deg(BARANDAL_DESPUES / r), hasta)]:
 		if tramo.y <= tramo.x:
 			continue
 		var linea := []
@@ -103,7 +112,7 @@ func _escalinata(centro: float, r: float, y: float, barrio: int) -> void:
 	frame = facing_hub(centro, r, y)
 	# El talud de la escalera lleva piedra, azulejo y dos faroles.
 	block("seco", Vector3(1.72, 2.96, -3.42), Vector3(16.25, 6.4, 6.1), W)
-	var largo := r * deg_to_rad(3.1)
+	var largo := MEDIA_ESCALERA
 	var bajo := Vector3(-largo, 0, 1.98)
 	var alto := Vector3(largo, PISO, 1.98)
 	stairs(bajo, alto, 2.55, "aplanado", CAL, -0.09)
@@ -252,6 +261,16 @@ func altos(r: float, cota: float, tramo: Array) -> void:
 		var terreno := CityGrid.ground_y(p.x, p.z) - hub.origin.y
 		# En el hombro más alto, el antepecho asoma por encima del basalto.
 		y = maxf(y, terreno + 0.38)
+		# Desde el Camino del Filo se ve el cráter por encima de las azoteas
+		var orilla := spot(mid, Volcan.RIM_R)
+		var filo := maxf(CityGrid.ground_y(orilla.x, orilla.z), Volcan.roof_y(orilla.x, orilla.z)) - hub.origin.y
+		var tope := filo - 0.4 + 1.2 * sin(mid * 1.7 + r)
+		for rumbo: float in MIRADORES:
+			if absf(wrapf(mid - rumbo, -180.0, 180.0)) < 9.0:
+				tope = filo - 4.0
+		h = minf(h, tope - y)
+		if h < 3.1:
+			continue
 		frame = facing_hub(mid, radio, y)
 		var base := maxf(1.0, y - terreno + 1.0)
 		box("seco", Vector3(0, -base * 0.5, -3.1), Vector3(ancho + 0.2, base, 6.7), W)
@@ -285,7 +304,36 @@ func altos(r: float, cota: float, tramo: Array) -> void:
 			box("pintura", Vector3(0, h / 2 + 0.45, 1.4), Vector3(ancho * 0.92, 0.84, 0.13), madera)
 		if barrio == HUERTAS:
 			_jardinera(Vector3(0, h * 0.5 if pisos == 2 else 1.05, 0.53), ancho * 0.84)
-		_azotea(barrio, ancho, h, fondo, i)
+		var atras := spot(mid, radio + fondo + 0.8)
+		var piso_atras := maxf(CityGrid.ground_y(atras.x, atras.z) - hub.origin.y - y, 0.0)
+		if h - piso_atras > 2.2:
+			_espalda(ancho, h, fondo, piso_atras, huecos, i, c, madera)
+		if y + h < filo - 3.0:
+			_azotea(barrio, ancho, h, fondo, i)
+
+
+## La cara que da al Camino del Filo: ventanas, zoclo y a veces un tendedero
+func _espalda(w: float, h: float, fondo: float, piso: float, huecos: int, i: int, muro: Color, madera: Color) -> void:
+	var z := -fondo
+	var alto := h - piso
+	var filas := 2 if alto > 5.4 else 1
+	box("pintura", Vector3(0, h - 0.1, z - 0.12), Vector3(w + 0.19, 0.34, 0.46), CAL)
+	box("aplanado", Vector3(0, piso + 0.35, z - 0.05), Vector3(w, 0.7, 0.1), muro.darkened(0.28))
+	for fila in filas:
+		for j in huecos:
+			# Alguna queda tapiada para que no se vean todas iguales
+			if (i * 5 + j * 3 + fila) % 7 == 0:
+				continue
+			var hueco := minf(1.55, alto / filas - 1.0)
+			var at := Vector3(w * ((j + 0.5) / huecos - 0.5), piso + 0.2 + (fila + 0.5) * (alto - 0.3) / filas, z)
+			var luz := "ventana_viva" if (i + j * 2 + fila) % 3 != 0 else "vidrio_c"
+			box("pintura", at + Vector3.FORWARD * 0.07, Vector3(1.55, hueco + 0.34, 0.14), madera)
+			box(luz, at + Vector3.FORWARD * 0.16, Vector3(1.18, hueco, 0.07), W)
+			box("aplanado", at + Vector3(0, -hueco * 0.5 - 0.2, -0.2), Vector3(1.8, 0.16, 0.42), CAL)
+			if (i + j) % 3 == 0:
+				box("tezontle", at + Vector3(0, -hueco * 0.5 - 0.02, -0.3), Vector3(1.3, 0.24, 0.3), W)
+				for k in 3:
+					shell("hoja", at + Vector3((k - 1) * 0.42, -hueco * 0.5 + 0.08, -0.3), 0.24, 0.32, Color("658047") if k != 1 else Color("ba3060"), 6)
 
 
 func _azotea(barrio: int, w: float, h: float, d: float, i: int) -> void:
@@ -323,7 +371,7 @@ func _azotea(barrio: int, w: float, h: float, d: float, i: int) -> void:
 
 func campanario() -> void:
 	# Reloj de azulejo sobre la plaza de las escalinatas.
-	frame = facing_hub(139, 120.7, 34.5)
+	frame = facing_hub(139, 158.7, 34.5)
 	block("basalto", Vector3(0, -4.8, -4.5), Vector3(11, 10.0, 9.7), W)
 	block("aplanado", Vector3(0, 8, -4.5), Vector3(9.2, 16, 9), Color("e9ae48"))
 	for y: float in [1, 8, 15.8]:

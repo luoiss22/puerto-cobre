@@ -278,12 +278,14 @@ func _viento() -> void:
 func servicios_crater(builder: Caldera, activar: Callable) -> void:
 	frame = builder.hub
 	_nieves()
-	_paseo([Vector2(58, -7.5), Vector2(49, -7.5), Vector2(37, -8.8), Vector2(35, -11)])
-	_paseo([Vector2(57, 5.8), Vector2(47, 5.8), Vector2(39, 8), Vector2(35, 14), Vector2(32, 21)])
+	_paseo([Vector2(99, -7), Vector2(88, -8.5), Vector2(72, -8), Vector2(58, -9), Vector2(49, -8)])
+	_paseo([Vector2(99, 7), Vector2(84, 6), Vector2(70, 8.5), Vector2(60, 9), Vector2(50, 17), Vector2(44, 24)])
 	_aro(Caldera.CONTROL, "ACCIONAR EL CRISOL", 0, "colada")
 	stops[-1].activar = activar
+	# La cámara sube a ver cómo cae el metal
+	stops[-1].mirar = builder.hub * Vector3(0, 11.0, -8.0)
 	# El andén superior usa la misma cota del puente que construye el elevador.
-	frame = builder.facing_hub(-30, 100)
+	frame = builder.facing_hub(-30, 138)
 	var rim := builder.spot(-30, Volcan.RIM_R - Volcan.RIM_FLAT + 2)
 	var top := CityGrid.ground_y(rim.x, rim.z) - frame.origin.y + 0.2
 	var upper := Vector3(0, top, -6)
@@ -292,14 +294,14 @@ func servicios_crater(builder: Caldera, activar: Callable) -> void:
 	_aro(upper, "BAJAR A LA CALDERA", 0, "lift", frame * (lower + Vector3.BACK * 2.2))
 	stops[-1].yaw += PI
 	sign_text("CALDERA", Vector3(0, top + 2.4, -1.15), 0.75, "luz_agua", W, Basis(Vector3.UP, PI))
-	frame = builder.hub * Transform3D(Basis(Vector3.UP, 2.4), Vector3(cos(-1.95), 0, sin(-1.95)) * 42.0)
+	frame = builder.hub * Transform3D(Basis(Vector3.UP, -1.1), Vector3(cos(-1.95), 0, sin(-1.95)) * 64.0)
 	_aro(Vector3(7.9, 0, 0.95), "CAFÉ DE OLLA", 12)
 
 
 ## Carrito de nieves de garrafa bajo una sombrilla de gajos.
 func _nieves() -> void:
 	var saved := frame
-	frame = frame * Transform3D(Basis(Vector3.UP, PI), Vector3(47, 0, 11))
+	frame = frame * Transform3D(Basis(Vector3.UP, PI), Vector3(66, 0, 14))
 	block("pintura", Vector3(0, 0.65, 0), Vector3(3.5, 1.04, 1.32), MAR)
 	box("metal", Vector3(0, 1.21, 0), Vector3(3.66, 0.11, 1.43), CAL)
 	for i in 4:
@@ -389,18 +391,19 @@ func parada(p: Vector2, yaw: float, style: int, title: String) -> void:
 
 
 ## Segundas fachadas a la ronda. Entre estos portales y las escaleras queda
-## una calle peatonal de radio 93 m, con bocacalles a la altura de los tramos.
+## una calle peatonal de radio 131 m, con bocacalles a la altura de los tramos.
 func pie_de_ladera(c: Caldera) -> void:
 	var manzanas := [
 		[16, BALCON, 10], [24, BOVEDAS, 11], [38, CUBOS, 9], [46, BALCON, 12],
 		[57, HORNO, 10], [64, BOVEDAS, 9], [78, BALCON, 12], [87, CUBOS, 10],
 		[109, BOVEDAS, 13], [119, BALCON, 12], [135, CUBOS, 10], [144, BALCON, 12],
 		[-151, VARADERO, 12], [-142, BOVEDAS, 11], [-59, BALCON, 10], [-45, HORNO, 10],
+		[32.4, HORNO, 9], [52, CUBOS, 9], [71, BALCON, 11], [126.4, BALCON, 11], [151.4, BOVEDAS, 10], [-52, CUBOS, 8],
 	]
-	var rotulos := {16: "MERCERÍA", 46: "TELARES", 78: "LA TAHONA", 119: "CASA DEL RELOJ", 144: "PLATERÍA", -151: "HERRAJES", -59: "LAS MACETAS"}
+	var rotulos := {16: "MERCERÍA", 46: "TELARES", 78: "LA TAHONA", 119: "CASA DEL RELOJ", 144: "PLATERÍA", -151: "HERRAJES", -59: "LAS MACETAS", 71: "EL FOGÓN", 126: "ABARROTES"}
 	for lote: Array in manzanas:
 		var ang := float(lote[0])
-		frame = c.facing_hub(ang, 84.65, 0.22)
+		frame = c.facing_hub(ang, 122.65, 0.22)
 		vivienda(8830 + int(ang) * 13, lote[1], lote[2], 6.4, suelo(), rotulos.get(int(ang), ""))
 		# El callejón queda entre las fachadas traseras y las escalinatas.
 		if lote[1] != HORNO:
@@ -410,10 +413,11 @@ func pie_de_ladera(c: Caldera) -> void:
 			_fiesta(Vector3(0, 5.3, -6.4), Vector3(0, 5.4, -14.7), [MAR, MIEL, CAL, BARRO])
 			lamp(Vector3(0, 4.2, -9), Color("ffb766"), 10, 1.45)
 	# Jardín de floristas en el claro frente a las casas cueva.
-	frame = c.facing_hub(98, 89)
+	frame = c.facing_hub(98, 127)
 	for i in 3:
 		var x := (i - 1) * 5.2
 		block("seco", Vector3(x, 0.28, 0), Vector3(4.5, 0.73, 2.7), W)
+		solid(Vector3(x, 0.9, 0), Vector3(3.9, 0.7, 2.4))
 		for j in 12:
 			var p := Vector3(x + (j % 4 - 1.5) * 1.04, 0.65, (j / 4 - 1) * 0.83)
 			revolve("tezontle", p, [Vector2(0.23, 0), Vector2(0.38, 0.49), Vector2(0.29, 0.54)], W, 7)
@@ -422,14 +426,14 @@ func pie_de_ladera(c: Caldera) -> void:
 	pergola(-7.8, 7.8, -1.6, 3.5, 3.9, MADERA)
 	sign_text("LAS  FLORES", Vector3(0, 3.41, 1.96), 0.81, "luz_ambar", W)
 	# Un antojo al final de la subida al barrio del reloj.
-	frame = c.facing_hub(124, 112.7, 3 * Laderas.PISO)
+	frame = c.facing_hub(124, 150.7, 3 * Laderas.PISO)
 	_puesto(Vector3.ZERO, "PAN DE NUBE", "CONCHA DE NATA", 12, ANIL, true)
 
 
 ## Dos patios entre la plaza y la ronda. La gente va del mercado a las cocinas
 ## y del café al pequeño taller de cobre.
 func patios(c: Caldera) -> void:
-	frame = c.facing_hub(75, 54)
+	frame = c.facing_hub(75, 76)
 	for k in 3:
 		var x := (k - 1) * 8.6
 		cube("aplanado", x - 4.13, x + 4.13, -6, 0, -0.25, [5.5, 8.4, 4.3][k], [MIEL, CAL, BARRO][k])
@@ -445,7 +449,7 @@ func patios(c: Caldera) -> void:
 			block("tablas_viejas", Vector3(x, 0.24, 4.5 + s * 1.16), Vector3(1.72, 0.46, 0.44), MADERA)
 		revolve("pintura", Vector3(x, 0.88, 4.5), [Vector2(0.13, 0), Vector2(0.21, 0.28), Vector2(0.1, 0.45)], MAR, 9)
 	_paseo([Vector2(-15, 4), Vector2(-14, 8.5), Vector2(1, 8.5), Vector2(13, 8.5), Vector2(14, 2)])
-	frame = c.facing_hub(-70, 52)
+	frame = c.facing_hub(-70, 74)
 	vivienda(2334, VARADERO, 13, 8, suelo(), "COBRE  MARTILLADO")
 	for i in 2:
 		var x := -4.6 if i == 0 else 4.6

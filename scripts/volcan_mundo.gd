@@ -168,7 +168,10 @@ func _paint_masks() -> void:
 			var mask := Color(0, 0, 0, 0)
 			var s := Volcan.shore(p)
 			if s > -40.0:
-				mask.r = Volcan.lava(p)
+				mask.r = maxf(Volcan.lava(p), Volcan.vieja(p) * 0.66)
+				# Tizón Viejo quedó entero bajo la colada
+				if Volcan.sites.has("viejo"):
+					mask.r = maxf(mask.r, 1.0 - smoothstep(20.0, 33.0, p.distance_to(Volcan.sites["viejo"][0])))
 				mask.g = Volcan.coffee(p, Volcan.cone(p, false))
 				if Volcan.pad_center != Vector2.INF:
 					mask.b = 1.0 - smoothstep(-2.0, 6.0, Volcan._pad_gap(p))
@@ -297,6 +300,8 @@ func _material() -> ShaderMaterial:
 	m.set_shader_parameter("grass_relief", _tex("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
 	m.set_shader_parameter("sand", _tex("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
 	m.set_shader_parameter("rock", _tex(ARBOLES + "Rocks_Diffuse.png"))
+	for suelo: String in ["picon", "escoria", "pedregal", "corte"]:
+		m.set_shader_parameter(suelo, _tex("res://assets/isla_brasa/superficies/%s_diff.jpg" % suelo))
 	m.set_shader_parameter("sea_level", Volcan.SEA_Y)
 	m.set_shader_parameter("vent", Volcan.VENT)
 	m.set_shader_parameter("caldera", Vector3(Volcan.RIM_R - Volcan.RIM_FLAT, Volcan.FLOOR_R, Volcan.caldera_y()))
@@ -469,6 +474,47 @@ func views(set_name: String) -> Array:
 			if Volcan.pad_center != Vector2.INF:
 				list.append(["hervideros", _on_ground(Volcan.pad_road[0]) + Vector3(0, 3.6, 0), _on_ground(Volcan.pad_center) + Vector3(0, 2, 0)])
 			return list
+		"volcan_subida":
+			# El Camino al Cráter: sus parajes desde el coche y de frente, y el filo
+			var list := []
+			for i in [19, 24, 34, 40, 48, 54, 64, 70, 79, 83, 90, 95, 99]:
+				if i < Volcan.climb.size() - 1:
+					list.append(_chase(Volcan.climb, i, "sube_%d" % i))
+			for paraje: String in Volcan.parajes_subida:
+				var site := Volcan.site_frame(paraje)
+				var half: Vector2 = Volcan.sites[paraje][1]
+				list.append(["paraje_" + paraje, site * Vector3(-half.x - 13.0, 5.5, -9.0), site * Vector3(2.0, 2.4, 1.5)])
+				list.append(["alto_" + paraje, site * Vector3(-half.x - 16.0, 26.0, 26.0), site * Vector3(3.0, 0.0, 0.0)])
+			for i in [6, 14, 22, 30, 38, 44]:
+				var at := _on_ground(Volcan.crater_ring[i]) + Vector3(0, 3.4, 0)
+				list.append(["filo_%d" % i, at, Vector3(v.x, Volcan.FLOOR_H + 30.0, v.y)])
+			for deg: float in [62.0, 118.0, -75.0]:
+				var p := Volcan.caldera(deg, Volcan.RIM_R - 6.0)
+				list.append(["mirador_%d" % roundi(deg), _on_ground(p) + Vector3(0, 2.0, 0), Vector3(v.x, Volcan.FLOOR_H + 20.0, v.y)])
+			return list
+		"volcan_dentro":
+			# La Caldera a pie, desde el coche y desde el filo
+			var at := func(deg: float, r: float, y: float) -> Vector3: return _on_ground(Volcan.caldera(deg, r)) + Vector3(0, y, 0)
+			return [
+				["dentro_tunel", at.call(0.0, 150.0, 3.4), at.call(0.0, 0.0, 24.0)],
+				["dentro_avenida", at.call(2.0, 104.0, 2.2), at.call(0.0, 0.0, 26.0)],
+				["dentro_plaza", at.call(-8.0, 56.0, 1.8), at.call(170.0, 20.0, 18.0)],
+				["dentro_ronda_a", at.call(24.0, 112.0, 3.4), at.call(44.0, 113.0, 5.0)],
+				["dentro_ronda_b", at.call(86.0, 112.0, 3.4), at.call(106.0, 113.0, 6.0)],
+				["dentro_ronda_c", at.call(-62.0, 112.0, 3.4), at.call(-84.0, 114.0, 8.0)],
+				["dentro_fragua", at.call(172.0, 100.0, 4.0), at.call(180.0, 124.0, 12.0)],
+				["dentro_caida", at.call(151.0, 119.0, 3.0), at.call(163.0, 150.0, 16.0)],
+				["dentro_calle", at.call(100.0, 86.0, 1.8), at.call(124.0, 86.0, 5.0)],
+				["dentro_calle_b", at.call(-150.0, 86.0, 1.8), at.call(-128.0, 86.0, 5.0)],
+				["dentro_mercado", at.call(33.0, 54.0, 1.8), at.call(45.0, 76.0, 4.0)],
+				["dentro_teatro", at.call(121.0, 46.0, 7.0), at.call(124.0, 70.0, 1.0)],
+				["dentro_museo", at.call(-24.0, 52.0, 1.8), at.call(-36.0, 66.0, 5.0)],
+				["dentro_cafe", at.call(-100.0, 50.0, 1.8), at.call(-112.0, 64.0, 2.0)],
+				["dentro_filo", at.call(20.0, 190.0, 5.0), at.call(200.0, 40.0, 14.0)],
+				["dentro_filo_b", at.call(-118.0, 190.0, 5.0), at.call(60.0, 40.0, 14.0)],
+				["dentro_arriba", at.call(-60.0, 120.0, 150.0), at.call(120.0, 20.0, 0.0)],
+				["dentro_planta", Vector3(v.x, Volcan.FLOOR_H + 290.0, v.y), Vector3(v.x + 1.0, Volcan.FLOOR_H, v.y)],
+			]
 		"volcan_union":
 			return views("volcan_revision").filter(func(v: Array) -> bool: return String(v[0]) in ["llegada_playa", "pie_explanada", "pie_cerrito", "pie_punta_lava", "union_desde_calzada"])
 		"volcan_revision":

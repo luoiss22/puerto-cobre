@@ -241,6 +241,10 @@ func _build_pause(root: Control) -> void:
 	_pause_overlay.add_child(_city_map)
 	_city_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_city_map.closed.connect(_toggle_map)
+	# El mapa tapa toda la pantalla: mientras está abierto no hace falta dibujar la ciudad
+	_city_map.visibility_changed.connect(func() -> void:
+		if is_inside_tree():
+			get_viewport().disable_3d = _city_map.is_visible_in_tree())
 	_records = _label("", 17, MINT)
 	_records.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	menu.add_child(_records)
@@ -501,6 +505,11 @@ func _toggle_map() -> void:
 	_show_map(not _city_map.visible)
 
 
+## El relieve del mapa se calcula en un hilo mientras se juega
+func prepare_map() -> void:
+	_city_map.start_relief()
+
+
 func _show_map(open: bool) -> void:
 	_city_map.visible = open
 	_pause_menu.visible = not open
@@ -738,7 +747,94 @@ class CityMap extends Control:
 	var zoom := 1.0
 	var focus := Vector2.ZERO
 	var _dragging := false
+	## Lo que no cambia al moverse (relieve, manzanas, calles) son miles de trazos. Se dibuja una sola
+	## vez en dos hojas del mundo entero, una para ver de lejos y otra de cerca, y al recorrer el
+	## mapa solo se mueve la imagen. Muy de cerca se agrega un recorte dibujado a la medida.
+	const SHEET_PX := [1600.0, 4096.0]
+	var _sheets: Array = []
+	var _sheet_rect := Rect2()
+	var _baking := false
+	var _detail: SubViewport
+	var _detail_rect := Rect2()
+	var _detail_scale := 0.0
+	## Solo en los dibujantes de hojas: el mapa del que cuelgan, qué parte del mundo y a qué escala
+	var _owner_map: CityMap
+	var _pen_rect := Rect2()
+	var _pen_scale := 1.0
+	var _names: Array = []
+	var _names_zoom := 0.0
+	var _ramps: Array = []
+	var _pan := Vector2.ZERO
+	## Píxeles por segundo al recorrerlo con las flechas o la palanca, recién empujadas y a fondo
+	const PAN_START := 900.0
+	const PAN_FULL := 2600.0
 	signal closed
+
+	func _ready() -> void:
+		if _owner_map == null:
+			clip_contents = true
+			texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+
+	func _new_pen(px: Vector2i, rect: Rect2, pixels_per_meter: float) -> SubViewport:
+		var port := SubViewport.new()
+		port.size = px
+		port.disable_3d = true
+		port.render_target_update_mode = SubViewport.UPDATE_ONCE
+		var pen := CityMap.new()
+		pen._owner_map = self
+		pen._pen_rect = rect
+		pen._pen_scale = pixels_per_meter
+		pen.size = Vector2(px)
+		port.add_child(pen)
+		add_child(port)
+		return port
+
+	func _bake_sheets() -> void:
+		if _baking:
+			return
+		_baking = true
+		var made := []
+		_sheet_rect = _world().grow(40.0)
+		for side: float in SHEET_PX:
+			var pixels_per_meter := side / maxf(_sheet_rect.size.x, _sheet_rect.size.y)
+			var port := _new_pen(Vector2i((_sheet_rect.size * pixels_per_meter).ceil()), _sheet_rect, pixels_per_meter)
+			port.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+			await RenderingServer.frame_post_draw
+			await RenderingServer.frame_post_draw
+			var image := port.get_texture().get_image()
+			port.queue_free()
+			image.generate_mipmaps()
+			made.append([ImageTexture.create_from_image(image), pixels_per_meter])
+		_sheets = made
+		_baking = false
+		queue_redraw()
+
+	## Más cerca que la hoja grande: un recorte con margen alrededor de la vista. Se repite solo cuando
+	## la vista se sale de él
+	func _refresh_detail() -> void:
+		if _sheets.is_empty():
+			return
+		var pixels_per_meter := _fit() * zoom
+		if pixels_per_meter < float(_sheets[-1][1]) * 1.2:
+			return
+		var view := _view()
+		var seen := Rect2(_to_world(view.position), view.size / pixels_per_meter)
+		if _detail != null and _detail_scale == pixels_per_meter and _detail_rect.encloses(seen.intersection(_sheet_rect)):
+			return
+		var px := Vector2i((view.size * 1.7).ceil())
+		var center := seen.get_center() + _pan.limit_length(1.0) * seen.size * 0.28
+		_detail_rect = Rect2(center - Vector2(px) * 0.5 / pixels_per_meter, Vector2(px) / pixels_per_meter)
+		_detail_scale = pixels_per_meter
+		if _detail == null:
+			_detail = _new_pen(px, _detail_rect, pixels_per_meter)
+		var pen := _detail.get_child(0) as CityMap
+		_detail.size = px
+		pen.size = Vector2(px)
+		pen._pen_rect = _detail_rect
+		pen._pen_scale = pixels_per_meter
+		pen.queue_redraw()
+		_detail.render_target_update_mode = SubViewport.UPDATE_ONCE
+		queue_redraw()
 
 	func open_at(where: Vector3) -> void:
 		zoom = 2.4
@@ -794,9 +890,9 @@ class CityMap extends Control:
 				accept_event()
 				return
 			if button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_UP:
-				_zoom_at(1.18, button.position)
+				_zoom_at(1.3, button.position)
 			elif button.pressed and button.button_index == MOUSE_BUTTON_WHEEL_DOWN:
-				_zoom_at(1.0 / 1.18, button.position)
+				_zoom_at(1.0 / 1.3, button.position)
 			elif button.button_index == MOUSE_BUTTON_LEFT:
 				_dragging = button.pressed
 			accept_event()
@@ -828,15 +924,32 @@ class CityMap extends Control:
 		get_viewport().set_input_as_handled()
 
 	func _process(delta: float) -> void:
-		if not full or not is_visible_in_tree():
+		if not full:
 			return
-		_step_relief()
-		var move := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
-			float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
-		if move != Vector2.ZERO:
-			focus += move.normalized() * 520.0 * delta / zoom
-			_clamp_focus()
-			queue_redraw()
+		if not _baking and _take_relief():
+			# Si el relieve ya estaba en disco las hojas se hacen durante la carga; si no, al abrir
+			_sheets.clear()
+			if is_visible_in_tree() or Time.get_ticks_msec() - _asked_at < 25000:
+				_bake_sheets()
+		if not is_visible_in_tree():
+			return
+		if _sheets.is_empty():
+			_bake_sheets()
+		_refresh_detail()
+		var move := Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+		move = (move + Input.get_vector("move_left", "move_right", "move_forward", "move_back", 0.15)).limit_length(1.0)
+		if move == Vector2.ZERO:
+			_pan = Vector2.ZERO
+			return
+		# Arranca ya rápido y toma vuelo si se deja puesto; Shift lo duplica
+		var top := PAN_FULL * (2.0 if Input.is_key_pressed(KEY_SHIFT) else 1.0)
+		if _pan == Vector2.ZERO:
+			_pan = move * PAN_START
+		_pan = _pan.move_toward(move * top, (top - PAN_START) * 2.2 * delta)
+		focus += _pan * delta / (_fit() * zoom)
+		_clamp_focus()
+		queue_redraw()
 
 	func _draw_ramp(spot: Vector2, out: Vector2) -> void:
 		var along := out.normalized()
@@ -888,46 +1001,63 @@ class CityMap extends Control:
 	func _view() -> Rect2:
 		return Rect2(PANEL, 0.0, maxf(1.0, size.x - PANEL * 2.0), size.y)
 
-	## Relieve: una imagen de 2 m por píxel de todo el mundo. Se arma por tandas de filas mientras
-	## el mapa está abierto, para no trabar el juego al pausar
+	## Relieve: una imagen de 2 m por píxel de todo el mundo. La calcula un hilo al empezar la partida
+	## y se guarda en disco, así el mapa ya la tiene lista cuando se abre
+	const Horneado := preload("res://scripts/horneado.gd")
 	var _heights := PackedFloat32Array()
 	var _relief_data := PackedByteArray()
 	var _relief_size := Vector2i.ZERO
-	var _relief_row := 0
+	var _relief_task := -1
+	var _asked_at := 0
+	var _stop_relief := false
 
-	func _ensure_relief() -> void:
-		if _relief != null or _relief_size != Vector2i.ZERO:
+	func start_relief() -> void:
+		if _relief != null or _relief_task >= 0:
 			return
 		_relief_rect = _world().grow(40.0)
 		_relief_size = Vector2i(int(_relief_rect.size.x / 2.0), int(_relief_rect.size.y / 2.0))
-		_heights.resize(_relief_size.x * _relief_size.y)
-		_relief_data.resize(_relief_size.x * _relief_size.y * 3)
-		_relief_row = 0
+		_asked_at = Time.get_ticks_msec()
+		_relief_task = WorkerThreadPool.add_task(_bake_relief)
 
-	func _step_relief() -> void:
-		if _relief != null or _relief_size == Vector2i.ZERO:
-			return
+	func _bake_relief() -> void:
 		var w := _relief_size.x
 		var h := _relief_size.y
-		var budget := 70
-		# Primera vuelta: alturas; segunda: colores, que ya pueden ver a sus vecinos
-		while budget > 0 and _relief_row < h * 2:
-			var y := _relief_row % h
-			if _relief_row < h:
-				for x in w:
-					var at := _relief_rect.position + Vector2(x + 0.5, y + 0.5) * 2.0
-					_heights[y * w + x] = CityGrid.ground_y(at.x, at.y)
-			else:
-				_color_row(y)
-			_relief_row += 1
-			budget -= 1
-		if _relief_row >= h * 2:
-			var image := Image.create_from_data(w, h, false, Image.FORMAT_RGB8, _relief_data)
-			image.generate_mipmaps()
-			_relief = ImageTexture.create_from_image(image)
-			_heights = PackedFloat32Array()
-			_relief_data = PackedByteArray()
-		queue_redraw()
+		var saved := Horneado.leer("relieve_mapa", "res://scripts/hud.gd")
+		if saved.size() == 2 and saved[0] == _relief_size:
+			_relief_data = saved[1]
+			return
+		_heights.resize(w * h)
+		_relief_data.resize(w * h * 3)
+		for y in h:
+			if _stop_relief:
+				return
+			for x in w:
+				var at := _relief_rect.position + Vector2(x + 0.5, y + 0.5) * 2.0
+				_heights[y * w + x] = CityGrid.ground_y(at.x, at.y)
+		for y in h:
+			if _stop_relief:
+				return
+			_color_row(y)
+		_heights = PackedFloat32Array()
+		Horneado.guardar("relieve_mapa", [_relief_size, _relief_data], "res://scripts/hud.gd")
+
+	## Verdadero en el cuadro en que el relieve queda listo
+	func _take_relief() -> bool:
+		if _relief_task < 0 or not WorkerThreadPool.is_task_completed(_relief_task):
+			return false
+		WorkerThreadPool.wait_for_task_completion(_relief_task)
+		_relief_task = -1
+		var image := Image.create_from_data(_relief_size.x, _relief_size.y, false, Image.FORMAT_RGB8, _relief_data)
+		image.generate_mipmaps()
+		_relief = ImageTexture.create_from_image(image)
+		_relief_data = PackedByteArray()
+		return true
+
+	func _exit_tree() -> void:
+		_stop_relief = true
+		if _relief_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_relief_task)
+			_relief_task = -1
 
 	func _color_row(y: int) -> void:
 		var w := _relief_size.x
@@ -1202,15 +1332,22 @@ class CityMap extends Control:
 		draw_string(font, at + Vector2(px - w, -6), label, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, GameHud.CREAM)
 
 	func _draw() -> void:
-		_ensure_relief()
+		if _owner_map != null:
+			_draw_base()
+		else:
+			_draw_front()
+
+	func _draw_base() -> void:
 		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
-		var world := _world()
-		var view := _view()
-		var scale_factor := _fit() * zoom
-		var origin := size * 0.5 - (focus + Vector2(limit, limit)) * scale_factor
+		var world := _owner_map._world()
+		var scale_factor := _pen_scale
+		var near := _pen_rect.grow(40.0)
+		_relief = _owner_map._relief
+		_relief_rect = _owner_map._relief_rect
+		var origin := -(_pen_rect.position + Vector2(limit, limit)) * scale_factor
 		var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + limit, z + limit) * scale_factor
-		var font: Font = GameHud.TITLE_FONT
-		draw_rect(Rect2(Vector2.ZERO, size), Color("123744"))
+		var sea := world.grow(3000.0)
+		draw_rect(Rect2(to_map.call(sea.position.x, sea.position.y), sea.size * scale_factor), Color("123744"))
 		# Relieve y mar
 		if _relief != null:
 			draw_texture_rect(_relief, Rect2(to_map.call(_relief_rect.position.x, _relief_rect.position.y), _relief_rect.size * scale_factor), false)
@@ -1248,7 +1385,7 @@ class CityMap extends Control:
 		# Manzanas de la cuadrícula: construidas, parques y plazas
 		var block := CityGrid.BLOCK_SIZE * scale_factor
 		for center: Vector2 in CityGrid.block_centers():
-			if StreetPlan.zone(center) != StreetPlan.GRID:
+			if StreetPlan.zone(center) != StreetPlan.GRID or not near.has_point(center):
 				continue
 			var color := Color("c7b393")
 			if CityGrid.is_park(center):
@@ -1260,16 +1397,20 @@ class CityMap extends Control:
 			draw_rect(r, Color(0.2, 0.17, 0.13, 0.5), false, 1.0)
 		# Calles: primero el borde de todas y luego el relleno, para que los cruces queden limpios
 		var widths := PackedFloat32Array()
+		var shown := PackedInt32Array()
 		for index in StreetPlan.segments.size():
 			widths.append(maxf(2.2, StreetPlan.half_widths[index] * 2.0 * scale_factor))
-		for index in StreetPlan.segments.size():
+			var line := StreetPlan.segments[index]
+			if near.intersects(Rect2(minf(line.x, line.z), minf(line.y, line.w), absf(line.x - line.z) + 0.1, absf(line.y - line.w) + 0.1)):
+				shown.append(index)
+		for index in shown:
 			var edge := StreetPlan.segments[index]
 			var a: Vector2 = to_map.call(edge.x, edge.y)
 			var b: Vector2 = to_map.call(edge.z, edge.w)
 			draw_line(a, b, ROAD_CASE, widths[index] + 2.6, true)
 			draw_circle(a, (widths[index] + 2.6) * 0.5, ROAD_CASE)
 			draw_circle(b, (widths[index] + 2.6) * 0.5, ROAD_CASE)
-		for index in StreetPlan.segments.size():
+		for index in shown:
 			var edge := StreetPlan.segments[index]
 			var a: Vector2 = to_map.call(edge.x, edge.y)
 			var b: Vector2 = to_map.call(edge.z, edge.w)
@@ -1303,54 +1444,77 @@ class CityMap extends Control:
 				for k in count:
 					var at := start.lerp(end, (k + 0.5) / count)
 					draw_line(at + Vector2(0, -wide * 0.5 - 2.0), at + Vector2(0, wide * 0.5 + 2.0), ROAD_CASE, 1.0)
-				_label(font, (start + end) * 0.5 + Vector2(0, -wide - 6.0), Isla.bridge_name(row), 12, Color("ffdc98"), 3)
-		# Nombres de calle a lo largo de las más largas, de cerca
-		if zoom >= 2.2:
-			var best := {}
-			for index in StreetPlan.segments.size():
-				var edge := StreetPlan.segments[index]
-				var name := _street_name(Vector2(edge.x, edge.y), Vector2(edge.z, edge.w))
-				if name == "":
-					continue
-				var a: Vector2 = to_map.call(edge.x, edge.y)
-				var b: Vector2 = to_map.call(edge.z, edge.w)
-				if not view.has_point((a + b) * 0.5):
-					continue
-				var length := a.distance_to(b)
-				if not best.has(name) or length > float(best[name][2]):
-					best[name] = [a, b, length]
-			for name: String in best:
-				var a: Vector2 = best[name][0]
-				var b: Vector2 = best[name][1]
-				var px := 11
-				var w := GameHud.BODY_FONT.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
-				if float(best[name][2]) < w + 24.0:
-					continue
-				if b.x < a.x or (absf(b.x - a.x) < 0.5 and b.y < a.y):
-					var swap := a
-					a = b
-					b = swap
-				var angle := (b - a).angle()
-				draw_set_transform((a + b) * 0.5, angle)
-				draw_string_outline(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, 3, Color(1.0, 0.97, 0.9, 0.85))
-				draw_string(GameHud.BODY_FONT, Vector2(-w * 0.5, 4), name, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color("3a3024"))
-				draw_set_transform(Vector2.ZERO)
+	## Nombres de calle que caben a este acercamiento: [punto medio, ángulo, nombre, ancho en píxeles]
+	func _list_names(scale_factor: float) -> void:
+		_names_zoom = zoom
+		_names.clear()
+		if zoom < 2.2:
+			return
+		# El nombre se repite cada tanto a lo largo de la calle, para encontrarlo sin buscar
+		var written := {}
+		for index in StreetPlan.segments.size():
+			var edge := StreetPlan.segments[index]
+			var a := Vector2(edge.x, edge.y)
+			var b := Vector2(edge.z, edge.w)
+			var name := _street_name(a, b)
+			if name == "":
+				continue
+			var middle := (a + b) * 0.5
+			var near := false
+			for spot: Vector2 in written.get(name, []):
+				if spot.distance_to(middle) * scale_factor < 380.0:
+					near = true
+					break
+			if near:
+				continue
+			var w := GameHud.BODY_FONT.get_string_size(name, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+			if a.distance_to(b) * scale_factor < w + 24.0:
+				continue
+			if not written.has(name):
+				written[name] = []
+			written[name].append(middle)
+			if b.x < a.x or (absf(b.x - a.x) < 0.5 and b.y < a.y):
+				var swap := a
+				a = b
+				b = swap
+			_names.append([middle, (b - a).angle(), name, w])
+
+	func _draw_labels(to_map: Callable, view: Rect2, scale_factor: float, font: Font) -> void:
+		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
+		if _names_zoom != zoom:
+			_list_names(scale_factor)
+		var room := view.grow(40.0)
+		for item: Array in _names:
+			var at: Vector2 = to_map.call(item[0].x, item[0].y)
+			if not room.has_point(at):
+				continue
+			draw_set_transform(at, item[1])
+			draw_string_outline(GameHud.BODY_FONT, Vector2(-float(item[3]) * 0.5, 4), item[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, 3, Color(1.0, 0.97, 0.9, 0.85))
+			draw_string(GameHud.BODY_FONT, Vector2(-float(item[3]) * 0.5, 4), item[2], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("3a3024"))
+		draw_set_transform(Vector2.ZERO)
+		room = view.grow_individual(150.0, 20.0, 150.0, 30.0)
+		var put := func(at: Vector2, text: String, px: int, color: Color, outline: int, spacing: float) -> void:
+			if room.has_point(at):
+				_label(font, at, text, px, color, outline, spacing)
+		if Isla.enabled:
+			for row: float in Isla.BRIDGE_ROWS:
+				put.call(to_map.call((Isla.BRIDGE_START.x + Isla.BRIDGE_END.x) * 0.5, row) + Vector2(0, -maxf(4.0, 14.0 * scale_factor) - 6.0), Isla.bridge_name(row), 12, Color("ffdc98"), 3, 0.0)
 		if Volcan.enabled:
 			if zoom >= 3.0:
 				for title: String in Volcan.ramales:
 					var center: Vector2 = Volcan.sites[title][0]
-					_label(font, to_map.call(center.x, center.y) + Vector2(0, 14), title.to_upper(), 13, GameHud.CREAM, 4)
-			for name: String in Volcan.labels():
-				var spot: Vector2 = Volcan.labels()[name]
-				_label(font, to_map.call(spot.x, spot.y), name, 12, GameHud.CREAM, 4)
-		# Barrios con su nombre
+					put.call(to_map.call(center.x, center.y) + Vector2(0, 14), title.to_upper(), 13, GameHud.CREAM, 4, 0.0)
+			var names := Volcan.labels()
+			for name: String in names:
+				put.call(to_map.call(names[name].x, names[name].y), name, 12, GameHud.CREAM, 4, 0.0)
+		var size_area := 14 if zoom < 3.0 else 17
 		for id in StreetPlan.active:
 			if id == Volcan.ZONE:
 				continue
 			var center := StreetPlan.area(id).get_center()
-			_label(font, to_map.call(center.x, center.y) + Vector2(0, 5), StreetPlan.area_name(id), 14 if zoom < 3.0 else 17, GameHud.CREAM, 4, 1.5)
+			put.call(to_map.call(center.x, center.y) + Vector2(0, 5), StreetPlan.area_name(id), size_area, GameHud.CREAM, 4, 1.5)
 		if Volcan.enabled:
-			_label(font, to_map.call(Volcan.CENTER.x, Volcan.AREA.end.y + 26.0), Volcan.NAME, 14 if zoom < 3.0 else 17, GameHud.CREAM, 4, 1.5)
+			put.call(to_map.call(Volcan.CENTER.x, Volcan.AREA.end.y + 26.0), Volcan.NAME, size_area, GameHud.CREAM, 4, 1.5)
 		var labels := LABELS
 		if StreetPlan.active.size() == 5:
 			labels = {"LA LOMA": Vector2(-0.82, 0.6), "EL MALECÓN": Vector2(0.89, 0.65),
@@ -1362,13 +1526,28 @@ class CityMap extends Control:
 		var city_origin: Vector2 = to_map.call(-limit, -limit)
 		for name: String in labels:
 			var where: Vector2 = labels[name]
-			_label(font, city_origin + Vector2(side, side) * 0.5 + where * side * 0.36 + Vector2(0, 5), name, 16, GameHud.MINT, 4, 2.0)
+			put.call(city_origin + Vector2(side, side) * 0.5 + where * side * 0.36 + Vector2(0, 5), name, 16, GameHud.MINT, 4, 2.0)
 		# Las dos islas con su nombre grande
 		var big: Dictionary = {"PUERTO COBRE": Vector2(0.0, -limit - 16.0)}
 		if Isla.enabled:
 			big["ISLA PLATA"] = Vector2(Isla.CENTER.x + 60.0, -330.0)
 		for name: String in big:
-			_label(font, to_map.call(big[name].x, big[name].y), name, int(clampf(13.0 * zoom, 20.0, 42.0)), GameHud.CREAM, 6, clampf(2.0 * zoom, 3.0, 9.0))
+			put.call(to_map.call(big[name].x, big[name].y), name, int(clampf(13.0 * zoom, 20.0, 42.0)), GameHud.CREAM, 6, clampf(2.0 * zoom, 3.0, 9.0))
+
+	func _draw_front() -> void:
+		var limit := CityGrid.half_extent() + CityGrid.PITCH * 0.5
+		var view := _view()
+		var scale_factor := _fit() * zoom
+		var origin := size * 0.5 - (focus + Vector2(limit, limit)) * scale_factor
+		var to_map := func(x: float, z: float) -> Vector2: return origin + Vector2(x + limit, z + limit) * scale_factor
+		var font: Font = GameHud.TITLE_FONT
+		draw_rect(Rect2(Vector2.ZERO, size), Color("123744"))
+		if not _sheets.is_empty():
+			var sheet: Array = _sheets[0] if scale_factor < float(_sheets[0][1]) * 1.25 else _sheets[-1]
+			draw_texture_rect(sheet[0], Rect2(to_map.call(_sheet_rect.position.x, _sheet_rect.position.y), _sheet_rect.size * scale_factor), false)
+			if _detail != null and _detail_scale == scale_factor:
+				draw_texture_rect(_detail.get_texture(), Rect2(to_map.call(_detail_rect.position.x, _detail_rect.position.y), _detail_rect.size * scale_factor), false)
+		_draw_labels(to_map, view, scale_factor, font)
 		# Íconos del radar
 		for blip: Dictionary in blips:
 			var place: Vector3 = blip["position"]
@@ -1379,7 +1558,9 @@ class CityMap extends Control:
 			if kind in ["delivery", "race", "helipad", "shop", "suspect", "paint"]:
 				_draw_icon(kind, spot)
 		if Ajustes.valor("mapa", "rampas"):
-			for spot: Array in RAMPS.spots():
+			if _ramps.is_empty():
+				_ramps = RAMPS.spots()
+			for spot: Array in _ramps:
 				var start: Vector3 = spot[0]
 				var out: Vector3 = spot[1]
 				var at: Vector2 = to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5)
@@ -1425,7 +1606,7 @@ class CityMap extends Control:
 		draw_string(GameHud.BODY_FONT, Vector2(18, 164), land, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1.0, 0.94, 0.83, 0.6))
 		_draw_legend(font)
 		_draw_place_list(font)
-		var hint := "Rueda o + / -  acercar   ·   Arrastra o flechas  mover   ·   C  centrar en ti   ·   Z  menú   ·   Espacio  seguir"
+		var hint := "Rueda o + / -  acercar   ·   Arrastra o flechas  mover (Shift más rápido)   ·   C  centrar en ti   ·   Z  menú   ·   Espacio  seguir"
 		var hw := font.get_string_size(hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 		draw_rect(Rect2(Vector2(size.x * 0.5 - hw * 0.5 - 14, size.y - 38), Vector2(hw + 28, 28)), Color(0.04, 0.09, 0.1, 0.9))
 		draw_rect(Rect2(Vector2(size.x * 0.5 - hw * 0.5 - 14, size.y - 38), Vector2(hw + 28, 28)), Color(1.0, 0.74, 0.4, 0.4), false, 1.0)

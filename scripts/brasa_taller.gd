@@ -9,10 +9,12 @@ extends IslaTaller
 
 const SB := "res://assets/isla_brasa/superficies/"
 ## Metros que cubre una repetición de cada textura propia
-const METROS := {"basalto": 3.0, "seco": 4.4, "tezontle": 2.6, "hormigon": 4.8, "corten": 3.6, "adoquin": 3.4}
+const METROS := {"basalto": 3.0, "seco": 4.4, "tezontle": 2.6, "hormigon": 4.8, "corten": 3.6, "adoquin": 3.4,
+	"corte": 7.0, "escoria": 3.2, "picon": 3.4}
 ## Las piedras de Poly Haven son oscuras: se aclaran para que el tinte de cada muro se note
 const BRILLO := {"basalto": Color(1.7, 1.75, 1.85), "seco": Color(1.0, 1.22, 1.7), "tezontle": Color(1.15, 0.92, 1.0),
-	"hormigon": Color(1.45, 1.45, 1.45), "corten": Color(0.95, 0.95, 1.1), "adoquin": Color(1.6, 1.6, 1.65)}
+	"hormigon": Color(1.45, 1.45, 1.45), "corten": Color(0.95, 0.95, 1.1), "adoquin": Color(1.6, 1.6, 1.65),
+	"corte": Color(0.95, 0.72, 0.68), "escoria": Color(1.35, 1.2, 1.15), "picon": Color(1.0, 0.98, 1.03)}
 
 ## Materiales de IslaTaller que usa esta isla
 const HEREDADOS := ["aplanado", "pintura", "metal", "tablas", "tablas_viejas", "tejamanil", "pizarra", "pizarra_escama", "teja_negra",
@@ -43,9 +45,11 @@ static func prepare() -> void:
 		m.vertex_color_is_srgb = true
 		m.albedo_texture = load(SB + name + "_diff.jpg")
 		m.albedo_color = BRILLO[name]
-		m.normal_enabled = true
-		m.normal_texture = load(SB + name + "_nor.jpg")
-		m.normal_scale = 1.0
+		# Los suelos de la ladera solo traen color
+		if ResourceLoader.exists(SB + name + "_nor.jpg"):
+			m.normal_enabled = true
+			m.normal_texture = load(SB + name + "_nor.jpg")
+			m.normal_scale = 1.0
 		m.roughness = 0.9
 		if name == "corten":
 			m.roughness = 0.7
@@ -62,6 +66,9 @@ static func prepare() -> void:
 		_materials[name] = m
 		if name == "luz_ambar" or name == "luz_agua":
 			accents.append(m)
+	var falls := ShaderMaterial.new()
+	falls.shader = preload("res://shaders/brasa_cascada.gdshader")
+	_materials["lava_viva"] = falls
 	# Ventana encendida: el mismo cuarto pintado de las otras islas, con luz propia
 	var warm := StandardMaterial3D.new()
 	warm.albedo_texture = load(EDI + "T_lit_interior_1.png")
@@ -354,6 +361,27 @@ func solid(center: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:
 	solids.append([size, frame * Transform3D(basis, center)])
 
 
+## Colisión con la forma de un casco convexo: para plantas que una caja no sigue
+func casco(points: Array) -> void:
+	solids.append([PackedVector3Array(points), frame])
+
+
+## Casco de una planta (puntos x, z) entre dos alturas
+func prisma(plan: PackedVector2Array, y0: float, y1: float) -> void:
+	var points := []
+	for q in plan:
+		points.append(Vector3(q.x, y0, q.y))
+		points.append(Vector3(q.x, y1, q.y))
+	casco(points)
+
+
+## Viga que también estorba el paso
+func viga(m: String, a: Vector3, b: Vector3, thick: float, color: Color, deep := 0.0) -> void:
+	beam(m, a, b, thick, color, deep)
+	var dir := b - a
+	solid((a + b) * 0.5, Vector3(thick, deep if deep > 0.0 else thick, dir.length()), Basis.looking_at(dir, Vector3.RIGHT if absf(dir.normalized().y) > 0.98 else Vector3.UP))
+
+
 func block(m: String, center: Vector3, size: Vector3, color: Color, basis := Basis.IDENTITY) -> void:
 	box(m, center, size, color, basis)
 	solid(center, size, basis)
@@ -492,6 +520,13 @@ func stairs(a: Vector3, b: Vector3, width: float, m: String, color: Color, base_
 		box(m, Vector3(a.x, (top + low) * 0.5, a.z) + dir * run * (i + 0.5), Vector3(width, top - low, run + 0.02), color, basis, false)
 	var slope := b - a
 	solid((a + b) * 0.5 + Vector3(0, -0.08, 0), Vector3(width, 0.2, slope.length()), Basis.looking_at(slope, Vector3.UP))
+	if base_y != INF:
+		# Las de base maciza tampoco se atraviesan de lado
+		var across := basis.x * width * 0.5
+		var wedge := []
+		for s: float in [-1.0, 1.0]:
+			wedge.append_array([Vector3(a.x, base_y, a.z) + across * s, Vector3(b.x, base_y, b.z) + across * s, Vector3(b.x, b.y - 0.2, b.z) + across * s, Vector3(a.x, maxf(base_y + 0.02, a.y - 0.2), a.z) + across * s])
+		casco(wedge)
 
 
 func railing(path: Array, height: float, color: Color, gap := 1.6, m := "metal") -> void:
@@ -557,10 +592,15 @@ func raise(parent: Node3D, distance := 320.0, shadows := true) -> void:
 			return
 		var body := StaticBody3D.new()
 		for item: Array in boxes:
-			var shape := BoxShape3D.new()
-			shape.size = (item[0] as Vector3).abs()
 			var collider := CollisionShape3D.new()
-			collider.shape = shape
+			if item[0] is PackedVector3Array:
+				var hull := ConvexPolygonShape3D.new()
+				hull.points = item[0]
+				collider.shape = hull
+			else:
+				var shape := BoxShape3D.new()
+				shape.size = (item[0] as Vector3).abs()
+				collider.shape = shape
 			collider.transform = item[1]
 			body.add_child(collider)
 		parent.add_child(body)

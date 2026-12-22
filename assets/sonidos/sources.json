@@ -1,0 +1,78 @@
+{
+  "license": "CC0-1.0",
+  "source": "https://opengameart.org",
+  "sounds": [
+    {
+      "id": "gunshot-sounds",
+      "archivo": "sounds.zip",
+      "autor": "Tabasco",
+      "source": "https://opengameart.org/content/gunshot-sounds"
+    },
+    {
+      "id": "gunshots",
+      "archivo": "22 Pistol.wav",
+      "autor": "kurt",
+      "source": "https://opengameart.org/content/gunshots"
+    },
+    {
+      "id": "chunky-explosion",
+      "archivo": "Chunky Explosion.mp3",
+      "autor": "Joth",
+      "source": "https://opengameart.org/content/chunky-explosion"
+    },
+    {
+      "id": "various-sound-effects-0",
+      "archivo": "dull_explosion.wav",
+      "autor": "Spring Spring",
+      "source": "https://opengameart.org/content/various-sound-effects-0"
+    },
+    {
+      "id": "crash-collision",
+      "archivo": "qubodup-crash.ogg",
+      "autor": "qubodup",
+      "source": "https://opengameart.org/content/crash-collision"
+    },
+    {
+      "id": "100-cc0-sfx",
+      "archivo": "100-CC0-SFX_0.zip",
+      "autor": "rubberduck",
+      "source": "https://opengameart.org/content/100-cc0-sfx"
+    },
+    {
+      "id": "punch",
+      "archivo": "qubodupPunch.7z",
+      "autor": "qubodup",
+      "source": "https://opengameart.org/content/punch"
+    },
+    {
+      "id": "fantozzis-footsteps-grasssand-stone",
+      "archivo": "Fantozzi-footsteps.7z",
+      "autor": "Fantozzi y qubodup",
+      "source": "https://opengameart.org/content/fantozzis-footsteps-grasssand-stone"
+    },
+    {
+      "id": "42-snow-and-gravel-footsteps",
+      "archivo": "corsica_s-walking_in_snow.7z",
+      "autor": "Corsica_S y qubodup",
+      "source": "https://opengameart.org/content/42-snow-and-gravel-footsteps"
+    },
+    {
+      "id": "helicopter-sfx",
+      "archivo": "heli.ogg",
+      "autor": "WuxiaScrub",
+      "source": "https://opengameart.org/content/helicopter-sfx"
+    },
+    {
+      "id": "33-metal-clang-sounds-cast-iron-pans",
+      "archivo": "cast_iron_clangs.7z",
+      "autor": "bart",
+      "source": "https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans"
+    },
+    {
+      "id": "metal-impact-sounds",
+      "archivo": "clink2.wav",
+      "autor": "Brian MacIntosh",
+      "source": "https://opengameart.org/content/metal-impact-sounds"
+    }
+  ]
+}

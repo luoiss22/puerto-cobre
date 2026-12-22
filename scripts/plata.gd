@@ -67,6 +67,8 @@ func prompt(pos: Vector3) -> String:
 
 func use(stop: Dictionary, player: PlayerController, wallet: Wallet, stars: int, camera: FollowCameraRig, standing: Callable) -> String:
 	if stop.action == "colada":
+		if stop.has("mirar"):
+			camera.watch(stop.mirar, 7.5)
 		return stop.activar.call()
 	if stop.action == "lift":
 		var target: Vector3 = stop.destination

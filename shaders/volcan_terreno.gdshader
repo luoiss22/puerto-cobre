@@ -9,6 +9,11 @@ uniform sampler2D grass : source_color, filter_linear_mipmap_anisotropic, repeat
 uniform sampler2D grass_relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D sand : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D rock : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+// Suelos de la ladera: ceniza negra gruesa, escoria roja, pedregal seco y corte de roca
+uniform sampler2D picon : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D escoria : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D pedregal : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D corte : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float sea_level = -1.6;
 uniform vec2 vent = vec2(150.0, 1285.0);
 // El Cerrito: centro (x, z) y radio. Es un cono de escoria, rojizo y casi sin pasto
@@ -57,6 +62,14 @@ void fragment() {
 	// Monte bajo de la falda: verde tropical más oscuro que el pasto de la ciudad
 	vec3 lawn = texture(grass, wp.xz / 5.0).rgb * mix(0.78, 1.05, texture(grass, wp.xz / 41.0).g);
 	lawn *= mix(vec3(0.78, 0.98, 0.7), vec3(0.95, 0.92, 0.66), smoothstep(0.55, 0.85, patch));
+	// Conforme sube, el pasto deja ver el pedregal y se abre en manchones de ceniza negra
+	float seco = smoothstep(14.0, 78.0, wp.y + (patch - 0.5) * 46.0);
+	vec3 stony = mix(texture(pedregal, wp.xz / 4.6).rgb, texture(pedregal, wp.xz / 19.0).rgb, 0.4) * vec3(0.62, 0.55, 0.47);
+	lawn = mix(lawn, lawn * vec3(1.05, 0.86, 0.58), seco * 0.7);
+	lawn = mix(lawn, stony, seco * mix(0.45, 0.95, smoothstep(0.35, 0.62, noise(wp.xz / 7.0 + 41.0))));
+	vec3 cinders = mix(texture(picon, wp.xz / 3.4).rgb, texture(picon, wp.xz / 15.0).rgb, 0.35) * vec3(0.72, 0.7, 0.74);
+	float drift = noise(wp.xz / 34.0 + 9.0) * 0.62 + noise(wp.xz / 8.5 + 3.0) * 0.38;
+	lawn = mix(lawn, cinders, smoothstep(0.58, 0.68, drift + seco * 0.14) * smoothstep(12.0, 34.0, wp.y));
 
 	// Basalto: roca proyectada de lado en las laderas, gris casi negro
 	vec3 side_rock = texture(rock, vec2(wp.x + wp.z, wp.y) / 9.0).rgb;
@@ -65,13 +78,14 @@ void fragment() {
 	basalt = vec3(dot(basalt, vec3(0.33))) * vec3(0.46, 0.44, 0.45);
 
 	// Escoria y ceniza de la cima: café rojizo sin vegetación
-	vec3 scoria = texture(sand, wp.xz / 7.0).rgb * vec3(0.5, 0.38, 0.33);
+	vec3 scoria = mix(texture(escoria, wp.xz / 4.2).rgb, texture(escoria, wp.xz / 23.0).rgb, 0.4) * vec3(1.02, 0.94, 0.9);
+	scoria = mix(scoria, cinders, smoothstep(0.6, 0.72, drift) * 0.85);
 	// La pared del cráter sigue siendo escoria rojiza, con poca roca a la vista
 	scoria = mix(scoria, basalt * 1.25, smoothstep(0.5, 0.85, slope) * 0.55);
 
 	vec3 ground = mix(lawn, basalt, smoothstep(0.42, 0.68, slope));
 	// Barrancas: el pasto se pierde más arriba en las laderas que miran al viento
-	float ash = smoothstep(96.0, 132.0, wp.y + (patch - 0.5) * 22.0);
+	float ash = smoothstep(80.0, 122.0, wp.y + (patch - 0.5) * 22.0);
 	ground = mix(ground, scoria, ash);
 	// Adentro del cráter: pared de basalto en capas, con vetas de óxido y azufre, y piso de
 	// adoquín negro que se vuelve ceniza al pie de la pared
@@ -129,6 +143,12 @@ void fragment() {
 	// Bajo el agua la arena se oscurece todavía más
 	ground = mix(ground, black_sand * vec3(0.6, 0.72, 0.74), 1.0 - smoothstep(sea_level - 0.6, sea_level + 0.2, wp.y));
 
+	// Donde el camino muerde el cerro queda a la vista la roca en capas
+	float cut = smoothstep(9.3, 10.4, d) * (1.0 - smoothstep(12.2, 13.8, d)) * smoothstep(0.05, 0.11, slope) * smoothstep(12.0, 24.0, wp.y) * (1.0 - inside);
+	vec3 strata = texture(corte, vec2((wp.x + wp.z) / 6.0, -wp.y / 4.4)).rgb;
+	strata = mix(strata, vec3(dot(strata, vec3(0.33))), 0.45) * vec3(0.6, 0.54, 0.52);
+	ground = mix(ground, strata, cut * smoothstep(0.25, 0.5, noise(wp.xz / 5.0 + 7.0) + 0.12));
+
 	vec3 tint = ground;
 	if (d < 12.0) {
 		float aa = clamp(fwidth(d), 0.02, 0.4);
@@ -146,7 +166,7 @@ void fragment() {
 		tint = mix(tint, vec3(0.9, 0.9, 0.86), edge * (1.0 - side) * 0.85);
 	}
 	vec3 bump = texture(grass_relief, wp.xz / 5.0).rgb * 2.0 - 1.0;
-	float on_grass = (1.0 - smoothstep(0.3, 0.55, slope)) * (1.0 - ash) * (1.0 - lava) * smoothstep(9.0, 11.0, d);
+	float on_grass = (1.0 - smoothstep(0.3, 0.55, slope)) * (1.0 - ash) * (1.0 - seco * 0.7) * (1.0 - lava) * smoothstep(9.0, 11.0, d);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(bump.x, 0.0, -bump.y) * 0.4 * on_grass);
 	ALBEDO = tint;
 	ROUGHNESS = mix(0.92, 0.75, lava);

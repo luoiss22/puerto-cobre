@@ -4,6 +4,7 @@ render_mode unshaded, cull_disabled;
 uniform float alcance;
 uniform float desnivel;
 uniform float edad;
+uniform float grueso = 1.0;
 uniform vec2 tramo;
 varying float avance;
 varying float lado;
@@ -11,7 +12,7 @@ varying float lado;
 void vertex() {
 	// Cada anillo del cilindro representa un instante de caída libre.
 	float t = mix(tramo.x, tramo.y, 0.5 - VERTEX.y);
-	float r = mix(0.44, 0.23, sqrt(t)) * (1.0 + 0.09 * sin(t * 42.0 - edad * 26.0));
+	float r = grueso * mix(0.44, 0.23, sqrt(t)) * (1.0 + 0.09 * sin(t * 42.0 - edad * 26.0));
 	vec3 normal = normalize(vec3(0.0, alcance, 2.0 * desnivel * t));
 	lado = VERTEX.x;
 	avance = t;

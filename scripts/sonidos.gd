@@ -1,19 +1,29 @@
 class_name Sonidos
 extends RefCounted
 
-## Audio mono PCM de 16 bits, sintetizado una vez por sonido y compartido entre reproductores
+## Efectos de assets/sonidos/ (los prepara tools/build_sonidos.py). Un sonido puede tener varias
+## tomas, <nombre>_1, <nombre>_2...: se alternan sin repetir la anterior. Si falta el archivo se
+## sintetiza uno sencillo, que se guarda y se comparte entre reproductores.
 
 const SAMPLE_RATE := 22050
 const SHOT_POOL_SIZE := 8
 
+const CARPETA := "res://assets/sonidos/"
+const BUCLES := ["sirena", "motor", "helicoptero", "derrape", "hervor"]
+
 static var _streams: Dictionary[String, AudioStreamWAV] = {}
+static var _tomas: Dictionary[String, Array] = {}
+static var _ultima: Dictionary[String, int] = {}
 static var _rng := RandomNumberGenerator.new()
 
 
 static func prewarm() -> void:
-	for kind: String in ["sirena", "motor", "disparos", "explosiones", "helicoptero", "golpes", "claxon", "choque", "derrape"]:
+	for kind: String in ["sirena", "motor", "explosiones", "helicoptero", "golpes", "claxon", "choque", "derrape"]:
 		if _volume(kind) > 0.0:
 			_stream(kind)
+	if _volume("disparos") > 0.0:
+		for arma: String in ["pistola", "subfusil", "escopeta", "rifle"]:
+			_stream("disparo_" + arma)
 	if _volume("pasos") > 0.0:
 		for surface: String in ["paso_pavimento", "paso_pasto", "paso_tierra"]:
 			_stream(surface)
@@ -57,17 +67,18 @@ static func start_loop(parent: Node3D, kind: String, unit_size: float) -> AudioS
 	return player
 
 
-static func play_shot(parent: Node3D, at: Vector3, pool: Array[AudioStreamPlayer3D]) -> void:
+static func play_shot(parent: Node3D, at: Vector3, pool: Array[AudioStreamPlayer3D], arma := "pistola") -> void:
 	var volume := _volume("disparos")
 	if volume <= 0.0:
 		return
 	var player: AudioStreamPlayer3D
 	if pool.size() < SHOT_POOL_SIZE:
-		player = _create_spatial(parent, "disparos", 22.0)
+		player = _create_spatial(parent, "disparo_" + arma, 22.0, "disparos")
 		player.top_level = true
 	else:
 		player = pool.pop_front()
 		player.stop()
+		player.stream = _stream("disparo_" + arma)
 	pool.append(player)
 	player.global_position = at
 	player.reset_physics_interpolation()
@@ -116,8 +127,9 @@ static func play_hit(parent: Node, player: AudioStreamPlayer) -> AudioStreamPlay
 		player = AudioStreamPlayer.new()
 		player.name = "Sonido_golpes"
 		player.process_mode = Node.PROCESS_MODE_PAUSABLE
-		player.stream = _stream("golpes")
 		parent.add_child(player)
+	player.stream = _stream("golpes")
+	player.pitch_scale = _rng.randf_range(0.93, 1.07)
 	player.volume_db = linear_to_db(volume)
 	player.play()
 	return player
@@ -144,7 +156,40 @@ static func play_step(parent: Node, player: AudioStreamPlayer, ground: int, stre
 	return player
 
 
+## Una toma grabada de este sonido, distinta de la última que se oyó
 static func _stream(kind: String) -> AudioStreamWAV:
+	if not _tomas.has(kind):
+		_tomas[kind] = _cargar(kind)
+	var tomas: Array = _tomas[kind]
+	if tomas.is_empty():
+		return _sintetizar(kind)
+	var k := _rng.randi() % tomas.size()
+	if tomas.size() > 1 and k == int(_ultima.get(kind, -1)):
+		k = (k + 1) % tomas.size()
+	_ultima[kind] = k
+	return tomas[k]
+
+
+static func _cargar(kind: String) -> Array:
+	var found := []
+	var paths := [CARPETA + kind + ".wav"]
+	for n in range(1, 10):
+		paths.append(CARPETA + "%s_%d.wav" % [kind, n])
+	for path: String in paths:
+		if not ResourceLoader.exists(path):
+			continue
+		var stream := load(path) as AudioStreamWAV
+		if stream == null:
+			continue
+		if kind in BUCLES:
+			stream.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			stream.loop_begin = 0
+			stream.loop_end = roundi(stream.get_length() * stream.mix_rate)
+		found.append(stream)
+	return found
+
+
+static func _sintetizar(kind: String) -> AudioStreamWAV:
 	if _streams.has(kind):
 		return _streams[kind]
 	var duration := 1.0
@@ -157,7 +202,7 @@ static func _stream(kind: String) -> AudioStreamWAV:
 			looped = true
 		"polea":
 			duration = 1.7
-		"disparos":
+		"disparo_pistola", "disparo_subfusil", "disparo_escopeta", "disparo_rifle":
 			duration = 0.22
 		"explosiones":
 			duration = 1.8
@@ -192,7 +237,7 @@ static func _stream(kind: String) -> AudioStreamWAV:
 				var pulse := pow(0.5 + 0.5 * cos(TAU * 12.0 * time), 6.0)
 				var seam := minf(1.0, minf(time, duration - time) / 0.01)
 				sample = pulse * (0.42 * sin(TAU * 48.0 * time) + 0.18 * sin(TAU * 96.0 * time) + 0.3 * filtered_noise * seam)
-			"disparos":
+			"disparo_pistola", "disparo_subfusil", "disparo_escopeta", "disparo_rifle":
 				var phase := TAU * (180.0 * time - 240.0 * time * time)
 				sample = (0.65 * noise * exp(-time * 42.0) + 0.35 * sin(phase) * exp(-time * 25.0))
 			"explosiones":

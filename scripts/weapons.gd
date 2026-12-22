@@ -255,7 +255,7 @@ func try_fire(aim_point: Variant = null) -> bool:
 		Effects.tracer(get_tree().current_scene, origin, end)
 		if not hit.is_empty():
 			_damage(hit["collider"], stat(id, "danio"), direction * 3.0, false)
-	Sonidos.play_shot(self, origin, _shot_players)
+	Sonidos.play_shot(self, origin, _shot_players, id)
 	_nearby_crime(origin)
 	Eventos.disparo.emit(origin, true)
 	return true

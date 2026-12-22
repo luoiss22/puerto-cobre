@@ -976,9 +976,9 @@ func _district() -> void:
 		for j in zs.size() - 1:
 			var x0: float = xs[i] + 7.0 + 3.4
 			var x1: float = xs[i + 1] - 7.0 - 3.4
-			var z0: float = zs[j] + (7.0 if zs[j] in Isla.BRIDGE_ROWS else 5.0) + 3.4
-			var z1: float = zs[j + 1] - (7.0 if zs[j + 1] in Isla.BRIDGE_ROWS else 5.0) - 3.4
-			# La manzana frente al puente es la Plaza del Estrecho
+			var z0: float = zs[j] + (7.0 if zs[j] in Isla.AVENUE_ROWS else 5.0) + 3.4
+			var z1: float = zs[j + 1] - (7.0 if zs[j + 1] in Isla.AVENUE_ROWS else 5.0) - 3.4
+			# La manzana entre los dos puentes, frente a la marina, es la Plaza del Estrecho
 			if i == 0 and j == 2:
 				_plaza(Rect2(x0, z0, x1 - x0, z1 - z0))
 				continue
@@ -1367,7 +1367,7 @@ func _malecon() -> void:
 	var bench := IslaTaller.banca()
 	var rail_x := Isla.SEAWALL_X + 1.4
 	var z := -160.0
-	while z < 112.0:
+	while z < 160.0:
 		var p := Vector2(rail_x, z)
 		# El estribo del puente corta el barandal
 		if absf(z - 24) > 4.0 and Isla.bridge_clearance(z) > 4.0 and Isla.shore(p) > 0.4:
@@ -1379,7 +1379,7 @@ func _malecon() -> void:
 	g.commit(self, 160.0)
 	var k := 0
 	z = -146.0
-	while z < 104.0:
+	while z < 146.0:
 		var tree := Vector2(Isla.SEAWALL_X + 13.0, z)
 		if Isla.bridge_clearance(z) > 8.0 and StreetPlan.street_distance(tree) > 7.5 and _free(tree, 2.0):
 			_tree(STREET_TREES[k % STREET_TREES.size()], tree, 0.95, 180.0)
@@ -1823,7 +1823,7 @@ func _lamps() -> void:
 	for i in Isla.DISTRICT_X.size():
 		for j in Isla.DISTRICT_Z.size():
 			var c := Vector2(Isla.DISTRICT_X[i], Isla.DISTRICT_Z[j])
-			var setback := 9.4 if c.y in Isla.BRIDGE_ROWS else 7.4
+			var setback := 9.4 if c.y in Isla.AVENUE_ROWS else 7.4
 			for k in 2:
 				var corner := c + Vector2(8.4, setback) * (1 if k == 0 else -1)
 				# El poste va en la banqueta: se aleja de la esquina hasta salir de la calzada
@@ -1920,9 +1920,16 @@ func views(set_name: String) -> Array:
 	match set_name:
 		"puente":
 			return [
-				["puente_desde_ciudad", Vector3(400, 14, -20), Vector3(700, 10, -52)],
-				["puente_lado", Vector3(620, 6, 60), Vector3(620, 12, -52)],
-				["puente_losa", Vector3(560, Isla.bridge_y(560) + 2.0, -46), Vector3(900, 8, -52)],
+				["puente_desde_ciudad", Vector3(400, 14, -118), Vector3(700, 10, b.y)],
+				["puentes_los_dos", Vector3(560, 150, 330), Vector3(700, 0, -60)],
+				["puente_sur_isla", _on_ground(Vector2(880, 166)) + Vector3(0, 9, 0), Vector3(700, 6, Isla.SOUTH_Z)],
+				["puente_norte_isla", _on_ground(Vector2(858, -132)) + Vector3(0, 26, 0), Vector3(800, 6, b.y)],
+				["puente_norte_llegada", Vector3(770, Isla.bridge_y(770) + 3.0, b.y + 3.0), Vector3(850, 9, b.y)],
+				["puente_sur_llegada", Vector3(770, Isla.bridge_y(770) + 3.0, Isla.SOUTH_Z + 3.0), Vector3(850, 9, Isla.SOUTH_Z)],
+				["puente_sur_ciudad", Vector3(396, 14, 190), Vector3(560, 8, Isla.SOUTH_Z)],
+				["plaza_a_marina", _on_ground(Vector2(864, -36)) + Vector3(0, 3, 0), Vector3(760, 6, 20)],
+				["puente_lado", Vector3(620, 6, b.y + 112.0), Vector3(620, 12, b.y)],
+				["puente_losa", Vector3(560, Isla.bridge_y(560) + 2.0, b.y + 6.0), Vector3(900, 8, b.y)],
 				["isla_aerea", Vector3(700, 220, 300), Vector3(1120, 10, 0)],
 			]
 		"arboles":
@@ -1963,7 +1970,7 @@ func views(set_name: String) -> Array:
 			return [["planta_distrito", Vector3(960, 320, -20), Vector3(960, 0, -60)], ["planta_isla", Vector3(1140, 700, 40), Vector3(1140, 0, -10)]]
 		"losa":
 			var y := Isla.bridge_y(600.0)
-			return [["losa_cerca", Vector3(600, y + 4.0, -52), Vector3(612, y, -52)], ["losa_media", Vector3(600, y + 1.6, -48), Vector3(640, y, -52)]]
+			return [["losa_cerca", Vector3(600, y + 4.0, b.y), Vector3(612, y, b.y)], ["losa_media", Vector3(600, y + 1.6, b.y + 4.0), Vector3(640, y, b.y)]]
 		"barrios":
 			return [
 				["distrito_calle", _on_ground(Vector2(890, -40)) + Vector3(0, 1.7, 0), _on_ground(Vector2(890, -150)) + Vector3(0, 8, 0)],

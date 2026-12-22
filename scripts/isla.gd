@@ -25,18 +25,19 @@ const DOCK_LEVEL := 2.6
 const SEAWALL_X := 815.0
 ## Muelles rectos del norte
 const DOCK_Z := -300.0
-## Puente del Estrecho: de la avenida del borde oriente al muelle del distrito
-const BRIDGE_CITY := Vector2(416, -52)
-const BRIDGE_START := Vector2(440, -52)
-const BRIDGE_END := Vector2(830, -52)
+## Puente del Estrecho: de la avenida del borde oriente a la esquina norte del distrito. El del Sur
+## llega a la otra punta, junto a la playa: 300 m entre los dos, con la bahía de la marina en medio
+const BRIDGE_CITY := Vector2(416, -156)
+const BRIDGE_START := Vector2(440, -150)
+const BRIDGE_END := Vector2(830, -150)
 const BRIDGE_RISE := 13.0
 const BRIDGE_HALF := 8.6
 const BRIDGE_SPANS := 26
 const BRIDGE_STEPS := BRIDGE_SPANS * 3
 const WALK_OFFSET := BRIDGE_HALF - 1.5
-const SOUTH_Z := 100.0
+const SOUTH_Z := 150.0
 const BRIDGE_ROWS := [BRIDGE_START.y, SOUTH_Z]
-const SOUTH_CITY := Vector2(416, 104)
+const SOUTH_CITY := Vector2(416, 156)
 ## Faro en la punta del acantilado oriente
 const LIGHTHOUSE := Vector2(1434, 86)
 ## Observatorio de la cumbre
@@ -62,6 +63,8 @@ const PLACES := {
 }
 const DISTRICT_X := [850.0, 930.0, 1010.0]
 const DISTRICT_Z := [-150.0, -100.0, -52.0, 0.0, 50.0, 100.0]
+## Calles transversales del distrito con ancho de avenida
+const AVENUE_ROWS := [-52.0, 100.0]
 
 ## Barrios: los ids siguen a los de StreetPlan
 enum { DISTRITO = 11, MUELLES, TERRAZAS, MIRADOR, COSTA }
@@ -137,7 +140,7 @@ static func shore(p: Vector2) -> float:
 	var radius := 302.0 + 22.0 * sin(2.0 * a + 1.0) + 14.0 * sin(3.0 * a - 0.6) + 8.0 * sin(5.0 * a + 2.0)
 	var s := radius - r.length()
 	# El malecón del distrito es recto: tablestaca frente a Puerto Cobre
-	var west := (1.0 - smoothstep(150.0, 205.0, absf(p.y + 20.0))) * (1.0 - smoothstep(930.0, 1010.0, p.x))
+	var west := (1.0 - smoothstep(182.0, 226.0, absf(p.y + 20.0))) * (1.0 - smoothstep(930.0, 1010.0, p.x))
 	s = lerpf(s, p.x - SEAWALL_X, west)
 	# Los muelles del norte también son rectos
 	var north := (1.0 - smoothstep(170.0, 240.0, absf(p.x - 1075.0))) * (1.0 - smoothstep(-200.0, -150.0, p.y))
@@ -147,7 +150,7 @@ static func shore(p: Vector2) -> float:
 
 ## Cuánto de cada orilla es muro (malecón y muelles) en vez de playa o acantilado
 static func _seawall(p: Vector2) -> float:
-	var west := (1.0 - smoothstep(150.0, 205.0, absf(p.y + 20.0))) * (1.0 - smoothstep(930.0, 1010.0, p.x))
+	var west := (1.0 - smoothstep(182.0, 226.0, absf(p.y + 20.0))) * (1.0 - smoothstep(930.0, 1010.0, p.x))
 	var north := (1.0 - smoothstep(170.0, 240.0, absf(p.x - 1075.0))) * (1.0 - smoothstep(-200.0, -150.0, p.y))
 	return maxf(west, north)
 
@@ -277,18 +280,23 @@ static func on_crossing(p: Vector2, margin := 0.0) -> bool:
 	return absf(p.y - crossing_axis(p)) <= BRIDGE_HALF + margin
 
 
+## Eje de cuál de los dos puentes le toca a este lado del estrecho
+static func bridge_row(z: float) -> float:
+	return BRIDGE_START.y if z < (BRIDGE_START.y + SOUTH_Z) * 0.5 else SOUTH_Z
+
+
+## Las calles de la ciudad quedan a z = ±156 y las losas a ±150: el acceso se alinea en 24 m
 static func crossing_axis(p: Vector2) -> float:
-	if p.y < (BRIDGE_START.y + SOUTH_Z) * 0.5:
-		return BRIDGE_START.y
+	var row := bridge_row(p.y)
 	var blend := clampf(inverse_lerp(SOUTH_CITY.x, BRIDGE_START.x, p.x), 0, 1)
-	return lerpf(SOUTH_CITY.y, SOUTH_Z, blend)
+	return lerpf(bridge_city(row).y, row, blend)
 
 
 ## Ida y vuelta por la banqueta más próxima, sin cruzar los carriles.
 static func bridge_walk(p: Vector2) -> PackedVector3Array:
 	var path := PackedVector3Array()
 	var axis := crossing_axis(p)
-	var row := BRIDGE_START.y if axis == BRIDGE_START.y else SOUTH_Z
+	var row := bridge_row(p.y)
 	var side := -1.0 if p.y < axis else 1.0
 	var z := row + side * WALK_OFFSET
 	var west := Vector2(BRIDGE_CITY.x + 10.0, row)
@@ -302,8 +310,7 @@ static func bridge_walk(p: Vector2) -> PackedVector3Array:
 	return path
 
 
-## Perfil horizontal en ambos estribos. La avenida sur entra por z=104
-## y se alinea en z=100 antes de alcanzar el muro de la ciudad.
+## Perfil horizontal en ambos estribos.
 static func bridge_y(x: float, z := BRIDGE_START.y) -> float:
 	var t := clampf((x - BRIDGE_START.x) / (BRIDGE_END.x - BRIDGE_START.x), 0.0, 1.0)
 	var y0 := CityGrid.level_y(BRIDGE_START.x, z)
@@ -453,7 +460,7 @@ static func build_streets() -> void:
 		for j in DISTRICT_Z.size():
 			var p := Vector2(DISTRICT_X[i], DISTRICT_Z[j])
 			if i > 0:
-				var half := StreetPlan.AVENIDA if DISTRICT_Z[j] in BRIDGE_ROWS else StreetPlan.CALLE
+				var half := StreetPlan.AVENIDA if DISTRICT_Z[j] in AVENUE_ROWS else StreetPlan.CALLE
 				StreetPlan.link([Vector2(DISTRICT_X[i - 1], DISTRICT_Z[j]), p], half)
 			if j > 0:
 				StreetPlan.link([Vector2(DISTRICT_X[i], DISTRICT_Z[j - 1]), p], StreetPlan.AVENIDA)
@@ -476,8 +483,10 @@ static func build_streets() -> void:
 		Vector2(1422, -40), Vector2(1424, 14), Vector2(1412, 66), Vector2(1384, 130), Vector2(1352, 172), Vector2(1302, 222), Vector2(1214, 256),
 		# Frente a la playa va por la orilla de la explanada, a nivel 4, con la arena abajo
 		Vector2(1170, 240), Vector2(1120, 226), Vector2(1075, 218), Vector2(1030, 208), Vector2(990, 204), Vector2(952, 196),
-		Vector2(920, 184), Vector2(892, 168), Vector2(866, 140),
-		Vector2(DISTRICT_X[0], 100.0)])
+		Vector2(920, 184), Vector2(892, 168), Vector2(870, 154),
+		# Cruce del Puente del Sur, a nivel con su estribo
+		Vector2(DISTRICT_X[0], SOUTH_Z), Vector2(DISTRICT_X[0], 100.0)])
+	StreetPlan.node_levels[Vector2(DISTRICT_X[0], SOUTH_Z)] = DISTRICT_LEVEL
 	_graded(Array(coast_road), StreetPlan.CALLE)
 	# Las Terrazas: tres calles a nivel que rodean el cerro y suben de una a otra en caracol
 	var outer := _arc(215.0, 150.0, 214.0)
@@ -658,7 +667,7 @@ static func outline() -> PackedVector2Array:
 ## Nombre del barrio para el HUD, o "" fuera de la isla
 static func district(p: Vector2) -> String:
 	if on_crossing(p):
-		return bridge_name(BRIDGE_START.y if crossing_axis(p) == BRIDGE_START.y else SOUTH_Z)
+		return bridge_name(bridge_row(p.y))
 	if enabled:
 		if Rect2(766, -34, 78, 125).has_point(p):
 			return "MARINA DEL NÁCAR"

@@ -24,6 +24,9 @@ var _move_axis := Vector2.ZERO
 var _move_yaw := 0.0
 var _impact := 0.0
 var _impact_time := 0.0
+## Punto que la cámara voltea a ver sola y cuánto falta para soltarlo
+var _watch := Vector3.ZERO
+var _watch_time := 0.0
 
 const Controles := preload("res://scripts/controles.gd")
 const FOOT_DISTANCES := [3.2, 4.8, 6.5]
@@ -79,6 +82,13 @@ func _refresh_exclude() -> void:
 	_view_query.exclude = rids
 
 
+## Voltea hacia un punto durante unos segundos. Mover el ratón o la cámara la suelta
+func watch(point: Vector3, seconds: float) -> void:
+	_watch = point
+	_watch_time = seconds
+	_centering = false
+
+
 func snap_to_target(foot_pitch := -0.15) -> void:
 	_move_axis = Vector2.ZERO
 	_rear_view = false
@@ -114,6 +124,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		_pitch = clampf(_pitch - event.relative.y * 0.003, -0.95, -0.08 if _driving else 0.6)
 		_look_delay = 2.5 if _driving else MOUSE_HOLD_FOOT
 		_centering = false
+		# Un roce del ratón no la suelta; moverlo de verdad, sí
+		_watch_time -= event.relative.length() * 0.03
 
 
 func _process(delta: float) -> void:
@@ -131,6 +143,7 @@ func _process(delta: float) -> void:
 		_look_used = false
 	if looking and not stick.is_zero_approx():
 		_look_used = true
+		_watch_time = 0.0
 		_yaw -= stick.x * 2.6 * delta
 		_pitch = clampf(_pitch - stick.y * 1.6 * delta, -0.85, -0.08 if _driving else 0.6)
 		_look_delay = 2.0
@@ -151,6 +164,12 @@ func _process(delta: float) -> void:
 			_yaw = lerp_angle(_yaw, atan2(-to_target.x, -to_target.z), 1.0 - exp(-7.0 * delta))
 			var lock_pitch := clampf(atan2(to_target.y, Vector2(to_target.x, to_target.z).length()) - 0.15, -0.65, 0.55)
 			_pitch = lerpf(_pitch, lock_pitch, 1.0 - exp(-5.0 * delta))
+	elif _watch_time > 0.0 and not looking and not aiming and not _driving:
+		_watch_time -= delta
+		_look_delay = 0.6
+		var to_watch := _watch - global_position
+		_yaw = lerp_angle(_yaw, atan2(-to_watch.x, -to_watch.z), 1.0 - exp(-3.2 * delta))
+		_pitch = lerpf(_pitch, clampf(atan2(to_watch.y, Vector2(to_watch.x, to_watch.z).length()), -0.5, 0.6), 1.0 - exp(-3.2 * delta))
 	elif not looking and not aiming:
 		if _centering or (_driving and _look_delay <= 0.0 and float(_target.get("signed_speed")) > 0.5):
 			var goal := heading if _driving else _center_heading
@@ -170,7 +189,7 @@ func _process(delta: float) -> void:
 		rotation.x += 0.045 * _impact * sin(_impact_time * 37.0)
 		rotation.z = 0.025 * _impact * sin(_impact_time * 24.0)
 		_impact = move_toward(_impact, 0.0, delta * 3.4)
-	_desired_shoulder = lerpf(_desired_shoulder, 0.65 if aiming and not _driving else 0.0, 1.0 - exp(-12.0 * delta))
+	_desired_shoulder = lerpf(_desired_shoulder, 0.65 if aiming and not _driving else 1.5 if _watch_time > 0.0 and not _driving else 0.0, 1.0 - exp(-12.0 * delta))
 	var distance: float = _vehicle_distances()[_camera_mode] if _driving else 2.1 if aiming else FOOT_DISTANCES[_camera_mode]
 	if _driving:
 		distance += minf(float(_target.get("ground_speed")) * 0.035, 1.2)
@@ -195,6 +214,7 @@ func movement_direction(axis: Vector2) -> Vector3:
 	if axis.is_zero_approx():
 		_move_axis = Vector2.ZERO
 		return Vector3.ZERO
+	_watch_time = 0.0
 	var manual := aiming or is_instance_valid(lock_target) or _centering or _look_delay > 0.0
 	var unit := axis.normalized()
 	if manual or _move_axis.dot(unit) < 0.99:

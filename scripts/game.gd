@@ -1,7 +1,7 @@
 extends Node3D
 
 const PLAYER_SPAWN := Vector3(8.7, 0.15, 18.9)
-## Con Isla Plata, la partida empieza en la Plaza del Estrecho, junto a donde llega el puente
+## Con Isla Plata, la partida empieza en la Plaza del Estrecho, frente a la marina
 const ISLAND_SPAWN := Vector3(864.0, 0.15, -36.3)
 const Plata := preload("res://scripts/plata.gd")
 const PaintShop := preload("res://scripts/paint_shop.gd")
@@ -129,6 +129,7 @@ func _ready() -> void:
 	Eventos.derrape.connect(_on_drift)
 	Sonidos.prewarm()
 	_spawn_heli()
+	hud.prepare_map()
 	camera_rig.follow(player, false)
 	if _home == ISLAND_SPAWN:
 		camera_rig.snap_to_target(0.12)

@@ -18,15 +18,15 @@ const RADIUS := 640.0
 ## Centro del cráter, un poco al noroeste del centro de la isla
 const VENT := Vector2(150, 1285)
 ## Borde del cráter: radio del filo, media anchura de la cresta plana y altura media
-const RIM_R := 152.0
+const RIM_R := 190.0
 const RIM_FLAT := 9.0
 const RIM_H := 170.0
 ## Fondo del cráter: la planta de La Caldera
-const FLOOR_R := 106.0
+const FLOOR_R := 144.0
 const FLOOR_H := 108.0
 ## Calle redonda de La Caldera y poza de lava al centro
-const RONDA_R := 74.0
-const POZA_R := 15.0
+const RONDA_R := 112.0
+const POZA_R := 26.0
 const POZA_HONDO := 11.0
 ## Media anchura del corte del túnel y cuánta roca debe quedar arriba para techarlo
 const TUNEL_HALF := 8.0
@@ -46,11 +46,25 @@ const CAUSE_Y := SEA_Y + 3.4
 const CAUSE_HALF := 11.0
 ## Coladas de lava: polilínea [ángulo en grados desde el cráter, distancia]
 const FLOWS := [
-	[[16.0, 176.0], [21.0, 226.0], [25.0, 280.0], [29.0, 380.0], [25.0, 470.0], [28.0, 580.0], [24.0, 680.0], [25.0, 780.0]],
-	[[156.0, 176.0], [152.0, 230.0], [149.0, 300.0], [145.0, 400.0], [149.0, 500.0], [146.0, 610.0], [147.0, 780.0]],
+	[[16.0, 214.0], [21.0, 254.0], [25.0, 300.0], [29.0, 386.0], [25.0, 470.0], [28.0, 580.0], [24.0, 680.0], [25.0, 780.0]],
+	[[156.0, 214.0], [152.0, 258.0], [149.0, 316.0], [145.0, 404.0], [149.0, 500.0], [146.0, 610.0], [147.0, 780.0]],
 ]
 ## Media anchura de cada colada arriba y en el mar
 const FLOW_HALF := Vector2(24.0, 105.0)
+## Coladas viejas que bajan por la ladera sin llegar al mar: [ángulo en grados, dónde nace, dónde
+## se detuvo, media anchura]. Solo cambian el color del suelo y lo que crece encima.
+const COLADAS_VIEJAS := [
+	[-41.0, 224.0, 445.0, 13.0], [-19.0, 214.0, 472.0, 17.0], [6.0, 220.0, 428.0, 12.0], [51.0, 214.0, 350.0, 13.0],
+	[79.0, 212.0, 392.0, 16.0], [104.0, 216.0, 338.0, 11.0], [121.0, 218.0, 365.0, 14.0], [266.0, 216.0, 370.0, 15.0], [299.0, 218.0, 405.0, 14.0],
+]
+## Parajes del Camino al Cráter: parte del camino recorrida, separación del eje (positiva hacia
+## el cerro), media planta, margen del talud, desnivel con el camino y nombre
+const PARAJES_SUBIDA := {
+	"ermita": [0.36, -22.5, Vector2(10.0, 17.0), 17.0, -0.3, "Ermita de la Ceniza"],
+	"viejo": [0.545, -26.5, Vector2(14.0, 21.0), 20.0, -0.8, "Tizón Viejo"],
+	"cantera": [0.845, 27.5, Vector2(15.0, 21.0), 13.0, 0.3, "Cantera El Rojo"],
+	"respiro": [0.952, -22.5, Vector2(10.0, 19.0), 17.0, -0.2, "El Respiro"],
+}
 ## Cafetales: ventana de ángulos (desde el cráter) y franja de alturas del cono
 const COFFEE_DEG := Vector2(172.0, 248.0)
 const COFFEE_BAND := Vector2(24.0, 118.0)
@@ -115,6 +129,8 @@ const BARRIOS := {
 	"Las Cometas": 2.94,
 }
 static var ramales: Dictionary = {}
+## Nodo del camino donde entra cada paraje de la subida y su separación del eje
+static var parajes_subida: Dictionary = {}
 
 
 static func refresh() -> void:
@@ -123,6 +139,7 @@ static func refresh() -> void:
 	pad_center = Vector2.INF
 	sites.clear()
 	ramales.clear()
+	parajes_subida.clear()
 	_site_list.clear()
 	tunnel_from = Vector2.INF
 	cover.clear()
@@ -245,6 +262,28 @@ static func _lava_exact(p: Vector2) -> float:
 			var d := closest.distance_to(p)
 			if d < half:
 				best = maxf(best, 1.0 - smoothstep(half * 0.62, half, d))
+	return best
+
+
+## Cuánto del punto queda sobre una colada vieja (0 a 1)
+static func vieja(p: Vector2) -> float:
+	var v := p - VENT
+	var d := v.length()
+	if d < 210.0 or d > 475.0:
+		return 0.0
+	var best := 0.0
+	for k in COLADAS_VIEJAS.size():
+		var flow: Array = COLADAS_VIEJAS[k]
+		var f := (d - float(flow[1])) / (float(flow[2]) - float(flow[1]))
+		if f <= 0.0 or f >= 1.0:
+			continue
+		var bend := 5.0 * sin(d * 0.021 + k * 1.9) + 2.2 * sin(d * 0.057 + k * 3.1)
+		var side := absf(angle_difference(v.angle(), deg_to_rad(float(flow[0]) + bend))) * d
+		# Se ensancha al bajar, con dedos en la orilla, y remata en punta redonda
+		var half := float(flow[3]) * lerpf(0.5, 1.35, f) * (1.0 + 0.24 * sin(d * 0.13 + k) + 0.12 * sin(d * 0.41 + k * 2.0))
+		half *= sqrt(minf(1.0, (1.0 - f) * 7.0)) * minf(1.0, f * 9.0)
+		if side < half:
+			best = maxf(best, 1.0 - smoothstep(half * 0.6, half, side))
 	return best
 
 
@@ -898,6 +937,21 @@ static func _tunnel(start: Vector2, heading: Vector2) -> void:
 	_graded(Array(ronda), StreetPlan.CALLE)
 
 
+## Punto junto al Camino al Cráter: [punto, dirección hacia el cerro]. `t` es el nodo, con
+## fracción, y `gap` la separación del eje: positiva hacia el cerro, negativa hacia el mar
+static func junto_subida(t: float, gap: float) -> Array:
+	var i := clampi(floori(t), 0, climb.size() - 2)
+	var f := clampf(t - i, 0.0, 1.0)
+	var n := _al_cerro(i).lerp(_al_cerro(i + 1), f).normalized()
+	return [climb[i].lerp(climb[i + 1], f) + n * gap, n]
+
+
+static func _al_cerro(i: int) -> Vector2:
+	var dir := (climb[mini(i + 1, climb.size() - 1)] - climb[maxi(i - 1, 0)]).normalized()
+	var n := Vector2(-dir.y, dir.x)
+	return n if n.dot(VENT - climb[i]) >= 0.0 else -n
+
+
 ## Explanadas de los parajes, junto a las carreteras ya trazadas
 static func _level_sites() -> void:
 	# Termas de Basalto: entre la carretera y el agua, en la cala del poniente
@@ -917,6 +971,20 @@ static func _level_sites() -> void:
 	var node := climb[_nearest_index(climb, CINDER)]
 	var out := (CINDER - node).normalized()
 	_add_site("azufrera", node + out * 31.0, Vector2(20.0, 24.0), out.angle(), float(StreetPlan.node_levels.get(node, 50.0)), 26.0)
+	for paraje: String in PARAJES_SUBIDA:
+		var dato: Array = PARAJES_SUBIDA[paraje]
+		var i := clampi(roundi(float(dato[0]) * (climb.size() - 1)), 0, climb.size() - 2)
+		if paraje == "viejo":
+			# El caserío quedó a medio enterrar: va donde el camino llega a la colada
+			for k in range(int(climb.size() * 0.42), int(climb.size() * 0.72)):
+				if lava(climb[k]) > 0.4:
+					i = k - 1
+					break
+		var gap: float = dato[1]
+		var at := junto_subida(i, gap)
+		var away: Vector2 = (at[1] as Vector2) * signf(gap)
+		_add_site(paraje, at[0], dato[2], away.angle(), float(StreetPlan.node_levels.get(climb[i], 50.0)) + float(dato[4]), dato[3])
+		parajes_subida[paraje] = [i, gap]
 
 
 # --- Mapa y nombres -----------------------------------------------------------------------
@@ -955,6 +1023,9 @@ static func district(p: Vector2) -> String:
 		return "BENEFICIO LA CENIZA"
 	if sites.has("azufrera") and p.distance_to(sites["azufrera"][0]) < 48.0:
 		return "LA AZUFRERA"
+	for paraje: String in parajes_subida:
+		if p.distance_to(sites[paraje][0]) < 34.0:
+			return String(PARAJES_SUBIDA[paraje][5]).to_upper()
 	if ring.size() > 1 and shore(p) < 150.0 and absf(angle_difference((p - CENTER).angle(), (ring[0] - CENTER).angle())) < 0.36:
 		return "PUERTO CENIZA"
 	if pad_center != Vector2.INF and _pad_gap(p) < 30.0:
@@ -1018,4 +1089,6 @@ static func places() -> Dictionary:
 	}
 	for title: String in ramales:
 		points[title] = sites[title][0]
+	for paraje: String in parajes_subida:
+		points[PARAJES_SUBIDA[paraje][5]] = sites[paraje][0]
 	return points

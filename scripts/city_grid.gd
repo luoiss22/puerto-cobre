@@ -737,8 +737,13 @@ static func on_sidewalk(point: Vector3) -> bool:
 		and absf(point.z - nearest_road(point.z)) >= ROAD_HALF + 0.5
 
 
+## Se guarda el nodo: los hilos que calculan el relieve no pueden buscarlo en el árbol
+static var _ajustes: Node
+
 static func _settings() -> Node:
-	return (Engine.get_main_loop() as SceneTree).root.get_node("Ajustes")
+	if _ajustes == null:
+		_ajustes = (Engine.get_main_loop() as SceneTree).root.get_node("Ajustes")
+	return _ajustes
 
 
 static func blocks_per_side() -> int:

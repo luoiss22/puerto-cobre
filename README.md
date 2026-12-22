@@ -16,7 +16,7 @@ Con Isla Plata activa, la partida empieza en la Plaza del Estrecho, mirando haci
 
 En el centro, toma la diagonal a la izquierda en el primer cruce. La Glorieta del Sol conecta seis salidas alrededor de la fuente de cobre.
 
-Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti. Se acerca con la rueda del ratón o + y -, se mueve arrastrando o con las flechas y C lo vuelve a centrar. Z o Retroceso lleva al menú de pausa, y desde ahí VER MAPA lo vuelve a abrir.
+Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti. Se acerca con la rueda del ratón o + y -, se mueve arrastrando, con las flechas, con WASD o con el stick, y C lo vuelve a centrar. Las flechas toman velocidad si las dejas puestas y Shift la duplica. Z o Retroceso lleva al menú de pausa, y desde ahí VER MAPA lo vuelve a abrir.
 
 | Rumbo | Qué buscar |
 | --- | --- |
@@ -25,7 +25,7 @@ Al pausar con Espacio o Esc se abre el mapa a pantalla completa, centrado en ti.
 | Oriente | El paseo de Bahía Esmeralda serpentea entre hoteles y palmeras. Los tres muelles tienen acceso por el lado norte de la marina. |
 | Sur | El óvalo rodea el Estadio Cobre, con fachada de cobre y cristal, puertas cerradas y una cubierta ondulada. Al acercarte en helicóptero se cargan la cancha, los dos niveles de gradas y los marcadores. |
 
-El mapa de pausa es una carta de la bahía. El relieve sale de la altura del terreno cada 2 m, con sombra desde el noroeste y curvas de nivel cada 8 m. El mar se oscurece con la profundidad. Las calles llevan borde oscuro, en amarillo las avenidas y en blanco las calles. De cerca aparece el nombre de cada avenida de la cuadrícula y de las calles de Isla Plata. La franja izquierda dice en qué barrio estás y trae los símbolos; la derecha, la lista de lugares. Abajo están la escala y la rosa de los vientos. El relieve se arma por tandas la primera vez que abres el mapa, para que la pausa no se trabe.
+El mapa de pausa es una carta de la bahía. El relieve sale de la altura del terreno cada 2 m, con sombra desde el noroeste y curvas de nivel cada 8 m. El mar se oscurece con la profundidad. Las calles llevan borde oscuro, en amarillo las avenidas y en blanco las calles. De cerca aparece el nombre de cada avenida de la cuadrícula y de las calles de Isla Plata. La franja izquierda dice en qué barrio estás y trae los símbolos; la derecha, la lista de lugares. Abajo están la escala y la rosa de los vientos. El relieve lo calcula un hilo la primera vez que juegas y se guarda en disco. El mundo entero se dibuja una vez en dos imágenes (`CityMap._bake_sheets`, en `scripts/hud.gd`) y al recorrer el mapa solo se mueve la que toca; muy de cerca se agrega un recorte con más detalle.
 
 Los lugares se marcan con pines numerados. En la ciudad de 16 manzanas por lado aparecen en este orden.
 
@@ -68,8 +68,8 @@ En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris 
 
 Isla Plata está al oriente de Puerto Cobre. Dos puentes de 390 m conectan la avenida del borde oriente con el malecón del Distrito Plata. Ambos tienen carriles en los dos sentidos, banquetas a los lados y letreros de destino. En **Ver mapa** aparecen marcados en dorado.
 
-- El **Puente del Estrecho** sale de la costera (z = -52). Se reconoce por sus dos pilones atirantados y llega junto a la Plaza del Estrecho.
-- El **Puente del Sur** sale de Bahía Esmeralda (z = 104), pasa entre dos arcos de cobre y llega a la avenida sur del distrito (z = 100).
+- El **Puente del Estrecho** sale de la avenida del norte (z = -156). Se reconoce por sus dos pilones atirantados y llega a la esquina norte del distrito (z = -150).
+- El **Puente del Sur** sale 312 m más abajo (z = 156), pasa entre dos arcos de cobre y llega junto a la playa (z = 150). Entre los dos quedan la marina y el malecón.
 
 La partida empieza junto al obelisco de la **Plaza del Estrecho**. Sigue el paseo de palmeras hacia la torre de cristal con franjas turquesa. Entra por el lado que da a la plaza y usa el elevador para ver las dos islas desde la azotea. El acceso de subida se cierra durante las persecuciones.
 
@@ -112,7 +112,7 @@ Se llega por la Calzada del Tizón, un pedraplén de 360 m que sale de la avenid
 
 | Lugar | Dónde | Qué buscar |
 | --- | --- | --- |
-| La Caldera | Adentro del cráter, por el Túnel del Tizón (110 m) | La pasarela del Crisol sobre la poza de lava, la fundición La Fragua con tres chimeneas, barrios escalonados en la pared y el campanario del reloj, Hotel Caldera, Museo del Fuego, Mercado del Azufre, teatro y Café Burbuja. |
+| La Caldera | Adentro del cráter, por el Túnel del Tizón (110 m) | La torre del Crisol, de 67 m, parada sobre la poza de lava; un anillo de casas torre de hasta diez pisos con siete casas puente encima de la ronda; dos caídas de lava a los lados de la fundición La Fragua; barrios escalonados en la pared y el campanario del reloj; Hotel Caldera, Museo del Fuego, Mercado del Azufre, teatro y Café Burbuja. |
 | Filo del Tizón | Camino que sigue subiendo desde la entrada del túnel | Observatorio vulcanológico volado sobre el cráter, tres miradores y el puente del elevador. |
 | Puerto Ceniza | Al llegar por la calzada | Casas de seis tipos, plaza con lonja de velas de concreto, muelle, capilla de San Lorenzo y gasolinera Tizón. |
 | Los Alfareros | Norte, cerca de Puerto Ceniza | Talleres de barro bajo pérgolas, hornos de tezontle y gorditas en el Comal de Lupe. |
@@ -121,6 +121,10 @@ Se llega por la Calzada del Tizón, un pedraplén de 360 m que sale de la avenid
 | Las Cometas | Poniente | Escuela de papalotes, velas de colores y pan de elote en Viento Sur. |
 | Los Hervideros | Primer tramo del Camino al Cráter | Planta geotérmica con torres de enfriamiento, tubería y cuatro pozos de vapor en la subida. |
 | Beneficio La Ceniza | Final del Camino de los Cafetales | Casa de portales, patios de secado, tostador y cafetos en los bancales. |
+| Ermita de la Ceniza | Camino al Cráter, a un tercio de la subida | Capilla blanca que la lava rodeó en 1843, atrio con papel picado, veladoras y vista a la costa. |
+| Tizón Viejo | Donde el Camino al Cráter cruza la colada | Pueblo sepultado: la torre ladeada de la parroquia, la portada hundida hasta media puerta y casas sin techo entre la lava. |
+| Cantera El Rojo | Del lado del cerro, pasando La Azufrera | Gradas de tezontle, grúa de madera, sierra de disco y montones de grava. |
+| El Respiro | 100 m antes del Túnel del Tizón | Atole de guayaba, mesas con sombrilla y terraza volada con catalejos. |
 | La Azufrera | En El Cerrito, junto al Camino al Cráter | Mina abandonada con castillete, banda, vagonetas y montones de azufre. |
 | Termas de Basalto | Cala del poniente | Rotonda con óculo, cuatro albercas con vapor, vestidores y escollera. |
 | Faro del Malpaís y Las Burbujas | Punta de lava del oriente | Torre torcida de 30 m y casas de cáscara con ventanas redondas. |
@@ -129,11 +133,13 @@ Los desvíos de los cuatro barrios vuelven a la costera. También puedes dejar e
 
 A pie, usa **S o triángulo** sobre un aro turquesa. La comida recupera vida. También hay ceviche en la lonja de Puerto Ceniza y café de olla en el Café Burbuja. El elevador comunica La Caldera con el puente del Filo del Tizón. Durante una persecución se cierra el acceso de subida.
 
-Al salir del túnel hacia **La Caldera**, sigue la cenefa de cobre que cruza el sol de mosaico. Pasa por el letrero de **El Crisol** y sube las escaleras. En la pasarela puedes accionar la palanca con **S o triángulo** para ver caer el cobre sobre la lava. La fundición también hace coladas automáticas de vez en cuando. En la plaza hay un carrito de nieves de garrafa junto al camino al mercado.
+Al salir del túnel hacia **La Caldera**, sigue la cenefa de cobre que cruza el sol de mosaico. Pasa por el letrero de **El Crisol** y sube las escaleras. En la pasarela acciona la palanca con **S o triángulo**: el crisol se voltea hacia ti, el cobre cae enfrente y la cámara sube a verlo. Si la jalas mientras se endereza, vierte otra vez. Cuando no hay nadie en la consola también vierte solo, cada dos minutos y medio. En la explanada hay un tianguis y un carrito de nieves de garrafa.
 
 Desde la ronda de La Caldera, entra por los callejones entre los portales y las casas cueva. Las escalinatas de Los Telares y El Azahar llevan a las terrazas con ropa tendida y jardineras. Bajo el campanario, la escalinata del Reloj sube hasta la primera calle. Sigue por las otras dos escaleras para llegar a **Pan de Nube** y comprar una concha de nata. Del lado del hotel están La Forja y Las Huertas. En los patios del fondo del cráter hay un taller de cobre y una cocina de tamales.
 
 En la costa del poniente giran seis aerogeneradores y en el llano del oriente hay viñas en zocos, hoyos de ceniza con media barda de piedra seca. La vegetación es de dragos, tabaibas, agaves y nopales. Las orillas con barranco llevan piedras encaladas, sin colisión.
+
+El Camino al Cráter cambia conforme sube: el pasto se seca, aparecen el pedregal y los manchones de ceniza negra, y arriba queda la escoria roja con tajinastes. Lo cruzan nueve coladas viejas (`Volcan.COLADAS_VIEJAS`), que cambian el color del suelo y lo que crece encima sin mover el relieve. Junto al camino hay muros de piedra seca, fumarolas, derrumbes y una línea de postes que lleva la luz de Los Hervideros a La Caldera. Los últimos 250 m tienen faroles. Las peñas grandes cercanas a una carretera tienen colisión; las piedras chicas no.
 
 El tráfico recorre la costa en los dos sentidos, entra en los barrios, sube de la costa a La Caldera y recorre el Camino de los Cafetales. Quien cae a la poza de lava se quema, también en coche. Con **F6** se encienden las ventanas, los focos y los faroles. El helicóptero sube 90 m más sobre esta isla, para librar el filo y bajar al cráter. La isla no hornea malla de navegación, así que los agentes a pie usan ahí el desvío simple.
 
@@ -150,15 +156,17 @@ El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edific
 | `scripts/volcan.gd` | Relieve, carreteras, túnel y explanadas de cada paraje |
 | `scripts/volcan_mundo.gd`, `shaders/volcan_terreno.gdshader` | Malla, colisión y suelo |
 | `scripts/brasa.gd` | Reparte casas, vegetación, faroles, tráfico, peatones, vapor y lava |
-| `scripts/brasa_caldera.gd` | La Caldera, la pasarela, el túnel y el filo |
+| `scripts/brasa_caldera.gd` | La torre del Crisol, la pasarela, La Fragua, el hotel, el túnel y el filo |
+| `scripts/brasa_anillo.gd`, `shaders/brasa_cascada.gdshader` | Casas torre, casas puente, tianguis y caídas de lava de La Caldera |
 | `scripts/brasa_laderas.gd` | Calles en terrazas, escalinatas, casas de la pared y campanario |
+| `scripts/brasa_subida.gd` | Muros, postes, fumarolas y los cuatro parajes del Camino al Cráter |
 | `scripts/brasa_crisol.gd`, `shaders/brasa_colada.gdshader` | Mecanismo del crisol, caída del metal y chispas |
 | `scripts/brasa_costa.gd` | Los parajes de afuera |
 | `scripts/brasa_barrios.gd` | Plazas, andadores, paradas de carretera y puntos de interacción |
 | `scripts/brasa_casas.gd` | Los seis tipos de casa y las casas cueva |
 | `scripts/brasa_taller.gd` | Materiales y piezas: bóvedas, cascarones, tubos, arcos y vanos |
 
-`_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`.
+`_perf/volcan_pendientes.tscn` revisa sin ventana el tamaño, las pendientes, el ladeo y las curvas. Las capturas se toman con `_perf/isla_shots.tscn -- --set=volcan_juego` (a la altura de la cámara del coche) o `--set=volcan_aereo --sin_niebla`. `--set=volcan_subida` recorre el Camino al Cráter, sus parajes y el filo, y `--set=volcan_dentro`, La Caldera.
 
 ## Controles
 
@@ -267,7 +275,7 @@ Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cua
 Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
 Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
 La cámara a pie permite mirar hasta 0.6 radianes hacia arriba y comprueba el espacio disponible con un barrido esférico
-A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse. Al manejar, el conductor se acomoda al techo de cada coche: `PlayerController.cabin` busca el techo sobre la cabeza y, si no cabe, recarga más el respaldo y baja la cadera sin pasar el piso de la cabina. `_perf/cabeza.tscn` mide la holgura entre la coronilla y el techo en los 8 modelos.
+A pie se camina a 5.8 m/s y se corre a 12.5 m/s (`velocidad_correr` en `ajustes.cfg`). Arriba de 8.2 m/s el trote cambia a carrera abierta, con el cuerpo inclinado hacia adelante y hacia adentro de las vueltas. Al subir a un coche el personaje abre la puerta del conductor, entra y la cierra; al bajar la abre desde el asiento, sale y la cierra. La puerta se recorta de la carrocería de cada modelo en `scripts/car_doors.gd` y tarda `segundos_abrir_puerta` en abrirse. Al manejar, el conductor se acomoda al techo de cada coche: `PlayerController.cabin` busca el techo sobre la cabeza y, si no cabe, recarga más el respaldo y baja la cadera sin pasar el piso de la cabina. `_perf/cabeza.tscn` mide la holgura entre la coronilla y el techo en los 8 modelos.
 
 A pie la cámara se acomoda detrás del personaje al avanzar y gira más rápido al correr. Mantener una dirección lateral o diagonal conserva el rumbo mientras gira la cámara. Si caminas hacia la cámara no gira, y después de mover el ratón espera 1.4 segundos antes de volver a seguirte
 
@@ -353,7 +361,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/police_heli_model.gd` | Modelo procedural del helicóptero mientras no exista su GLB |
 | `shaders/heli_ground_light.gdshader` | Círculo aditivo del reflector sobre el suelo |
 | `scripts/ajustes.gd` | Lectura de `ajustes.cfg` |
-| `scripts/sonidos.gd` | Síntesis y caché de sonidos, loops 3D y reproductores reutilizables |
+| `scripts/sonidos.gd` | Efectos de `assets/sonidos/` con varias tomas de cada uno, loops 3D y reproductores reutilizables. Si falta un archivo, sintetiza uno sencillo |
 | `ajustes.cfg` | Números de juego editables |
 | `assets/models/` | Modelos GLB usados por Godot |
 | `art/puerto_cobre.blend` | Escena editable en Blender |

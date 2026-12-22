@@ -1,0 +1,79 @@
+{
+  "license": "CC0-1.0",
+  "source": "https://polyhaven.com",
+  "resolution": "1k",
+  "models": [
+    {
+      "id": "rock_07",
+      "uso": "Peñas de la ladera, con óxido",
+      "source": "https://polyhaven.com/a/rock_07",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_07/rock_07_1k.gltf"
+    },
+    {
+      "id": "rock_09",
+      "uso": "Peñas de la ladera, con óxido",
+      "source": "https://polyhaven.com/a/rock_09",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/rock_09/rock_09_1k.gltf"
+    },
+    {
+      "id": "moon_rock_02",
+      "uso": "Bloques de basalto y tezontle",
+      "source": "https://polyhaven.com/a/moon_rock_02",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_02/moon_rock_02_1k.gltf"
+    },
+    {
+      "id": "moon_rock_03",
+      "uso": "Bloques de basalto y tezontle",
+      "source": "https://polyhaven.com/a/moon_rock_03",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_03/moon_rock_03_1k.gltf"
+    },
+    {
+      "id": "moon_rock_04",
+      "uso": "Bloques de basalto y tezontle",
+      "source": "https://polyhaven.com/a/moon_rock_04",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_04/moon_rock_04_1k.gltf"
+    },
+    {
+      "id": "moon_rock_06",
+      "uso": "Bloques de basalto y tezontle",
+      "source": "https://polyhaven.com/a/moon_rock_06",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_06/moon_rock_06_1k.gltf"
+    },
+    {
+      "id": "dead_quiver_trunk",
+      "uso": "Dragos secos junto a las coladas viejas",
+      "source": "https://polyhaven.com/a/dead_quiver_trunk",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/dead_quiver_trunk/dead_quiver_trunk_1k.gltf"
+    }
+  ],
+  "textures": [
+    {
+      "id": "terrain_red_01",
+      "archivo": "picon_diff.jpg",
+      "uso": "Ceniza negra gruesa",
+      "source": "https://polyhaven.com/a/terrain_red_01",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/terrain_red_01/terrain_red_01_diff_1k.jpg"
+    },
+    {
+      "id": "red_laterite_soil_stones",
+      "archivo": "escoria_diff.jpg",
+      "uso": "Escoria roja de la parte alta",
+      "source": "https://polyhaven.com/a/red_laterite_soil_stones",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/red_laterite_soil_stones/red_laterite_soil_stones_diff_1k.jpg"
+    },
+    {
+      "id": "rocky_trail",
+      "archivo": "pedregal_diff.jpg",
+      "uso": "Ladera seca y pedregosa",
+      "source": "https://polyhaven.com/a/rocky_trail",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/rocky_trail/rocky_trail_diff_1k.jpg"
+    },
+    {
+      "id": "cliff_side",
+      "archivo": "corte_diff.jpg",
+      "uso": "Cortes del cerro junto al camino",
+      "source": "https://polyhaven.com/a/cliff_side",
+      "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/cliff_side/cliff_side_diff_1k.jpg"
+    }
+  ]
+}

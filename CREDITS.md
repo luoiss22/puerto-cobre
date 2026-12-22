@@ -168,3 +168,23 @@ Los edificios, el túnel, la maquinaria y las plantas se modelaron por código p
 - [Rust Coarse 01](https://polyhaven.com/a/rust_coarse_01): acero corten.
 
 Las rocas usan los modelos de Quaternius y las lanchas los del Ships Pack que ya estaban en Isla Plata. Las palmeras son las del malecón.
+
+## Sonidos
+
+Grabaciones de [OpenGameArt](https://opengameart.org/) publicadas bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). `tools/build_sonidos.py` las baja, las recorta, las mezcla y las deja en `assets/sonidos/`. La lista de archivos está en `assets/sonidos/sources.json`.
+
+- [Gunshot Sounds](https://opengameart.org/content/gunshot-sounds) de Tabasco y [Gunshots](https://opengameart.org/content/gunshots) de kurt: disparos.
+- [Chunky Explosion](https://opengameart.org/content/chunky-explosion) de Joth y [Various Sound Effects](https://opengameart.org/content/various-sound-effects-0) de Spring Spring: explosiones.
+- [Crash Collision](https://opengameart.org/content/crash-collision) y [Punch](https://opengameart.org/content/punch) de qubodup, [100 CC0 SFX](https://opengameart.org/content/100-cc0-sfx) de rubberduck, [33 Metal Clang Sounds](https://opengameart.org/content/33-metal-clang-sounds-cast-iron-pans) de bart y [Metal Impact Sounds](https://opengameart.org/content/metal-impact-sounds) de BMacZero: choques, golpes y polea del crisol.
+- [Fantozzi's Footsteps](https://opengameart.org/content/fantozzis-footsteps-grasssand-stone) de Fantozzi y qubodup y [42 Snow and Gravel Footsteps](https://opengameart.org/content/42-snow-and-gravel-footsteps) de Corsica_S y qubodup: pasos.
+- [Helicopter SFX](https://opengameart.org/content/helicopter-sfx) de WuxiaScrub: helicópteros.
+
+La sirena, el claxon, el motor, el derrape y el hervor de la lava los genera el mismo programa.
+
+## Ladera del Volcán Tizón
+
+Modelos y texturas de [Poly Haven](https://polyhaven.com/license) con licencia [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), con texturas de 1K. `tools/fetch_brasa.py` los descarga y `scripts/brasa.gd` les baja las caras al cargar.
+
+- Rocas en `assets/isla_brasa/rocas/`: [Rock 07](https://polyhaven.com/a/rock_07), [Rock 09](https://polyhaven.com/a/rock_09), [Moon Rock 02](https://polyhaven.com/a/moon_rock_02), [03](https://polyhaven.com/a/moon_rock_03), [04](https://polyhaven.com/a/moon_rock_04), [06](https://polyhaven.com/a/moon_rock_06). Las lunares se tiñen de basalto y de tezontle.
+- [Dead Quiver Trunk](https://polyhaven.com/a/dead_quiver_trunk): dragos secos.
+- Suelos en `assets/isla_brasa/superficies/`: [Terrain Red 01](https://polyhaven.com/a/terrain_red_01) (`picon`), [Red Laterite Soil Stones](https://polyhaven.com/a/red_laterite_soil_stones) (`escoria`), [Rocky Trail](https://polyhaven.com/a/rocky_trail) (`pedregal`) y [Cliff Side](https://polyhaven.com/a/cliff_side) (`corte`).

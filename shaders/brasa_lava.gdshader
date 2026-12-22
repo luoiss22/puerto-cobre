@@ -40,8 +40,8 @@ void fragment() {
 	vec3 melt = mix(vec3(1.0, 0.22, 0.02), vec3(1.0, 0.78, 0.25), seam * seam);
 	vec3 color = mix(crust, melt * 1.25, seam) * pulse;
 	float d = distance(impacto, world_position.xz);
-	float wave = 0.5 + 0.5 * cos(d * 4.5 - TIME * 8.0 + near * 1.9);
-	float halo = (1.0 - smoothstep(0.4, 6.5, d)) * (0.28 + 0.7 * wave);
-	float core = 1.0 - smoothstep(0.35, 1.25, d);
+	float wave = 0.5 + 0.5 * cos(d * 2.5 - TIME * 8.0 + near * 1.9);
+	float halo = (1.0 - smoothstep(0.9, 15.0, d)) * (0.28 + 0.7 * wave);
+	float core = 1.0 - smoothstep(0.8, 2.6, d);
 	ALBEDO = mix(color, vec3(2.2, 0.55 + core * 0.95, 0.08), max(core, halo) * colada);
 }

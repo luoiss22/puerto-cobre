@@ -55,6 +55,7 @@ var _foot_audio: AudioStreamPlayer
 var _step_progress := 0.0
 var _walking_stride := 2.5
 var _running_stride := 3.5
+var _sprint_stride := 3.2
 var _foot_armed := false
 var _foot_tracking := false
 var _foot_last_position := Vector3.ZERO
@@ -67,14 +68,21 @@ var seated_time := 0.8
 ## Clips de la Universal Animation Library (Quaternius, CC0) ya pasados al esqueleto de Luis
 const UAL_LIBRARY := "res://assets/animations/ual_luis.res"
 const UAL_CLIPS := {
-	"Idle": "Idle", "Walk": "Walk", "Run": "Jog_Fwd", "Jump": "Jump", "RunningJump": "Jump", "Land": "Jump_Land",
+	"Idle": "Idle", "Walk": "Walk", "Run": "Jog_Fwd", "Sprint": "Sprint", "Jump": "Jump", "RunningJump": "Jump", "Land": "Jump_Land",
 	"Death": "Death01", "Punch": "Punch_Jab", "Cross": "Punch_Cross", "Sitting": "Driving", "SitDown": "Sitting_Enter",
 	"Standing": "Sitting_Exit", "Crouch": "Crouch_Idle", "CrouchWalk": "Crouch_Fwd", "PistolIdle": "Pistol_Idle",
 	"HitChest": "Hit_Chest", "HitHead": "Hit_Head", "Roll": "Roll",
 }
 ## Velocidad a la que cada clip pisa sin patinar, medida con el pie de apoyo en luis.glb.
 ## Caminar es lento (Shift o el stick a medias); moverse normal ya es trotar, como en GTA
-const UAL_SPEED := {"Walk": 0.95, "Run": 6.6, "CrouchWalk": 0.55}
+const UAL_SPEED := {"Walk": 0.95, "Run": 6.6, "Sprint": 9.4, "CrouchWalk": 0.55}
+## Desde esta velocidad el trote pasa a carrera abierta. Para volver al trote baja un poco más
+const SPRINT_FROM := 8.2
+const SPRINT_UNTIL := 7.4
+## Inclinación del cuerpo: hacia adelante al correr y hacia adentro en las vueltas, en radianes
+const LEAN_FORWARD := 0.13
+const LEAN_TURN := 0.2
+var _lean := Vector2.ZERO
 ## Mezcla entre animaciones de movimiento, en segundos
 const LOCOMOTION_BLEND := 0.22
 var _clip_speed := {}
@@ -119,6 +127,8 @@ func _ready() -> void:
 		_walking_stride = maxf(0.1, animator.get_animation(_clips["Walk"]).length * _clip_speed["Walk"] * 0.5)
 	if _clips.has("Run"):
 		_running_stride = maxf(0.1, animator.get_animation(_clips["Run"]).length * _clip_speed["Run"] * 0.5)
+	if _clips.has("Sprint"):
+		_sprint_stride = maxf(0.1, animator.get_animation(_clips["Sprint"]).length * _clip_speed["Sprint"] * 0.5)
 	reset_vitals()
 	_play_animation("Idle")
 	weapons = WeaponInventory.new()
@@ -245,8 +255,23 @@ func _physics_process(delta: float) -> void:
 	if direction.length_squared() > 0.01 and not weapons.holding_pose():
 		var facing := actual.normalized() if actual.length_squared() > 0.04 else direction
 		var heading := atan2(-facing.x, -facing.z)
-		visual.rotation.y = lerp_angle(visual.rotation.y, heading, 1.0 - exp(-14.0 * delta))
+		var before := visual.rotation.y
+		visual.rotation.y = lerp_angle(visual.rotation.y, heading, 1.0 - exp(-(9.0 if sprinting else 14.0) * delta))
+		_update_lean(delta, actual.length(), angle_difference(before, visual.rotation.y) / delta)
+	else:
+		_update_lean(delta, 0.0, 0.0)
 	_update_animation(actual.length())
+
+
+## El cuerpo se echa hacia adelante según la velocidad y se ladea hacia adentro de la curva
+func _update_lean(delta: float, speed: float, turning: float) -> void:
+	var goal := Vector2.ZERO
+	if is_on_floor() and _roll_time <= 0.0 and not crouching and not weapons.zoom_enabled():
+		goal.x = -LEAN_FORWARD * smoothstep(5.0, 11.5, speed)
+		goal.y = clampf(turning * speed * 0.0075, -LEAN_TURN, LEAN_TURN)
+	_lean = _lean.lerp(goal, 1.0 - exp(-8.0 * delta))
+	visual.rotation.x = _lean.x
+	visual.rotation.z = _lean.y
 
 
 func _sprint(delta: float, moving: bool) -> bool:
@@ -284,6 +309,8 @@ func _reset_motion() -> void:
 	_running_jump = false
 	_landing = 0.0
 	visual.position.y = 0.0
+	_lean = Vector2.ZERO
+	visual.rotation = Vector3(0.0, visual.rotation.y, 0.0)
 	_reset_footsteps()
 	_clear_jump()
 
@@ -317,11 +344,12 @@ func _update_footsteps(can_move: bool, was_grounded: bool, fall_speed: float) ->
 	if was_grounded and _knock.is_zero_approx():
 		var travelled := get_position_delta()
 		travelled.y = 0.0
-		var running: bool = _active_animation == _clips.get("Run")
-		_step_progress += travelled.length() / (_running_stride if running else _walking_stride)
+		var sprint: bool = _clips.has("Sprint") and _active_animation == _clips["Sprint"]
+		var running: bool = sprint or _active_animation == _clips.get("Run")
+		_step_progress += travelled.length() / (_sprint_stride if sprint else _running_stride if running else _walking_stride)
 		if _step_progress >= 1.0:
 			_step_progress = fmod(_step_progress, 1.0)
-			_foot_audio = Sonidos.play_step(self, _foot_audio, CityGrid.ground_at(global_position), 0.85 if running else 0.62)
+			_foot_audio = Sonidos.play_step(self, _foot_audio, CityGrid.ground_at(global_position), 1.0 if sprint else 0.85 if running else 0.62)
 
 
 func _update_animation(speed: float) -> void:
@@ -356,7 +384,10 @@ func _update_animation(speed: float) -> void:
 			_play_animation("Land")
 			animator.seek(animator.current_animation_length * 0.55, true)
 		animator.speed_scale = 1.4
-	elif speed > (1.9 if _active_animation == _clips.get("Run") else 2.4):
+	elif _clips.has("Sprint") and speed > (SPRINT_UNTIL if _active_animation == _clips["Sprint"] else SPRINT_FROM):
+		_play_animation("Sprint", LOCOMOTION_BLEND)
+		animator.speed_scale = clampf(speed / _clip_speed["Sprint"], 0.7, 1.5)
+	elif speed > (1.9 if _active_animation in [_clips.get("Run"), _clips.get("Sprint")] else 2.4):
 		_play_animation("Run", LOCOMOTION_BLEND)
 		animator.speed_scale = clampf(speed / maxf(_clip_speed["Run"], 0.01), 0.5, 2.0)
 	elif speed > 0.2:
@@ -373,7 +404,13 @@ func _play_animation(suffix: String, blend := 0.12) -> void:
 		return
 	var clip: StringName = _clips[suffix]
 	if clip != _active_animation:
+		# Entre trote y carrera se conserva la zancada: el pie que venía adelante sigue adelante
+		var stride := -1.0
+		if suffix in ["Run", "Sprint"] and _active_animation in [_clips.get("Run"), _clips.get("Sprint")] and animator.current_animation_length > 0.0:
+			stride = animator.current_animation_position / animator.current_animation_length
 		animator.play(clip, blend)
+		if stride >= 0.0:
+			animator.seek(stride * animator.current_animation_length)
 		_active_animation = clip
 
 

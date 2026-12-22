@@ -1,6 +1,8 @@
 extends Node3D
 
-## Montaje local a la plaza. La horquilla es fija, el recipiente gira sobre el eje X.
+## El crisol de la torre: cuelga de la corona, gira sobre el eje X y vierte del lado de la pasarela,
+## enfrente de quien jala la palanca. La palanca siempre responde. Si nadie la toca, el crisol
+## vierte solo cada tanto, y nunca con el jugador junto a la consola.
 const Taller := preload("res://scripts/brasa_taller.gd")
 const Caldera := preload("res://scripts/brasa_caldera.gd")
 const EJE := Vector3(0, Caldera.PIVOT_Y, 0)
@@ -11,6 +13,11 @@ const VERTIDO := 4.8
 const RETORNO := 2.6
 const DURACION := VUELCO + VERTIDO + RETORNO
 const VELOCIDAD := 1.6
+const ESCALA := Caldera.ESCALA
+## Segundos entre coladas automáticas y qué tan lejos de la consola debe estar el jugador
+const CICLO := 150.0
+const RESPETO := 34.0
+const ALCANCE := 210.0
 const GRAVEDAD := 9.8
 const COBRE := Color("c46a38")
 const ORO := Caldera.BRASS
@@ -27,16 +34,24 @@ var _vapor: AudioStreamPlayer3D
 var _nivel_db := 0.0
 var _caida := 0.0
 var _tiempo := DURACION
-var _espera := 0.0
+var _espera := CICLO
+var _jalon := 1.0
+var _otra := false
+## Todo lo que gira o cae mira hacia la pasarela
+var _lado := Node3D.new()
+var _poza: AudioStreamPlayer3D
 
 
 func construir(marco: Transform3D, lava: ShaderMaterial, altura_lava: float) -> void:
 	transform = marco
 	_lava = lava
 	_vaso.mesh = _recipiente()
+	_lado.rotation.y = PI
+	add_child(_lado)
 	_vaso.position = EJE
-	_vaso.visibility_range_end = 420
-	add_child(_vaso)
+	_vaso.scale = Vector3.ONE * ESCALA
+	_vaso.visibility_range_end = 620
+	_lado.add_child(_vaso)
 	var t := Taller.new()
 	t.beam("metal", Vector3.ZERO, Vector3.UP * 0.68, 0.094, Taller.HIERRO)
 	t.box("luz_roja", Vector3.UP * 0.68, Vector3(0.42, 0.17, 0.17), Color.WHITE, Basis.IDENTITY, false)
@@ -46,10 +61,10 @@ func construir(marco: Transform3D, lava: ShaderMaterial, altura_lava: float) -> 
 	_palanca.visibility_range_end = 90
 	add_child(_palanca)
 	# El metal abandona el labio horizontalmente y acelera hasta tocar la poza.
-	var boca := EJE + PICO.rotated(Vector3.RIGHT, ANGULO)
+	var boca := EJE + PICO.rotated(Vector3.RIGHT, ANGULO) * ESCALA
 	_caida = sqrt(2.0 * (boca.y - altura_lava) / GRAVEDAD)
 	var impacto := Vector3(boca.x, altura_lava, boca.z + VELOCIDAD * _caida)
-	var mundo := marco * impacto
+	var mundo := marco * (Basis(Vector3.UP, PI) * impacto)
 	_lava.set_shader_parameter("impacto", Vector2(mundo.x, mundo.z))
 	var cylinder := CylinderMesh.new()
 	cylinder.height = 1.0
@@ -61,24 +76,29 @@ func construir(marco: Transform3D, lava: ShaderMaterial, altura_lava: float) -> 
 	cylinder.cap_bottom = false
 	_chorro.mesh = cylinder
 	_chorro.position = boca
-	_chorro.custom_aabb = AABB(Vector3(-1, altura_lava - boca.y - 1, -1), Vector3(2, boca.y - altura_lava + 2, 2 + VELOCIDAD * _caida))
+	_chorro.custom_aabb = AABB(Vector3(-2, altura_lava - boca.y - 2, -2), Vector3(4, boca.y - altura_lava + 4, 4 + VELOCIDAD * _caida))
 	_metal.shader = preload("res://shaders/brasa_colada.gdshader")
+	_metal.set_shader_parameter("grueso", 2.4)
 	_metal.set_shader_parameter("alcance", impacto.z - boca.z)
 	_metal.set_shader_parameter("desnivel", boca.y - altura_lava)
 	_chorro.material_override = _metal
 	_chorro.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_chorro.visible = false
-	add_child(_chorro)
-	_reflejo.position = impacto + Vector3.UP * 5
+	_lado.add_child(_chorro)
+	_reflejo.position = impacto + Vector3.UP * 9
 	_reflejo.light_color = Color("ff7c26")
-	_reflejo.omni_range = 23.0
+	_reflejo.omni_range = 48.0
 	_reflejo.light_energy = 0.0
-	add_child(_reflejo)
+	_lado.add_child(_reflejo)
 	_surtidor(impacto)
-	_polea = Sonidos.sonido_crisol(self, false)
+	_polea = Sonidos.sonido_crisol(_lado, false)
 	if _polea != null:
 		_polea.position = EJE
-	_vapor = Sonidos.sonido_crisol(self, true)
+	_poza = Sonidos.sonido_crisol(self, true)
+	if _poza != null:
+		_poza.position = Vector3(0, altura_lava, 0)
+		_poza.volume_db -= 9.0
+	_vapor = Sonidos.sonido_crisol(_lado, true)
 	if _vapor != null:
 		_vapor.position = impacto
 		_nivel_db = _vapor.volume_db
@@ -118,49 +138,72 @@ func _recipiente() -> ArrayMesh:
 
 func _surtidor(impacto: Vector3) -> void:
 	var brasa := BoxMesh.new()
-	brasa.size = Vector3(0.086, 0.15, 0.086)
+	brasa.size = Vector3(0.15, 0.27, 0.15)
 	brasa.material = Taller.material("luz_ambar")
 	_chispas.mesh = brasa
 	_chispas.emitting = false
 	_chispas.position = impacto + Vector3.UP * 0.14
-	_chispas.amount = 96
-	_chispas.lifetime = 1.55
+	_chispas.amount = 150
+	_chispas.lifetime = 2.1
+	_chispas.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_chispas.emission_sphere_radius = 1.1
 	_chispas.direction = Vector3.UP
 	_chispas.spread = 49
-	_chispas.initial_velocity_min = 4.0
-	_chispas.initial_velocity_max = 11.5
+	_chispas.initial_velocity_min = 7.0
+	_chispas.initial_velocity_max = 18.0
 	_chispas.gravity = Vector3(0, -12, 0)
 	_chispas.scale_amount_min = 0.4
 	_chispas.scale_amount_max = 1.65
 	_chispas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_chispas.visibility_range_end = 185
-	add_child(_chispas)
+	_chispas.visibility_range_end = 260
+	_lado.add_child(_chispas)
 
 
 func activar() -> String:
-	if _tiempo < DURACION:
-		return "El crisol sigue en movimiento"
+	_jalon = 0.0
+	if _tiempo >= DURACION:
+		_verter()
+		return "Colada de cobre  ·  El crisol se está volteando"
+	if _tiempo > VUELCO + VERTIDO * 0.6:
+		_otra = true
+		return "Viene otra colada en cuanto se enderece"
+	return "Ya está vertiendo"
+
+
+func _verter() -> void:
 	_tiempo = 0.0
-	_espera = 45.0
+	_espera = CICLO
 	if _polea != null:
 		_polea.play()
-	return "Colada de cobre  ·  Mira hacia la poza"
 
 
 func _process(delta: float) -> void:
+	if _jalon < 1.0:
+		_jalon = minf(_jalon + delta / 1.6, 1.0)
+		_palanca.rotation.x = 0.57 - 1.19 * smoothstep(0.0, 0.18, _jalon) * (1.0 - smoothstep(0.55, 1.0, _jalon))
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	if _poza != null:
+		var cerca := cam.global_position.distance_squared_to(global_position) < 110.0 * 110.0
+		if cerca != _poza.playing:
+			_poza.playing = cerca
 	if _tiempo >= DURACION:
+		if _otra:
+			_otra = false
+			_verter()
+			return
 		_espera -= delta
 		if _espera <= 0.0:
-			_espera = 0.35
-			var cam := get_viewport().get_camera_3d()
-			if cam != null and cam.global_position.distance_squared_to(global_position) < 92.0 * 92.0:
-				activar()
+			_espera = 2.0
+			var mando := global_transform * Caldera.CONTROL
+			if cam.global_position.distance_to(global_position) < ALCANCE and cam.global_position.distance_to(mando) > RESPETO:
+				_verter()
 		return
 	_tiempo = minf(_tiempo + delta, DURACION)
 	var t := _tiempo - VUELCO
 	var vuelco := smoothstep(0.3, VUELCO, _tiempo) * (1.0 - smoothstep(VERTIDO, VERTIDO + RETORNO, t))
 	_vaso.rotation.x = ANGULO * vuelco
-	_palanca.rotation.x = 0.57 - 1.19 * smoothstep(0.0, 0.38, _tiempo) * (1.0 - smoothstep(DURACION - 0.7, DURACION, _tiempo))
 	# Al enderezarse el vaso, la última porción sigue cayendo por su cuenta.
 	_chorro.visible = t > 0 and t < VERTIDO + _caida
 	if _chorro.visible:
@@ -177,5 +220,5 @@ func _process(delta: float) -> void:
 			_vapor.stop()
 	_lava.set_shader_parameter("colada", brillo)
 	_chispas.emitting = golpe > 0 and golpe < VERTIDO
-	_reflejo.light_energy = (vuelco * 2.3 + brillo * 6.0) * (1.0 + 0.08 * sin(t * 19.0))
+	_reflejo.light_energy = (vuelco * 3.0 + brillo * 9.0) * (1.0 + 0.08 * sin(t * 19.0))
 

@@ -75,7 +75,7 @@ func scatter(at: Vector3, along: Vector3, out: Vector3, length: float, y: float,
 
 func pergola(x0: float, x1: float, z: float, depth: float, h: float, wood: Color) -> void:
 	for x: float in [x0, x1]:
-		box("seco", Vector3(x, h * 0.5 - 0.3, z + depth), Vector3(0.45, h + 0.6, 0.45), W)
+		block("seco", Vector3(x, h * 0.5 - 0.3, z + depth), Vector3(0.45, h + 0.6, 0.45), W)
 	beam("tablas_viejas", Vector3(x0 - 0.4, h + 0.1, z + depth), Vector3(x1 + 0.4, h + 0.1, z + depth), 0.2, wood)
 	var count := int((x1 - x0) / 0.55)
 	for k in count + 1:
@@ -114,7 +114,7 @@ func _cubos(w: float, d: float, suelo: Callable) -> void:
 		var r := minf(cut, d - back) * 0.3
 		shell("aplanado", Vector3((x0 + x1) * 0.5, high - 0.3, -(back + d) * 0.5), r, r * 0.8, CAL, 18)
 	# Contrafuerte de piedra en una esquina, abierto hacia el suelo
-	box("basalto", Vector3(-hw * s, low * 0.3, 0.15), Vector3(0.9, low * 0.75, 0.9), W, Basis(Vector3.RIGHT, -0.1))
+	block("basalto", Vector3(-hw * s, low * 0.3, 0.15), Vector3(0.9, low * 0.75, 0.9), W, Basis(Vector3.RIGHT, -0.1))
 	var dx := rng.randf_range(-0.15, 0.15) * w
 	door(Vector3(dx, 0, 0), Vector3.RIGHT, Vector3.BACK, 1.15, 2.25, wood, rng.randf() < 0.5, "basalto", W)
 	steps_down(dx, 0, 1.7, suelo)
@@ -159,7 +159,7 @@ func _bovedas(w: float, d: float, suelo: Callable) -> void:
 		x += span
 	chimney(Vector3(hw - w / count, h + 0.2, -d * 0.6), CAL)
 	# Banca corrida de cal contra el muro
-	box("aplanado", Vector3(hw * 0.55, 0.1, 1.3), Vector3(w * 0.36, 0.7, 0.5), CAL)
+	block("aplanado", Vector3(hw * 0.55, 0.1, 1.3), Vector3(w * 0.36, 0.7, 0.5), CAL)
 
 
 ## Muro ciego con portón de arco, patio y una torre mirador
@@ -225,7 +225,7 @@ func _horno(w: float, d: float, suelo: Callable) -> void:
 	revolve("aplanado", Vector3(cx, 0, cz), [Vector2(r + 0.12, 1.1), Vector2(r, 1.25), Vector2(r - 0.05, h)], color, 28)
 	var bulge := rng.randf_range(0.75, 1.05)
 	revolve("aplanado", Vector3(cx, h, cz), [Vector2(r + 0.18, -0.1), Vector2(r + 0.18, 0.12), Vector2(r * 0.95, 0.14), Vector2(r * 0.84, r * 0.42 * bulge), Vector2(r * 0.6, r * 0.7 * bulge), Vector2(r * 0.3, r * 0.88 * bulge), Vector2(0.4, r * 0.95 * bulge), Vector2(0.35, r * 0.95 * bulge + 0.7), Vector2(0.0, r * 0.95 * bulge + 1.0)], CAL, 28)
-	solid(Vector3(cx, h * 0.5, cz), Vector3(r * 1.72, h + 2.0, r * 1.72))
+	prisma(disc(Vector3(cx, 0, cz), r + 0.2, 14), low, h + 1.0)
 	for k in 5:
 		var a := PI * 0.5 + (k - 2) * 0.62
 		var dir := Vector3(cos(a), 0, sin(a))
@@ -311,6 +311,7 @@ func _balcon(w: float, d: float, suelo: Callable, rotulo: String) -> void:
 		wall("aplanado", Vector3(side * hw, 0, back), Vector3(side * hw, 0, -d), 0, h2, color, Vector3.RIGHT * side)
 		wall("aplanado", Vector3(side * hw, 0, 0), Vector3(side * hw, 0, back), h1, h2, color, Vector3.RIGHT * side)
 		wall("basalto", Vector3(side * hw, 0, -0.6), Vector3(side * hw, 0, back), 0, h1, W, Vector3.RIGHT * side)
+		solid(Vector3(side * (hw - 0.1), h1 * 0.5, back * 0.5), Vector3(0.2, h1, -back))
 		scatter(Vector3(side * hw, h1 + 0.8, -d * 0.55), Vector3.FORWARD * side, Vector3.RIGHT * side, d * 0.7, 0, 2, wood, "basalto", W)
 	wall("aplanado", Vector3(-hw, 0, -d), Vector3(hw, 0, -d), 0, h2, color, Vector3.FORWARD)
 	wall("aplanado", Vector3(-hw, 0, 0), Vector3(hw, 0, 0), h1, h2, color, Vector3.BACK)

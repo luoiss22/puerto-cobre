@@ -14,7 +14,10 @@ const Taller := preload("res://scripts/brasa_taller.gd")
 const Casas := preload("res://scripts/brasa_casas.gd")
 const Caldera := preload("res://scripts/brasa_caldera.gd")
 const Laderas := preload("res://scripts/brasa_laderas.gd")
+const Anillo := preload("res://scripts/brasa_anillo.gd")
 const Costa := preload("res://scripts/brasa_costa.gd")
+const Subida := preload("res://scripts/brasa_subida.gd")
+const PENAS := "res://assets/isla_brasa/rocas/"
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const CARS: Array[VehicleDefinition] = [
 	preload("res://assets/vehicles/boxy-off-roader.tres"),
@@ -44,7 +47,18 @@ var _cancelado := false
 ## Verdadero cuando ya no falta nada por agregar
 var lista := false
 var _rocas: Array[ArrayMesh] = []
+## Peñas de la ladera: basalto y tezontle. Aparte, un drago seco
+var _penas: Array[ArrayMesh] = []
+var _penas_rojas: Array[ArrayMesh] = []
+## Las mismas con muy pocas caras, para las piedras chicas
+var _guijas: Array[ArrayMesh] = []
+var _guijas_rojas: Array[ArrayMesh] = []
+var _tronco: ArrayMesh
+var _pozos: Array[Vector2] = []
+## Lo que los parajes de la subida piden sembrar: [tipo, punto, tamaño]
+var _plantas: Array[Array] = []
 var _crisol: Node3D
+var _troncos: StaticBody3D
 ## Tiempo por cuadro para agregar piezas, en microsegundos: lejos de la isla y cerca de ella
 const PRESUPUESTO := 2500
 const PRESUPUESTO_CERCA := 9000
@@ -70,7 +84,7 @@ func build() -> void:
 
 ## Todo lo construido, en orden: las reservas de terreno de un paso las respeta el siguiente
 func _levantar() -> void:
-	for paso: Callable in [_caldera, _laderas, _parajes, _plazas, _pueblo, _caserios, _carreteras, _vegetacion, _commit]:
+	for paso: Callable in [_caldera, _anillo, _laderas, _parajes, _subida, _plazas, _pueblo, _caserios, _carreteras, _ladera, _vegetacion, _commit]:
 		if _cancelado:
 			return
 		paso.call()
@@ -184,8 +198,8 @@ func _raise(t: Taller, distance: float) -> void:
 
 func _caldera() -> void:
 	var c := Caldera.new()
-	for part: Array in [[c.poza, 420.0], [c.pasarela, 320.0], [c.fragua, 460.0], [c.hotel_caldera, 420.0], [c.museo, 340.0],
-			[c.mercado, 320.0], [c.teatro, 320.0], [c.cafe, 280.0], [c.elevador, 460.0], [c.plaza, 330.0], [c.tunel, 380.0], [c.observatorio_filo, 900.0]]:
+	for part: Array in [[c.poza, 460.0], [c.torre_crisol, 1500.0], [c.pasarela, 420.0], [c.fragua, 620.0], [c.hotel_caldera, 560.0], [c.museo, 400.0],
+			[c.mercado, 380.0], [c.teatro, 380.0], [c.cafe, 340.0], [c.elevador, 560.0], [c.plaza, 420.0], [c.tunel, 380.0], [c.observatorio_filo, 900.0]]:
 		if _cancelado:
 			return
 		(part[0] as Callable).call()
@@ -196,7 +210,7 @@ func _caldera() -> void:
 	pool.top_radius = Volcan.POZA_R + 0.4
 	pool.bottom_radius = pool.top_radius
 	pool.height = 0.2
-	pool.radial_segments = 40
+	pool.radial_segments = 56
 	lava.mesh = pool
 	var heat := ShaderMaterial.new()
 	heat.shader = preload("res://shaders/brasa_lava.gdshader")
@@ -213,13 +227,32 @@ func _caldera() -> void:
 	_raise(_barrios, 220.0)
 
 
+## El centro de La Caldera: manzanas de torres a los dos lados de la ronda, casas puente encima de
+## ella y las dos caídas de lava junto a La Fragua
+func _anillo() -> void:
+	var a := Anillo.new()
+	for datos: Array in Anillo.MANZANAS:
+		if _cancelado:
+			return
+		a.manzana(datos)
+		_raise(a, 560.0)
+	for deg: float in Anillo.PUENTES:
+		a.casa_puente(deg)
+	_raise(a, 480.0)
+	a.plaza_torre()
+	_raise(a, 260.0)
+	for deg: float in Anillo.CAIDAS:
+		a.caida(deg)
+		_raise(a, 900.0)
+
+
 func _laderas() -> void:
 	var ladera := Laderas.new()
 	for datos: Array in Laderas.CALLES:
 		if _cancelado:
 			return
 		ladera.calle(datos)
-		_raise(ladera, 420)
+		_raise(ladera, 480)
 	_paseos_altos = ladera.paseos
 	_barrios.pie_de_ladera(ladera)
 	_raise(_barrios, 340)
@@ -267,6 +300,7 @@ func _parajes() -> void:
 		c.pozo(p, atan2(a.x - p.x, a.y - p.y), tints[k])
 		_raise(c, 420.0)
 		_take(p, 9.0)
+		_pozos.append(p)
 		k += 1
 	# Aerogeneradores en la costa del poniente, donde pega el viento
 	k = 0
@@ -301,6 +335,35 @@ func _parajes() -> void:
 		var at := site * Vector3(item[0], 0, item[1])
 		var p := _ground(Vector2(at.x, at.z))
 		en_turno(_boat.bind("Boat", Transform3D((Basis(Vector3.UP, item[2]) * Basis(Vector3.FORWARD, 0.1)).scaled(Vector3.ONE * 9.0), p - Vector3(0, 0.3, 0))))
+
+
+## Parajes, muros, postes y fumarolas del Camino al Cráter
+func _subida() -> void:
+	var s := Subida.new()
+	s.planear(_pozos)
+	for part: Array in [[s.ermita, 520.0], [s.tizon_viejo, 520.0], [s.cantera, 560.0], [s.respiro, 520.0]]:
+		if _cancelado:
+			return
+		(part[0] as Callable).call()
+		_raise(s, part[1])
+	for i in range(16, Volcan.climb.size(), 8):
+		s.tramo(i, i + 8)
+		if not s.order.is_empty():
+			_raise(s, 320.0)
+	for item: Array in [[46, 16.0], [51, -15.0], [62, 15.0], [66, 18.0], [79, 14.0], [82, -16.0], [91, 15.0], [94, 20.0], [101, 16.0]]:
+		if int(item[0]) >= Volcan.climb.size() - 1:
+			continue
+		var p: Vector2 = Volcan.junto_subida(int(item[0]), item[1])[0]
+		if not _free(p, 3.0) or StreetPlan.street_distance(p) < 11.0:
+			continue
+		s.fumarola(p, 1.1)
+		_take(p, 3.8)
+	if not s.order.is_empty():
+		_raise(s, 380.0)
+	_plantas = s.plantas
+	_barrios.walks.append_array(s.walks)
+	_barrios.parked.append_array(s.parked)
+	_barrios.stops.append_array(s.stops)
 
 
 func _boat(model: String, xform: Transform3D) -> void:
@@ -574,6 +637,21 @@ func _add(key: String, mesh: Mesh, xform: Transform3D, distance: float, shadow :
 	(_batches[id][1] as Array).append(xform)
 
 
+## Tronco o poste: una caja delgada que detiene el paso
+func _estorbo(p: Vector2, grueso: float, alto: float) -> void:
+	var at := _ground(p) + Vector3(0, alto * 0.5, 0)
+	en_turno(func() -> void:
+		if _troncos == null:
+			_troncos = StaticBody3D.new()
+			add_child(_troncos)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(grueso, alto, grueso)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position = at
+		_troncos.add_child(collider))
+
+
 func _commit() -> void:
 	for id: Array in _batches:
 		var entry: Array = _batches[id]
@@ -638,11 +716,22 @@ func _carreteras() -> void:
 					if StreetPlan.street_distance(p) < 8.3 or Volcan.in_tunnel(p):
 						continue
 					_add("mojon", stone, Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y) + PI * 0.5 + 0.13 * sin(p.x * 3.0)), _ground(p)), 190.0, false)
+	# Los últimos 250 m antes del túnel van alumbrados
+	for i in range(maxi(2, Volcan.climb.size() - 22), Volcan.climb.size() - 2, 2):
+		var at := Volcan.junto_subida(i, 7.3)
+		var p: Vector2 = at[0]
+		var n: Vector2 = at[1]
+		if StreetPlan.street_distance(p) < 8.6:
+			continue
+		_add("farol", post, Transform3D(Basis(Vector3.UP, atan2(-n.x, -n.y)), _ground(p)), 240.0)
+		if i % 4 == 0:
+			en_turno(_lamp.bind([_ground(p - n * 1.5) + Vector3(0, 5.0, 0), Color("ffc071"), 14.0, 2.0, false]))
 	# Faroles: la ronda, el pueblo y el acceso al túnel
-	for i in 24:
-		var a := (-Volcan.tunnel_dir).rotated(TAU * (i + 0.5) / 24.0)
+	for i in 36:
+		var a := (-Volcan.tunnel_dir).rotated(TAU * (i + 0.5) / 36.0)
 		var p := Volcan.VENT + a * (Volcan.RONDA_R - 7.2)
 		_add("farol", post, Transform3D(Basis(Vector3.UP, atan2(a.x, a.y)), _ground(p)), 240.0)
+		_estorbo(p, 0.32, 5.0)
 		if i % 3 == 0:
 			en_turno(_lamp.bind([_ground(p + a * 1.5) + Vector3(0, 5.0, 0), Color("ffc071"), 13.0, 2.0, false]))
 	for i in range(-26, 15, 2):
@@ -770,6 +859,111 @@ func _zoco() -> ArrayMesh:
 	return t.commit()
 
 
+## Tajinaste: roseta gris y una espiga roja más alta que una persona. Solo crece arriba
+func _tajinaste(tint: Color) -> ArrayMesh:
+	var t := Taller.new()
+	_hojas(t, Vector3(0, 0.08, 0), 30, 0.85, 0.1, Vector2(0.05, 1.15), Color("8d9c86"), Color("a9b39b"))
+	t.revolve("hoja", Vector3.ZERO, [Vector2(0.16, 0.1), Vector2(0.27, 0.5), Vector2(0.25, 1.1)], tint.darkened(0.22), 9)
+	t.revolve("hoja", Vector3.ZERO, [Vector2(0.25, 1.1), Vector2(0.18, 1.8), Vector2(0.08, 2.5), Vector2(0.0, 2.75)], tint, 9)
+	for k in 34:
+		var f := k / 34.0
+		var a := k * 2.4
+		var r := lerpf(0.29, 0.06, f)
+		t.box("hoja", Vector3(cos(a) * r, 0.4 + f * 2.2, sin(a) * r), Vector3(0.1, 0.05, 0.1), tint.lightened(0.28), Basis(Vector3.UP, a), false)
+	return t.commit()
+
+
+## Peñas, tajinastes y dragos secos de la ladera. Hay más roca arriba y sobre las coladas viejas
+func _ladera() -> void:
+	_rng.seed = 4343
+	var spikes := [_tajinaste(Color("b4413a")), _tajinaste(Color("a4483f"))]
+	_rng.seed = 4344
+	var boxes: Array[Array] = []
+	for item: Array in _plantas:
+		var p: Vector2 = item[1]
+		match String(item[0]):
+			"pena": _pena(p, item[2], false, boxes)
+			"pena_roja": _pena(p, item[2], true, boxes)
+			"tronco": _secar(p, item[2])
+			"tajinaste": _plant("tajinaste", spikes, p, item[2], 240.0)
+	var tries := 0
+	while tries < 9500 and not _cancelado:
+		tries += 1
+		var p := Volcan.VENT + Vector2.from_angle(_rng.randf() * TAU) * lerpf(Volcan.RIM_R + 16.0, 470.0, sqrt(_rng.randf()))
+		if StreetPlan.street_distance(p) < 12.5 or Volcan.lava(p) > 0.4 or not _free(p, 1.8):
+			continue
+		var y := CityGrid.ground_y(p.x, p.y)
+		if y < 15.0 or CityTerrain.normal_at(p.x, p.y).y < 0.68 or Volcan.coffee(p, Volcan.cone(p, false)) > 0.2:
+			continue
+		var up := smoothstep(20.0, 150.0, y)
+		var old := Volcan.vieja(p)
+		if old > 0.05 and old < 0.7 and _rng.randf() < 0.05:
+			_secar(p, _rng.randf_range(0.8, 1.4))
+			continue
+		if _rng.randf() > 0.26 + 0.3 * up + 0.4 * old:
+			continue
+		var red := old < 0.3 and _rng.randf() < smoothstep(70.0, 125.0, y) * 0.75
+		var size := 0.4 + pow(_rng.randf(), 2.4) * lerpf(2.0, 2.9, up)
+		_pena(p, size, red, boxes)
+		for j in _rng.randi() % 4:
+			var q := p + Vector2.from_angle(_rng.randf() * TAU) * size * _rng.randf_range(1.2, 2.4)
+			if StreetPlan.street_distance(q) > 12.0:
+				_pena(q, size * _rng.randf_range(0.2, 0.45), red, boxes)
+	# Derrumbes al pie del cerro, a un lado del camino
+	for i in range(17, Volcan.climb.size() - 3):
+		if sin(i * 2.3) + sin(i * 0.9) < -0.2:
+			continue
+		var c: Vector2 = Volcan.junto_subida(i + _rng.randf(), _rng.randf_range(11.0, 17.0))[0]
+		var red := CityGrid.ground_y(c.x, c.y) > 92.0
+		for j in 3 + _rng.randi() % 4:
+			var q := c + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.3, 3.4)
+			if StreetPlan.street_distance(q) > 11.6 and _free(q, 0.6) and Volcan.lava(q) < 0.4:
+				_pena(q, _rng.randf_range(0.2, 0.7) if j > 0 else _rng.randf_range(0.8, 1.5), red, boxes)
+	# Tajinastes en manchones junto al camino, de media ladera para arriba
+	for road: PackedVector2Array in [Volcan.climb, Volcan.rim_road]:
+		for i in range(46 if road == Volcan.climb else 4, road.size() - 1):
+			if sin(i * 1.7) + sin(i * 0.61) < 0.1:
+				continue
+			var dir := (road[i + 1] - road[i]).normalized()
+			var c := road[i] + dir.orthogonal() * (1.0 if _rng.randf() < 0.5 else -1.0) * _rng.randf_range(12.0, 24.0)
+			for j in 2 + _rng.randi() % 5:
+				var q := c + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.4, 4.6)
+				if StreetPlan.street_distance(q) > 11.2 and _free(q, 0.8) and Volcan.lava(q) < 0.4:
+					_plant("tajinaste", spikes, q, _rng.randf_range(0.7, 1.35), 240.0)
+	# Las peñas grandes cerca de las carreteras sí detienen a un coche
+	for first in range(0, boxes.size(), 40):
+		var group := boxes.slice(first, first + 40)
+		en_turno(func() -> void:
+			var body := StaticBody3D.new()
+			for item: Array in group:
+				var shape := BoxShape3D.new()
+				shape.size = item[0]
+				var collider := CollisionShape3D.new()
+				collider.shape = shape
+				collider.transform = item[1]
+				body.add_child(collider)
+			add_child(body))
+
+
+func _pena(p: Vector2, size: float, red: bool, boxes: Array[Array]) -> void:
+	var small := size < 0.8
+	var list := _penas_rojas if red else _penas
+	if small:
+		list = _guijas_rojas if red else _guijas
+	var k := _rng.randi() % list.size()
+	var n := CityTerrain.normal_at(p.x, p.y).lerp(Vector3.UP, 0.4).normalized()
+	var turn := Basis(Quaternion(Vector3.UP, n)) * Basis(Vector3.UP, _rng.randf() * TAU)
+	var at := _ground(p)
+	var key := ("guija" if small else "pena") + ("_roja" if red else "") + str(k)
+	_add(key, list[k], Transform3D(turn.scaled(Vector3.ONE * size), at), 150.0 if small else 260.0, not small)
+	if size > 1.1 and StreetPlan.street_distance(p) < 60.0:
+		boxes.append([Vector3(1.5, 1.3, 1.5) * size, Transform3D(turn, at + Vector3.UP * 0.45 * size)])
+
+
+func _secar(p: Vector2, size: float) -> void:
+	_add("tronco", _tronco, Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _ground(p)), 260.0)
+
+
 func _vegetacion() -> void:
 	_rng.seed = 4242
 	var agaves := [_agave(Color("7d9c8b")), _agave(Color("8fa663"))]
@@ -781,14 +975,21 @@ func _vegetacion() -> void:
 	_rng.seed = 4243
 	# Dragos de la plaza y del interior del cráter, puestos a mano
 	var hub := func(deg: float, r: float) -> Vector2: return Volcan.caldera(deg, r)
-	for item: Array in [[17.0, 42.5], [-18.5, 53.0], [14.0, 58.0], [-15.0, 62.0], [93.0, 56.0], [92.0, 34.0], [-84.0, 55.0], [-150.0, 50.0], [-160.0, 34.0], [158.0, 45.0], [165.0, 62.0], [-88.0, 63.0]]:
-		_plant("drago", dragos, hub.call(item[0], item[1]), 1.15, 260.0)
-	for k in 26:
-		var p: Vector2 = hub.call(_rng.randf_range(-170.0, 170.0), _rng.randf_range(60.0, 65.0))
-		var rumbo := rad_to_deg((-Volcan.tunnel_dir).angle_to(p - Volcan.VENT))
-		if (58 < rumbo and rumbo < 92) or (-82 < rumbo and rumbo < -58):
+	for item: Array in [[12.5, 84.0], [11.5, 98.0], [-13.5, 101.0], [17.0, 54.0], [60.0, 54.0], [84.0, 54.0], [100.0, 53.0], [146.0, 54.0], [166.0, 53.5], [-172.0, 53.5], [-147.0, 54.0], [-92.0, 53.5], [-78.0, 54.0], [-55.0, 54.0], [173.0, 84.0], [-173.0, 84.0]]:
+		var at: Vector2 = hub.call(item[0], item[1])
+		_plant("drago", dragos, at, 1.15, 260.0)
+		_estorbo(at, 0.75, 3.2)
+	for k in 34:
+		var rumbo := _rng.randf_range(-170.0, 170.0)
+		var p: Vector2 = hub.call(rumbo, _rng.randf_range(55.5, 58.0))
+		if absf(rumbo) < 22 or (105 < rumbo and rumbo < 141) or (-128 < rumbo and rumbo < -95) or (-51 < rumbo and rumbo < -20):
 			continue
 		_plant("agave", agaves, p, 1.0, 150.0)
+	for item: Array in _plantas:
+		if item[0] == "drago":
+			_plant("drago", dragos, item[1], item[2], 270.0)
+		elif item[0] == "agave":
+			_plant("agave", agaves, item[1], item[2], 150.0)
 	# Parcelas de viña en abanico con pasillos para la vendimia.
 	for row in 15:
 		for col in 24:
@@ -820,6 +1021,8 @@ func _vegetacion() -> void:
 	var rocks := _rocas
 	var tries := 0
 	var trees := 0
+	var dry := RandomNumberGenerator.new()
+	dry.seed = 4245
 	while tries < 11000 and not _cancelado:
 		tries += 1
 		var a := _rng.randf() * TAU
@@ -842,6 +1045,9 @@ func _vegetacion() -> void:
 				_plant("agave", agaves, p, _rng.randf_range(0.7, 1.2), 140.0)
 			continue
 		if y > 118.0 or Volcan.coffee(p, Volcan.cone(p, false)) > 0.2:
+			continue
+		# Arriba y sobre las coladas viejas casi no prende nada
+		if dry.randf() < maxf(smoothstep(40.0, 118.0, y) * 0.6, Volcan.vieja(p) * 0.9):
 			continue
 		# El sur deja claros hacia el mar. En el norte los dragos forman bosquetes.
 		var grove := sin(p.x * 0.043) + cos(p.y * 0.059)
@@ -891,6 +1097,72 @@ func _cargar_rocas() -> void:
 	rock_mat.set_shader_parameter("roughness_value", 0.95)
 	for name: String in ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]:
 		_rocas.append(_rock(name, rock_mat))
+	# Las de Poly Haven traen su textura: solo se tiñen de basalto o de tezontle
+	for item: Array in [["rock_07", Color(0.78, 0.76, 0.8), Color(1.0, 0.72, 0.62)], ["rock_09", Color(0.8, 0.8, 0.85), Color.BLACK], ["moon_rock_03", Color(0.34, 0.32, 0.34), Color.BLACK],
+			["moon_rock_06", Color(0.4, 0.37, 0.38), Color.BLACK], ["moon_rock_02", Color.BLACK, Color(0.6, 0.29, 0.22)], ["moon_rock_04", Color.BLACK, Color(0.5, 0.25, 0.2)]]:
+		var mesh := _aligerar(item[0], 300, 2.0)
+		var small := _aligerar(item[0], 70, 2.0)
+		if item[1] != Color.BLACK:
+			_penas.append(_tenir(mesh, item[1]))
+			_guijas.append(_tenir(small, item[1]))
+		if item[2] != Color.BLACK:
+			_penas_rojas.append(_tenir(mesh, item[2]))
+			_guijas_rojas.append(_tenir(small, item[2]))
+	_tronco = _tenir(_aligerar("dead_quiver_trunk", 900, 3.6), Color(0.62, 0.58, 0.56))
+
+
+func _tenir(source: ArrayMesh, tint: Color) -> ArrayMesh:
+	var mesh := source.duplicate() as ArrayMesh
+	var material := mesh.surface_get_material(0).duplicate() as BaseMaterial3D
+	material.albedo_color = tint
+	# Con pocas caras el brillo de la textura original parpadea
+	material.metallic = 0.0
+	material.metallic_texture = null
+	material.roughness = 0.95
+	material.roughness_texture = null
+	mesh.surface_set_material(0, material)
+	return mesh
+
+
+## Modelo escaneado con pocas caras. Mide `largo` en su eje mayor, queda centrado y un
+## poco enterrado. Se toma el nivel de detalle más ligero que conserve unas `caras` caras.
+func _aligerar(id: String, caras: int, largo: float) -> ArrayMesh:
+	var root := (load(PENAS + "%s/%s.gltf" % [id, id]) as PackedScene).instantiate()
+	var node := root.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var pose := Transform3D.IDENTITY
+	var up: Node = node
+	while up is Node3D and up != root:
+		pose = (up as Node3D).transform * pose
+		up = up.get_parent()
+	var arrays := node.mesh.surface_get_arrays(0)
+	var material := node.mesh.surface_get_material(0)
+	root.free()
+	var importer := ImporterMesh.new()
+	importer.add_surface(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	importer.generate_lods(60.0, 25.0, [])
+	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
+	for lod in importer.get_surface_lod_count(0):
+		var fewer := importer.get_surface_lod_indices(0, lod)
+		if fewer.size() >= caras * 3 and fewer.size() < index.size():
+			index = fewer
+	var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
+	var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV]
+	var box := AABB(pose * points[index[0]], Vector3.ZERO)
+	for i in index:
+		box = box.expand(pose * points[i])
+	var size := largo / box.get_longest_axis_size()
+	var foot := Vector3(box.get_center().x, box.position.y + box.size.y * 0.14, box.get_center().z)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in index:
+		st.set_normal((pose.basis * normals[i]).normalized())
+		st.set_uv(uvs[i])
+		st.add_vertex((pose * points[i] - foot) * size)
+	st.index()
+	st.generate_tangents()
+	st.set_material(material)
+	return st.commit()
 
 
 func _rock(name: String, material: Material) -> ArrayMesh:
@@ -1064,7 +1336,7 @@ func _vida() -> void:
 	for x: float in [12.0, 16.0, 20.0]:
 		var p := pad * Vector3(x, 0, 25.0)
 		parked.append(Transform3D(Basis(Vector3.UP, -Volcan.pad_angle), p))
-	for deg: float in [30.0, 33.5, -22.0, -51.0, -136.0, 152.0]:
+	for deg: float in [30.0, 33.5, -22.0, -51.0, -142.0, 152.0]:
 		var p := Volcan.caldera(deg, Volcan.RONDA_R + 8.0)
 		var out := (p - Volcan.VENT).normalized()
 		parked.append(Transform3D(Basis(Vector3.UP, atan2(out.x, out.y) + 0.35), Vector3(p.x, 0, p.y)))
@@ -1092,19 +1364,25 @@ func _vida() -> void:
 	for tramo: Vector2 in [Vector2(14, 52), Vector2(53, 104), Vector2(105, 154), Vector2(-61, -37), Vector2(-155, -137)]:
 		var foot := PackedVector2Array()
 		for deg in range(int(tramo.x), int(tramo.y), 4):
-			foot.append(Volcan.caldera(deg, 93.3))
+			foot.append(Volcan.caldera(deg, 131.3))
 		for j in range(foot.size() - 2, 0, -1):
 			foot.append(foot[j])
 		walks.append(foot)
 	var garden := PackedVector2Array()
 	for deg in range(0, 360, 12):
-		garden.append(Volcan.caldera(deg, 27.2))
+		garden.append(Volcan.caldera(deg, 48.0))
 	var outer := PackedVector2Array()
 	for deg in range(-40, -11, 4):
-		outer.append(Volcan.caldera(deg, 87.5))
+		outer.append(Volcan.caldera(deg, 125.5))
 	for j in range(outer.size() - 2, 0, -1):
 		outer.append(outer[j])
 	walks.append_array([garden, outer])
+	# La calle de adentro, entre las torres de la ronda y las del centro
+	var inner := PackedVector2Array()
+	for deg in range(0, 360, 6):
+		inner.append(Volcan.caldera(deg, 86.0))
+	inner.append(inner[0])
+	walks.append_array([inner, inner])
 	var street := PackedVector2Array()
 	for i in range(-18, 6, 2):
 		street.append(_beside(i, 1.0, 8.6)[0])
