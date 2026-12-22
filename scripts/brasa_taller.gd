@@ -69,6 +69,14 @@ static func prepare() -> void:
 	var falls := ShaderMaterial.new()
 	falls.shader = preload("res://shaders/brasa_cascada.gdshader")
 	_materials["lava_viva"] = falls
+	# El mismo asfalto de las carreteras de la isla, para el puente
+	var road := StandardMaterial3D.new()
+	road.albedo_texture = load("res://assets/isla/edificios/T_Concrete_Asphalt_BaseColor.png")
+	road.vertex_color_use_as_albedo = true
+	road.vertex_color_is_srgb = true
+	road.roughness = 0.9
+	road.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_materials["asfalto"] = road
 	# Ventana encendida: el mismo cuarto pintado de las otras islas, con luz propia
 	var warm := StandardMaterial3D.new()
 	warm.albedo_texture = load(EDI + "T_lit_interior_1.png")
@@ -105,6 +113,8 @@ static func prepare() -> void:
 
 
 func _tile(m: String) -> Vector2:
+	if m == "asfalto":
+		return Vector2.ONE * 7.0
 	if METROS.has(m):
 		return Vector2.ONE * float(METROS[m])
 	return super(m)

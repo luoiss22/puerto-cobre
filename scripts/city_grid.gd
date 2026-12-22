@@ -84,7 +84,7 @@ static func prepare_terrain() -> void:
 	StreetPlan.build(roads())
 	# Isla Plata, al otro lado del estrecho
 	Isla.build_streets()
-	# Isla Brasa, al sur, unida por la Calzada del Tizón
+	# Isla Brasa, al sur, unida por el Puente del Tizón
 	Volcan.build_streets()
 	var landing := helipad()
 	_pad = Vector2(landing.x, landing.z)
@@ -268,6 +268,10 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 static func deck_y(x: float, z: float) -> float:
 	if Isla.enabled and x >= Isla.BRIDGE_START.x:
 		return Isla.deck_y(x, z)
+	if Volcan.enabled:
+		var tizon := Volcan.deck_y(x, z)
+		if tizon > -INF:
+			return tizon
 	var p := Vector2(x, z)
 	# Un puente de varios tramos: manda el tramo cuya proyección cae dentro, no el
 	# primero cuyo extremo quede cerca

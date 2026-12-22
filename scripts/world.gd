@@ -163,7 +163,7 @@ func _border_wall(border: float) -> void:
 			for z: float in Isla.BRIDGE_ROWS:
 				CityTerrain.wall(st, from, Vector2(border, z - gap), 1.0, 1.5, 4.0)
 				from = Vector2(border, z + gap)
-		# Abertura del muro sur para la Calzada del Tizón
+		# Abertura del muro sur para la Puente del Tizón
 		if Volcan.enabled and side == 2:
 			var opening := Volcan.CAUSE_HALF + 0.8
 			CityTerrain.wall(st, from, Vector2(Volcan.CAUSE_X + opening, border), 1.0, 1.5, 4.0)

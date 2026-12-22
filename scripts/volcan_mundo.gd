@@ -52,7 +52,28 @@ func build() -> void:
 	var brasa := preload("res://scripts/brasa.gd").new()
 	brasa.name = "Brasa"
 	add_child(brasa)
+	_puente(brasa)
 	brasa.build()
+
+
+## El Puente del Tizón va completo desde la carga: es por donde se llega a la isla
+func _puente(brasa: Node3D) -> void:
+	preload("res://scripts/brasa_taller.gd").prepare()
+	var puente := preload("res://scripts/brasa_puente.gd").new()
+	puente.asfalto()
+	puente.raise(self, 1500.0, false)
+	puente.levantar()
+	puente.raise(self, 1500.0)
+	var losa := ConcavePolygonShape3D.new()
+	losa.backface_collision = true
+	losa.set_faces(puente.tablero)
+	var collider := CollisionShape3D.new()
+	collider.shape = losa
+	_body.add_child(collider)
+	for item: Array in puente.lamps:
+		brasa._lamp(item)
+	for item: Array in puente.steam:
+		brasa._steam(item)
 
 
 func _tex(path: String) -> Texture2D:
@@ -111,8 +132,10 @@ func _paint_roads() -> void:
 					_roads[i] = d
 
 
-## La calle del túnel no se pinta en el cerro que tiene encima
+## La calle del túnel no se pinta en el cerro que tiene encima, ni la del puente en el fondo del mar
 func _buried(index: int, p: Vector2) -> bool:
+	if StreetPlan.flags[index] & StreetPlan.DECK:
+		return true
 	return StreetPlan.flags[index] & StreetPlan.TUNEL and Volcan.tunnel_at(p).x > Volcan.tunnel_mouths.x - 1.0 and Volcan.tunnel_at(p).x < Volcan.tunnel_mouths.y + 1.0
 
 
@@ -183,7 +206,7 @@ func _paint_masks() -> void:
 					var apron := 1.0 - smoothstep(-1.0, 7.0, maxf(q.x, q.y))
 					mask.b = maxf(mask.b, apron)
 					mask.g *= 1.0 - apron
-			# Pedraplén de la calzada: bloques de basalto, como el malpaís
+			# Terraplenes del puente: bloques de basalto, como el malpaís
 			if absf(p.x - Volcan.CAUSE_X) < 48.0 and p.y < Volcan.CENTER.y - Volcan.shore_radius(-1.45) + 20.0:
 				mask.r = 1.0
 			_masks[row * _mask_count.x + col] = mask

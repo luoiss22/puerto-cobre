@@ -192,12 +192,14 @@ func _ready() -> void:
 	# Los coches de las escenas se colocaron cuando la ciudad era plana: se suben al terreno
 	var ground := CityGrid.ground_y(global_position.x, global_position.z)
 	var slope := CityTerrain.normal_at(global_position.x, global_position.z)
-	var deck := Isla.deck_y(global_position.x, global_position.z)
+	var deck := maxf(Isla.deck_y(global_position.x, global_position.z), Volcan.deck_y(global_position.x, global_position.z))
 	if deck > ground and global_position.y >= deck - 0.1:
 		ground = deck
 		var left_y := CityGrid.surface_y(global_position.x - 0.5, global_position.z, deck)
 		var right_y := CityGrid.surface_y(global_position.x + 0.5, global_position.z, deck)
-		slope = Vector3(left_y - right_y, 1.0, 0.0).normalized()
+		var back_y := CityGrid.surface_y(global_position.x, global_position.z - 0.5, deck)
+		var front_y := CityGrid.surface_y(global_position.x, global_position.z + 0.5, deck)
+		slope = Vector3(left_y - right_y, 1.0, back_y - front_y).normalized()
 	var clearance := (absf(slope.dot(global_basis.x)) * size.x + absf(slope.dot(global_basis.z)) * size.z) * 0.5 / slope.y
 	global_position.y = maxf(global_position.y, ground + maxf(0.3, clearance + 0.08))
 	for index in traffic_route.size():

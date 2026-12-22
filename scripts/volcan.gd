@@ -7,7 +7,7 @@ extends RefCounted
 ## cráter. Los edificios los levanta scripts/brasa.gd.
 ## Coordenadas en metros del mundo (X, Z); +Z es el sur, -Z el norte (hacia la ciudad).
 ##
-## Se une a la ciudad por la Calzada del Tizón, un pedraplén bajo que sale de la avenida
+## Se une a la ciudad por el Puente del Tizón, un viaducto de piedra que sale de la avenida
 ## x = 260 en la calle del borde sur. CityGrid toma de aquí la altura y StreetPlan las calles.
 
 const SEA_Y := Isla.SEA_Y
@@ -39,11 +39,18 @@ const PLAIN := 3.6
 const CINDER := Vector2(324, 1606)
 const CINDER_R := 88.0
 const CINDER_H := 34.0
-## Calzada del Tizón: avenida de la ciudad donde arranca y nivel de su corona
+## Puente del Tizón: avenida de la ciudad donde arranca y nivel de los terraplenes de las orillas
 const CAUSE_X := 260.0
 const CAUSE_CITY := Vector2(260, 416)
 const CAUSE_Y := SEA_Y + 3.4
 const CAUSE_HALF := 11.0
+## Tablero: media anchura, tramos rectos de la colisión y cuánto sube al centro
+const PUENTE_HALF := 8.6
+const PUENTE_PASOS := 26
+const PUENTE_FLECHA := 8.5
+## Dónde empieza y dónde termina el tablero (Z) y su altura en cada tramo
+static var puente := Vector2.ZERO
+static var _puente_perfil := PackedFloat32Array()
 ## Coladas de lava: polilínea [ángulo en grados desde el cráter, distancia]
 const FLOWS := [
 	[[16.0, 214.0], [21.0, 254.0], [25.0, 300.0], [29.0, 386.0], [25.0, 470.0], [28.0, 580.0], [24.0, 680.0], [25.0, 780.0]],
@@ -147,6 +154,7 @@ static func refresh() -> void:
 	_flow_length = PackedFloat32Array()
 	if not enabled:
 		return
+	puente = Vector2(CityGrid.border() + 24.0, roundf(CENTER.y - shore_radius((Vector2(CAUSE_X, 700) - CENTER).angle()) - 10.0))
 	for flow: Array in FLOWS:
 		var line := PackedVector2Array()
 		for node: Array in flow:
@@ -402,9 +410,28 @@ static func in_tunnel(p: Vector2) -> bool:
 	return at.x > tunnel_mouths.x and at.x < tunnel_mouths.y and absf(at.y) <= TUNEL_HALF
 
 
+## Altura del tablero en Z, con los mismos tramos rectos que su colisión
+static func puente_y(z: float) -> float:
+	if _puente_perfil.is_empty():
+		return -INF
+	var u := clampf((z - puente.x) / (puente.y - puente.x), 0.0, 1.0) * PUENTE_PASOS
+	var i := mini(floori(u), PUENTE_PASOS - 1)
+	return lerpf(_puente_perfil[i], _puente_perfil[i + 1], u - i)
+
+
+## Altura del tablero en un punto, o -INF fuera del puente
+static func deck_y(x: float, z: float) -> float:
+	if not enabled or absf(x - CAUSE_X) > PUENTE_HALF or z < puente.x or z > puente.y:
+		return -INF
+	return puente_y(z)
+
+
 ## Vacía el corte del túnel en el relieve ya ajustado a las calles. Adentro queda la calzada con
 ## paredes verticales; en las dos bocas el cerro se abre en un corte más parado que el de las calles.
 static func carve(p: Vector2, height: float) -> float:
+	# El suelo se hunde bajo el tablero para que no asome en los primeros metros
+	if absf(p.x - CAUSE_X) < PUENTE_HALF + 2.0 and p.y > puente.x + 0.5 and p.y < puente.y - 0.5:
+		return minf(height, puente_y(p.y) - 1.4)
 	if tunnel_from == Vector2.INF:
 		return height
 	var at := tunnel_at(p)
@@ -482,10 +509,11 @@ static func natural_y(x: float, z: float) -> float:
 		var reach := lerpf(lerpf(16.0, 52.0, beach), 5.0, cliff)
 		# Las puntas de lava terminan en acantilado bajo; las calas en playa tendida
 		h = lerpf(SEA_Y - 0.6, land, smoothstep(0.0, reach, s))
-	# Pedraplén de la calzada: corona plana y taludes de roca hasta el fondo
+	# Terraplenes en las dos orillas del puente; bajo el tablero corre el agua
 	if absf(x - CAUSE_X) < 60.0 and z > CityGrid.border() - 20.0 and z < CENTER.y - 300.0:
 		var side := absf(x - CAUSE_X) - CAUSE_HALF
-		h = maxf(h, CAUSE_Y - maxf(side, 0.0) * 0.8)
+		var under := minf(z - puente.x, puente.y - z)
+		h = maxf(h, CAUSE_Y - maxf(side, 0.0) * 0.8 - maxf(under - 1.0, 0.0) * 1.1)
 	return h
 
 
@@ -729,12 +757,23 @@ static func build_streets() -> void:
 	ring = PackedVector2Array()
 	for i in loop.size() + 1:
 		ring.append(loop[(join + i) % loop.size()])
-	# Calzada del Tizón: de la calle del borde sur, recta sobre el pedraplén, y una curva
-	# suave hasta la Carretera de la Costa
-	var b := CityGrid.border()
-	causeway = PackedVector2Array([CAUSE_CITY, Vector2(CAUSE_X, b + 24.0), Vector2(CAUSE_X, landing.y - 40.0),
+	# Puente del Tizón: de la calle del borde sur, recto sobre el agua, y una curva suave hasta la
+	# Carretera de la Costa
+	var salida := Vector2(CAUSE_X, puente.x)
+	var llegada := Vector2(CAUSE_X, puente.y)
+	causeway = PackedVector2Array([CAUSE_CITY, salida, llegada,
 		Vector2(CAUSE_X, landing.y + 8.0), ring[0].lerp(Vector2(CAUSE_X, landing.y + 8.0), 0.5).round(), ring[0]])
-	_graded(Array(causeway), StreetPlan.AVENIDA)
+	# Arranca al nivel de la calle de la ciudad, sin escalón
+	StreetPlan.node_levels[CAUSE_CITY] = CityGrid.level_y(CAUSE_CITY.x, CAUSE_CITY.y)
+	_graded([CAUSE_CITY, salida], StreetPlan.AVENIDA)
+	_graded(Array(causeway.slice(2)), StreetPlan.AVENIDA)
+	var spans := []
+	_puente_perfil = PackedFloat32Array()
+	for i in PUENTE_PASOS + 1:
+		var t := float(i) / PUENTE_PASOS
+		spans.append(salida.lerp(llegada, t))
+		_puente_perfil.append(lerpf(StreetPlan.node_levels[salida], StreetPlan.node_levels[llegada], smoothstep(0.0, 1.0, t)) + PUENTE_FLECHA * pow(sin(PI * t), 2.0))
+	StreetPlan.link(spans, StreetPlan.AVENIDA, StreetPlan.DECK)
 	_graded(Array(ring), StreetPlan.CALLE)
 	# Camino al Cráter: sale de la costa al oriente de la calzada y sube en sentido horario
 	# siguiendo el relieve hasta la altura del piso de La Caldera
@@ -1004,7 +1043,7 @@ static func district(p: Vector2) -> String:
 	if not enabled or not BOUNDS.has_point(p):
 		return ""
 	if absf(p.x - CAUSE_X) < 30.0 and shore(p) < 0.0 and p.y < CENTER.y - 400.0:
-		return "CALZADA DEL TIZÓN"
+		return "PUENTE DEL TIZÓN"
 	if shore(p) < -20.0:
 		return "MAR DE BRASA"
 	var d := p.distance_to(VENT)
@@ -1083,8 +1122,8 @@ static func places() -> Dictionary:
 		"Termas de Basalto": sites["termas"][0],
 		"Faro del Malpaís": sites["faro"][0],
 		"La Azufrera": sites["azufrera"][0],
-		"Calzada del Tizón": Vector2(CAUSE_X, (CityGrid.border() + CENTER.y - shore_radius(-1.45)) * 0.5),
-		"Elevador del Filo": caldera(-30, 100),
+		"Puente del Tizón": Vector2(CAUSE_X, (puente.x + puente.y) * 0.5),
+		"Elevador del Filo": caldera(-30, 138),
 		"Las Burbujas": sites["burbujas"][0],
 	}
 	for title: String in ramales:

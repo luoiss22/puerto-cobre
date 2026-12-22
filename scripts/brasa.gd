@@ -698,6 +698,7 @@ func _carreteras() -> void:
 	t.box("luz_ambar", Vector3(0, 5.5, 1.5), Vector3(0.3, 0.08, 1.0), Color.WHITE, Basis(Vector3.RIGHT, -0.24), false)
 	t.box("basalto", Vector3(0, 0.15, 0), Vector3(0.7, 0.7, 0.7), Color.WHITE)
 	var post := t.commit()
+	var mojones: Array[Array] = []
 	for road: PackedVector2Array in [Volcan.climb, Volcan.rim_road, Volcan.coffee_road, Volcan.crater_ring]:
 		var reach := 6.7 if road != Volcan.crater_ring else 5.9
 		for i in range(2, road.size() - 1):
@@ -715,7 +716,10 @@ func _carreteras() -> void:
 					var p := a.lerp(b, float(k) / pieces) + side * s * reach
 					if StreetPlan.street_distance(p) < 8.3 or Volcan.in_tunnel(p):
 						continue
-					_add("mojon", stone, Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y) + PI * 0.5 + 0.13 * sin(p.x * 3.0)), _ground(p)), 190.0, false)
+					var puesto := Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y) + PI * 0.5 + 0.13 * sin(p.x * 3.0)), _ground(p))
+					_add("mojon", stone, puesto, 190.0, false)
+					mojones.append([Vector3(1.06, 1.1, 0.64), puesto.translated_local(Vector3(0.02, 0.07, 0))])
+	_solidos(mojones)
 	# Los últimos 250 m antes del túnel van alumbrados
 	for i in range(maxi(2, Volcan.climb.size() - 22), Volcan.climb.size() - 2, 2):
 		var at := Volcan.junto_subida(i, 7.3)
@@ -930,14 +934,21 @@ func _ladera() -> void:
 				var q := c + Vector2.from_angle(_rng.randf() * TAU) * _rng.randf_range(0.4, 4.6)
 				if StreetPlan.street_distance(q) > 11.2 and _free(q, 0.8) and Volcan.lava(q) < 0.4:
 					_plant("tajinaste", spikes, q, _rng.randf_range(0.7, 1.35), 240.0)
-	# Las peñas grandes cerca de las carreteras sí detienen a un coche
+	_solidos(boxes)
+
+
+## Cuerpos sólidos por grupos de 40 cajas: [medidas, transformación]. Las del mismo tamaño comparten forma
+func _solidos(boxes: Array[Array]) -> void:
 	for first in range(0, boxes.size(), 40):
 		var group := boxes.slice(first, first + 40)
 		en_turno(func() -> void:
 			var body := StaticBody3D.new()
+			var shapes := {}
 			for item: Array in group:
-				var shape := BoxShape3D.new()
-				shape.size = item[0]
+				if not shapes.has(item[0]):
+					shapes[item[0]] = BoxShape3D.new()
+					(shapes[item[0]] as BoxShape3D).size = item[0]
+				var shape: BoxShape3D = shapes[item[0]]
 				var collider := CollisionShape3D.new()
 				collider.shape = shape
 				collider.transform = item[1]
@@ -956,7 +967,8 @@ func _pena(p: Vector2, size: float, red: bool, boxes: Array[Array]) -> void:
 	var at := _ground(p)
 	var key := ("guija" if small else "pena") + ("_roja" if red else "") + str(k)
 	_add(key, list[k], Transform3D(turn.scaled(Vector3.ONE * size), at), 150.0 if small else 260.0, not small)
-	if size > 1.1 and StreetPlan.street_distance(p) < 60.0:
+	# Las que llegan a media llanta detienen a un coche; las más chicas se pisan
+	if size > 0.42:
 		boxes.append([Vector3(1.5, 1.3, 1.5) * size, Transform3D(turn, at + Vector3.UP * 0.45 * size)])
 
 
@@ -1021,6 +1033,7 @@ func _vegetacion() -> void:
 	var rocks := _rocas
 	var tries := 0
 	var trees := 0
+	var sueltas: Array[Array] = []
 	var dry := RandomNumberGenerator.new()
 	dry.seed = 4245
 	while tries < 11000 and not _cancelado:
@@ -1040,7 +1053,10 @@ func _vegetacion() -> void:
 			if roll < 0.45:
 				var k := _rng.randi() % rocks.size()
 				var size := _rng.randf_range(0.8, 2.6)
-				_add("roca%d" % k, rocks[k], Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * size), _ground(p) - Vector3(0, 0.35 * size, 0)), 230.0)
+				var turn := Basis(Vector3.UP, _rng.randf() * TAU)
+				_add("roca%d" % k, rocks[k], Transform3D(turn.scaled(Vector3.ONE * size), _ground(p) - Vector3(0, 0.35 * size, 0)), 230.0)
+				var bulto := (rocks[k] as ArrayMesh).get_aabb()
+				sueltas.append([bulto.size * Vector3(0.72, 0.86, 0.72) * size, Transform3D(turn, _ground(p) - Vector3(0, 0.35 * size, 0) + turn * bulto.get_center() * size)])
 			elif roll < 0.7:
 				_plant("agave", agaves, p, _rng.randf_range(0.7, 1.2), 140.0)
 			continue
@@ -1068,6 +1084,7 @@ func _vegetacion() -> void:
 				var q := p + Vector2.from_angle(_rng.randf() * TAU) * j * 1.9
 				if StreetPlan.street_distance(q) > 12.0 and _free(q, 1.0):
 					_plant("tabaiba", bushes, q, _rng.randf_range(0.7, 1.7), 210.0)
+	_solidos(sueltas)
 	# Palmeras solo donde hay playa y sombra que buscar
 	var palms: Array[Vector3] = []
 	var none: Array[Vector2] = []

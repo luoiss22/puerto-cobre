@@ -108,7 +108,7 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 640x360 res:/
 
 Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²). Al centro está el Volcán Tizón, con el filo a unos 183 m sobre el mar, y adentro del cráter hay un pueblo, La Caldera. Se construye con basalto, tezontle, concreto aparente, acero corten y cal, y ningún edificio sale del catálogo de las otras dos islas. Las casas son fachadas. Puedes recorrer a pie los portales de los talleres y cruzar la bodega entre las barricas.
 
-Se llega por la Calzada del Tizón, un pedraplén de 360 m que sale de la avenida x = 260 de la calle del borde sur. Desemboca en Puerto Ceniza. De ahí salen la Carretera de la Costa (3.9 km, vuelta completa) y, unos 70 m al oriente, el Camino al Cráter.
+Se llega por el Puente del Tizón, un viaducto de basalto de 208 m con seis arcos y un portal con braseros a la mitad. Sale de la avenida x = 260 de la calle del borde sur y desemboca en Puerto Ceniza. De ahí salen la Carretera de la Costa (3.9 km, vuelta completa) y, unos 70 m al oriente, el Camino al Cráter.
 
 | Lugar | Dónde | Qué buscar |
 | --- | --- | --- |
@@ -139,7 +139,7 @@ Desde la ronda de La Caldera, entra por los callejones entre los portales y las 
 
 En la costa del poniente giran seis aerogeneradores y en el llano del oriente hay viñas en zocos, hoyos de ceniza con media barda de piedra seca. La vegetación es de dragos, tabaibas, agaves y nopales. Las orillas con barranco llevan piedras encaladas, sin colisión.
 
-El Camino al Cráter cambia conforme sube: el pasto se seca, aparecen el pedregal y los manchones de ceniza negra, y arriba queda la escoria roja con tajinastes. Lo cruzan nueve coladas viejas (`Volcan.COLADAS_VIEJAS`), que cambian el color del suelo y lo que crece encima sin mover el relieve. Junto al camino hay muros de piedra seca, fumarolas, derrumbes y una línea de postes que lleva la luz de Los Hervideros a La Caldera. Los últimos 250 m tienen faroles. Las peñas grandes cercanas a una carretera tienen colisión; las piedras chicas no.
+El Camino al Cráter cambia conforme sube: el pasto se seca, aparecen el pedregal y los manchones de ceniza negra, y arriba queda la escoria roja con tajinastes. Lo cruzan nueve coladas viejas (`Volcan.COLADAS_VIEJAS`), que cambian el color del suelo y lo que crece encima sin mover el relieve. Junto al camino hay muros de piedra seca, fumarolas, derrumbes y una línea de postes que lleva la luz de Los Hervideros a La Caldera. Los últimos 250 m tienen faroles. Las piedras encaladas de la orilla y las peñas de más de medio metro detienen a un coche; las más chicas se pisan.
 
 El tráfico recorre la costa en los dos sentidos, entra en los barrios, sube de la costa a La Caldera y recorre el Camino de los Cafetales. Quien cae a la poza de lava se quema, también en coche. Con **F6** se encienden las ventanas, los focos y los faroles. El helicóptero sube 90 m más sobre esta isla, para librar el filo y bajar al cráter. La isla no hornea malla de navegación, así que los agentes a pie usan ahí el desvío simple.
 
@@ -159,6 +159,7 @@ El suelo, la colisión y las calles de la isla se cargan al arrancar. Los edific
 | `scripts/brasa_caldera.gd` | La torre del Crisol, la pasarela, La Fragua, el hotel, el túnel y el filo |
 | `scripts/brasa_anillo.gd`, `shaders/brasa_cascada.gdshader` | Casas torre, casas puente, tianguis y caídas de lava de La Caldera |
 | `scripts/brasa_laderas.gd` | Calles en terrazas, escalinatas, casas de la pared y campanario |
+| `scripts/brasa_puente.gd` | El Puente del Tizón. Su perfil está en `Volcan.puente_y` |
 | `scripts/brasa_subida.gd` | Muros, postes, fumarolas y los cuatro parajes del Camino al Cráter |
 | `scripts/brasa_crisol.gd`, `shaders/brasa_colada.gdshader` | Mecanismo del crisol, caída del metal y chispas |
 | `scripts/brasa_costa.gd` | Los parajes de afuera |
