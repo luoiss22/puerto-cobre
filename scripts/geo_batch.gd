@@ -14,6 +14,11 @@ var _materials: Dictionary = {}
 var _shapes: Array = []
 
 
+## Para quien arma sus propias mallas: el color tal cual, o deslavado si toca
+static func tono_de(color: Color) -> Color:
+	return _apagar(color) if sobrio else color
+
+
 static func _apagar(color: Color) -> Color:
 	var grey := color.get_luminance()
 	var warm := Color(grey * 1.06, grey, grey * 0.88)

@@ -15,6 +15,8 @@ var puntos := ""
 ## --vistas=archivo.txt: una vista por línea, "nombre x alto z  x alto z" (cámara y objetivo). El alto
 ## va sobre el suelo, así la misma lista sirve antes y después de un cambio
 var vistas := ""
+## --noche prende las luces antes de tomar las capturas
+var noche := false
 ## --sin_niebla quita la niebla para ver el relieve lejano en las vistas aéreas
 var clear := false
 ## --niebla=densidad,r,g,b[,cielo] prueba otra niebla sin tocar main.tscn
@@ -27,6 +29,7 @@ func _ready() -> void:
 		if a.begins_with("--puntos="): puntos = a.substr(9)
 		if a.begins_with("--vistas="): vistas = a.substr(9)
 		if a == "--sin_niebla": clear = true
+		if a == "--noche": noche = true
 		if a.begins_with("--niebla="): fog = a.substr(9)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -126,6 +129,8 @@ func _process(_d: float) -> void:
 		return
 	frames += 1
 	if frames == 30:
+		if noche:
+			main.find_child("Plata", true, false).toggle_night(main.get_node("WorldEnvironment"), main.get_node("Sun"))
 		shots = _views()
 		if clear:
 			for env: Node in main.find_children("*", "WorldEnvironment", true, false):

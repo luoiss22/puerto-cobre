@@ -8,7 +8,7 @@ extends RefCounted
 const COLLISION_LIFT := 0.04
 const COLLISION_CELL := 2.0
 ## Distancia al centro del sector (104 m por lado) a la que el suelo pasa a celdas de 4 m
-const SUELO_LEJOS := 210.0
+const SUELO_LEJOS := 150.0
 
 
 static func normal_at(x: float, z: float) -> Vector3:

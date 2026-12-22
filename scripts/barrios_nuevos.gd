@@ -800,6 +800,9 @@ func _mansion(id: String, center: Vector2, yaw: float, lot: Vector2) -> void:
 	var pool_at := center - front * (lot.y * 0.5 - 4.5) + right * (lot.x * 0.15)
 	var heights := _bounds(pool_at, Vector2(9, 5), yaw)
 	var pool := Transform3D(Basis(Vector3.UP, yaw), Vector3(pool_at.x, heights.y + 0.05, pool_at.y))
+	if _colonial != null and absf(heights.y - CityGrid.ground_y(at.x, at.y)) > 2.2:
+		# En la ladera la alberca quedaba a la altura del techo
+		return
 	_g.box(Vector3(9.6, 0.5, 5.6), pool.translated_local(Vector3(0, -0.05, 0)), _g.material(Color("eeeae0")), true)
 	_g.box(Vector3(8.4, 0.08, 4.4), pool.translated_local(Vector3(0, 0.22, 0)), _g.material(Color("3fb7d8"), 0.2, 0.1))
 	if heights.y - heights.x > 0.1:

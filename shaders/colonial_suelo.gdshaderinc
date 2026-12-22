@@ -1,5 +1,5 @@
 // Calles y banquetas de la isla grande. Lo incluye shaders/surface.gdshader.
-// Capas de calle_color: 0 empedrado, 1 losa de cantera, 2 empedrado con hierba, 3 pasto, 4 terracería
+// Capas de calle_color: 0 empedrado, 1 losa de cantera, 2 pasto, 3 terracería
 uniform bool colonial = false;
 uniform sampler2DArray calle_color : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2DArray calle_relieve : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -33,12 +33,12 @@ vec4 capa_relieve(vec2 p, float layer, float meters, float mancha) {
 vec3 terreno(vec2 p, int zone, out vec2 rel) {
 	float g = mota(p * 0.16) * 0.6 + mota(p * 0.7) * 0.4;
 	float verde = zone == 3 || zone == 7 || zone == 10 ? 0.30 : (zone == 5 ? 0.38 : (zone == 4 ? 0.62 : 0.52));
-	vec3 tierra = capa_color(p, 4.0, 4.2, mota(p * 0.3)).rgb;
-	vec3 pasto = capa_color(p, 3.0, 3.4, mota(p * 0.23 + 5.0)).rgb;
+	vec3 tierra = capa_color(p, 3.0, 4.2, mota(p * 0.3)).rgb;
+	vec3 pasto = capa_color(p, 2.0, 3.4, mota(p * 0.23 + 5.0)).rgb;
 	tierra = mix(tierra, vec3(dot(tierra, vec3(0.3333))) * vec3(1.10, 1.0, 0.80), 0.55) * 0.52;
 	pasto = mix(pasto, vec3(dot(pasto, vec3(0.3333))) * vec3(1.05, 1.08, 0.62), 0.55) * 0.75;
 	float m = smoothstep(verde - 0.10, verde + 0.26, g + (mota(p * 3.1) - 0.5) * 0.22);
-	rel = texture(calle_relieve, vec3(p / 3.4, 3.0)).xy * 2.0 - 1.0;
+	rel = texture(calle_relieve, vec3(p / 3.4, 2.0)).xy * 2.0 - 1.0;
 	return mix(tierra, pasto, m) * mix(0.82, 1.08, mota(p * 0.05 + 3.0));
 }
 
@@ -89,7 +89,7 @@ vec3 calle(vec2 p, float d, int zone, float dist, out vec2 rel, out float rough)
 	base *= mix(0.86, 1.10, grande) * mix(0.94, 1.05, medio);
 	// Tierra y hojarasca que se junta en la orilla
 	float polvo = orilla * smoothstep(0.35, 0.8, fino * 0.45 + medio * 0.55 + 0.15);
-	vec3 tierra = texture(calle_color, vec3(p / 3.1, 4.0)).rgb * vec3(0.62, 0.56, 0.46);
+	vec3 tierra = texture(calle_color, vec3(p / 3.1, 3.0)).rgb * vec3(0.62, 0.56, 0.46);
 	base = mix(base, tierra, polvo * 0.72);
 	base *= 1.0 - 0.28 * smoothstep(6.3, 7.0, d);
 	return base;

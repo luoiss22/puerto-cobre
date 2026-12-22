@@ -8,9 +8,9 @@ extends RefCounted
 const CARPETA := "res://assets/city/colonial/"
 const SHADER: Shader = preload("res://shaders/colonial.gdshader")
 ## A esta distancia del centro del edificio entra la versión sencilla
-const CERCA := 42.0
+const CERCA := 38.0
 ## Y a esta, la pura silueta
-const MEDIO := 85.0
+const MEDIO := 74.0
 
 ## Cales deslavadas. Casi todas son blancos sucios, arenas y ocres; los rosas, verdes y azules van
 ## muy bajos de color

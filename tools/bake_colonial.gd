@@ -11,7 +11,7 @@ const DESTINO := "res://assets/city/colonial/"
 const CAPAS := ["white_plaster_rough_01", "red_brick_plaster_patch_02", "seaworn_sandstone_brick", "coral_stone_wall",
 	"distressed_painted_planks", "clay_roof_tiles_02", "concrete_floor_worn_001", "weathered_planks"]
 ## Las dos últimas ya estaban en el juego
-const CALLES := ["cobblestone_05", "rock_tile_floor", "grassy_cobblestone", "grass_ground", "sandy_gravel"]
+const CALLES := ["cobblestone_05", "rock_tile_floor", "grass_ground", "sandy_gravel"]
 const DEL_JUEGO := "res://assets/city/coast/"
 ## nombre -> [número, color, toma pintura del lote]
 const MATERIALES := {

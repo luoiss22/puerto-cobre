@@ -331,6 +331,10 @@ func _barda(a: Vector2, b: Vector2, normal: Vector2, alta: float, mata: float) -
 		else:
 			work.caja(Vector3(step + 0.02, top - ground + 0.6, 0.34), Transform3D(turn, middle), "muro", ground, 0.28)
 			work.caja(Vector3(step + 0.04, 0.12, 0.48), Transform3D(turn, Vector3(c.x, top + 0.05, c.y)), "ladrillo" if tone % 2 else "moldura", ground)
+		# Machones en cada junta: sin ellos una barda larga es un muro liso
+		var pier := Transform3D(turn, middle).translated_local(Vector3(-step * 0.5, 0.06, 0))
+		work.caja(Vector3(0.38, top - ground + 0.78, 0.5), pier, "muro", ground, 0.15)
+		work.caja(Vector3(0.48, 0.1, 0.6), pier.translated_local(Vector3(0, (top - ground + 0.78) * 0.5 + 0.04, 0)), "cantera", ground)
 		var shape := BoxShape3D.new()
 		shape.size = Vector3(step + 0.02, top - ground + 0.6, 0.34)
 		_chocar(shape, Transform3D(turn, middle))
@@ -608,7 +612,7 @@ func cerrar() -> void:
 		var node := MultiMeshInstance3D.new()
 		node.multimesh = multi
 		node.material_override = Colonial.material()
-		node.visibility_range_end = 170.0
+		node.visibility_range_end = 140.0
 		node.visibility_range_end_margin = 10.0
 		node.set_meta("movil", true)
 		add_child(node)
@@ -630,7 +634,7 @@ func cerrar() -> void:
 			node.multimesh = multi
 			node.material_override = Colonial.material()
 			node.visibility_range_begin = 30.0 if level == 1 else 0.0
-			node.visibility_range_end = 30.0 if level == 0 else 100.0
+			node.visibility_range_end = 30.0 if level == 0 else (170.0 if key[1] in ["kiosco", "fuente"] else 85.0)
 			if level == 1:
 				node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			node.set_meta("movil", true)

@@ -16,7 +16,7 @@ import urllib.request
 # El orden es el número de capa que usan tools/bake_colonial.gd y shaders/colonial.gdshader
 EDIFICIOS = ["white_plaster_rough_01", "red_brick_plaster_patch_02", "seaworn_sandstone_brick", "coral_stone_wall",
              "distressed_painted_planks", "clay_roof_tiles_02", "concrete_floor_worn_001", "weathered_planks"]
-CALLES = ["cobblestone_05", "rock_tile_floor", "grassy_cobblestone"]
+CALLES = ["cobblestone_05", "rock_tile_floor"]
 MAPAS = {"diff": "Diffuse", "nor": "nor_gl", "rough": "Rough"}
 
 

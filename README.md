@@ -535,6 +535,33 @@ Para volver a hornear los modelos después de cambiar `tools/bake_kits.gd` o los
 & .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_kits.gd
 ```
 
+## Ciudad colonial
+
+La isla grande usa edificios de puerto colonial hechos con `tools/build_colonial.py`: casonas con patio, portales, casas de balcón de madera, esquinas en ochavo, bodegas de tres hastiales, miradores, ruinas, accesorias, el Palacio, el Hospital, el mercado y la parroquia. Para regresar a los edificios anteriores, pon `colonial=false` en `[mapa]` de `ajustes.cfg`.
+
+| Archivo | Contenido |
+| --- | --- |
+| `tools/colonial_piezas.py`, `tools/build_colonial.py` | Piezas (vanos, rejas, balcones, cornisas, techos) y los edificios que se arman con ellas |
+| `tools/fetch_colonial.py`, `tools/bake_colonial.gd` | Texturas y horneado a `assets/city/colonial/` |
+| `scripts/colonial.gd`, `shaders/colonial.gdshader` | Catálogo, colores de cal y material con humedad, escurrimientos y descarapelado |
+| `scripts/colonial_mundo.gd`, `scripts/colonial_obra.gd` | Manzanas en rehilete, fachadas corridas, bardas, escalones, banquetas y farolas |
+| `scripts/colonial_barrios.gd` | Qué lleva cada barrio |
+| `shaders/colonial_suelo.gdshaderinc` | Empedrado, banqueta, asfalto y patios |
+
+Cada edificio tiene tres versiones: completa hasta 38 m, sencilla hasta 74 m y pura silueta hasta `distancia_dibujo`; de ahí sigue la maqueta. La colisión es un volumen liso aparte. Un edificio se asienta casi en el punto más alto de su frente, y las puertas que quedan en alto reciben escalones, que no llevan colisión.
+
+En una manzana de la cuadrícula caben cuatro edificios de 18 x 11.4 m, cada uno con frente a una calle y remate en la esquina. En los barrios con calles torcidas se usan lotes sueltos, uno pegado al otro, y donde no cabe una casa sigue una barda.
+
+Para cambiar o agregar un edificio:
+
+```powershell
+python tools/fetch_colonial.py C:/ruta/texturas
+& "$env:LOCALAPPDATA/Programs/Blender/blender-5.3.1-windows-x64/blender.exe" --background --factory-startup --python tools/build_colonial.py -- C:/ruta/glb
+& .\.tools\godot\Godot.exe --headless --path . --script res://tools/bake_colonial.gd -- --glb=C:/ruta/glb --tex=C:/ruta/texturas
+```
+
+`_perf/colonial_muestra.tscn` retrata cada edificio sin cargar la ciudad, `_perf/colonial_cuenta.tscn` dice cuánto pesa cada parte de una vista y `_perf/colonial_recorrido.tscn` revisa que nada estorbe en las calles. `_perf/isla_shots.tscn` acepta `--vistas=archivo.txt` con cámaras fijas.
+
 ## Movimiento y rendimiento
 
 En el coche, mantén **A** para frenar y entrar en reversa después de una pequeña pausa
