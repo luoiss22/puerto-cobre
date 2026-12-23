@@ -4,6 +4,7 @@ extends Node3D
 ## de detalle, colisión, calles pintadas en el suelo y el tráfico que la recorre. Mismo sistema que
 ## el suelo de Isla Brasa.
 
+const Panoramica := preload("res://scripts/panoramica.gd")
 const SHADER: Shader = preload("res://shaders/ensanche_terreno.gdshader")
 const Horneado := preload("res://scripts/horneado.gd")
 const FUENTE := "res://scripts/ensanche_mundo.gd"
@@ -114,6 +115,7 @@ func _paint_masks() -> void:
 			for lote: Array in Ensanche.lotes:
 				var q := Ensanche.en_lote(lote, p)
 				jardin = maxf(jardin, 1.0 - smoothstep(0.0, 7.0, maxf(absf(q.x) - 22.0, maxf(q.y - 20.0, -q.y - 23.0))))
+			jardin = maxf(jardin, Panoramica.golf(p))
 			var roca := Presa.roca(p)
 			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-468.0, -456.0, p.x)) * smoothstep(58.0, 84.0, s) * smoothstep(24.0, 32.0, Presa.al_rio(p).x)
 			# Campo y jardín a la vez es suelo de barrio: tierra barrida, laja y pasto pisado
@@ -127,7 +129,7 @@ static func _barrio(p: Vector2, s: float) -> float:
 	var canada := 0.0
 	if p.y < -430.0 and p.x > -352.0:
 		canada = (1.0 - smoothstep(105.0, 160.0, Ensanche._canada(p))) * smoothstep(24.0, 40.0, s) * (1.0 - Ensanche.playa(p))
-	return maxf(pueblo, canada)
+	return maxf(maxf(pueblo, canada), Panoramica.patio(p))
 
 
 func _mask_at(col: int, row: int) -> Color:
@@ -338,7 +340,7 @@ func _paseantes() -> void:
 			ida.append(ida[paso])
 		rutas.append(ida)
 	var traje := 0
-	for paseo: Array in preload("res://scripts/pueblo_valle.gd").paseos() + preload("res://scripts/playa_poniente.gd").paseos() + preload("res://scripts/campo_valle.gd").paseos():
+	for paseo: Array in preload("res://scripts/pueblo_valle.gd").paseos() + preload("res://scripts/playa_poniente.gd").paseos() + preload("res://scripts/campo_valle.gd").paseos() + Panoramica.paseos():
 		var ruta := PackedVector3Array()
 		for p: Vector2 in paseo[0]:
 			ruta.append(Vector3(p.x, 0.0, p.y))

@@ -52,6 +52,7 @@ const CASAS := [
 	["torreon", PUNTA, -PI * 0.5], ["arcos", Vector2(-578, -475), 0.0], ["mariposa", Vector2(-420, -670), 0.0], ["voladizo", Vector2(-432, -596), PI],
 	["pabellon", Vector2(-690, -748), PI], ["puente", Vector2(-622, -784), PI],
 	["cobertizos", Vector2(-556, -692), PI], ["terrazas", Vector2(-508, -564), PI * 0.5], ["ondas", Vector2(-478, -664), PI],
+	["patio_u", Vector2(-372, -668), 0.0],
 ]
 const CALLEJONES := [
 	[Vector2(-211, -476), Vector2(-108, -482)], [Vector2(-225, -556), Vector2(-113, -560)], [Vector2(-221, -612), Vector2(-111, -610)],

@@ -55,7 +55,9 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 		_g.commit(self, 0.0, true)
 	if _colonial != null and Ensanche.enabled:
 		_g = GeoBatch.new()
-		_colonial.canada()
+		var panoramica := preload("res://scripts/panoramica.gd").new(ColonialMundo.actual, self, _colonial)
+		panoramica.build()
+		_colonial.canada(panoramica.reservas)
 		_colonial.valle()
 		_g.commit(self, 0.0, true)
 	_drawn.append_array(_kits.commit(self, 95.0, 190.0))

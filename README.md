@@ -107,9 +107,10 @@ La Carretera Panorámica cruza al pie del muro. A la calle de la corona se llega
 | `scripts/pueblo_valle.gd`, `tools/build_pueblo.py` | Lugares del pueblo y sus modelos. Se hornean con `tools/bake_colonial.gd -- --glb=carpeta` |
 | `canada()` en `scripts/colonial_barrios.gd`, `tools/build_canada.py` | `DE_CALLE` y `DE_LADERA` dicen qué casas van a la calle y cuáles trepan la ladera. Se hornean con `-- --urbanas --glb=carpeta` |
 | `scripts/playa_poniente.gd`, `tools/build_playa.py` | Playa, muelle y Costera. Se hornean con `-- --urbanas --glb=carpeta` |
+| `scripts/panoramica.gd`, `scripts/matas.gd`, `tools/build_riscos2.py` | Golf, tenis, casa club, caseta, autocinema, gasolinera, restaurante, tres mansiones y los manchones de nopal, órgano y pasto. Se hornean con `-- --urbanas --glb=carpeta` |
 | `scripts/campo_valle.gd`, `tools/build_campo.py` | Hacienda, corrales, invernaderos, acequias y la siembra. Las parcelas usan la misma cuenta que `shaders/ensanche_terreno.gdshader`: si cambias una, cambia la otra. La hacienda y la troje salen de `tools/build_pueblo.py` |
 
-Los cuatro `build_*.py` agregan modelos a un catálogo que ya existe: antes de correrlos copia a la carpeta de salida el `catalogo.json` de `assets/city/colonial` (pueblo) o de `assets/city/urbanas` (los demás).
+Los cinco `build_*.py` agregan modelos a un catálogo que ya existe: antes de correrlos copia a la carpeta de salida el `catalogo.json` de `assets/city/colonial` (pueblo) o de `assets/city/urbanas` (los demás).
 
 #### Casas de Los Riscos
 

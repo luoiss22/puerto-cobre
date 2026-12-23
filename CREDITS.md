@@ -215,4 +215,4 @@ La Presa del Cobre se modeló por código para Puerto Cobre (`tools/build_presa.
 
 ## Edificios modernos de la ciudad
 
-Las torres, los edificios de esquina, los lofts, los locales, las casas de La Cañada, los edificios de Playa Poniente y los corrales e invernaderos del campo se modelaron por código para Puerto Cobre (`tools/build_urbanas.py`, `tools/build_canada.py`, `tools/build_playa.py`, `tools/build_campo.py`), con las mismas texturas que las casas de Los Riscos. El ladrillo, la lámina, la teja y los cristales los dibuja `shaders/moderna.gdshader`. Los nombres de los letreros son inventados.
+Las torres, los edificios de esquina, los lofts, los locales, las casas de La Cañada, los edificios de Playa Poniente, los corrales e invernaderos del campo y los del golf, el autocinema y la Carretera Panorámica se modelaron por código para Puerto Cobre (`tools/build_urbanas.py`, `tools/build_canada.py`, `tools/build_playa.py`, `tools/build_campo.py`, `tools/build_riscos2.py`), con las mismas texturas que las casas de Los Riscos. El ladrillo, la lámina, la teja y los cristales los dibuja `shaders/moderna.gdshader`. Los nombres de los letreros son inventados.

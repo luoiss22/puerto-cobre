@@ -36,7 +36,7 @@ func _patios(planner: LotPlanner, area: Rect2, count: int) -> void:
 ## Arboleda de una loma: grupos sueltos en sectores grandes, para que se vea desde el aire sin gastar llamadas
 func _arboleda(planner: LotPlanner, area: Rect2, count: int, ids: Array, tupida := false) -> void:
 	var trees := KitBatch.new()
-	trees.sector_size = 120.0
+	trees.sector_size = 420.0
 	var placed := 0
 	for attempt in count * 14:
 		if placed >= count:
@@ -265,9 +265,12 @@ const DE_LADERA := ["g_azotea", "g_obra", "g_terrazas", "g_lamina", "g_mural", "
 
 
 ## La Cañada: casas encimadas en las dos laderas, con callejones de escalones entre calle y calle
-func canada() -> void:
+func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	var area := Rect2(-352, -742, 424, 318)
 	var planner := LotPlanner.new(area, 701)
+	m.apartar(planner)
+	for polygon in reservas:
+		planner.claim(polygon)
 	planner.reserve_circle(Vector2(-96, -700), 58.0)
 	planner.reserve_circle(Vector2(82, -640), 44.0)
 	for name: String in Ensanche.MIRADORES:
@@ -303,8 +306,8 @@ func canada() -> void:
 		if Ensanche.shore(p) > 40.0 and ColonialMundo.asienta(id, p, yaw):
 			m.edificio(id, p, yaw, "canada"), 17.0)
 	# La ladera que se ve desde la entrada es muy parada para casas: ahí va la huerta del barrio
-	_arboleda(planner, Rect2(-306, -648, 76, 92), 42, ["fresno_4", "tabachin_3", "nopal_alto", "fresno_5", "nopal_alto"], true)
-	_arboleda(planner, area, 130, ["fresno_4", "fresno_5", "tabachin_3", "fresno_3"])
+	_arboleda(planner, Rect2(-338, -590, 112, 80), 54, ["fresno_4", "tabachin_3", "nopal_alto"], true)
+	_arboleda(planner, area, 130, ["fresno_4", "fresno_4", "tabachin_3"])
 	m.bardas(planner, 1.9, 0.5)
 	var calles := func(p: Vector2) -> bool: return not Ensanche.contains(p) or Ensanche.playa(p) > 0.4
 	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, calles)

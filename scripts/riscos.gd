@@ -7,6 +7,7 @@ const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const COCHES := {
 	"voladizo": "cobre_gt", "torreon": "muscle-coupe", "pabellon": "grand-tourer", "arcos": "grand-tourer",
 }
+const Panoramica := preload("res://scripts/panoramica.gd")
 const PINOS := ["pino_1", "pino_2", "pino_3"]
 const SOMBRA := ["fresno_3", "fresno_4", "fresno_5"]
 const CALLES := ["Subida de los Riscos", "Paseo del Risco", "Camino de la Punta"]
@@ -75,6 +76,9 @@ func _palmera(p: Vector2) -> void:
 
 ## Libre de calles, casas y miradores
 static func _libre(p: Vector2, calle := 9.6) -> bool:
+	for entrada: Vector2 in Panoramica.ENTRADAS:
+		if p.distance_to(entrada) < 32.0:
+			return false
 	if StreetPlan.street_distance(p) < calle:
 		return false
 	for lote: Array in Ensanche.lotes:
@@ -188,6 +192,9 @@ func _barandal_sierra() -> void:
 
 
 static func _cruce(p: Vector2) -> bool:
+	for entrada: Vector2 in Panoramica.ENTRADAS:
+		if p.distance_to(entrada) < 17.0:
+			return true
 	for name: String in Ensanche.calles:
 		if name == "Carretera Panorámica":
 			continue
