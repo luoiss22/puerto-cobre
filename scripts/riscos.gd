@@ -1,12 +1,11 @@
 extends Node3D
 
-## Los Riscos: la Casa del Risco en la punta, las mansiones de la ladera y lo que las acompaña
-## (jardines, coches, faroles y el barandal de la Carretera Panorámica). Los lotes y sus entradas
-## están en Ensanche.CASAS; las casas vienen de Moderna (tools/build_modernas.py).
+## Los Riscos: las mansiones, el helipuerto de la punta y lo que las acompaña (jardines, coches, faroles
+## y el barandal de la Carretera Panorámica). Los lotes y sus entradas están en Ensanche.CASAS; las casas vienen de Moderna (tools/build_modernas.py).
 
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
 const COCHES := {
-	"casa_risco": "cobre_gt", "torreon": "muscle-coupe", "pabellon": "grand-tourer", "arcos": "grand-tourer",
+	"voladizo": "cobre_gt", "torreon": "muscle-coupe", "pabellon": "grand-tourer", "arcos": "grand-tourer",
 }
 const PINOS := ["pino_1", "pino_2", "pino_3"]
 const SOMBRA := ["fresno_3", "fresno_4", "fresno_5"]
@@ -28,8 +27,9 @@ func build() -> void:
 	add_child(_body)
 	for i in Ensanche.CASAS.size():
 		_casa(i)
+	var pista: Vector2 = Ensanche.HELIPUERTO
+	Moderna.poner(self, _body, "helipuerto", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(pista.x, CityGrid.ground_y(pista.x, pista.y) + 0.35, pista.y)), 0.4)
 	_barandal()
-	_barandal_sierra()
 	_faroles()
 	_muros()
 	_arboleda()
@@ -101,28 +101,18 @@ func _casa(i: int) -> void:
 		# Las medidas de Blender: x a la derecha, y hacia la entrada
 		var p := xform * Vector3(x, 0.0, -y)
 		return Vector2(p.x, p.z)
-	if id == "casa_risco":
-		var pista: Vector2 = Ensanche.HELIPUERTO
-		Moderna.poner(self, _body, "helipuerto", Transform3D(Basis(Vector3.UP, yaw), Vector3(pista.x, CityGrid.ground_y(pista.x, pista.y) + 0.35, pista.y)), 0.4)
-		_planta("fresno_4", local.call(0.0, 6.0), 0.62)
-		for s: Vector2 in [Vector2(-13, 20), Vector2(-17, 14), Vector2(-8, 23), Vector2(30, 12), Vector2(30, 20), Vector2(24, 29)]:
-			var p: Vector2 = local.call(s.x, s.y)
-			_palmera(p)
-		_seto(local.call(-9.0, 30.0), local.call(-22.0, 17.0))
-		_seto(local.call(29.0, 8.0), local.call(29.0, 30.0))
-	else:
-		# Setos a los costados, palmeras junto a la alberca y sombra a la entrada
-		for s: float in [-1.0, 1.0]:
-			_seto(local.call(s * 21.0, 20.0), local.call(s * 21.0, -8.0))
-			_seto(local.call(s * 21.0, 20.4), local.call(s * 6.5, 20.4))
-			for y: float in [-7.0, -14.0]:
-				_palmera(local.call(s * 18.8, y + _rng.randf_range(-1.5, 1.5)))
-			var q: Vector2 = local.call(s * 18.4, 23.0)
-			if StreetPlan.street_distance(q) > 9.6:
-				_planta(SOMBRA[_rng.randi() % 3], q, _rng.randf_range(0.7, 0.9))
+	# Setos a los costados, palmeras junto a la alberca y sombra a la entrada
+	for s: float in [-1.0, 1.0]:
+		_seto(local.call(s * 21.0, 20.0), local.call(s * 21.0, -8.0))
+		_seto(local.call(s * 21.0, 20.4), local.call(s * 6.5, 20.4))
+		for y: float in [-7.0, -14.0]:
+			_palmera(local.call(s * 18.8, y + _rng.randf_range(-1.5, 1.5)))
+		var q: Vector2 = local.call(s * 18.4, 23.0)
+		if StreetPlan.street_distance(q) > 9.6:
+			_planta(SOMBRA[_rng.randi() % 3], q, _rng.randf_range(0.7, 0.9))
 	_portal(i)
 	if COCHES.has(id):
-		var spot: Vector2 = local.call(12.0, 21.5) if id == "casa_risco" else local.call(1.5, 13.0)
+		var spot: Vector2 = local.call(1.5, 13.0)
 		var car := CAR_SCENE.instantiate() as DriveableCar
 		car.definition = load("res://assets/vehicles/%s.tres" % COCHES[id])
 		car.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5 + 0.2), Vector3(spot.x, level + 0.4, spot.y))
@@ -180,22 +170,6 @@ func _barandal() -> void:
 		carry -= length
 
 
-## El Camino de la Sierra lleva barandal del lado del cantil en toda la subida
-func _barandal_sierra() -> void:
-	var line: PackedVector2Array = Ensanche.calles.get("Camino de la Sierra", PackedVector2Array())
-	for side: float in [-1.0, 1.0]:
-		var last := Vector2.INF
-		for i in range(3, line.size() - 1):
-			var out := (line[i + 1] - line[i - 1]).normalized().orthogonal() * side
-			for q: Vector2 in [line[i].lerp(line[i - 1], 0.5) + out * (StreetPlan.CALLE + 1.5), line[i] + out * (StreetPlan.CALLE + 1.5)]:
-				if CityGrid.ground_y(line[i].x, line[i].y) - CityGrid.ground_y(q.x + out.x * 8.0, q.y + out.y * 8.0) < 2.0 or StreetPlan.nearest_street(q, 30.0, 0)[1] < 1.0:
-					last = Vector2.INF
-					continue
-				if last != Vector2.INF:
-					_tramo(last, q)
-				last = q
-
-
 static func _cruce(p: Vector2) -> bool:
 	for name: String in Ensanche.calles:
 		if name == "Carretera Panorámica":
@@ -220,7 +194,7 @@ func _tramo(a: Vector2, b: Vector2) -> void:
 
 ## Postes delgados con brazo, alternados en los dos lados
 func _faroles() -> void:
-	for name: String in CALLES + ["Carretera Panorámica", "Camino de la Sierra"]:
+	for name: String in CALLES + ["Carretera Panorámica"]:
 		var line: PackedVector2Array = Ensanche.calles.get(name, PackedVector2Array())
 		var half := StreetPlan.CALLE
 		var step := 34.0 if name in CALLES else 46.0

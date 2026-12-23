@@ -269,6 +269,9 @@ static func ground_y(x: float, z: float) -> float:
 
 ## Altura de la superficie transitable más cercana a `near_y`: el suelo o la losa de un puente
 static func surface_y(x: float, z: float, near_y: float) -> float:
+	var piso := Presa.piso(Vector2(x, z), near_y)
+	if piso > -INF:
+		return piso
 	var ground := ground_y(x, z)
 	var deck := deck_y(x, z)
 	if deck > ground and absf(deck - near_y) < absf(ground - near_y):

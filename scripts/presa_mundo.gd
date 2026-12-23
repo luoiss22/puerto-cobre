@@ -10,6 +10,7 @@ const CAE: Shader = preload("res://shaders/presa_caida.gdshader")
 const VIA: Shader = preload("res://shaders/presa_via.gdshader")
 const MALLA: Shader = preload("res://shaders/presa_malla.gdshader")
 const FAROL: Shader = preload("res://shaders/presa_farol.gdshader")
+const Elevador := preload("res://scripts/presa_elevador.gd")
 const CASETAS := [-0.43, -0.157, 0.157, 0.43]
 ## Se ve desde el Cerro de la Cruz y las azoteas, así que cambia de versión mucho más lejos que una casa
 const CERCA := 420.0
@@ -49,6 +50,10 @@ func build() -> void:
 	_mallas()
 	_charcos()
 	_puente()
+	for lado: float in [-1.0, 1.0]:
+		var elevador := Elevador.new()
+		add_child(elevador)
+		elevador.build(lado)
 
 
 static func _en(q: float, y: float, n: float) -> Vector3:
@@ -153,8 +158,8 @@ static func _boca_arriba(points: PackedVector3Array) -> PackedVector3Array:
 func _poza() -> void:
 	var points := PackedVector3Array()
 	var colors := PackedColorArray()
-	for q in range(-258, 258, 6):
-		for n in range(-24, 174, 6):
+	for q in range(-318, 276, 6):
+		for n in range(-24, 324, 6):
 			var l := Vector2(q + 3, n + 3)
 			if Presa._en_poza(l) < -8.0 and _plano(l).distance_to(Presa.CAUCE[0]) > 66.0 or Presa._giro(l).y > 555.0:
 				continue
@@ -188,9 +193,13 @@ func _rio() -> void:
 		var row := []
 		for s: float in [-1.0, -0.8, 0.0, 0.8, 1.0]:
 			var p := line[i] + dir * s * (Presa.ANCHO_RIO + 4.0)
-			row.append([Vector3(p.x, Presa.nivel_rio(Presa.parte_rio(i)), p.y), Vector2(s * (Presa.ANCHO_RIO + 4.0), walked), Color(0.25 if absf(s) == 1.0 else 0.8 * (1.0 - smoothstep(0.0, 0.035, absf(Presa.parte_rio(i) - 0.81))), 0.1 + 0.7 * smoothstep(0.5, 1.0, absf(s)), smoothstep(0.6, 0.86, Presa.parte_rio(i)))])
+			var baja := 0.3 * smoothstep(-6.0, 14.0, Presa._en_poza(Presa.local(p)))
+			row.append([Vector3(p.x, Presa.nivel_rio(Presa.parte_rio(i)) - baja, p.y), Vector2(s * (Presa.ANCHO_RIO + 4.0), walked), Color(0.25 if absf(s) == 1.0 else 0.8 * (1.0 - smoothstep(0.0, 0.035, absf(Presa.parte_rio(i) - 0.78))), 0.1 + 0.7 * smoothstep(0.5, 1.0, absf(s)), smoothstep(0.54, 0.84, Presa.parte_rio(i)))])
 		rows.append(row)
 	for i in range(1, rows.size()):
+		# Dentro de la poza ya hay agua: el río empieza en su orilla y ahí entra un poco más abajo
+		if Presa._en_poza(Presa.local(line[i])) > 24.0:
+			continue
 		for c in 4:
 			for corner: Array in [rows[i - 1][c], rows[i - 1][c + 1], rows[i][c + 1], rows[i - 1][c], rows[i][c + 1], rows[i][c]]:
 				points.append(corner[0])
@@ -285,7 +294,7 @@ func _calzada() -> void:
 	_pista(line)
 	var arriba := PackedVector3Array()
 	for k in 113:
-		arriba.append(_polar(lerpf(-0.5575, 0.5305, k / 112.0), Presa.R_CORONA, Presa.CORONA + 0.03))
+		arriba.append(_polar(lerpf(-0.5305, 0.5305, k / 112.0), Presa.R_CORONA, Presa.CORONA + 0.03))
 	_pista(arriba, Presa.MEDIA_CORONA)
 
 
@@ -303,6 +312,9 @@ func _mallas() -> void:
 		var a := lerpf(-0.503, 0.503, k / 160.0)
 		var b := lerpf(-0.503, 0.503, (k + 1) / 160.0)
 		var r := Presa.RADIO - 18.9
+		# Se abre donde llega el puente de cada elevador
+		if absf((absf(a + b) * 0.5) - Presa.ANGULO_ELEVADOR) < 0.0095:
+			continue
 		plano.call(_polar(a, r, 261.2), _polar(b, r, 261.2), _polar(b, r, 264.4), _polar(a, r, 264.4), a * r, b * r, 3.2, tejido)
 		plano.call(_polar(a, r, 264.4), _polar(b, r, 264.4), _polar(b, r + 1.0, 265.3), _polar(a, r + 1.0, 265.3), a * r, b * r, 1.35, puas)
 	for a: float in CASETAS:

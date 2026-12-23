@@ -80,19 +80,31 @@ La isla sigue más allá del muro poniente y del muro norte: 0.62 km² nuevos ju
 
 | Zona | Qué hay |
 | --- | --- |
-| Los Riscos | Cerro que baja a los acantilados del noroeste, con la Casa del Risco en la punta, su helipuerto y catorce mansiones. |
+| Los Riscos | Cerro que baja a los acantilados del noroeste, con nueve mansiones y un helipuerto en la punta. |
 | La Cañada | Barranca con calles empedradas que baja a la Cala del Norte, casas chicas de color y seis callejones de escalones (`CALLEJONES` en `scripts/ensanche.gd`). |
+| Presa del Cobre | Muro de 261 m de alto y 700 de largo entre dos peñas, con su lago en la sierra. Al pie, una poza de 250 m de ancho llega al borde de la ciudad y de ahí sale el río. |
 | Valle del Poniente | Parcelas, ranchos sueltos y caminos de tierra hasta Playa Poniente. |
 
 La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a la avenida norte. La costa, el relieve y las calles están en `scripts/ensanche.gd`; el suelo, en `scripts/ensanche_mundo.gd` y `shaders/ensanche_terreno.gdshader`. `ensanche=false` en `[mapa]` regresa la costa anterior. `_perf/colonial_recorrido.tscn -- --ensanche` revisa estorbos, pendientes y recorridos.
 
-#### Casas de Los Riscos
+#### Presa del Cobre
 
-La Casa del Risco vuela sobre el acantilado y las mansiones salen de diez modelos. A la Casa del Risco se puede entrar (ver «Edificios que se recorren»); en las mansiones el interior se simula en el cristal y solo se ven por fuera.
+La Carretera Panorámica cruza al pie del muro. A la calle de la corona se sube en los dos elevadores de coches, uno en cada punta: entra manejando o a pie, detente adentro y la cabina sube sola en 15 segundos. Arriba se sale de frente, sobre un puente.
 
 | Archivo | Contenido |
 | --- | --- |
-| `tools/build_modernas.py` | Modelos: `casa_risco`, `helipuerto` y las diez mansiones |
+| `scripts/presa.gd` | Medidas, corte del terreno, lago, poza, río y calles de la presa |
+| `scripts/presa_mundo.gd` | Agua, caídas, calzadas, mallas y el puente de la Panorámica |
+| `scripts/presa_elevador.gd` | Cabina, barreras y viaje de los elevadores |
+| `tools/build_presa.py` | Muro, arcos, casetas y torres. Se convierte con `tools/bake_colonial.gd -- --presa --glb=carpeta` |
+
+#### Casas de Los Riscos
+
+Las mansiones salen de diez modelos; el interior se simula en el cristal y solo se ven por fuera.
+
+| Archivo | Contenido |
+| --- | --- |
+| `tools/build_modernas.py` | Modelos: el helipuerto, las diez mansiones y `casa_risco`, que ya no está puesta en el mapa |
 | `scripts/moderna.gd`, `shaders/moderna.gdshader` | Catálogo, distancias y material: concreto, cobre, duela, alberca y cristal con cuarto simulado |
 | `scripts/riscos.gd` | Casas, portales, setos, palmeras, arboleda, faroles, guardarraíl y coches estacionados |
 | `CASAS` y `HELIPUERTO` en `scripts/ensanche.gd` | Modelo, centro y giro de cada casa; de ahí salen la explanada, el jardín y la entrada |
@@ -615,7 +627,7 @@ La ciudad mezcla los coloniales con 43 modelos de `tools/build_urbanas.py`: torr
 
 #### Edificios que se recorren
 
-Tres edificios tienen interior: la Casa del Risco, el Hotel La Brisa en la Bahía y una casa de La Cañada. Los tres salen en el mapa. En la Casa del Risco se camina por las dos plantas y la terraza; en el hotel, por el vestíbulo, el bar y la recepción, y dos elevadores suben a la alberca y a la azotea; la casa de La Cañada tiene cocina, recámara y azotea.
+Dos edificios tienen interior: el Hotel La Brisa en la Bahía y una casa de La Cañada. Los dos salen en el mapa. En el hotel se camina por el vestíbulo, el bar y la recepción, y dos elevadores suben a la alberca y a la azotea; la casa de La Cañada tiene cocina, recámara y azotea.
 
 | Archivo | Qué hace |
 | --- | --- |
