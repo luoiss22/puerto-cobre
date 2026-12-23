@@ -17,6 +17,8 @@ varying vec3 world_normal;
 
 #include "res://shaders/colonial_suelo.gdshaderinc"
 
+#include "res://shaders/rodada.gdshaderinc"
+
 void vertex() {
 	world_position = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
@@ -59,6 +61,9 @@ void fragment() {
 	siembra *= mix(1.0, mix(0.80, 1.06, smoothstep(0.25, 0.65, surco)), 1.0 - smoothstep(60.0, 190.0, dist));
 	siembra = mix(siembra, verde * 0.62, lindero);
 	suelo = mix(suelo, siembra, smoothstep(0.35, 0.65, COLOR.g + (medio - 0.5) * 0.2) * (1.0 - smoothstep(0.03, 0.09, slope)) * (1.0 - barrio));
+
+	// Las últimas parcelas se deshacen antes de las posadas de la playa.
+	suelo = mix(suelo, mix(tierra, seco, medio), smoothstep(307.0, 337.0, p.y + 9.0 * medio) * (1.0 - smoothstep(-622.0, -585.0, p.x)));
 
 	// Barrio: tierra barrida con laja suelta, y pasto pisado donde nadie camina
 	vec3 lajas = texture(losa, p / 6.4).rgb;
@@ -136,6 +141,7 @@ void fragment() {
 		} else if (road.b > 0.5) {
 			float huella = 1.0 - smoothstep(0.5, 1.5, abs(d - 3.0));
 			via = texture(sand, p / 4.0).rgb * vec3(0.86, 0.72, 0.54) * mix(0.86, 1.10, huella) * mix(0.88, 1.06, medio);
+			via = rodada(p, d, via, seco, medio);
 			via = mix(via, seco * 0.9, (1.0 - smoothstep(0.3, 1.3, d)) * smoothstep(0.4, 0.7, medio) * 0.7);
 		} else {
 			vec3 c = texture(paving, p / 7.5).rgb;

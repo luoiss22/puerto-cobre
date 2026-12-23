@@ -19,7 +19,7 @@ func build(specials: Array[Vector2]) -> void:
 				port.bridge(self, a, deck[1], deck[2])
 		_flame = port.refinery(self)
 	if StreetPlan.CERRO in StreetPlan.active:
-		port.statue(self)
+		preload("res://scripts/mirador_cantera.gd").new().construir(self)
 	if StreetPlan.COAST in StreetPlan.active:
 		port.ship(self)
 	var city := City.new()

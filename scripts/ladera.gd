@@ -253,7 +253,13 @@ func _hilera(s: Vector2, normal: Vector2, medio: float) -> bool:
 			var yaw := atan2(-alto.x, -alto.y)
 			if not planner.fits(LotPlanner.rect_polygon(centro - alto * VEREDA, Vector2(ancho - 0.3, size.y + VEREDA * 2.0 - 0.1), yaw), 1.4, 1.0):
 				continue
-			m.edificio(id, centro, yaw, "canada", 0.0, false, piso + 0.12)
+			var variante := posmod(hash(Vector2i(centro.round())), 5)
+			var modelo := id
+			if id == "tira_f" and variante < 3:
+				modelo = "tira_mansarda"
+			elif id == "tira_g" and variante < 2:
+				modelo = "tira_fogon"
+			m.edificio(modelo, centro, yaw, "canada", 0.0, false, piso + 0.12)
 			ocupa.append(LotPlanner.rect_polygon(centro + alto * (PATIO * 0.5 - VEREDA), Vector2(ancho, size.y + VEREDA * 2.0 + PATIO), yaw))
 			# El último punto del andador llega ya a la altura de la casa: sin quiebre junto a la primera puerta
 			if not fijos[-1]:

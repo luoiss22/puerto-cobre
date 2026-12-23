@@ -3,6 +3,8 @@ extends Node
 ##   godot --path . --rendering-driver opengl3 res://_perf/isla_shots.tscn -- --set=puente
 ## Cada vista es [nombre, posición de la cámara, punto al que mira]
 var frames := 0
+## Dos ciclos de actualización del tráfico a 60 Hz al pasar --cuadros=60.
+var cuadros := 25
 var zoom_out := false
 var main: Node
 var cam: Camera3D
@@ -24,6 +26,7 @@ var fog := ""
 
 func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--cuadros="): cuadros = maxi(25, int(a.substr(10)))
 		if a.begins_with("--set="): set_name = a.substr(6)
 		if a.begins_with("--out="): out = a.substr(6)
 		if a.begins_with("--puntos="): puntos = a.substr(9)
@@ -33,6 +36,9 @@ func _ready() -> void:
 		if a.begins_with("--niebla="): fog = a.substr(9)
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
+	# Una captura fuera de pantalla pierde el foco al cargar la ventana.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	main.process_mode = Node.PROCESS_MODE_PAUSABLE
 
 func _views() -> Array:
 	var b := CityGrid.border()
@@ -47,7 +53,8 @@ func _views() -> Array:
 			from.y += CityGrid.ground_y(from.x, from.z)
 			to.y += CityGrid.ground_y(to.x, to.z)
 			views.append([n[0], from, to])
-		return views
+		if puntos == "":
+			return views
 	if puntos != "":
 		for item: String in puntos.split(";"):
 			var xy := item.split(",")
@@ -119,6 +126,9 @@ func _views() -> Array:
 	return views
 
 func _process(_d: float) -> void:
+	if get_tree().paused:
+		get_tree().paused = false
+		main.get_node("HUD").call("show_pause", false)
 	if frames == 0 and Engine.get_process_frames() % 600 == 0:
 		var m := main.find_child("Maqueta", true, false)
 		var b := main.find_child("Brasa", true, false)
@@ -166,11 +176,11 @@ func _process(_d: float) -> void:
 			main.get_node("HUD").visible = false
 	if frames < 40:
 		return
-	var view := (frames - 40) / 25
+	var view := (frames - 40) / cuadros
 	if view >= shots.size():
 		get_tree().quit()
 		return
-	var step := (frames - 40) % 25
+	var step := (frames - 40) % cuadros
 	var s: Array = shots[view]
 	if step == 0:
 		if cam == null:
@@ -182,7 +192,7 @@ func _process(_d: float) -> void:
 		cam.global_position = s[1]
 		cam.look_at(s[2])
 		cam.make_current()
-	if step == 24:
+	if step == cuadros - 1:
 		var path := "%s/%s.png" % [out, s[0]]
 		get_viewport().get_texture().get_image().save_png(path)
 		var vp := get_viewport()

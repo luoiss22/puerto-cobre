@@ -309,6 +309,7 @@ static func bake(shaped: Callable) -> void:
 	var heights := PackedFloat32Array()
 	for fila: PackedFloat32Array in filas:
 		heights.append_array(fila)
+	preload("res://scripts/rasante_roque.gd").empalme(heights, count.x, BOUNDS.position, CACHE_CELL, calles.get("Cuesta de San Roque",PackedVector2Array()))
 	_cache = heights
 	_cache_count = count
 

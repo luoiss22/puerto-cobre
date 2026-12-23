@@ -36,7 +36,7 @@ const MODERNAS := {
 	# De aquí en adelante, solo tools/build_urbanas.py
 	"muro": [17, "ffffff", true], "ladrillo": [18, "a4654c", false], "cortina": [19, "6f8794", false], "acento": [20, "a8705a", false],
 	"cantera": [21, "bdb0a1", false], "sillar": [21, "c4b5a3", false], "moldura": [0, "e4ddcf", false], "mamposteria": [2, "ab9d8a", false],
-	"teja": [22, "a8623f", false], "teja_v": [22, "8d7f6d", false], "lamina": [23, "4a4e52", false], "corrida": [24, "566570", false],
+	"verdigris": [21, "52877e", false], "teja": [22, "a8623f", false], "teja_v": [22, "8d7f6d", false], "lamina": [23, "4a4e52", false], "corrida": [24, "566570", false],
 	"balcones": [25, "a9adad", false], "baranda": [26, "a8bcc2", false], "reticula": [27, "a9adad", false], "segunda": [28, "c79a72", false], "escaparate": [29, "566570", false],
 	# Muebles de tools/muebles.py
 	"tela_azul": [14, "3f5666", false], "tela_ocre": [14, "b58a4c", false], "tela_gris": [14, "77736d", false], "alfombra": [14, "85453a", false], "pantalla": [30, "2f4c58", false],

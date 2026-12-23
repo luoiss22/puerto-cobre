@@ -375,7 +375,7 @@ func _cerro() -> void:
 	var planner := LotPlanner.new(area, 201)
 	var peak := StreetLayouts.PEAK
 	planner.reserve_circle(peak, 22.0)
-	planner.reserve_circle(StreetLayouts.CHRIST, 13.0)
+	planner.reserve_circle(StreetLayouts.MIRADOR_CANTERA, 13.0)
 	var cable := preload("res://scripts/teleferico.gd").new()
 	add_child(cable)
 	cable.build(planner)

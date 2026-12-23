@@ -81,39 +81,6 @@ func refinery(parent: Node3D) -> Node3D:
 	return flame
 
 
-## Silueta de cantera, con túnica plegada y brazos abiertos hacia la ciudad.
-func statue(parent: Node3D) -> void:
-	var p := StreetLayouts.CHRIST
-	site(parent, "Cristo del Puerto", p, CityGrid.ground_y(p.x, p.y), 0.98)
-	var stone := "eee7d5"
-	drum(Vector3(0, 0.08, 0), 8.7, 9, 0.4, "ad9475", true, 24)
-	drum(Vector3(0, 3.2, 0), 4.3, 5.8, 6, "896954", true, 12)
-	drum(Vector3(0, 6.4, 0), 4.85, 4.85, 0.7, IVORY, true)
-	drum(Vector3(0, 7, 0), 4.55, 4.55, 0.35, WARM)
-	signboard("CRISTO DEL PUERTO", Vector3(0, 3.3, 5.3), 0.58, IVORY)
-	drum(Vector3(0, 14.1, 0), 2.52, 4.2, 14, stone, true, 12)
-	drum(Vector3(0, 23.1, 0), 3.45, 2.52, 4.2, stone, true, 12)
-	for i in 14:
-		var radial := Vector3.BACK.rotated(Vector3.UP, TAU * i / 14.0)
-		beam(radial * 3.96 + Vector3.UP * 7.4, radial * 2.2 + Vector3.UP * 22.4, 0.52, "d5ccb8")
-	for s: float in [-1, 1]:
-		var shoulder := Vector3(s * 2.5, 24, 0)
-		var wrist := Vector3(s * 13.0, 25.3, 0.7)
-		var sleeve := Transform3D(Basis(Quaternion(Vector3.UP, (wrist - shoulder).normalized())), shoulder.lerp(wrist, 0.5))
-		g.cyl(1.08, 2.23, 10.75, sleeve, paint(stone), 10, true)
-		beam(shoulder + Vector3(0, -3.4, 0), wrist + Vector3(0, -0.9, 0), 0.85, stone)
-		g.sphere(1, at(wrist + Vector3(0.86 * s, 0.18, 0)).scaled_local(Vector3(1.55, 0.58, 0.78)), paint(stone))
-		beam(Vector3(s * 2.6, 24.6, 1.96), Vector3(0, 20.7, 2.54), 0.34, "d0c4aa")
-		trim(Vector3(0.67 * s, 28.35, 1.88), Vector3(0.56, 0.12, 0.18), "af9984")
-	drum(Vector3(0, 26, 0), 1.2, 1.5, 2.35, stone)
-	g.sphere(2.1, at(Vector3(0, 28.45, -0.27)).scaled_local(Vector3(1.07, 1.25, 0.94)), paint("c6bda9"), 14)
-	g.sphere(1.74, at(Vector3(0, 28, 0.65)).scaled_local(Vector3(0.93, 1.22, 0.79)), paint(stone), 14)
-	trim(Vector3(0, 28.02, 2.02), Vector3(0.35, 0.64, 0.34), stone)
-	drum(Vector3(0, 26.74, 1.06), 1.38, 0.54, 1.64, "d2c8b1")
-	g.torus(3.2, 3.4, at(Vector3(0, 28.9, -1.9)).rotated_local(Vector3.RIGHT, PI / 2), paint(WARM), 32)
-	finish(710)
-
-
 func ship(parent: Node3D) -> void:
 	var p := StreetLayouts.CRUISE
 	site(parent, "Reina del Cobre", p, Isla.SEA_Y - 0.25 if Costa.activa() else CityGrid.ground_y(p.x, p.y) + 0.15)

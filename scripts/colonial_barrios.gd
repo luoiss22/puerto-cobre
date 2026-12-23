@@ -130,6 +130,7 @@ func cerro(planner: LotPlanner, area: Rect2) -> void:
 		planner.area = todo
 		planner.keep_out.append_array(libres)
 	m.interiores(planner, ["l_cubo", "l_angosta", "accesoria_alta", "alta_madera", "g_torre", "g_ele"], "loma", 7.0)
+	preload("res://scripts/huertos_altos.gd").plantar(m,planner,true)
 	m.banquetas(area)
 	m.farolas(area, 20.0)
 
@@ -309,6 +310,7 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 		ladera.escaleras.append([flight[0], flight[1], float(flight[2]) + 0.5])
 	ladera.andadores(["Calle del Agua", "Calle de la Loma", "Calle Alta", "Calle del Mirador", "Carretera Panorámica"], 46.0, func(p: Vector2) -> bool:
 		return Ensanche.contains(p) and Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 165.0)
+	preload("res://scripts/frentes.gd").new(m, planner).canada()
 	m.frentes(planner, DE_CALLE, "canada")
 	ladera.hileras()
 	ladera.sueltas(func(p: Vector2) -> bool:
@@ -319,6 +321,7 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 		b.muros(flight, ladera.huecos)
 	for flight: Array in callejones:
 		_callejon(planner, flight)
+	preload("res://scripts/huertos_altos.gd").interiores(m,planner)
 	# En los huecos que dejan las hileras, patios con sombra y casitas de teja
 	planner.fill_interior(["patio_huerta", "patio_enramada", "g_portalito", "patio_lavadero", "g_teja", "patio_huerta", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
 		if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and _llano(id, p, yaw):
@@ -327,6 +330,7 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	planner.fill_interior(["patio_huerta", "g_patio", "g_portalito", "g_terrazas", "patio_huerta", "g_lamina", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
 		if Ensanche.shore(p) > 40.0 and _llano(id, p, yaw):
 			m.edificio(id, p, yaw, "canada"), 17.0)
+	preload("res://scripts/huertos_altos.gd").plantar(m,planner)
 	# La ladera que se ve desde la entrada es muy parada para casas: ahí va la huerta del barrio
 	_arboleda(planner, Rect2(-338, -590, 112, 80), 54, ["fresno_4", "tabachin_3", "nopal_alto"], true)
 	_arboleda(planner, area, 230, ["fresno_4", "fresno_4", "fresno_4", "tabachin_3"], true)
@@ -335,6 +339,7 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	# La entrada del autocinema queda abierta: con banqueta alrededor de su punta, los coches topaban
 	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, func(p: Vector2) -> bool: return calles.call(p) or Rect2(-296, -510, 16, 16).has_point(p))
 	m.farolas(area, 19.0)
+	preload("res://scripts/patios_ensanche.gd").san_roque(m)
 	b._scatter(planner, area, 230, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande", "tabachin_1", "arbusto_grande_flores"])
 	b._sign(Vector2(-118, -474), 0.0, "CALLE DEL AGUA", "3f4a42")
 
@@ -493,6 +498,7 @@ func valle() -> void:
 	preload("res://scripts/playa_poniente.gd").new(m, b).build()
 	var campo := preload("res://scripts/campo_valle.gd").new(m, b)
 	campo.build()
+	preload("res://scripts/frentes.gd").new(m, campo.planner).valle()
 	var area := Rect2(-800, -120, 336, 440)
 	var planner := LotPlanner.new(area, 702)
 	m.apartar(planner)

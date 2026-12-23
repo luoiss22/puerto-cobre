@@ -150,7 +150,7 @@ func _considerar(node: GeometryInstance3D) -> void:
 		zona = "plata"
 	if not _piezas.has(zona):
 		return
-	_piezas[zona].append({"node": node, "mesh": mesh, "center": center, "reach": reach - node.visibility_range_end_margin, "tall": tall, "burdo": node.has_meta("lejano")})
+	_piezas[zona].append({"node": node, "mesh": mesh, "center": center, "reach": reach - node.visibility_range_end_margin, "tall": tall, "burdo": node.has_meta("lejano"), "cubierta": node.has_meta("solar") and center.z < -455.0})
 
 
 ## Cambia si un edificio aparece, se mueve, cambia de forma o se apaga a otra distancia
@@ -233,6 +233,8 @@ func _reducir(piece: Dictionary, chunks: Dictionary, known: Dictionary) -> void:
 	var cell := clampf(float(piece.reach) * 0.0095, 1.7, 3.5) if not piece.burdo else 3.9
 	# Un objeto angosto o un árbol no puede quedar en una sola celda
 	cell = minf(cell, float(piece.tall) * 0.3) / maxf(scale, 0.0001)
+	if piece.cubierta:
+		cell = minf(cell,2.15)
 	var id := [piece.mesh, piece.materials, snappedf(cell, 0.0001)]
 	if not known.has(id):
 		known[id] = _simplificar(piece.mesh, piece.materials, cell)
@@ -274,6 +276,8 @@ func _reducir(piece: Dictionary, chunks: Dictionary, known: Dictionary) -> void:
 				c = Color(sqrt(maxf(c.r, 0.0)), sqrt(maxf(c.g, 0.0)), sqrt(maxf(c.b, 0.0)), c.a)
 			out_points.append(at * points[i])
 			out_normals.append(turn * normals[i])
+			if c.a > .09 and c.a < .11:
+				c.r = paint.a
 			out_colors.append(c)
 			out_marks.append(center.x)
 			out_marks.append(center.y)
@@ -300,6 +304,7 @@ func _simplificar(mesh: ArrayMesh, materials: Array, cell: float) -> Dictionary:
 			barrio = materials[s]
 		var arrays := mesh.surface_get_arrays(s)
 		var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		var acabados: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV2] if look.get("urbana",false) and arrays[Mesh.ARRAY_TEX_UV2] != null else PackedVector2Array()
 		var tints: PackedColorArray = arrays[Mesh.ARRAY_COLOR] if arrays[Mesh.ARRAY_COLOR] != null and look.vertex else PackedColorArray()
 		var uvs: PackedVector2Array = arrays[Mesh.ARRAY_TEX_UV] if arrays[Mesh.ARRAY_TEX_UV] != null and look.barrio else PackedVector2Array()
 		var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
@@ -334,7 +339,9 @@ func _simplificar(mesh: ArrayMesh, materials: Array, cell: float) -> Dictionary:
 			if not tints.is_empty():
 				var tint := tints[i]
 				color = Color(base.r * tint.r, base.g * tint.g, base.b * tint.b)
-				if look.kit:
+				if not acabados.is_empty() and floori(acabados[i].x)==22:
+					kind = .10
+				elif look.kit:
 					paint = 1.0 if tint.a < 0.5 else 0.0
 				elif look.barrio:
 					if not uvs.is_empty() and uvs[i].x > 1.5:
@@ -416,6 +423,7 @@ func _aspecto(material: Material) -> Dictionary:
 			look.color = _promedio((material as ShaderMaterial).get_shader_parameter("surface_tex")) * 1.25
 		elif path.ends_with("colonial.gdshader") or path.ends_with("moderna.gdshader"):
 			look.kit = true
+			look.urbana = path.ends_with("moderna.gdshader")
 			look.color = Color(0.84, 0.84, 0.84)
 			look.kind = 0.2
 		elif path == "" or path.ends_with("kit.gdshader"):

@@ -7,6 +7,7 @@ extends Node3D
 ## neighborhoods.gd, barrios_nuevos.gd, district_scene.gd e iconic_places.gd llaman a este nodo.
 
 const ANCHO := 2.3  # banqueta de los barrios
+const Empalme := preload("res://scripts/empalme.gd")
 const ALTO := 0.15
 const SECTOR := 52.0
 const SECTOR_SUELO := 78.0
@@ -407,16 +408,19 @@ func bardas(planner: LotPlanner, alta := 2.7, mata := 0.4) -> void:
 		var length := a.distance_to(b)
 		var along := (b - a) / length
 		var line := StreetPlan.half_widths[index] + ANCHO + 0.25
+		var margen := 0.0 if preload("res://scripts/frentes.gd").calle_corta((a + b) * 0.5) else 3.0
 		for side: float in [-1.0, 1.0]:
 			var normal := Vector2(-along.y, along.x) * side
 			var from := NAN
-			var t := -3.0
-			while t <= length + 3.0:
+			var t := -margen
+			while t <= length + margen:
 				var p := a + along * t + normal * line
 				var free := planner.area.grow(-1.0).has_point(p) and StreetPlan.street_distance(p) > StreetPlan.AVENIDA + ANCHO + 0.18 and not _ocupado(planner, p)
+				if free and margen == 0.0:
+					free = not ocupado(p + normal * 1.2)
 				if free and is_nan(from):
 					from = t
-				if (not free or t + 0.5 > length + 3.0) and not is_nan(from):
+				if (not free or t + 0.5 > length + margen) and not is_nan(from):
 					if t - from > 0.8:
 						_lindero(planner, a + along * (from - 0.35) + normal * line, a + along * (t - 0.15) + normal * line, normal, alta, mata)
 					from = NAN
@@ -617,7 +621,7 @@ func _celda(st: SurfaceTool, cell: Array, lo: float, hi: float, away: Vector2) -
 		return
 	var tops := []
 	for p: Vector3 in points:
-		tops.append(Vector3(p.x, CityGrid.ground_y(p.x, p.z) + ALTO, p.z))
+		tops.append(Vector3(p.x, CityGrid.ground_y(p.x, p.z) + Empalme.nivel(p, ALTO), p.z))
 	st.set_uv2(Vector2.ZERO)
 	for i in range(1, points.size() - 1):
 		var order := [tops[0], tops[i], tops[i + 1]]
@@ -636,8 +640,8 @@ func _celda(st: SurfaceTool, cell: Array, lo: float, hi: float, away: Vector2) -
 		var tb: Vector3 = tops[(i + 1) % points.size()]
 		if a.y == lo and b.y == lo:
 			# Guarnición inclinada, como la de la cuadrícula: los coches la suben sin trabarse
-			var qa := ta - out * 0.32
-			var qb := tb - out * 0.32
+			var qa := ta - Empalme.guarnicion(ta,out) * 0.32
+			var qb := tb - Empalme.guarnicion(tb,out) * 0.32
 			qa.y = CityGrid.ground_y(qa.x, qa.z) + 0.02
 			qb.y = CityGrid.ground_y(qb.x, qb.z) + 0.02
 			CityTerrain.quad(st, ta, tb, qb, qa, Vector3.UP * 0.6 - out, Vector2(1.0, 0.0))
@@ -752,7 +756,8 @@ func lote(model: String, p: Vector2, yaw: float, title := "") -> void:
 
 func suelto(id: String, p: Vector2, yaw := 0.0, size := 1.0, solid := false, banqueta := 0.0) -> void:
 	var xform := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), CityGrid.lift(Vector3(p.x, banqueta, p.y)))
-	var key := [Vector2i((p / SECTOR).floor()), id]
+	var sector := 104.0 if p.x < -580.0 and p.y > 320.0 else SECTOR
+	var key := [Vector2i((p / sector).floor()), id, sector]
 	if not _sueltos.has(key):
 		_sueltos[key] = []
 	(_sueltos[key] as Array).append(xform)
@@ -805,6 +810,7 @@ func usar_suelo(material: ShaderMaterial) -> void:
 
 ## Publica lo que se fue juntando por sectores
 func cerrar() -> void:
+	preload("res://scripts/grupos_ensanche.gd").agrupar(self, _lejos)
 	for key: Vector2i in _obras:
 		var mesh: ArrayMesh = (_obras[key] as ColonialObra).malla()
 		if mesh == null:

@@ -105,6 +105,9 @@ static func _nodo(id: String, xform: Transform3D, data: Color) -> MultiMeshInsta
 	node.multimesh = multi
 	node.material_override = Moderna.material() if Moderna.es_urbana(id) else material()
 	node.transform = xform
+	if Ensanche.enabled and Ensanche.contains(Vector2(xform.origin.x, xform.origin.z)):
+		if id.begins_with("g_") or id.begins_with("pc_") or id.begins_with("palapa") or id.begins_with("tira_") or id.begins_with("patio_"):
+			node.set_meta("solar", id)
 	return node
 
 

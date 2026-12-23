@@ -24,7 +24,7 @@ const WHEEL := Vector2(342, -105)
 const CASINO := Vector2(293, 11)
 const CABLE_LOW := Vector2(-181, -184)
 const CABLE_HIGH := PEAK + Vector2(21, -10)
-const CHRIST := Vector2(-325, -261)
+const MIRADOR_CANTERA := Vector2(-325, -261)
 const REFINERY := Vector2(258, -335)
 const CRUISE := Vector2(365, 40)
 const BRIDGE_X := 312.0
@@ -62,7 +62,7 @@ const PADS := [
 	[GARAGE, Vector2(18.5, 18.5), 15.0],
 	[WHEEL, Vector2(8, 17), 10.0],
 	[CASINO, Vector2(11, 17), 9.0],
-	[CHRIST, Vector2(9, 9), 14.0],
+	[MIRADOR_CANTERA, Vector2(9, 9), 14.0],
 	[REFINERY, Vector2(33, 17), 10.0],
 	# Arena Cobre y el Autocinema van más arriba que el promedio de su manzana para
 	# que las calles que suben al cerro no pasen de 20 %; el lado bajo queda en talud.

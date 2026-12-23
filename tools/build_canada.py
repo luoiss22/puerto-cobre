@@ -468,6 +468,8 @@ def casa_t(M, r, x0, x1, n, mat, zoc, techo, puerta_u=None, y0=-3.8, y1=4.2, bal
     """Una casa de la hilera: muros medianeros a los lados y fachada con zócalo, cornisa y vanos.
 
     vecino: pisos de la casa de cada lado; lo que asoma por encima lleva su ventana."""
+    from traspatio import traspatio
+    traspatio(M, x0, x1, y1, n, H, techo)
     w = x1 - x0
     pu = puerta_u if puerta_u is not None else r.choice((1.1, w - 1.1))
     libre = (1.9, w - .5) if pu < w / 2 else (.5, w - 1.9)
@@ -486,6 +488,9 @@ def casa_t(M, r, x0, x1, n, mat, zoc, techo, puerta_u=None, y0=-3.8, y1=4.2, bal
         balcon_g(M, mu, .5, w - .5, H, .75)
     for q in range(1, n):
         M.caja(mu.p, (w / 2, .04, q * H + .02), (w, .08, .12), 'cantera', 0, ('atras',))
+    from cubiertas import ladera
+    if ladera(M,x0,x1,y0,y1,z,n,techo,mat):
+        return z
     if techo == 'teja':
         dos_aguas(M, x0, x1, y0, y1, z, 1.75, .5, .06, mat)
     elif techo == 'agua':

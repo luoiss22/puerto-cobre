@@ -3,6 +3,7 @@ extends Node3D
 ## Construcción por barrio. La geometría estática comparte materiales y los
 ## volúmenes de colisión se reservan para las piezas que se pueden alcanzar.
 const Neighborhoods := preload("res://scripts/neighborhoods.gd")
+const Carga := preload("res://scripts/carga_puerto.gd")
 var g: GeoBatch
 var _buildings: Neighborhoods
 var _palms: Array[Vector3]
@@ -113,7 +114,7 @@ func _yard() -> void:
 		var lot: Array = depots[p]
 		var meters := 8.0 if lot[0] == "nave_r" else 9.0 if lot[0] == "nave_a" else 9.8
 		_buildings.place_lot(lot[0], p, lot[1], meters, lot[2])
-	var paints := ["a6402c", "dc912d", "25576a", "288885", "d6ceac"]
+	var paints := ["923923", "c48127", "163d57", "18655f", "b6b295", "7f392e", "345973"]
 	for x in range(-84, 90, 13):
 		for z in range(-291, -119, 5):
 			var p := Vector2(x, z)
@@ -138,11 +139,8 @@ func _yard() -> void:
 			for i in count:
 				var bin_at := _part(base, 0, 1.75 + 3.1 * i, 0)
 				var paint: String = paints[_rng.randi() % paints.size()]
-				_box(bin_at, Vector3.ZERO, Vector3(11.7,3.1,3.6), paint, true)
-				for side in [-1.0, 1.0]:
-					for rib in range(-5, 6):
-						_box(bin_at, Vector3(rib, 0, side * 1.81), Vector3(0.11,2.88,0.1), paint)
-					_box(bin_at, Vector3(5.87,0,side * 0.88), Vector3(0.11,2.98,0.1), "bcc2b4")
+				Carga.modulo(g,bin_at,paint)
+			Carga.cajon(g,p)
 	for x in [-82, -65]:
 		var tower := _at(Vector2(x,-280))
 		for i in 6:
@@ -151,6 +149,7 @@ func _yard() -> void:
 
 func _crane(p: Vector2) -> void:
 	var base := _at(p, 0.04, -0.35)
+	Carga.aparejo(g,base)
 	var steel := g.material(Color("e89a25"))
 	for side in [-1.0, 1.0]:
 		_box(base, Vector3(side*4,8,0), Vector3(1.5,20,3.2), "e89a25", true)
@@ -319,4 +318,3 @@ func _stadium() -> void:
 	stadium.name = "EstadioCobre"
 	add_child(stadium)
 	stadium.build(g, _palms)
-

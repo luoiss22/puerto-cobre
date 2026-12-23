@@ -216,3 +216,11 @@ La Presa del Cobre se modeló por código para Puerto Cobre (`tools/build_presa.
 ## Edificios modernos de la ciudad
 
 Las torres, los edificios de esquina, los lofts, los locales, las casas de La Cañada, los edificios de Playa Poniente, los corrales e invernaderos del campo y los del golf, el autocinema y la Carretera Panorámica se modelaron por código para Puerto Cobre (`tools/build_urbanas.py`, `tools/build_canada.py`, `tools/build_playa.py`, `tools/build_campo.py`, `tools/build_riscos2.py`), con las mismas texturas que las casas de Los Riscos. El ladrillo, la lámina, la teja y los cristales los dibuja `shaders/moderna.gdshader`. Los nombres de los letreros son inventados.
+
+## Frentes del norte y poniente
+
+Los nueve modelos iniciales con prefijo `pc_` de `assets/city/urbanas/modelos/` y los detalles nuevos de traspatio se crearon en Blender para Puerto Cobre. La geometría original añadida por `tools/build_frentes.py`, `tools/traspatio.py` y `scripts/patios_ensanche.gd` (agaves y faroles) se ofrece bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Se reutilizan los materiales del proyecto acreditados arriba, sin texturas ni descargas adicionales.
+
+## Cubiertas y mirador de la Cantera
+
+Las cuatro variantes `pc_alta_*`, `tira_mansarda`, `tira_fogon` y los remates de las hileras A, D y F son originales de Puerto Cobre, generados en Blender con `tools/cubiertas.py`, `tools/build_frentes.py`, `tools/build_altos.py` y `tools/build_canada.py`. Estas adiciones y la geometría nueva de `scripts/mirador_cantera.gd` y `scripts/carga_puerto.gd` se ofrecen bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Los fresnos, los tabachines y los materiales pertenecen al catálogo ya acreditado del juego.

@@ -67,8 +67,9 @@ func build() -> void:
 			if _libre(p, 1.0):
 				b._palm(p)
 				planner.claim(LotPlanner.rect_polygon(p, Vector2(1.4, 1.4), 0.0))
+	preload("res://scripts/frentes.gd").new(m, planner).costa()
 	_faroles()
-	b._scatter(planner, Rect2(-800, 326, 330, 90), 90, ["arbusto_grande_flores", "arbusto_flores", "arbusto_grande", "tabachin_3"])
+	preload("res://scripts/patios_ensanche.gd").jardines(m, planner)
 	b._sign(Vector2(-640, 383), PI, "PLAYA PONIENTE", "1f6f78")
 	b._sign(Vector2(-778, 370), PI * 0.75, "PLAYA PONIENTE", "1f6f78")
 

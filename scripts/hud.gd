@@ -1144,7 +1144,7 @@ class CityMap extends Control:
 		if StreetPlan.FABRIL in StreetPlan.active:
 			places["Puente del Pacífico"] = StreetLayouts.dren_axis(Vector2(StreetLayouts.BRIDGE_X, -290))
 		if StreetPlan.CERRO in StreetPlan.active:
-			places["Cristo del Puerto"] = StreetLayouts.CHRIST
+			places["Mirador de la Cantera"] = StreetLayouts.MIRADOR_CANTERA
 		if StreetPlan.FABRIL in StreetPlan.active:
 			places["Refinería Norte"] = StreetLayouts.REFINERY
 		if StreetPlan.COAST in StreetPlan.active:

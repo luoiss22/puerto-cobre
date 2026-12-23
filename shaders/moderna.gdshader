@@ -112,6 +112,8 @@ float raya(float u, float paso, float w, float px) {
 	return (1.0 - smoothstep(w * 0.5 - px * 0.5, w * 0.5 + px, d)) * clamp(w * 2.5 / max(px, 0.0001), 0.0, 1.0);
 }
 
+#include "res://shaders/arcilla.gdshaderinc"
+
 void fragment() {
 	int id = int(floor(UV2.x));
 	float luz = clamp((fract(UV2.y) - 0.05) / 0.9, 0.0, 1.0);
@@ -322,10 +324,8 @@ void fragment() {
 		base *= mix(1.0, gris(t) / 0.27, 0.65) * mix(0.86, 1.1, mix(azar(floor(q)), 0.5, 1.0 - cerca)) * mix(0.9, 1.06, grande);
 		base *= mix(1.0, 0.6, (1.0 - smoothstep(0.004, 0.012, min(f.x, f.y))) * cerca);
 	} else if (id == 22) {
-		float canal = abs(fract(uv.x / 0.235) - 0.5) * 2.0;
-		float hilera = fract(uv.y / 0.36);
-		base *= mix(0.55, 1.12, canal) * mix(0.75, 1.0, smoothstep(0.0, 0.18, hilera)) * mix(0.72, 1.2, azar(floor(vec2(uv.x / 0.235, uv.y / 0.36))));
-		pend = vec2(cos(uv.x / 0.235 * 6.2832) * 0.5, 0.0);
+		base = esmalte(base,semilla,uv,dist,veta);
+		pend = vec2(cos(uv.x / 0.235 * 6.2832) * 0.36 * (1.0-smoothstep(17.0,60.0,dist)), 0.0);
 		rugoso = 0.95;
 	} else if (id == 23) {
 		// Lámina acanalada

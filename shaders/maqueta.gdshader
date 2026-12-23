@@ -27,12 +27,16 @@ float hash(vec2 p) {
 	return fract(p.x * p.y);
 }
 
+#include "res://shaders/teja_lejana.gdshaderinc"
+
 void fragment() {
 	vec3 color = COLOR.rgb;
 	vec3 glow = vec3(0.0);
 	float kind = COLOR.a;
 	vec3 n = normalize(world_normal);
-	if (kind > 0.85) {
+	if (kind > 0.09 && kind < 0.11) {
+		color = teja_lejana(color.r);
+	} else if (kind > 0.85) {
 		glow = color * mix(0.25, 1.3, noche);
 	} else if (kind > 0.15 && abs(n.y) < 0.4) {
 		// Cuadrícula de ventanas sobre el muro: 3.2 m de ancho por piso de 3 m

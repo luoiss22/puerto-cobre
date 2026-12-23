@@ -54,6 +54,7 @@ func build() -> void:
 	planner.claim(LotPlanner.rect_polygon(c, Vector2(31.0, 47.0), 0.0))
 	planner.claim(LotPlanner.rect_polygon(Vector2(-477.5, 97.6), Vector2(25.0, 5.0), 0.0))
 	planner.claim(LotPlanner.rect_polygon(Vector2(-494, 163.4), Vector2(21.0, 6.0), 0.0))
+	preload("res://scripts/frentes.gd").new(m, planner).pueblo()
 	m.bardas(planner, 1.5, 0.3)
 	m.banquetas(Ensanche.PUEBLO, ColonialMundo.ANCHO, func(p: Vector2) -> bool: return p.y > 196.0 and p.x > -470.0)
 	m.farolas(Ensanche.PUEBLO, 16.0, Vector3(c.x, c.y, 26.0))
@@ -143,7 +144,7 @@ func _banquetas_vivas() -> void:
 					coches += 1
 				else:
 					b._box(Vector3(1.05, 0.05, 1.05), b._at(arbol, 0.16, atan2(along.x, along.y)), "5a4634")
-					b._prop(["tabachin_1", "fresno_3", "fresno_3", "tabachin_3"][turno % 4], arbol, turno * 1.7, [0.72, 0.8, 0.74, 0.68][turno % 4], true)
+					b._prop(["tabachin_1", "fresno_4", "fresno_3", "tabachin_3", "fresno_5"][turno % 5], arbol, turno * 1.7, [0.57, 0.76, 0.64, 0.52, 0.83][turno % 5], true)
 				puestos.append(borde)
 
 

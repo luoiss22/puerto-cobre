@@ -1209,6 +1209,7 @@ func _docks() -> void:
 		boxes.box("concreto", Vector3(p.x, (highest + lowest) * 0.5 - 0.1, p.y), Vector3(size.x + 0.4, highest - lowest + 0.2, size.z + 0.4), Color(0.6, 0.6, 0.58), basis)
 		_take(p, 6.5)
 		registry.append({"tipo": "objeto", "nombre": "contenedor", "p": p, "r": maxf(size.x, size.z) * 0.5})
+	preload("res://scripts/carga_puerto.gd").muelle(self,quay)
 	var containers := MeshInstance3D.new()
 	containers.mesh = boxes.commit()
 	containers.visibility_range_end = 320.0
