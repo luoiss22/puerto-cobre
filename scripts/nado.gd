@@ -26,6 +26,10 @@ var nivel := -INF
 
 var _p: PlayerController
 var _ahogo := 0.0
+## Últimos lugares donde estuvo de pie en seco, y dónde entró al agua: ahí lo regresa la lancha
+var _pisadas: Array[Vector3] = []
+var _entrada := Vector3.INF
+var _piso_seco := true
 var _trepa := -1.0
 var _desde := Vector3.ZERO
 var _hasta := Vector3.ZERO
@@ -68,6 +72,7 @@ func reiniciar() -> void:
 	contra_pared = 0.0
 	vadeo = 1.0
 	_impulso = 0.0
+	_piso_seco = true
 	_enderezar()
 
 
@@ -89,6 +94,12 @@ func paso(delta: float) -> bool:
 	if not activo:
 		aire = minf(1.0, aire + delta / 3.0)
 		_vadear(delta, at, hondo)
+		if hondo < -0.3 and _p.is_on_floor():
+			_piso_seco = true
+			if _pisadas.is_empty() or _pisadas[-1].distance_to(at) > 1.5:
+				_pisadas.append(at)
+				if _pisadas.size() > 8:
+					_pisadas.pop_front()
 		_prever_clavado(at)
 		if _p.is_on_floor() and not _p.controls_locked and not _p.is_dead and _agarrar(_p.camera_rig.movement_direction(Controles.stick()), false, delta):
 			return true
@@ -123,6 +134,10 @@ func _agarrar(rumbo: Vector3, sube: bool, delta: float) -> bool:
 
 func _entrar() -> void:
 	activo = true
+	# Soltarse de una escalera no cuenta como entrar por otro lado
+	if _piso_seco:
+		_entrada = _p.global_position
+		_piso_seco = false
 	buceando = clavado or _p.velocity.y < -9.0
 	_impulso = 0.75 if clavado else 0.35 if buceando else 0.0
 	vadeo = 1.0
@@ -372,9 +387,47 @@ func salida() -> Vector3:
 	return escalera.Salidas.cercana(_p.global_position, nivel)
 
 
-## La orilla más cercana donde se puede estar de pie, para la lancha. Vector3.INF si no hay
-func orilla(de_pie: Callable) -> Vector3:
-	var at := Vector2(_p.global_position.x, _p.global_position.z)
+## Adónde lleva la lancha: a donde estaba parado antes de entrar al agua. Si llegó en coche o en
+## helicóptero, a la orilla o al final de la escalera más cercana a donde cayó. Vector3.INF si no hay
+func regreso(de_pie: Callable) -> Vector3:
+	# La última pisada puede ser el mero filo: primero la anterior
+	var orden := _pisadas.duplicate()
+	orden.reverse()
+	if orden.size() > 1:
+		orden.append(orden.pop_front())
+	for q: Vector3 in orden:
+		if Vector2(q.x - _entrada.x, q.z - _entrada.z).length() < 160.0 and _sigue_libre(q):
+			return q + Vector3.UP * 0.1
+	var en := _entrada if _entrada != Vector3.INF else _p.global_position
+	var cerca := _orilla(en, de_pie)
+	for r: PackedVector3Array in escalera.Salidas.recorridos:
+		var arriba := r[-1]
+		if absf(r[0].y - nivel) < 4.0 and arriba.distance_to(en) < cerca.distance_to(en):
+			var spot: Variant = de_pie.call(arriba)
+			if spot != null:
+				cerca = spot
+	return cerca
+
+
+## Ya estuvo de pie ahí, aunque sea una ladera: basta con que siga habiendo piso y nada lo ocupe
+func _sigue_libre(q: Vector3) -> bool:
+	var space := _p.get_world_3d().direct_space_state
+	if space.intersect_ray(PhysicsRayQueryParameters3D.create(q + Vector3.UP * 0.9, q + Vector3.DOWN * 0.6, 1)).is_empty():
+		return false
+	return space.intersect_shape(_cuerpo_en(q + Vector3.UP * 0.2), 1).is_empty()
+
+
+func _cuerpo_en(spot: Vector3) -> PhysicsShapeQueryParameters3D:
+	var cabe := PhysicsShapeQueryParameters3D.new()
+	cabe.shape = _p.body_shape.shape
+	cabe.collision_mask = 3
+	cabe.exclude = [_p.get_rid()]
+	cabe.transform = Transform3D(Basis.IDENTITY, spot + _p.body_shape.position)
+	return cabe
+
+
+func _orilla(en: Vector3, de_pie: Callable) -> Vector3:
+	var at := Vector2(en.x, en.z)
 	for r in range(12, 1500 if nivel != Presa.LAGO else 420, 14):
 		var pasos := clampi(int(TAU * r / 16.0), 12, 72)
 		for a in pasos:
@@ -413,12 +466,7 @@ func _buscar_borde(frente: Vector3) -> void:
 		if hit.is_empty() or (hit["normal"] as Vector3).y < 0.7:
 			continue
 		var spot: Vector3 = (hit["position"] as Vector3) + Vector3.UP * 0.05
-		var cabe := PhysicsShapeQueryParameters3D.new()
-		cabe.shape = _p.body_shape.shape
-		cabe.collision_mask = 3
-		cabe.exclude = [_p.get_rid()]
-		cabe.transform = Transform3D(Basis.IDENTITY, spot + _p.body_shape.position)
-		if not space.intersect_shape(cabe, 1).is_empty():
+		if not space.intersect_shape(_cuerpo_en(spot), 1).is_empty():
 			continue
 		_desde = _p.global_position
 		_hasta = spot

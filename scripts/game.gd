@@ -752,18 +752,18 @@ func _on_car_destroyed(car: Node3D) -> void:
 	_notice("El coche explotó")
 
 
-## Desde el agua, una lancha lleva a la playa más cercana. Con policía encima nadie se acerca
+## Desde el agua, una lancha regresa a donde se entró. Con policía encima nadie se acerca
 func _pedir_lancha() -> void:
 	if _wanted.stars > 0:
 		_notice("Con la policía encima ninguna lancha se acerca")
 		return
-	var spot: Vector3 = player.nado.orilla(_standing_spot)
+	var spot: Vector3 = player.nado.regreso(_standing_spot)
 	if spot == Vector3.INF:
 		_return_on_foot()
 	else:
 		player.stand_at(spot)
 	camera_rig.snap_to_target()
-	_notice("Una lancha te dejó en la orilla")
+	_notice("Una lancha te dejó cerca de donde entraste")
 
 
 ## El coche se pierde en el agua, pero quien iba dentro sale a flote junto a él
