@@ -12,6 +12,8 @@ const COBRE := "b4502e"
 const MADERA := "8a6140"
 const ROCAS := ["Rock_Big_1", "Rock_Big_2", "Rock_Medium_1", "Rock_Medium_2", "Rock_Medium_3"]
 const PINOS := ["pino_1", "pino_2", "pino_3"]
+## Franja entre el club de golf y la ciudad
+const ALAMEDA := Rect2(-437, -455, 178, 30)
 const SOMBRA := ["fresno_3", "fresno_4", "fresno_5", "tabachin_1", "tabachin_3", "tabachin_5"]
 
 var _g := GeoBatch.new()
@@ -38,6 +40,8 @@ func build(palms: Array[Vector3]) -> void:
 	_cerrar(300.0)
 	if Ensanche.enabled:
 		_parque_lineal()
+		_alameda()
+		_cerrar(320.0)
 	_vegetacion()
 	_rocas()
 	_kits.sector_size = 96.0
@@ -602,6 +606,140 @@ func _parque_lineal() -> void:
 		t += 10.0
 
 
+func _libre(p: Vector2, calle := 3.4) -> bool:
+	return StreetPlan.nearest_street(p, 14.0, 0)[1] > calle and not ColonialMundo.actual.ocupado(p) and not Ensanche.calle(p.x, p.y)
+
+
+## La alameda del norte sigue el paseo del poniente a lo largo del golf: dos hileras de árboles, una
+## glorieta con fuente, juegos, barras de ejercicio, mesas de día de campo y arriates de flores
+func _alameda() -> void:
+	var z := -434.0
+	var tramo := ALAMEDA.position.x + 1.5
+	while tramo < ALAMEDA.end.x - 2.0:
+		if _libre(Vector2(tramo + 3.0, z), 2.0):
+			_piso("arena", Vector2(tramo + 3.0, z), Vector2(3.0, 1.7), 0.08)
+		tramo += 6.0
+	var glorieta := Vector2(-398, z)
+	var ocupa := [Vector2(glorieta.x, 11.0), Vector2(-358, 9.0), Vector2(-322, 10.0), Vector2(-285, 11.0)]
+	var x := ALAMEDA.position.x + 5.0
+	var k := 0
+	while x < ALAMEDA.end.x - 3.0:
+		for lado: float in [-1.0, 1.0]:
+			var p := Vector2(x + lado * 2.0, z + lado * 4.6)
+			if p.distance_to(glorieta) > 11.5 and _libre(p):
+				# Cuatro fresnos y un tabachín en flor, para que desde el aire se lea la hilera
+				_planta("tabachin_5" if k % 5 == 2 else "fresno_5", p.x, p.y, _rng.randf_range(0.92, 1.08), true)
+		if k % 2 == 0 and absf(x + 4.5 - glorieta.x) > 11.0:
+			_banca(_at(x + 4.5, z - 2.5))
+			_planta("arbusto_flores", x + 6.4, z - 2.7, 0.8)
+		if k % 3 == 1 and absf(x + 4.5 - glorieta.x) > 10.0:
+			_farol(x + 4.5, z + 2.5)
+		# Hacia el golf, arboleda suelta donde no hay nada más
+		var hondo := z - 9.0 - _rng.randf() * 7.0
+		if not ocupa.any(func(o: Vector2) -> bool: return absf(x - o.x) < o.y) and _libre(Vector2(x, hondo)):
+			_planta(["fresno_4", "tabachin_3", "fresno_3", "arbusto_grande_flores"][k % 4], x, hondo, _rng.randf_range(0.85, 1.1), k % 4 < 3)
+		x += 9.0
+		k += 1
+	_glorieta(glorieta)
+	_barras(Vector2(-358, z - 10.5))
+	_juegos(Vector2(-322, z - 11.0))
+	for i in 4:
+		_dia_de_campo(Vector2(-294.0 + i * 6.4, z - 8.5 - (i % 2) * 5.0), i)
+
+
+func _glorieta(c: Vector2) -> void:
+	for i in 5:
+		_piso("patio", c + Vector2(0, (i - 2) * 3.4), Vector2([5.4, 8.0, 8.8, 8.0, 5.4][i], 1.7), 0.1)
+	var y := _at(c.x, c.y)
+	var cantera := _g.material(Color("cdb893"))
+	_g.cyl(3.1, 3.2, 0.62, y.translated_local(Vector3(0, 0.31, 0)), cantera, 20, true)
+	_g.cyl(2.75, 2.75, 0.02, y.translated_local(Vector3(0, 0.63, 0)), _g.material(Color("3f8fa3"), 0.12), 20)
+	_g.cyl(0.34, 0.5, 1.7, y.translated_local(Vector3(0, 1.1, 0)), cantera, 12, true)
+	_g.cyl(1.3, 0.5, 0.35, y.translated_local(Vector3(0, 1.95, 0)), cantera, 16)
+	_g.cyl(1.15, 1.15, 0.02, y.translated_local(Vector3(0, 2.13, 0)), _g.material(Color("5fb0c2"), 0.12), 16)
+	_g.cyl(0.05, 0.16, 1.1, y.translated_local(Vector3(0, 2.6, 0)), _g.material(Color("dff2f6"), 0.2), 8)
+	for i in 8:
+		var a := Vector2.from_angle(TAU * i / 8.0 + PI / 8.0)
+		var p := c + a * 6.9
+		_banca(_at(p.x, p.y, 0.0, atan2(-a.x, -a.y)))
+		var q := c + Vector2.from_angle(TAU * i / 8.0) * 10.2
+		if i % 4 != 0 and _libre(q, 2.4):
+			_planta("tabachin_3", q.x, q.y, 0.9, true)
+			_planta("arbusto_flores", q.x + 1.6, q.y, 0.8)
+
+
+## Calistenia: barras a tres alturas, paralelas y una escalera colgante
+func _barras(c: Vector2) -> void:
+	_piso("arena", c, Vector2(7.5, 5.0), 0.08)
+	var fierro := "d08a2c"
+	for i in 3:
+		var barra := _at(c.x - 5.0 + i * 1.9, c.y - 2.6)
+		var alto := 2.5 - i * 0.45
+		for s: float in [-0.9, 0.9]:
+			_box(barra, Vector3(s, alto * 0.5, 0), Vector3(0.09, alto, 0.09), "2f4a52", true)
+		_box(barra, Vector3(0, alto, 0), Vector3(1.9, 0.06, 0.06), fierro)
+	var escala := _at(c.x + 3.4, c.y - 1.6)
+	for sx: float in [-2.0, 2.0]:
+		for sz: float in [-0.55, 0.55]:
+			_box(escala, Vector3(sx, 1.2, sz), Vector3(0.1, 2.4, 0.1), "2f4a52", true)
+	for sz: float in [-0.55, 0.55]:
+		_box(escala, Vector3(0, 2.4, sz), Vector3(4.1, 0.08, 0.08), fierro)
+	for i in 9:
+		_box(escala, Vector3(-1.8 + i * 0.45, 2.4, 0), Vector3(0.05, 0.05, 1.1), fierro)
+	var paralela := _at(c.x - 2.6, c.y + 2.2)
+	for sz: float in [-0.35, 0.35]:
+		_box(paralela, Vector3(0, 1.15, sz), Vector3(2.4, 0.07, 0.07), fierro)
+		for sx: float in [-1.0, 1.0]:
+			_box(paralela, Vector3(sx, 0.57, sz), Vector3(0.08, 1.15, 0.08), "2f4a52", true)
+	for i in 3:
+		_box(_at(c.x + 2.0 + i * 1.5, c.y + 2.6), Vector3(0, 0.2 + i * 0.12, 0), Vector3(0.7, 0.4 + i * 0.24, 0.7), "8a5a34", true)
+
+
+## Juegos infantiles: columpios, resbaladilla y sube y baja sobre caucho de colores
+func _juegos(c: Vector2) -> void:
+	_piso("3f7f8c", c, Vector2(8.5, 5.6), 0.08)
+	_piso("d9a441", c + Vector2(-4.0, 0), Vector2(3.4, 4.4), 0.09)
+	_piso("b85a4a", c + Vector2(4.6, 0.4), Vector2(3.0, 3.8), 0.09)
+	var columpio := _at(c.x - 4.0, c.y)
+	_box(columpio, Vector3(0, 2.5, 0), Vector3(5.4, 0.12, 0.12), "d5483b")
+	for sx: float in [-2.7, 2.7]:
+		for sz: float in [-1.0, 1.0]:
+			_g.box(Vector3(0.1, 2.7, 0.1), columpio.translated_local(Vector3(sx, 1.25, sz * 0.5)).rotated_local(Vector3.RIGHT, -sz * 0.38), _g.material(Color("d5483b")), true)
+	for i in 3:
+		var sx := -1.7 + i * 1.7
+		_box(columpio, Vector3(sx, 0.55, 0), Vector3(0.55, 0.05, 0.26), "2b2f33")
+		for s: float in [-0.24, 0.24]:
+			_box(columpio, Vector3(sx + s, 1.5, 0), Vector3(0.02, 1.95, 0.02), "9aa0a4")
+	var torre := _at(c.x + 4.6, c.y - 1.2)
+	_box(torre, Vector3(0, 1.45, 0), Vector3(1.5, 0.1, 1.5), "e8c14b", true)
+	for sx: float in [-0.7, 0.7]:
+		for sz: float in [-0.7, 0.7]:
+			_box(torre, Vector3(sx, 1.5, sz), Vector3(0.1, 3.0, 0.1), "2f7fc1", true)
+	_g.cyl(0.0, 1.35, 0.8, torre.translated_local(Vector3(0, 3.35, 0)), _g.material(Color("d5483b")), 4)
+	_g.box(Vector3(0.7, 0.07, 3.1), torre.translated_local(Vector3(0, 0.78, 2.05)).rotated_local(Vector3.RIGHT, 0.47), _g.material(Color("2f9e74")), true)
+	for i in 5:
+		_box(torre, Vector3(0, 0.25 + i * 0.28, -0.95 - 0.08 * (4 - i)), Vector3(0.8, 0.06, 0.1), "9aa0a4")
+	var sube := _at(c.x + 0.6, c.y + 3.2, 0.0, 0.3)
+	_g.box(Vector3(3.2, 0.09, 0.28), sube.translated_local(Vector3(0, 0.6, 0)).rotated_local(Vector3.BACK, 0.2), _g.material(Color("e07b2e")))
+	_box(sube, Vector3(0, 0.3, 0), Vector3(0.2, 0.6, 0.3), "2b3f49", true)
+
+
+## Mesa de madera con sus dos bancas y, en unas, un mantel y un asador
+func _dia_de_campo(c: Vector2, cual: int) -> void:
+	if not _libre(c):
+		return
+	var base := _at(c.x, c.y, 0.0, cual * 0.4)
+	_box(base, Vector3(0, 0.76, 0), Vector3(1.9, 0.07, 0.8), ["d5483b", MADERA, "3f8fa3", MADERA][cual % 4], true)
+	for s: float in [-1.0, 1.0]:
+		_box(base, Vector3(0, 0.45, s * 0.75), Vector3(1.9, 0.06, 0.3), MADERA, true)
+		_box(base, Vector3(s * 0.7, 0.38, 0), Vector3(0.1, 0.76, 1.3), "6f4b2d")
+	if cual % 2 == 0:
+		var asador := base.translated_local(Vector3(2.2, 0, 0.3))
+		_box(asador, Vector3(0, 0.45, 0), Vector3(0.12, 0.9, 0.12), "3a3d3f")
+		_box(asador, Vector3(0, 0.95, 0), Vector3(0.7, 0.2, 0.45), "3a3d3f", true)
+	_planta("fresno_4", c.x - 2.6, c.y - 1.8, 0.9, true)
+
+
 ## Terraza redonda volada sobre el cantil, con el vacío hacia -X
 func _mirador(base: Transform3D) -> void:
 	_g.cyl(8.6, 8.6, 0.5, base.translated_local(Vector3(0, -0.2, 0)), _g.material(Color("cdbb9b")), 28, true)
@@ -633,7 +771,7 @@ func _mirador(base: Transform3D) -> void:
 func _estorba(p: Vector2) -> bool:
 	if ColonialMundo.actual != null and ColonialMundo.actual.ocupado(p):
 		return true
-	if Ensanche.shaping(p) > 0.6:
+	if Ensanche.shaping(p) > 0.6 or (Ensanche.enabled and ALAMEDA.has_point(p)):
 		return true
 	for spot: Array in preload("res://scripts/stunt_ramps.gd").spots():
 		var at: Vector3 = spot[0]
