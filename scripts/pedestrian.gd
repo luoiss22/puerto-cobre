@@ -1,10 +1,13 @@
 class_name Pedestrian
 extends CharacterBody3D
 
-const MODEL: PackedScene = preload("res://assets/models/pedestrian.glb")
-const MATERIAL: ShaderMaterial = preload("res://assets/models/pedestrian_material.tres")
-const JACKET_COLORS: Array[Color] = [Color("364e4a"), Color("735347"), Color("414c65"), Color("586448"), Color("554b60"), Color("2e343b")]
-const SHIRT_COLORS: Array[Color] = [Color("c7bc9b"), Color("b2b6b1"), Color("a58e79"), Color("77908e")]
+## Cuerpos de assets/gente. `outfit` recorre la lista, así que los vecinos salen distintos
+const GENTE: Array[String] = [
+	"mujer_blusa", "hombre_polo", "mujer_morado", "hombre_chamarra", "hombre_gorra", "mujer_playera", "hombre_camisa",
+	"mujer_falda", "hombre_pants", "mujer_verde", "hombre_rojo", "mujer_vestido", "hombre_mezclilla", "mujer_traje",
+	"hombre_negro", "mujer_deporte", "hombre_sueter", "mujer_cafe", "hombre_obrero", "mujer_chaleco", "hombre_chaleco",
+	"mujer_abrigo", "hombre_formal", "hombre_azul", "mujer_medica", "hombre_sport", "hombre_sudadera", "hombre_verde",
+]
 
 var route: PackedVector3Array
 ## Las terrazas tienen su propia losa por encima del relieve de la ciudad.
@@ -39,8 +42,9 @@ var _idle_clip: StringName
 ## Velocidad a la que el clip de caminar y el de correr pisan sin patinar
 var _walk_ref := 1.4
 var _run_ref := 4.5
-const UAL_LIBRARY := "res://assets/animations/ual_peaton.res"
-const UAL_WALK_SPEED := 0.92
+const CLIPS_HOMBRE := "res://assets/animations/ual_hombre.res"
+const CLIPS_MUJER := "res://assets/animations/ual_mujer.res"
+const UAL_WALK_SPEED := 1.0
 const UAL_RUN_SPEED := 4.6
 ## Tiempo que le queda para levantarse del suelo
 var _rising: float = 0.0
@@ -95,9 +99,12 @@ func _ready() -> void:
 	_nearby_cars.shape = car_range
 	_nearby_cars.collision_mask = 2
 	_reaction_timer = 0.015 * (outfit % 12)
-	_model = MODEL.instantiate() as Node3D
+	var quien := GENTE[posmod(outfit, GENTE.size())]
+	_model = (load("res://assets/gente/%s.glb" % quien) as PackedScene).instantiate() as Node3D
+	# Estaturas distintas; el paso se acorta igual y no patina
+	var talla := 0.96 + float(posmod(outfit * 5, 9)) * 0.01
+	_model.scale = Vector3.ONE * talla
 	add_child(_model)
-	_apply_outfit(_model)
 	_animator = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
 	for clip in _animator.get_animation_list():
@@ -113,15 +120,16 @@ func _ready() -> void:
 		elif String(clip).ends_with("Man_Death"):
 			_animator.get_animation(clip).loop_mode = Animation.LOOP_NONE
 			_death_clip = clip
-	if ResourceLoader.exists(UAL_LIBRARY):
+	var clips := CLIPS_MUJER if quien.begins_with("mujer") else CLIPS_HOMBRE
+	if ResourceLoader.exists(clips):
 		# Clips de la Universal Animation Library (Quaternius, CC0) pasados a este esqueleto
-		_animator.add_animation_library("ual", load(UAL_LIBRARY))
+		_animator.add_animation_library("ual", load(clips))
 		_walk_clip = &"ual/Walk_Formal" if outfit % 3 == 1 else &"ual/Walk"
 		_run_clip = &"ual/Jog_Fwd"
 		_idle_clip = &"ual/Idle_Talking" if outfit % 4 == 2 else &"ual/Idle"
 		_death_clip = &"ual/Death01"
-		_walk_ref = UAL_WALK_SPEED
-		_run_ref = UAL_RUN_SPEED
+		_walk_ref = UAL_WALK_SPEED * talla
+		_run_ref = UAL_RUN_SPEED * talla
 	_animator.play(_walk_clip)
 	_speed = 1.1 + float(outfit % 4) * 0.16
 	_animator.speed_scale = _speed / _walk_ref
@@ -614,14 +622,6 @@ func _get_up() -> void:
 		_animator.speed_scale = _speed / _walk_ref
 		_animator.play(_walk_clip)
 	_rejoin_route()
-
-
-func _apply_outfit(model: Node3D) -> void:
-	for instance: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
-		instance.material_override = MATERIAL
-		instance.set_instance_shader_parameter("jacket_color", JACKET_COLORS[outfit % JACKET_COLORS.size()])
-		instance.set_instance_shader_parameter("shirt_color", SHIRT_COLORS[outfit % SHIRT_COLORS.size()])
-		instance.set_instance_shader_parameter("pants_color", Color("343e4c") if outfit % 2 == 0 else Color("514c41"))
 
 
 func _update_shadow() -> void:
