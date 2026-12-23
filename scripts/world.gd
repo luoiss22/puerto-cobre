@@ -383,7 +383,7 @@ func release_driver(spot: Vector3, car_position: Vector3) -> void:
 	var driver := Pedestrian.new()
 	var p := Vector2(car_position.x, car_position.z)
 	driver.route = Isla.bridge_walk(p) if Isla.on_crossing(p) else _sidewalk_loop(closest)
-	driver.outfit = _rng.randi_range(0, 5)
+	driver.outfit = _rng.randi_range(0, 27)
 	add_child(driver)
 	driver.global_position = spot
 	driver.reset_physics_interpolation()

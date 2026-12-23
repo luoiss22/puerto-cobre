@@ -155,12 +155,37 @@ var is_player_driven: bool:
 		return _driver_active
 
 
+## Siempre el mismo número para el mismo coche: sale de dónde apareció
+func _suerte(sal: int) -> int:
+	var at := (global_position * 10.0).round()
+	return absi(hash(Vector3i(int(at.x), sal, int(at.z))))
+
+
+## El tráfico y los estacionados piden un modelo y aquí sale ese o una de sus variantes
+func _elegir_variante() -> void:
+	if definition.variantes.is_empty() or police_kind != "":
+		return
+	var opciones: Array[VehicleDefinition] = []
+	for k in definition.peso:
+		opciones.append(definition)
+	opciones.append_array(definition.variantes)
+	# Los largos solo circulan: en un cajón invaden al de junto
+	if traffic_route.is_empty():
+		opciones = opciones.filter(func(d: VehicleDefinition) -> bool: return d.collision_size.z < 5.7)
+	if not opciones.is_empty():
+		definition = opciones[_suerte(1) % opciones.size()]
+
+
 func _ready() -> void:
+	_elegir_variante()
 	_body = definition.model.instantiate() as Node3D
 	_body.name = "Model"
 	visual.add_child(_body)
 	_prepare_brake_lights()
-	if definition.detail_range > 0.0 and not definition.merge_distant:
+	var lejos := _body.find_child("Lejos", true, false) as MeshInstance3D
+	if lejos != null:
+		_prepare_single_distant(lejos)
+	elif definition.detail_range > 0.0 and not definition.merge_distant:
 		_prepare_distant_meshes()
 	_wheel_ray.collision_mask = 1
 	for wheel_name in ["WheelFrontLeft", "WheelFrontRight", "WheelBackLeft", "WheelBackRight"]:
@@ -216,6 +241,78 @@ func _ready() -> void:
 	_obstacle_query.exclude = [get_rid()]
 	_obstacle_query.collision_mask = 7
 	add_to_group("driveable_cars")
+
+
+## Modelos de tools/arma_coches.py: de cerca las piezas, de lejos «Lejos», que además es la que
+## hace la sombra de cerca
+var _lejos: MeshInstance3D
+static var _pinturas_lejos := {}
+static var _pinturas_cerca := {}
+
+
+func _prepare_single_distant(lejos: MeshInstance3D) -> void:
+	_lejos = lejos
+	for part: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		if part == lejos:
+			continue
+		part.visibility_range_end = definition.detail_range
+		part.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for nombre in ["SirenaRoja", "SirenaAzul"]:
+		var luz := _body.find_child(nombre, true, false) as MeshInstance3D
+		if luz != null:
+			luz.visibility_range_end = 0.0
+			luz.visible = false
+	var sombra := MeshInstance3D.new()
+	sombra.name = "Sombra"
+	sombra.mesh = lejos.mesh
+	sombra.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	sombra.visibility_range_end = definition.detail_range
+	# Un poco más chica que el coche: si asoma, le pinta rayas de sombra a la carrocería
+	sombra.scale = Vector3(0.95, 0.96, 0.98)
+	lejos.get_parent().add_child(sombra)
+	lejos.visibility_range_begin = definition.detail_range
+	lejos.visibility_range_end = Maqueta.CORTE_CHICOS
+	lejos.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var color := _pintura_actual()
+	if not definition.pinturas.is_empty():
+		color = definition.pinturas[_suerte(2) % definition.pinturas.size()]
+		_pintar(color)
+	lejos.material_override = _pintura_lejos(color)
+
+
+func _pintura_actual() -> Color:
+	var panel := _body.find_child("Body", true, false) as MeshInstance3D
+	for surface in panel.mesh.get_surface_count():
+		var material := panel.mesh.surface_get_material(surface) as BaseMaterial3D
+		if material != null and material.resource_name == "Paint_Base":
+			return material.albedo_color
+	return Color.GRAY
+
+
+static func _pintura_lejos(color: Color) -> ShaderMaterial:
+	if not _pinturas_lejos.has(color):
+		var material := ShaderMaterial.new()
+		material.shader = preload("res://shaders/coche_lejos.gdshader")
+		material.set_shader_parameter("pintura", color)
+		_pinturas_lejos[color] = material
+	return _pinturas_lejos[color]
+
+
+## Los coches del mismo color comparten material
+func _pintar(color: Color) -> void:
+	for part: MeshInstance3D in _body.find_children("*", "MeshInstance3D", true, false):
+		if part == _lejos or part.mesh == null:
+			continue
+		for surface in part.mesh.get_surface_count():
+			var material := part.mesh.surface_get_material(surface) as BaseMaterial3D
+			if material == null or material.resource_name != "Paint_Base":
+				continue
+			var clave := [definition.model, color]
+			if not _pinturas_cerca.has(clave):
+				var copia := material.duplicate() as BaseMaterial3D
+				copia.albedo_color = color
+				_pinturas_cerca[clave] = copia
+			part.set_surface_override_material(surface, _pinturas_cerca[clave])
 
 
 func _prepare_traffic_mesh() -> void:
@@ -1451,12 +1548,14 @@ func repaint(color: Color) -> bool:
 				copy.albedo_color = color
 				swapped[material] = copy
 			mesh.set_surface_override_material(surface, swapped[material])
+	if _lejos != null and not swapped.is_empty():
+		_lejos.material_override = _pintura_lejos(color)
 	return not swapped.is_empty()
 
 
 func _is_main_paint(material: BaseMaterial3D) -> bool:
 	var name := material.resource_name
-	if name == "Cobre quemado":
+	if name == "Cobre quemado" or name == "Paint_Base":
 		return true
 	if not name.begins_with("Paint_"):
 		return false
@@ -1636,7 +1735,12 @@ func make_police(kind: String) -> void:
 	traffic_route.clear()
 	add_to_group("police_cars")
 	var tint: Color = POLICE_TINTS.get(kind, Color.WHITE)
-	if tint != Color.WHITE:
+	var roja := _body.find_child("SirenaRoja", true, false) as MeshInstance3D
+	if roja != null:
+		# La torreta ya viene en el modelo
+		_siren = [roja, _body.find_child("SirenaAzul", true, false) as MeshInstance3D]
+		return
+	if tint != Color.WHITE and _lejos == null:
 		for mesh: MeshInstance3D in visual.find_children("*", "MeshInstance3D", true, false):
 			for surface in mesh.get_surface_override_material_count():
 				var material := mesh.get_active_material(surface)

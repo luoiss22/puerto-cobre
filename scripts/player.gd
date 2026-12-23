@@ -67,8 +67,9 @@ var driving_pose: DrivingPose
 var _ride_offset := Vector3.ZERO
 ## Cuadro del clip Sitting en el que ya está sentado (con los clips UAL, el de manejar)
 var seated_time := 0.8
-## Clips de la Universal Animation Library (Quaternius, CC0) ya pasados al esqueleto de Luis
-const UAL_LIBRARY := "res://assets/animations/ual_luis.res"
+## Clips de la Universal Animation Library (Quaternius, CC0) ya pasados al cuerpo del jugador
+const UAL_LIBRARY := "res://assets/animations/ual_hombre.res"
+const Cuerpo := preload("res://scripts/cuerpo.gd")
 const NADO_LIBRARY := "res://assets/animations/nado_luis.res"
 const UAL_CLIPS := {
 	"Idle": "Idle", "Walk": "Walk", "Run": "Jog_Fwd", "Sprint": "Sprint", "Jump": "Jump", "RunningJump": "Jump", "Land": "Jump_Land",
@@ -76,9 +77,9 @@ const UAL_CLIPS := {
 	"Standing": "Sitting_Exit", "Crouch": "Crouch_Idle", "CrouchWalk": "Crouch_Fwd", "PistolIdle": "Pistol_Idle",
 	"HitChest": "Hit_Chest", "HitHead": "Hit_Head", "Roll": "Roll",
 }
-## Velocidad a la que cada clip pisa sin patinar, medida con el pie de apoyo en luis.glb.
+## Velocidad a la que cada clip pisa sin patinar, medida con la suela de apoyo en tools/bake_cuerpos.gd.
 ## Caminar es lento (Shift o el stick a medias); moverse normal ya es trotar, como en GTA
-const UAL_SPEED := {"Walk": 0.95, "Run": 6.6, "Sprint": 9.4, "CrouchWalk": 0.55}
+const UAL_SPEED := {"Walk": 1.05, "Run": 5.6, "Sprint": 8.4, "CrouchWalk": 0.6}
 ## Desde esta velocidad el trote pasa a carrera abierta. Para volver al trote baja un poco más
 const SPRINT_FROM := 8.2
 const SPRINT_UNTIL := 7.4
@@ -126,7 +127,7 @@ func _ready() -> void:
 			_clips[key] = StringName("ual/" + UAL_CLIPS[key])
 		_clip_speed = UAL_SPEED.duplicate()
 		if ResourceLoader.exists(NADO_LIBRARY):
-			animator.add_animation_library("nado", load(NADO_LIBRARY))
+			animator.add_animation_library("nado", Cuerpo.ajustar(load(NADO_LIBRARY), visual.find_children("*", "Skeleton3D", true, false)[0]))
 			_clips["Swim"] = &"nado/Swim_Fwd"
 			_clips["SwimIdle"] = &"nado/Swim_Idle"
 			_clips["Crawl"] = &"nado/Crawl"

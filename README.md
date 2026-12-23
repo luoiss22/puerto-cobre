@@ -511,7 +511,21 @@ Las modificaciones manuales de esos archivos deben incorporarse al generador ant
 La referencia animada del personaje se conserva en `art/reference/man_base.glb`
 
 La carrocería y las ruedas del Cobre GT se construyen con mallas, modificadores y materiales de Blender
-El personaje usa la base animada de Quaternius y vestuario modelado para este proyecto
+Esos dos modelos ya no salen en el juego. `luis.glb` se conserva porque es el esqueleto para el que se hacen los clips
+
+### Gente y coches
+
+| Comando | Qué hace |
+| --- | --- |
+| `python tools/arma_gente.py CARPETA [nombre]` | Viste los huesos de `luis.glb` con los cuerpos de Rocketbox y escribe `assets/gente/` |
+| `godot --headless --path . -s tools/bake_cuerpos.gd` | Ajusta los clips de `ual_luis.res` a esos cuerpos: `ual_hombre.res` y `ual_mujer.res` |
+| `blender --background --factory-startup --python tools/arma_coches.py -- CARPETA [coche]` | Prepara los coches de vinish.dev y escribe `assets/vehicles/coches/` |
+| `python tools/fichas_coches.py` | Escribe `assets/vehicles/*.tres`: medidas, conducción, pinturas y variantes |
+
+`CARPETA` es la de las descargas originales, fuera del repositorio.
+Los clips nuevos del jugador se hacen para `luis.glb`, como siempre. `scripts/cuerpo.gd` los pasa al cuerpo del jugador al cargar: los giros quedan iguales y se recalculan la cadera y los pies.
+Un script que pide `blue-sedan-car`, `brown-hatchback-car` o `compact-cargo-van` recibe ese modelo o una de sus variantes, según dónde aparezca el coche. Los más largos solo circulan.
+`_perf/gente_vista.tscn`, `_perf/coches_vista.tscn` y `_perf/calle_vista.tscn` sacan fotos con `-- --salida=CARPETA`.
 
 Para generar únicamente el helicóptero, ejecuta `Modelar.cmd /helicoptero` o:
 
@@ -545,10 +559,7 @@ Pulsa **S** junto a un coche detenido o al costado de un coche del tráfico que 
 Los coches de tráfico siguen un recorrido y frenan al detectar obstáculos delante
 Al tomar uno, queda bajo tu control hasta que bajes
 
-Hay 24 peatones animados que recorren las banquetas
-Comparten la base del personaje y varían los colores de la ropa
-Su modelo de multitud reúne las piezas en una sola malla y material
-`tools/build_pedestrian.py` reconstruye esa exportación con Blender
+Los peatones salen de 28 cuerpos distintos, con estaturas que varían de 96 a 104 %. La lista está en `Pedestrian.GENTE`
 Las animaciones de peatones fuera de pantalla se suspenden mientras continúan sus recorridos
 
 | Ruta | Contenido |
@@ -562,7 +573,7 @@ Las animaciones de peatones fuera de pantalla se suspenden mientras continúan s
 | `tools/bake_facades.tscn` | Generación de las 32 vistas a partir de los modelos y estilos |
 | `assets/city/palms/distant.png` | Dieciséis vistas de la palmera para los sectores lejanos |
 | `tools/bake_palms.gd` | Generación de las vistas a partir de `palm_tree.glb` |
-| `scripts/pedestrian.gd` | Recorridos y vestuario de peatones |
+| `scripts/pedestrian.gd` | Recorridos y cuerpos de peatones |
 | `art/urban_modules.blend` | Piezas de fachadas editables |
 | `assets/city/sources.json` | Fuentes y licencia de las descargas |
 
@@ -711,7 +722,7 @@ El juego recuerda el último perfil en `user://puerto_cobre_video.cfg`
 
 Los tres perfiles conservan la resolución de la interfaz, las colisiones y la cantidad de coches y peatones
 Las fachadas cambian de modelo 3D a textura plana alrededor de los 75, 58 o 44 metros según el perfil. La distancia se mide hasta el centro de la manzana y tiene un margen de 3 metros en cada dirección
-Los coches civiles agrupan la carrocería y las ruedas en una sola malla a partir de unos 45 metros y conservan las luces de freno
+Los coches se dibujan como una sola malla a partir de unos 32 metros
 Las palmeras usan una malla simplificada a 48 metros del centro de su grupo. A 72 metros cada palmera muestra una de 16 vistas según el ángulo de la cámara
 Las sombras de edificios se generan con sus volúmenes sólidos y techos
 Cada manzana agrupa sus cuatro techos y los cuatro bloques sólidos detrás de las fachadas en un solo lote de dibujo
@@ -756,7 +767,6 @@ Entra con el coche y frena: la cortina baja, el coche sale reparado, con otro co
 Si una patrulla o un agente te está viendo cuando entras no te atienden; piérdelos y vuelve
 Después de cada servicio el taller tarda 25 segundos en volver a abrir
 El servicio cuesta $100, o $250 si además te quita las estrellas; si no te alcanza, el taller te dice cuánto te falta
-Los coches con la pintura dentro de la textura (Costa S, Bahía, Taxi y Furgón) se reparan sin cambiar de color
 
 ## Armería Cobre
 
@@ -813,7 +823,7 @@ El HUD muestra el barrio: Centro, El Malecón, La Loma, La Aduana y Barrio Cobre
 
 ## Trabajo pendiente
 
-- Incorporar más modelos de personas y sus animaciones
+- Placas legibles en los coches
 
 Consulta [CREDITS.md](CREDITS.md) para ver los autores y las licencias de los recursos
 

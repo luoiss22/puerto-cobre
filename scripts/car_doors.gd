@@ -75,7 +75,22 @@ func _parts() -> Array[MeshInstance3D]:
 	return parts
 
 
+## Los modelos de tools/arma_coches.py ya traen la puerta aparte, con su origen en la bisagra
+func _precortada(side: int) -> bool:
+	var puerta := visual.find_child("Puerta_L" if side < 0 else "Puerta_R", true, false) as Node3D
+	if puerta == null:
+		return false
+	_hinges[side] = puerta
+	_turn[side] = float(side)
+	var hueco := MeshInstance3D.new()
+	visual.add_child(hueco)
+	_cabins[side] = hueco
+	return true
+
+
 func _split(side: int) -> bool:
+	if _precortada(side):
+		return true
 	var parts := _parts()
 	if parts.is_empty():
 		return false

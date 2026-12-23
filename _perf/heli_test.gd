@@ -7,7 +7,7 @@ var heli: FlyableHelicopter
 var player: Node3D
 var steps := [
 	[30, "colocar"], [40, "subir"], [200, "despegar"], [500, "avanzar"], [620, "girar"],
-	[1100, "aterrizar"], [1500, "bajar"], [1560, "volver"], [1600, "chocar"], [2400, "fin"],
+	[1100, "aterrizar"], [1500, "bajar"], [1560, "volver"], [1600, "chocar"], [3300, "fin"],
 ]
 var step := 0
 
@@ -71,5 +71,5 @@ func _physics_process(_d: float) -> void:
 			_press("move_forward", true)
 		"fin":
 			_press("move_forward", false)
-			print("RESULTADO flying=%s player_visible=%s player_pos=%s heli_wrecked=%s health=%.0f" % [main.get("_flying"), player.visible, player.global_position.snapped(Vector3.ONE * 0.1), heli.wrecked, player.get("health")])
+			print("RESULTADO flying=%s player_visible=%s player_pos=%s heli_wrecked=%s en_casa=%s health=%.0f" % [main.get("_flying"), player.visible, player.global_position.snapped(Vector3.ONE * 0.1), heli.wrecked, not heli.fuera_de_lugar(), player.get("health")])
 			get_tree().quit()

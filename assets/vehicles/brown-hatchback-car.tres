@@ -1,16 +1,20 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/brown-hatchback-car.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/hatchback.glb" id="2"]
+[ext_resource type="Resource" path="res://assets/vehicles/compacto.tres" id="compacto"]
+[ext_resource type="Resource" path="res://assets/vehicles/suv.tres" id="suv"]
 
 [resource]
 script = ExtResource("1")
-title = "BAHÃA"
-mass_kg = 1110.0
+title = "BAHÍA"
 model = ExtResource("2")
-detail_range = 45.0
-merge_distant = true
-collision_size = Vector3(1.97, 1.487, 4.1)
-wheel_radius = 0.31
+detail_range = 32.0
+collision_size = Vector3(1.86, 1.5, 4.22)
+wheel_radius = 0.325
 top_speed = 35.1
 acceleration = 23.8
+mass_kg = 1150.0
+peso = 3
+variantes = Array[ExtResource("1")]([ExtResource("compacto"), ExtResource("compacto"), ExtResource("suv")])
+pinturas = PackedColorArray(0.6588, 0.0784, 0.1098, 1, 0.9098, 0.9098, 0.8941, 1, 0.6627, 0.6902, 0.7020, 1, 0.1529, 0.2118, 0.3608, 1, 0.8510, 0.5412, 0.1216, 1, 0.1843, 0.4275, 0.4510, 1)

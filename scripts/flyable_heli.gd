@@ -1,7 +1,7 @@
 class_name FlyableHelicopter
 extends CharacterBody3D
 
-## Helicóptero civil que el jugador puede pilotar. Vuelo arcade:
+## Helicóptero que el jugador puede pilotar. scripts/helicopteros.gd dice cuáles hay. Vuelo arcade:
 ## Z sube, A baja, flechas arriba / abajo avanzan y retroceden, izquierda / derecha giran
 ## y con W mantenida se desplaza de lado. Un choque fuerte lo hace explotar y vuelve
 ## a su helipuerto al rato.
@@ -9,7 +9,7 @@ extends CharacterBody3D
 signal crashed(where: Vector3)
 
 const Controles := preload("res://scripts/controles.gd")
-const MODEL: PackedScene = preload("res://assets/models/police_heli.glb")
+const Piezas := preload("res://scripts/heli_piezas.gd")
 ## Del origen del modelo a la base de los patines
 const SKIDS := 1.44
 const SIDE_SPEED := 22.0
@@ -20,10 +20,13 @@ const TURN_SPEED := 1.5
 const CEILING := 160.0
 const CRASH_SPEED := 14.0
 const RESPAWN_SECONDS := 20.0
-const TITLE := "HELICÓPTERO COBRE"
-## Colores de la versión civil sobre los materiales del helicóptero policial
-const LIVERY := {"Azul marino policial": Color("b5653a"), "Franja azul claro": Color("1f3f46")}
 
+## Clave de Helicopteros.MODELOS. Se elige antes de agregarlo a la escena
+var modelo := "cobre"
+var title := ""
+var turn_speed := TURN_SPEED
+## Lo que la cámara se aleja de más para que quepa entero
+var camera_extra := 0.0
 var forward_speed := Ajustes.num("helicoptero_cobre", "velocidad")
 var climb_speed := Ajustes.num("helicoptero_cobre", "subida")
 var descent_speed := Ajustes.num("helicoptero_cobre", "bajada")
@@ -35,8 +38,11 @@ var signed_speed := 0.0
 var spin := 0.0
 var home := Transform3D.IDENTITY
 var _model: Node3D
-var _rotor: Node3D
-var _tail: Node3D
+## Cada rotor: [nodo, disco borroso, es de cola, sentido]
+var _rotors: Array[Array] = []
+var _pilot: Node3D
+## Alcance para subirse, desde el centro: a los lados, al frente y atrás
+var _reach := Vector3(3.6, 4.0, 3.0)
 var _audio: AudioStreamPlayer3D
 var _yaw_rate := 0.0
 var _respawn := 0.0
@@ -49,13 +55,29 @@ func _ready() -> void:
 	collision_mask = 3
 	floor_max_angle = deg_to_rad(30.0)
 	floor_snap_length = 0.3
-	_add_shape(Vector3(2.5, 2.7, 5.0), Vector3(0.0, -0.08, -0.2))
-	_add_shape(Vector3(0.7, 0.9, 4.2), Vector3(0.0, 0.6, 4.4))
-	_model = MODEL.instantiate() as Node3D
+	var datos: Dictionary = Helicopteros.MODELOS[modelo]
+	title = datos.titulo
+	forward_speed *= datos.velocidad
+	climb_speed *= datos.subida
+	turn_speed *= datos.giro
+	if datos.get("doble", false):
+		_add_shape(Vector3(2.9, 3.0, 10.6), Vector3(0.0, 0.07, 0.0))
+		_add_shape(Vector3(1.3, 1.5, 2.4), Vector3(0.0, 2.2, 4.4))
+		_reach = Vector3(3.9, 6.8, 6.8)
+		camera_extra = 5.0
+	else:
+		var atras: float = datos.atras
+		_add_shape(Vector3(2.5, 2.7, 5.0 + atras), Vector3(0.0, -0.08, -0.2 + atras * 0.5))
+		_add_shape(Vector3(0.7, 0.9, 4.2), Vector3(0.0, 0.6, 4.4 + atras))
+		_reach.z += maxf(0.0, atras)
+	_model = (load("res://assets/vehicles/heli/%s.glb" % modelo) as PackedScene).instantiate() as Node3D
 	add_child(_model)
-	_repaint()
-	_rotor = _model.find_child("MainRotor", true, false) as Node3D
-	_tail = _model.find_child("TailRotor", true, false) as Node3D
+	for rotor: Node3D in _model.find_children("*Rotor*", "Node3D", true, false):
+		var de_cola := String(rotor.name).begins_with("Tail")
+		_rotors.append([rotor, Piezas.disco(rotor, de_cola, datos.palas), de_cola, -1.0 if String(rotor.name) == "MainRotorB" else 1.0])
+	if not datos.get("doble", false):
+		_pilot = Piezas.sentar(_model, "jugador", Piezas.ASIENTO_PILOTO)
+		_pilot.visible = false
 	_audio = Sonidos.start_loop(self, "helicoptero", 70.0)
 	home = global_transform
 	_update_audio()
@@ -70,32 +92,27 @@ func _add_shape(size: Vector3, offset: Vector3) -> void:
 	add_child(collider)
 
 
-func _repaint() -> void:
-	for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		if String(part.name).begins_with("Polic"):
-			part.visible = false
-			continue
-		for surface in part.mesh.get_surface_count():
-			var source := part.mesh.surface_get_material(surface) as BaseMaterial3D
-			if source == null or not LIVERY.has(source.resource_name):
-				continue
-			var paint := source.duplicate() as BaseMaterial3D
-			paint.albedo_color = LIVERY[source.resource_name]
-			paint.metallic = 0.45
-			paint.roughness = 0.4
-			part.set_surface_override_material(surface, paint)
-	for side: float in [-1.0, 1.0]:
-		var label := Label3D.new()
-		label.text = "PUERTO COBRE"
-		label.font = preload("res://assets/fonts/barlow-condensed.ttf")
-		label.font_size = 80
-		label.pixel_size = 0.005
-		label.position = Vector3(side * 1.21, -0.45, 0.2)
-		label.rotation.y = side * PI * 0.5
-		label.modulate = Color("f4ead6")
-		label.outline_size = 0
-		label.double_sided = false
-		_model.add_child(label)
+## Desde ese punto se alcanza la puerta
+func alcanza(punto: Vector3) -> bool:
+	if not landed():
+		return false
+	var offset := to_local(punto)
+	return absf(offset.x) < _reach.x and offset.z > -_reach.y and offset.z < _reach.z and absf(offset.y + SKIDS) < 0.8
+
+
+## Lejos del jugador no se mueve: el piso donde está parado puede no estar cargado
+func descansa(quieto: bool) -> void:
+	if quieto and (piloted or wrecked or spin > 0.0 or not landed()):
+		return
+	set_physics_process(not quieto)
+
+
+func fuera_de_lugar() -> bool:
+	return global_position.distance_to(home.origin) > 3.0
+
+
+func listo_para_volver() -> bool:
+	return wrecked and _respawn <= 0.0 and not piloted
 
 
 ## Parado sobre algo firme: se puede subir o bajar
@@ -128,12 +145,16 @@ func _clearance() -> float:
 func _physics_process(delta: float) -> void:
 	if wrecked:
 		_respawn -= delta
-		if _respawn <= 0.0 and not piloted:
-			_restore()
 		return
 	spin = move_toward(spin, 1.0 if piloted else 0.0, delta / (2.2 if piloted else 5.0))
-	_rotor.rotate_y(delta * 32.0 * spin)
-	_tail.rotate_x(delta * 45.0 * spin)
+	for r in _rotors:
+		if r[2]:
+			(r[0] as Node3D).rotate_x(delta * 45.0 * spin)
+		else:
+			(r[0] as Node3D).rotate_y(delta * 32.0 * spin * r[3])
+		Piezas.girar(r[0], r[1], spin)
+	if _pilot != null:
+		_pilot.visible = piloted
 	_update_audio()
 	var lift := 0.0
 	var stick := Vector2.ZERO
@@ -145,7 +166,7 @@ func _physics_process(delta: float) -> void:
 	var power := smoothstep(0.75, 1.0, spin)
 	var grounded := is_on_floor() and lift <= 0.05
 	var turn := 0.0 if strafe or grounded else -stick.x
-	_yaw_rate = lerpf(_yaw_rate, turn * TURN_SPEED * power, 1.0 - exp(-4.0 * delta))
+	_yaw_rate = lerpf(_yaw_rate, turn * turn_speed * power, 1.0 - exp(-4.0 * delta))
 	rotate_y(_yaw_rate * delta)
 	var forward := -global_basis.z
 	forward = Vector3(forward.x, 0.0, forward.z).normalized()
@@ -223,13 +244,20 @@ func crash() -> void:
 	crashed.emit(where)
 
 
-func _restore() -> void:
+## De vuelta a su helipuerto, apagado
+func regresa() -> void:
 	global_transform = home
 	velocity = Vector3.ZERO
+	spin = 0.0
+	ground_speed = 0.0
+	_update_audio()
+	for r in _rotors:
+		Piezas.girar(r[0], r[1], 0.0)
 	_yaw_rate = 0.0
 	_model.rotation = Vector3.ZERO
 	_model.visible = true
 	collision_layer = 2
 	collision_mask = 3
 	wrecked = false
+	set_physics_process(true)
 	reset_physics_interpolation()

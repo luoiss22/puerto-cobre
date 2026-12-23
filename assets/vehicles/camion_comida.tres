@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/camion_comida.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "ANTOJITOS"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(2.27, 2.85, 6.52)
+wheel_radius = 0.4
+top_speed = 25.0
+acceleration = 10.5
+mass_kg = 3400.0
+pinturas = PackedColorArray(0.0471, 0.2706, 0.3137, 1, 0.6588, 0.3137, 0.1216, 1, 0.8510, 0.6431, 0.2549, 1, 0.4902, 0.1020, 0.1333, 1)

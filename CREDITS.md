@@ -1,30 +1,21 @@
 # Recursos del proyecto
 
-## Personaje
+## Personajes
 
-El cuerpo, el esqueleto y las animaciones parten de Man de Quaternius, publicado bajo CC0 1.0
-El chaleco, las solapas, el pantalón largo, el cinturón y el reloj se modelaron en Blender para Puerto Cobre
-También se adaptaron los materiales y el peinado
-El archivo editable está en `art/luis.blend`
-La versión para peatones agrupa las piezas y guarda sus colores en la malla mediante `tools/build_pedestrian.py`
+El jugador, los peatones, la policía, las fuerzas especiales y el ejército vienen de [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), bajo licencia MIT, Copyright (c) 2020 Microsoft. El texto de la licencia está en `assets/gente/LICENCIA.txt`.
+`tools/arma_gente.py` pone esos cuerpos sobre los huesos de `luis.glb`, junta sus texturas y cambia las insignias por las de Puerto Cobre.
+El esqueleto parte de [Man de Quaternius](https://poly.pizza/m/HMnuH5geEG), publicado bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-- [Modelo original y licencia](https://poly.pizza/m/HMnuH5geEG)
-- [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-
-## Coche
-
-Cobre GT, modelado para Puerto Cobre en Blender mediante `tools/build_models.py`
-Incluye carrocería continua, pasos de rueda, cristales, molduras, faros y ruedas separadas
-El archivo editable está en `art/cobre_gt.blend`
-
-## Helicóptero policial
+## Helicópteros
 
 Modelado para Puerto Cobre, con cabina redondeada, patines, franja policial y rotores separados
-El modelo procedural está en `scripts/police_heli_model.gd`
-El generador de Blender `tools/build_helicopter.py` prepara el editable `art/police_heli.blend` y la exportación `assets/models/police_heli.glb`
-Esta entrega utiliza el modelo procedural porque el sandbox denegó la ejecución de Blender
-Los letreros POLICÍA usan las tipografías del proyecto
-El Helicóptero Cobre que pilota el jugador reutiliza este modelo con pintura cobre y el letrero PUERTO COBRE (`scripts/flyable_heli.gd`)
+[Helicopter](https://vinish.dev/free-3d-models/aircraft) de [vinish.dev](https://vinish.dev/free-3d-models/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tools/arma_heli.py` lo modifica: reduce los materiales, cambia la pintura y agrega puertas marcadas, letreros, matrícula, antenas y, en el de la policía, faro buscador y cámara.
+
+Salen dos versiones: `assets/vehicles/heli/cobre.glb` para el jugador (`scripts/flyable_heli.gd`) y `assets/vehicles/heli/policia.glb` (`scripts/police_heli.gd`). La tripulación usa los cuerpos de `assets/gente`.
+
+`tools/arma_flota.py` hace los demás de `assets/vehicles/heli` a partir del mismo modelo: `obsidiana`, `mosco`, `canal8`, `gaviota` y `jaguar` cambian fuselaje, cola, tren y equipo. `mula`, el carguero de dos rotores, es diseño propio y solo toma las palas. `scripts/helicopteros.gd` los reparte por las islas.
+
+El helicóptero anterior, propio y hecho por código, se conserva sin uso en `scripts/police_heli_model.gd`, `tools/build_helicopter.py`, `art/police_heli.blend` y `assets/models/police_heli.glb`.
 
 ## Torre Cobre
 
@@ -55,9 +46,13 @@ Las piezas preparadas se conservan en `art/urban_modules.blend` y se exportan a 
 
 ## Vehículos de Vinish
 
-[Grand Tourer, Muscle Coupe y Boxy Off-Roader](https://vinish.dev/free-3d-models/realistic-cars) de [vinish.dev](https://vinish.dev/free-3d-models/), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-En Puerto Cobre se llaman Bahía GT, Brasa V8 y Sierra 4x4.
-`tools/import_touring.py` reorienta las carrocerías, crea pivotes para las ruedas y separa los cristales de las luces traseras. El juego añade las colisiones y el comportamiento de conducción.
+Todos los coches, camionetas y camiones son de [vinish.dev](https://vinish.dev/free-3d-models/), bajo [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/):
+
+- [Realistic Cars](https://vinish.dev/free-3d-models/realistic-cars): Executive Sedan, Sport Sedan, Luxury Limousine, Boxy Off-Roader, Luxury SUV, Rear-Engine Sports Coupe, Grand Tourer, Muscle Coupe, Hot Hatchback, Retro City Car, Electric Fastback y Mid-Engine Supercar.
+- [Premium Vehicles](https://vinish.dev/free-3d-models/premium-vehicles): VIP Luxury Van, Luxury Crew-Cab Pickup y Desert Performance Pickup.
+- [Premium Work Vehicles](https://vinish.dev/free-3d-models/premium-work-vehicles): Police Pursuit Saloon, Box Delivery Truck, Food Truck y Ambulance Van.
+
+Cambios: `tools/arma_coches.py` reduce los materiales, quita piezas que no se ven, separa puertas y ruedas, agrega la versión lejana y pinta el Taxi Cobre, la patrulla, las fuerzas especiales y el ejército.
 
 ## Malecón
 
@@ -70,22 +65,10 @@ Materiales y modelos de [Poly Haven](https://polyhaven.com/license) con licencia
 
 [Palm Tree](https://mint.gg/free-3d-models/palm-tree) de Mint bajo CC0, con variaciones de escala y giro por manzana.
 
-## Vehículos de Mint
-
-Cuatro modelos descargados como GLB con textura, publicados bajo CC0 según sus páginas de origen
-Se adaptaron la escala, orientación, colisión y separación de las ruedas para la conducción
-
-- [Blue Sedan Car](https://mint.gg/free-3d-models/blue-sedan-car) — Costa S
-- [Brown Hatchback Car](https://mint.gg/free-3d-models/brown-hatchback-car) — Bahía
-- [Compact Cargo Van](https://mint.gg/free-3d-models/compact-cargo-van) — Furgón Costa
-- [Yellow Taxi Cab](https://mint.gg/free-3d-models/yellow-taxi-cab) — Taxi Cobre
-
-Los enlaces de descarga originales están registrados en `assets/city/sources.json`
-
 ## Animaciones
 
 [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (versión Standard) de Quaternius, bajo CC0.
-`_perf/bake_ual.gd` pasa sus clips al esqueleto de Luis, de los peatones y de la policía (`assets/animations/ual_luis.res`, `nado_luis.res` y `ual_peaton.res`). El original está en `assets/anim_src/ual/`.
+`_perf/bake_ual.gd` pasa sus clips al esqueleto de Luis, de los peatones y de la policía (`assets/animations/ual_luis.res`, `nado_luis.res` y `ual_peaton.res`). El original está en `assets/anim_src/ual/`. `tools/bake_cuerpos.gd` los ajusta a los cuerpos nuevos (`ual_hombre.res` y `ual_mujer.res`).
 
 ## Plazas y puerto
 

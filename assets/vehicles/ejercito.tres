@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/ejercito.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "EJÉRCITO"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.9, 2.16, 4.81)
+wheel_radius = 0.405
+top_speed = 36.0
+acceleration = 17.5
+mass_kg = 2600.0

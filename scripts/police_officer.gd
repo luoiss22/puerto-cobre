@@ -3,12 +3,11 @@ extends CharacterBody3D
 
 ## Agente a pie: corre hacia el jugador, dispara si tiene estrellas suficientes e intenta arrestarlo
 
-const MODEL: PackedScene = preload("res://assets/models/pedestrian.glb")
-const MATERIAL: ShaderMaterial = preload("res://assets/models/pedestrian_material.tres")
-const UNIFORMS := {
-	"policia": [Color("1f2d4d"), Color("9db3d6"), Color("1f2d4d")],
-	"swat": [Color("15171a"), Color("2a2d33"), Color("15171a")],
-	"ejercito": [Color("4a5534"), Color("5f6a44"), Color("3f472d")],
+const MODELOS := {
+	"policia": preload("res://assets/gente/policia.glb"),
+	"detective": preload("res://assets/gente/detective.glb"),
+	"swat": preload("res://assets/gente/swat.glb"),
+	"ejercito": preload("res://assets/gente/ejercito.glb"),
 }
 const SPEEDS := {"policia": 5.4, "swat": 5.8, "ejercito": 5.6}
 
@@ -27,7 +26,7 @@ var _clips: Dictionary = {}
 var _walk_ref := 4.3
 var _run_ref := 7.0
 var _hit_pose: Node
-const UAL_LIBRARY := "res://assets/animations/ual_peaton.res"
+const UAL_LIBRARY := "res://assets/animations/ual_hombre.res"
 var _active: StringName
 var _fire_timer: float = 1.0
 var _sight := PhysicsRayQueryParameters3D.new()
@@ -64,14 +63,10 @@ func _ready() -> void:
 	collider.shape = shape
 	collider.position.y = 0.975
 	add_child(collider)
-	_model = MODEL.instantiate() as Node3D
+	# Uno de cada cuatro policías va de chaleco en vez de uniforme
+	var ropa := "detective" if kind == "policia" and get_instance_id() % 4 == 0 else kind
+	_model = (MODELOS.get(ropa, MODELOS["policia"]) as PackedScene).instantiate() as Node3D
 	add_child(_model)
-	var colors: Array = UNIFORMS.get(kind, UNIFORMS["policia"])
-	for instance: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		instance.material_override = MATERIAL
-		instance.set_instance_shader_parameter("jacket_color", colors[0])
-		instance.set_instance_shader_parameter("shirt_color", colors[1])
-		instance.set_instance_shader_parameter("pants_color", colors[2])
 	_arm_pose = WeaponArmPose.attach(_model)
 	if _arm_pose != null:
 		var attachment := BoneAttachment3D.new()
@@ -91,8 +86,8 @@ func _ready() -> void:
 		# Clips de la Universal Animation Library (Quaternius, CC0) pasados a este esqueleto
 		_animator.add_animation_library("ual", load(UAL_LIBRARY))
 		_clips = {"Idle": &"ual/Idle", "Walk": &"ual/Walk", "Run": &"ual/Jog_Fwd", "Death": &"ual/Death01", "Aim": &"ual/Pistol_Idle"}
-		_walk_ref = 2.81
-		_run_ref = 7.17
+		_walk_ref = 2.95
+		_run_ref = 6.3
 		if _arm_pose != null:
 			_hit_pose = preload("res://scripts/punch_pose.gd").new()
 			_arm_pose.get_skeleton().add_child(_hit_pose)

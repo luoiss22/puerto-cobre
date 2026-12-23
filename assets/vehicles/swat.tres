@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/swat.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "FUERZAS ESPECIALES"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.99, 1.84, 4.97)
+wheel_radius = 0.39
+top_speed = 38.5
+acceleration = 19.0
+mass_kg = 2400.0

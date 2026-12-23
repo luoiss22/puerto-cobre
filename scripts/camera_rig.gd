@@ -107,7 +107,7 @@ func snap_to_target(foot_pitch := -0.15) -> void:
 		_yaw = (_target as PlayerController).visual.global_rotation.y
 		_pitch = foot_pitch
 		_desired_shoulder = 0.0
-	_desired_distance = _vehicle_distances()[_camera_mode] if _driving else FOOT_DISTANCES[_camera_mode]
+	_desired_distance = _vehicle_distances()[_camera_mode] + _heli_extra() if _driving else FOOT_DISTANCES[_camera_mode]
 	global_position = _target.global_position + Vector3.UP * _focus_height
 	_view_distance = _desired_distance
 	rotation = Vector3(_pitch, _yaw, 0.0)
@@ -198,7 +198,7 @@ func _process(delta: float) -> void:
 		rotation.z = 0.025 * _impact * sin(_impact_time * 24.0)
 		_impact = move_toward(_impact, 0.0, delta * 3.4)
 	_desired_shoulder = lerpf(_desired_shoulder, 0.65 if aiming and not _driving else 1.5 if _watch_time > 0.0 and not _driving else 0.0, 1.0 - exp(-12.0 * delta))
-	var distance: float = _vehicle_distances()[_camera_mode] if _driving else 2.1 if aiming else FOOT_DISTANCES[_camera_mode]
+	var distance: float = _vehicle_distances()[_camera_mode] + _heli_extra() if _driving else 2.1 if aiming else FOOT_DISTANCES[_camera_mode]
 	if _driving:
 		distance += minf(float(_target.get("ground_speed")) * 0.035, 1.2)
 	_desired_distance = lerpf(_desired_distance, distance, 1.0 - exp(-4.0 * delta))
@@ -270,6 +270,10 @@ func _follow_travel(delta: float) -> void:
 	var rate := clampf(speed / 4.3, 0.5, 2.2) * (2.4 if off < 0.7 else 1.4)
 	_yaw = lerp_angle(_yaw, travel, 1.0 - exp(-rate * delta))
 	_pitch = lerpf(_pitch, -0.15, 1.0 - exp(-1.5 * delta))
+
+
+func _heli_extra() -> float:
+	return (_target as FlyableHelicopter).camera_extra if _target is FlyableHelicopter else 0.0
 
 
 func _vehicle_distances() -> Array:

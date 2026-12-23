@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/compacto.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "PULGA"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.66, 1.5, 3.6)
+wheel_radius = 0.29
+top_speed = 31.0
+acceleration = 19.5
+mass_kg = 900.0
+pinturas = PackedColorArray(0.5647, 0.7608, 0.7059, 1, 0.9098, 0.8627, 0.7529, 1, 0.8510, 0.6431, 0.2549, 1, 0.7059, 0.2784, 0.2275, 1, 0.4353, 0.5765, 0.6902, 1, 0.9098, 0.9098, 0.8941, 1)

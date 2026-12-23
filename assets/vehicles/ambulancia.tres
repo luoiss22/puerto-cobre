@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/ambulancia.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "AMBULANCIA"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(2.12, 2.94, 6.57)
+wheel_radius = 0.345
+top_speed = 36.0
+acceleration = 15.5
+mass_kg = 3100.0

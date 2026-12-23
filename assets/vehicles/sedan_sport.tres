@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/sedan_sport.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "SOMBRA S"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.92, 1.45, 4.81)
+wheel_radius = 0.345
+top_speed = 43.5
+acceleration = 22.4
+mass_kg = 1620.0
+pinturas = PackedColorArray(0.2902, 0.3137, 0.3412, 1, 0.1098, 0.1216, 0.1373, 1, 0.9098, 0.9098, 0.8941, 1, 0.1529, 0.2118, 0.3608, 1, 0.4902, 0.1020, 0.1333, 1)

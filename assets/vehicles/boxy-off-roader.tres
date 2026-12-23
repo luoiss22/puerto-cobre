@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/boxy-off-roader.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/sierra.glb" id="2"]
 
 [resource]
 script = ExtResource("1")
 title = "SIERRA 4X4"
-mass_kg = 2150.0
 model = ExtResource("2")
-detail_range = 28.0
-collision_size = Vector3(2.0, 2.2, 4.93)
+detail_range = 32.0
+collision_size = Vector3(1.9, 2.16, 4.81)
 wheel_radius = 0.405
 top_speed = 33.8
 acceleration = 16.2
+mass_kg = 2150.0

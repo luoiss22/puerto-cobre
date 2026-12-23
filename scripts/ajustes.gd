@@ -218,6 +218,7 @@ const DEFAULTS := {
 		"velocidad": 62.0,
 		"subida": 15.0,
 		"bajada": 26.0,
+		"regresa_a_metros": 300.0,
 	},
 }
 

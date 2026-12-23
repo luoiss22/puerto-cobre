@@ -9,7 +9,9 @@ const Controles := preload("res://scripts/controles.gd")
 
 var _current_vehicle: DriveableCar
 ## Helicóptero pilotable y si el jugador va a los mandos
+## El que se pilota o el último que se tuvo al alcance
 var _heli: FlyableHelicopter
+var _flota: Helicopteros
 var _flying := false
 var _boarding: DriveableCar
 var _boarding_time := 0.0
@@ -468,43 +470,11 @@ func _enter_car(car: DriveableCar) -> void:
 
 
 func _spawn_heli() -> void:
-	_build_helipad()
-	_heli = FlyableHelicopter.new()
-	_heli.position = _helipad() + Vector3.UP * (FlyableHelicopter.SKIDS + 0.05)
-	# Mira hacia la ciudad
-	_heli.rotation.y = 0.0
-	$World.add_child(_heli)
-	_heli.crashed.connect(_on_heli_crashed)
-
-
-## El terreno queda plano alrededor del helipuerto (CityGrid._flat_zones)
-func _helipad() -> Vector3:
-	return CityGrid.lift(CityGrid.helipad())
-
-
-## Losa con la H, a ras de la arena en la franja sur de la ciudad
-func _build_helipad() -> void:
-	var pad := _helipad()
-	var parts := [
-		[Vector3(16.0, 0.04, 16.0), Vector3(0.0, 0.02, 0.0), Color("7d7a74")],
-		[Vector3(13.0, 0.045, 13.0), Vector3(0.0, 0.025, 0.0), Color("f2c230")],
-		[Vector3(12.2, 0.05, 12.2), Vector3(0.0, 0.03, 0.0), Color("5c5a56")],
-		[Vector3(1.0, 0.06, 6.0), Vector3(-2.2, 0.035, 0.0), Color("f4ead6")],
-		[Vector3(1.0, 0.06, 6.0), Vector3(2.2, 0.035, 0.0), Color("f4ead6")],
-		[Vector3(3.4, 0.06, 1.0), Vector3(0.0, 0.035, 0.0), Color("f4ead6")],
-	]
-	for part: Array in parts:
-		var mesh := BoxMesh.new()
-		mesh.size = part[0]
-		var material := StandardMaterial3D.new()
-		material.albedo_color = part[2]
-		material.roughness = 0.9
-		var instance := MeshInstance3D.new()
-		instance.mesh = mesh
-		instance.material_override = material
-		instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		instance.position = pad + part[1]
-		$World.add_child(instance)
+	_flota = Helicopteros.new(player)
+	$World.add_child(_flota)
+	for heli in _flota.lista:
+		heli.crashed.connect(_on_heli_crashed.bind(heli))
+	_heli = _flota.lista[0]
 	var sign := Label3D.new()
 	sign.text = "HELIPUERTO"
 	sign.font = preload("res://assets/fonts/barlow-condensed.ttf")
@@ -514,15 +484,17 @@ func _build_helipad() -> void:
 	sign.modulate = Color("f2c230")
 	sign.outline_modulate = Color("243136")
 	sign.outline_size = 10
-	sign.position = pad + Vector3(0.0, 4.5, -9.0)
+	sign.position = CityGrid.lift(CityGrid.helipad()) + Vector3(0.0, 4.5, -9.0)
 	$World.add_child(sign)
 
 
 func _heli_in_reach() -> bool:
-	if not is_instance_valid(_heli) or not _heli.landed() or not player.is_on_floor():
+	if not player.is_on_floor():
 		return false
-	var offset := _heli.to_local(player.global_position)
-	return absf(offset.x) < 3.6 and offset.z > -4.0 and offset.z < 3.0 and absf(player.global_position.y - (_heli.global_position.y - FlyableHelicopter.SKIDS)) < 0.8
+	var cerca := _flota.al_alcance(player.global_position)
+	if cerca != null:
+		_heli = cerca
+	return cerca != null
 
 
 func _board_heli() -> void:
@@ -571,8 +543,8 @@ func _exit_heli(spot: Vector3) -> void:
 	camera_rig.follow(player, false)
 
 
-func _on_heli_crashed(where: Vector3) -> void:
-	if not _flying:
+func _on_heli_crashed(where: Vector3, heli: FlyableHelicopter) -> void:
+	if not _flying or heli != _heli:
 		return
 	var spot: Variant = _heli_exit_spot(where)
 	if spot == null:
@@ -823,7 +795,7 @@ func _update_hud(delta: float) -> void:
 			if _vehicle_prompt.is_empty():
 				var nearby := _nearest_vehicle()
 				if _heli_in_reach():
-					_vehicle_prompt = "S   SUBIR AL " + FlyableHelicopter.TITLE
+					_vehicle_prompt = "S   SUBIR AL " + _heli.title
 				elif nearby != null:
 					_vehicle_prompt = ("S   TOMAR " if not nearby.traffic_route.is_empty() else "S   SUBIR A ") + nearby.definition.title
 	var prompt := ""
@@ -841,7 +813,7 @@ func _update_hud(delta: float) -> void:
 		prompt = _vehicle_prompt
 	var motion := player.get_real_velocity()
 	var speed := _current_vehicle.ground_speed * 3.6 if driving else _heli.ground_speed * 3.6 if flying else Vector2(motion.x, motion.z).length() * 3.6
-	var title := _current_vehicle.definition.title if driving else FlyableHelicopter.TITLE if flying else "A PIE"
+	var title := _current_vehicle.definition.title if driving else _heli.title if flying else "A PIE"
 	if driving:
 		title += "   " + str(roundi(_current_vehicle.health / _current_vehicle.max_health * 100.0)) + "%"
 	elif flying:
@@ -890,8 +862,9 @@ func _radar_blips(center: Vector3) -> Array:
 	if player.visible and player.nado.activo and player.nado.salida() != Vector3.INF:
 		blips.append({"position": player.nado.salida(), "kind": "delivery"})
 	blips.append({"position": _armory.entrance(), "kind": "shop"})
-	if is_instance_valid(_heli) and not _flying and not _heli.wrecked:
-		blips.append({"position": _heli.global_position, "kind": "helipad"})
+	for heli in _flota.lista:
+		if not heli.piloted and not heli.wrecked:
+			blips.append({"position": heli.global_position, "kind": "helipad"})
 	if _vigilante.active and _vigilante.suspect_position() != Vector3.INF:
 		blips.append({"position": _vigilante.suspect_position(), "kind": "suspect", "edge": true})
 	if _race.active:
