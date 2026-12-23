@@ -115,8 +115,19 @@ func _paint_masks() -> void:
 				var q := Ensanche.en_lote(lote, p)
 				jardin = maxf(jardin, 1.0 - smoothstep(0.0, 7.0, maxf(absf(q.x) - 22.0, maxf(q.y - 20.0, -q.y - 23.0))))
 			var roca := Presa.roca(p)
-			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-500.0, -462.0, p.x)) * smoothstep(62.0, 104.0, s) * smoothstep(24.0, 32.0, Presa.al_rio(p).x)
-			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)) * (1.0 - roca), valle * (1.0 - roca), maxf(roca, 1.0 - smoothstep(6.0, 34.0, s)), jardin)
+			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-468.0, -456.0, p.x)) * smoothstep(58.0, 84.0, s) * smoothstep(24.0, 32.0, Presa.al_rio(p).x)
+			# Campo y jardín a la vez es suelo de barrio: tierra barrida, laja y pasto pisado
+			var barrio := _barrio(p, s)
+			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)) * (1.0 - roca), maxf(valle * (1.0 - roca), barrio), maxf(roca, 1.0 - smoothstep(6.0, 34.0, s)) * (1.0 - barrio), maxf(jardin, barrio))
+
+
+static func _barrio(p: Vector2, s: float) -> float:
+	var q := (p - Ensanche.PUEBLO.get_center()).abs() - Ensanche.PUEBLO.size * 0.5
+	var pueblo := (1.0 - smoothstep(-6.0, 6.0, maxf(q.x, q.y))) * smoothstep(14.0, 20.0, Presa.al_rio(p).x)
+	var canada := 0.0
+	if p.y < -430.0 and p.x > -352.0:
+		canada = (1.0 - smoothstep(105.0, 160.0, Ensanche._canada(p))) * smoothstep(24.0, 40.0, s) * (1.0 - Ensanche.playa(p))
+	return maxf(pueblo, canada)
 
 
 func _mask_at(col: int, row: int) -> Color:
@@ -327,6 +338,18 @@ func _paseantes() -> void:
 			ida.append(ida[paso])
 		rutas.append(ida)
 	var traje := 0
+	for paseo: Array in preload("res://scripts/pueblo_valle.gd").paseos() + preload("res://scripts/playa_poniente.gd").paseos() + preload("res://scripts/campo_valle.gd").paseos():
+		var ruta := PackedVector3Array()
+		for p: Vector2 in paseo[0]:
+			ruta.append(Vector3(p.x, 0.0, p.y))
+		for k: int in paseo[1]:
+			var persona := Pedestrian.new()
+			persona.route = ruta
+			persona.outfit = traje
+			persona.start_segment = (k * ruta.size()) / int(paseo[1])
+			persona.start_fraction = 0.25 + 0.1 * (k % 4)
+			traje += 1
+			get_parent().add_child(persona)
 	for index in rutas.size():
 		var cuantos := 7 if index < 2 else 2
 		for k in cuantos:

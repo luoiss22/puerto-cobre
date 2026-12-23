@@ -39,21 +39,31 @@ void fragment() {
 	suelo = mix(suelo, tierra, smoothstep(0.66, 0.84, ancho * 0.6 + medio * 0.4) * 0.8);
 
 	// Césped cortado de las casas, con las franjas de la podadora
-	float regado = smoothstep(0.35, 0.65, COLOR.a + (medio - 0.5) * 0.25);
+	float barrio = smoothstep(0.40, 0.60, min(COLOR.g, COLOR.a) + (medio - 0.5) * 0.3);
+	float regado = smoothstep(0.35, 0.65, COLOR.a + (medio - 0.5) * 0.25) * (1.0 - barrio);
 	vec3 cesped = verde * vec3(0.62, 0.95, 0.42) * mix(0.90, 1.06, step(0.5, fract((p.x + p.y) / 3.6)) * (1.0 - smoothstep(50.0, 140.0, dist)));
 	suelo = mix(suelo, cesped, regado * (1.0 - COLOR.b * 0.6));
 
 	// Campo del valle: parcelas con distinto cultivo y sus surcos
 	vec2 giro = vec2(p.x * 0.94 - p.y * 0.34, p.x * 0.34 + p.y * 0.94);
 	vec2 lote = floor(giro / vec2(58.0, 42.0));
-	float suerte = fract(sin(dot(lote, vec2(41.3, 289.1))) * 9341.7);
+	// La misma cuenta está en scripts/campo_valle.gd, para que las matas caigan en su parcela
+	float suerte = fract(lote.x * 0.37 + lote.y * 0.61 + lote.x * lote.y * 0.23);
 	vec2 q = abs(fract(giro / vec2(58.0, 42.0)) - 0.5) * vec2(58.0, 42.0);
 	float lindero = 1.0 - smoothstep(0.8, 2.2, min(29.0 - q.x, 21.0 - q.y));
 	float surco = abs(fract((suerte > 0.5 ? giro.x : giro.y) / 2.6) - 0.5) * 2.0;
 	vec3 siembra = suerte < 0.34 ? seco * vec3(1.12, 1.02, 0.80) : (suerte < 0.68 ? verde * vec3(0.74, 0.92, 0.52) : tierra * vec3(0.92, 0.84, 0.76));
 	siembra *= mix(1.0, mix(0.80, 1.06, smoothstep(0.25, 0.65, surco)), 1.0 - smoothstep(60.0, 190.0, dist));
 	siembra = mix(siembra, verde * 0.62, lindero);
-	suelo = mix(suelo, siembra, smoothstep(0.35, 0.65, COLOR.g + (medio - 0.5) * 0.2) * (1.0 - smoothstep(0.03, 0.09, slope)));
+	suelo = mix(suelo, siembra, smoothstep(0.35, 0.65, COLOR.g + (medio - 0.5) * 0.2) * (1.0 - smoothstep(0.03, 0.09, slope)) * (1.0 - barrio));
+
+	// Barrio: tierra barrida con laja suelta, y pasto pisado donde nadie camina
+	vec3 lajas = texture(losa, p / 6.4).rgb;
+	lajas = mix(vec3(dot(lajas, vec3(0.3333))), lajas, 0.5) * vec3(0.98, 0.92, 0.80);
+	vec3 pisado = tierra * mix(1.18, 1.42, medio);
+	pisado = mix(pisado, lajas, smoothstep(0.50, 0.60, mota(p / 9.0 + 31.0)) * 0.8);
+	pisado = mix(pisado, verde * vec3(0.70, 0.86, 0.50), smoothstep(0.55, 0.72, mota(p / 7.0 + 90.0)) * 0.85);
+	suelo = mix(suelo, pisado, barrio);
 
 	// Roca en capas donde el terreno se para: arenisca clara con vetas
 	vec3 lado = mix(texture(strata, vec2(p.x + 1.7, -wp.y * 1.25) / 7.5).rgb, texture(strata, vec2(p.y, -wp.y * 1.25) / 7.5).rgb, smoothstep(0.3, 0.7, abs(world_normal.x) / max(0.001, abs(world_normal.x) + abs(world_normal.z))));

@@ -40,7 +40,7 @@ const MODERNAS := {
 	"balcones": [25, "a9adad", false], "baranda": [26, "a8bcc2", false], "reticula": [27, "a9adad", false], "segunda": [28, "c79a72", false], "escaparate": [29, "566570", false],
 	# Muebles de tools/muebles.py
 	"tela_azul": [14, "3f5666", false], "tela_ocre": [14, "b58a4c", false], "tela_gris": [14, "77736d", false], "alfombra": [14, "85453a", false], "pantalla": [30, "2f4c58", false],
-	"madera": [4, "6b4a33", false], "madera_vieja": [4, "59422f", false], "hierro": [8, "24262a", false], "lona": [14, "cbbd9f", false],
+	"madera": [4, "6b4a33", false], "madera_vieja": [4, "59422f", false], "palma": [4, "a8925c", false], "hierro": [8, "24262a", false], "lona": [14, "cbbd9f", false],
 	"barro": [21, "a86a4a", false], "tinaco": [13, "2a2b2c", false], "negro_teja": [13, "2a1c15", false], "bronce": [9, "5d5236", false], "talavera": [6, "a59a80", false],
 }
 const DESTINO_PRESA := "res://assets/city/presa/"

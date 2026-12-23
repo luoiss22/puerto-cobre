@@ -34,7 +34,7 @@ func _patios(planner: LotPlanner, area: Rect2, count: int) -> void:
 
 
 ## Arboleda de una loma: grupos sueltos en sectores grandes, para que se vea desde el aire sin gastar llamadas
-func _arboleda(planner: LotPlanner, area: Rect2, count: int, ids: Array) -> void:
+func _arboleda(planner: LotPlanner, area: Rect2, count: int, ids: Array, tupida := false) -> void:
 	var trees := KitBatch.new()
 	trees.sector_size = 120.0
 	var placed := 0
@@ -42,7 +42,7 @@ func _arboleda(planner: LotPlanner, area: Rect2, count: int, ids: Array) -> void
 		if placed >= count:
 			break
 		var p := area.position + Vector2(planner.rng.randf(), planner.rng.randf()) * area.size
-		if sin(p.x * 0.071 + 0.6) * sin(p.y * 0.063) + planner.rng.randf_range(-0.5, 0.5) < -0.1:
+		if not tupida and sin(p.x * 0.071 + 0.6) * sin(p.y * 0.063) + planner.rng.randf_range(-0.5, 0.5) < -0.1:
 			continue
 		var polygon := LotPlanner.rect_polygon(p, Vector2(3.4, 3.4), 0.0)
 		if StreetPlan.street_distance(p) < StreetPlan.AVENIDA + 2.5 or not planner.fits(polygon, 1.8, 3.0):
@@ -259,9 +259,12 @@ func lomas(area: Rect2) -> void:
 # --- Tierra nueva -------------------------------------------------------------------------------------
 
 const CASITAS := ["g_torre", "g_doble", "g_angosta", "g_ele", "g_teja", "g_escalera"]
+## Las de calle llevan tienda, portal o balcón; las de ladera, azotea vivida, terrazas y lámina
+const DE_CALLE := ["g_tienda", "g_portalito", "g_hastial", "g_mirador", "g_patio", "g_curva", "g_vecindad", "accesoria", "teja_chica", "alta_madera", "g_escalera", "g_teja"]
+const DE_LADERA := ["g_azotea", "g_obra", "g_terrazas", "g_lamina", "g_mural", "g_hastial", "g_teja", "g_portalito", "g_ele", "g_hastial", "patio_lavadero", "patio_enramada", "patio_huerta"]
 
 
-## La Cañada: casas chicas de color encimadas en las dos laderas, con callejones de escalones entre calle y calle
+## La Cañada: casas encimadas en las dos laderas, con callejones de escalones entre calle y calle
 func canada() -> void:
 	var area := Rect2(-352, -742, 424, 318)
 	var planner := LotPlanner.new(area, 701)
@@ -278,25 +281,91 @@ func canada() -> void:
 		callejones.append(flight)
 		var way := (b_ - a).normalized()
 		planner.claim(LotPlanner.rect_polygon((a + b_) * 0.5, Vector2(float(flight[2]) * 2.0 + 1.2, a.distance_to(b_)), atan2(way.x, way.y)))
-	var spot := planner.find_spot(Colonial.planta("capilla") + Vector2.ONE, Vector2(-150, -545), Vector2(-122, -540), 40.0)
-	if not spot.is_empty():
-		m.edificio("capilla", spot[0], spot[1], "plaza")
-		planner.claim(spot[2])
+	_placita(planner)
 	_casa_abierta(planner)
+	# La cancha y tres arboledas abren huecos entre las casas
+	var cancha := _terreno(planner, Colonial.planta("cancha") + Vector2.ONE * 2.0, Rect2(-300, -700, 340, 250), 3.2)
+	if not cancha.is_empty():
+		m.edificio("cancha", cancha[0], cancha[1], "canada")
+		planner.claim(cancha[2])
+	for hueco: Rect2 in [Rect2(-215, -640, 90, 70), Rect2(-90, -620, 120, 90), Rect2(-320, -560, 90, 110)]:
+		var sitio := _terreno(planner, Vector2(17, 14), hueco, 7.0)
+		if not sitio.is_empty():
+			_arbolitos(planner, sitio[0])
 	for flight: Array in callejones:
 		_callejon(planner, flight)
-	m.frentes(planner, CASITAS + ["accesoria", "accesoria_alta", "teja_chica", "alta_madera", "l_angosta"], "canada")
-	# Más arriba las casas se van soltando
-	for step: Array in [[area, 8.0]]:
-		planner.fill_interior(CASITAS, Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
-			if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and ColonialMundo.asienta(id, p, yaw):
-				m.edificio(id, p, yaw, "canada"), step[1])
+	m.frentes(planner, DE_CALLE, "canada")
+	planner.fill_interior(DE_LADERA, Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
+		if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and ColonialMundo.asienta(id, p, yaw):
+			m.edificio(id, p, yaw, "canada"), 7.0)
+	# Más arriba las casas se van soltando entre huertas
+	planner.fill_interior(["patio_huerta", "g_patio", "g_portalito", "g_terrazas", "patio_huerta", "g_lamina", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
+		if Ensanche.shore(p) > 40.0 and ColonialMundo.asienta(id, p, yaw):
+			m.edificio(id, p, yaw, "canada"), 17.0)
+	# La ladera que se ve desde la entrada es muy parada para casas: ahí va la huerta del barrio
+	_arboleda(planner, Rect2(-306, -648, 76, 92), 42, ["fresno_4", "tabachin_3", "nopal_alto", "fresno_5", "nopal_alto"], true)
+	_arboleda(planner, area, 130, ["fresno_4", "fresno_5", "tabachin_3", "fresno_3"])
 	m.bardas(planner, 1.9, 0.5)
 	var calles := func(p: Vector2) -> bool: return not Ensanche.contains(p) or Ensanche.playa(p) > 0.4
 	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, calles)
 	m.farolas(area, 19.0)
-	b._scatter(planner, area, 150, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande", "tabachin_1"])
+	b._scatter(planner, area, 230, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande", "tabachin_1", "arbusto_grande_flores"])
 	b._sign(Vector2(-118, -474), 0.0, "CALLE DEL AGUA", "3f4a42")
+
+
+## El pedazo más parejo de una zona que quede junto a una calle: [centro, giro, planta] o nada
+func _terreno(planner: LotPlanner, size: Vector2, zona: Rect2, desnivel: float) -> Array:
+	var best := desnivel
+	var found := []
+	for x in range(int(zona.position.x), int(zona.end.x), 6):
+		for z in range(int(zona.position.y), int(zona.end.y), 6):
+			var p := Vector2(x, z)
+			var road := StreetPlan.nearest_street(p, size.length() * 0.5 + 16.0, StreetPlan.DECK)
+			if int(road[0]) < 0:
+				continue
+			var way: Vector2 = (road[2] as Vector2) - p
+			var yaw := atan2(way.x, way.y)
+			var suelo := ColonialMundo._fondo(p, size, yaw)
+			var polygon := LotPlanner.rect_polygon(p, size, yaw)
+			if suelo.y - suelo.x < best and planner.fits(polygon, 2.0, 1.0):
+				best = suelo.y - suelo.x
+				found = [p, yaw, polygon]
+	return found
+
+
+func _arbolitos(planner: LotPlanner, c: Vector2) -> void:
+	planner.claim(LotPlanner.rect_polygon(c, Vector2(17, 14), 0.0))
+	for k in 7:
+		var p := c + Vector2.from_angle(k * 2.4) * (1.6 + k * 0.95)
+		b._prop(["fresno_5", "tabachin_3", "fresno_3", "fresno_4"][k % 4], p, k * 1.7, 0.85 + 0.06 * k)
+	for k in 5:
+		b._prop("arbusto_flores", c + Vector2.from_angle(k * 1.3 + 0.5) * 7.4, k, 1.0)
+
+
+## Placita de San Roque: capilla, fuente, árboles y bancas donde la ladera da un respiro
+func _placita(planner: LotPlanner) -> void:
+	var sitio := _terreno(planner, Vector2(24, 34), Rect2(-250, -640, 260, 170), 6.0)
+	if sitio.is_empty():
+		var spot := planner.find_spot(Colonial.planta("capilla") + Vector2.ONE, Vector2(-150, -545), Vector2(-122, -540), 40.0)
+		if not spot.is_empty():
+			m.edificio("capilla", spot[0], spot[1], "plaza")
+			planner.claim(spot[2])
+		return
+	planner.claim(sitio[2])
+	var c: Vector2 = sitio[0]
+	var yaw: float = sitio[1]
+	var lado := Vector2(cos(yaw), -sin(yaw))
+	var frente := Vector2(sin(yaw), cos(yaw))
+	m.edificio("capilla", c - frente * 9.0, yaw, "plaza")
+	var patio := c + frente * 8.0
+	m.suelto("fuente", patio, yaw, 0.7, true, 0.06)
+	for s: float in [-1.0, 1.0]:
+		b._prop("fresno_5", patio + lado * s * 8.4 + frente * 2.0, s, 1.0)
+		b._prop("tabachin_3", patio + lado * s * 8.6 - frente * 7.0, s * 2.0, 0.95)
+		m.suelto("banca", patio + lado * s * 5.4, yaw + PI * 0.5 * s, 1.0, true, 0.04)
+		m.suelto("banca", patio + lado * s * 3.2 + frente * 6.6, yaw + PI, 1.0, true, 0.04)
+		m.suelto("farola", patio + lado * s * 4.6 - frente * 5.0, yaw, 1.0, false, 0.02)
+	b._sign(patio + frente * 7.6 + lado * 8.0, yaw, "PLACITA DE SAN ROQUE", "3f4a42")
 
 
 ## La casa que se recorre va donde el terreno queda más parejo con la calle
@@ -336,7 +405,7 @@ func _callejon(planner: LotPlanner, flight: Array) -> void:
 		var yaw := atan2(-normal.x, -normal.y)
 		var t := 1.0
 		while t < length - 5.0:
-			var id := m.elegir(CASITAS, a + way * t)
+			var id := m.elegir(["g_escalera", "g_teja", "g_ele", "g_angosta", "g_hastial", "g_azotea", "g_mirador", "g_lamina", "g_terrazas"], a + way * t)
 			var size := Colonial.planta(id)
 			var center := a + way * (t + size.x * 0.5) + normal * (float(flight[2]) + 0.75 + size.y * 0.5)
 			var polygon := LotPlanner.rect_polygon(center, size - Vector2.ONE * 0.1, yaw)
@@ -351,12 +420,19 @@ func _callejon(planner: LotPlanner, flight: Array) -> void:
 				t += 1.4
 
 
-## Ranchos sueltos en los caminos del Valle del Poniente
+## Pueblo del Valle y ranchos muy sueltos en los caminos que le quedan al Valle del Poniente
 func valle() -> void:
-	var area := Rect2(-800, -120, 336, 470)
+	preload("res://scripts/pueblo_valle.gd").new(m, b).build()
+	preload("res://scripts/playa_poniente.gd").new(m, b).build()
+	var campo := preload("res://scripts/campo_valle.gd").new(m, b)
+	campo.build()
+	var area := Rect2(-800, -120, 336, 440)
 	var planner := LotPlanner.new(area, 702)
+	m.apartar(planner)
 	planner.reserve_circle(Vector2(-820, 60), 70.0)
+	planner.reserve_circle(Vector2(-505, 145), 92.0)
 	for name: String in Ensanche.MIRADORES:
 		planner.reserve_circle(Ensanche.mirador(name)[0], 26.0)
-	m.frentes(planner, ["quinta", "teja_corredor", "c_patio", "bodega_larga", "c_dos_aguas", "teja_chica", "g_teja"], "loma", 0.0, 99.0, 62.0)
-	b._scatter(planner, area, 170, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande"])
+	m.frentes(planner, ["adobe_larga", "adobe_ele", "quinta", "adobe_chica"], "loma", 0.0, 99.0, 150.0)
+	campo.sembrar(planner)
+	b._scatter(planner, Rect2(-800, -120, 336, 450), 70, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande"])

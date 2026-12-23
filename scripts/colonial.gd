@@ -21,7 +21,7 @@ const CALES := {
 	"barrio": ["d9b067", "c98468", "8aaaa0", "e2d2b0", "bd7466", "a3b6bd", "dba591", "cfc8a6", "b4bc9a", "e8dfcd", "d2b89c"],
 	"malecon": ["eeebe2", "e3ddd0", "c3d1cf", "e9d9b8", "f2efe8", "b9c9cc", "e3c4a8"],
 	"aduana": ["c9bfa9", "a9a59b", "b98a62", "c4b9a6", "8f9a98", "b8624a"],
-	"canada": ["dfae5c", "cf7f60", "82aa9e", "ebcd92", "c26d5e", "9dbacb", "e6ac92", "e2d8b4", "b0bd86", "f0e7d6", "bd98a8", "d9906c", "79a3ae", "ecd6b4", "e0bfa4"],
+	"canada": ["dfae5c", "cf7f60", "82aa9e", "ebcd92", "c26d5e", "9dbacb", "e6ac92", "e2d8b4", "b0bd86", "f0e7d6", "bd98a8", "d9906c", "79a3ae", "ecd6b4", "e0bfa4", "f4efe2", "f1e9d8", "efe3cc", "f6f1e6"],
 }
 const SEGUNDAS := ["d8d1c1", "cbb58d", "c8aa8e", "b4b5a0", "dbd6ca", "c1a684", "aab0a8", "cfc3aa"]
 const MADERAS := ["3d4a3f", "5b4433", "6b6e68", "8a8272", "4a3a30", "56656a"]

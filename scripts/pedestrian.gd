@@ -132,6 +132,8 @@ func _ready() -> void:
 	add_child(_visibility)
 	for part: GeometryInstance3D in _model.find_children("*", "GeometryInstance3D", true, false):
 		_shadow_parts.append(part)
+		# A más de 170 m una persona mide menos de ocho puntos en pantalla
+		part.visibility_range_end = 170.0
 	var contact := preload("res://scripts/contact_shadow.gd").new(Vector2(0.91, 0.66))
 	contact.visibility_range_begin = SHADOW_RANGE
 	add_child(contact)
