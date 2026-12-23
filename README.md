@@ -111,6 +111,9 @@ La Carretera Panorámica cruza al pie del muro. A la calle de la corona se llega
 | `scripts/panoramica.gd`, `scripts/matas.gd`, `tools/build_riscos2.py` | Golf, tenis, casa club, caseta, autocinema, gasolinera, restaurante, tres mansiones y los manchones de nopal, órgano y pasto. Se hornean con `-- --urbanas --glb=carpeta` |
 | `scripts/verdor.gd` | Arboleda de la isla grande (estadio, cerro, patios y banquetas) y las lonas y focos del mercado |
 | `EXPLANADAS` en `scripts/ensanche.gd` | Terrenos emparejados a mano, como el de las canchas de tenis. Cambiarlos recalcula el terreno |
+| `scripts/seis_lugares.gd` | Seis lugares propios de cada barrio: el llano y el tianguis de Barrio Cobre, el Jardín de las Olas de El Malecón, la espuela del tren en Patios de Aduana, el varadero de La Lonja, el paseo de los planetas de la Glorieta del Sol y el jardín de lavanda de Las Curvas |
+| `_alameda()` en `scripts/borde_mundo.gd` | Paseo arbolado entre el golf y la ciudad, con glorieta, juegos, barras y mesas |
+| `ACCESOS` en `scripts/ensanche.gd` | Entradas de coche a la gasolinera, el restaurante y el autocinema |
 | `scripts/junta_lejos.gd` | De lejos junta los pedazos de suelo de la ciudad y de las islas en pocas mallas; de cerca no cambia nada |
 | `scripts/campo_valle.gd`, `tools/build_campo.py` | Hacienda, corrales, invernaderos, acequias y la siembra. Las parcelas usan la misma cuenta que `shaders/ensanche_terreno.gdshader`: si cambias una, cambia la otra. La hacienda y la troje salen de `tools/build_pueblo.py` |
 

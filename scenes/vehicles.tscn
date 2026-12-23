@@ -38,7 +38,7 @@ rotation_degrees = Vector3(0, 0, 0)
 definition = ExtResource("v0")
 
 [node name="Parked6" parent="." instance=ExtResource("car")]
-position = Vector3(-46.1, 0.05, -25)
+position = Vector3(-46.1, 0.05, 25)
 rotation_degrees = Vector3(0, 0, 0)
 definition = ExtResource("v1")
 

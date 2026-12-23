@@ -205,8 +205,8 @@ func _mirador() -> void:
 	pines.sector_size = 512.0
 	for i in 125:
 		var p := Vector2(_rng.randf_range(-352,-168),_rng.randf_range(-92,92))
-		if StreetPlan.street_distance(p) < 11.0 or p.distance_to(Vector2(-334,-73)) < 19.0:
-			continue
+		if StreetPlan.street_distance(p) < 11.0 or p.distance_to(Vector2(-334,-73)) < 19.0 or Rect2(-226, 26, 46, 52).has_point(p):
+			continue  # ahí va el jardín de lavanda de seis_lugares.gd
 		var occupied := false
 		for home in homes:
 			if p.distance_squared_to(home) < 100.0:
