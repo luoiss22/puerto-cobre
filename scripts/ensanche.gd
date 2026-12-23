@@ -47,8 +47,8 @@ const MIRADORES := {
 
 ## Casas de Los Riscos: modelo de Moderna, centro y giro. Con giro 0 la vista da al sur; -90° es el poniente
 const CASAS := [
-	["casa_risco", Vector2(-878, -425), -PI * 0.5], ["voladizo", Vector2(-722, -562), -PI * 0.5], ["terrazas", Vector2(-706, -400), -PI * 0.5],
-	["arcos", Vector2(-722, -474), -PI * 0.5], ["torreon", Vector2(-618, -500), -PI * 0.5],
+	["casa_risco", Vector2(-878, -425), -PI * 0.5], ["voladizo", Vector2(-722, -562), -PI * 0.5],
+	["arcos", Vector2(-728, -488), -PI * 0.5], ["torreon", Vector2(-618, -500), -PI * 0.5],
 	["mariposa", Vector2(-628, -572), -PI * 0.5], ["pabellon", Vector2(-823, -664), -PI * 0.5], ["puente", Vector2(-622, -784), PI],
 	["patio_u", Vector2(-728, -628), -PI * 0.5], ["cobertizos", Vector2(-556, -692), PI],
 	["terrazas", Vector2(-508, -564), PI * 0.5],
@@ -336,19 +336,37 @@ static func build_streets() -> void:
 		StreetPlan.node_levels[Vector2(x, -416)] = CityGrid.level_y(x, -416)
 	# Carretera Panorámica: baja por el valle, sigue la playa, sube a los riscos, recorre el norte,
 	# pasa por la cala y regresa a la ciudad por la loma del oriente
-	_trazo("Carretera Panorámica", [Vector2(-416, 208), Vector2(-470, 208), Vector2(-540, 226), Vector2(-610, 214), Vector2(-680, 180),
-		Vector2(-742, 130), Vector2(-764, 60), Vector2(-740, -12), Vector2(-714, -90), Vector2(-720, -166), Vector2(-738, -245), Vector2(-750, -292),
-		Vector2(-758, -350), Vector2(-800, -425), Vector2(-766, -500), Vector2(-756, -570), Vector2(-784, -640), Vector2(-732, -694),
+	# Las dos mitades llegan a la presa a la altura de su losa
+	for lado: float in [-1.0, 1.0]:
+		StreetPlan.node_levels[Presa.polar(lado * Presa.ANGULO_LOSA, Presa.R_CARRIL)] = Presa.CAMINO
+	_trazo("Panorámica sur", [Vector2(-416, 208), Vector2(-470, 208), Vector2(-540, 226), Vector2(-610, 214), Vector2(-680, 180),
+		Vector2(-742, 140), Vector2(-764, 88), Vector2(-748, 34), Vector2(-722, -12), Vector2(-680, -34), Vector2(-632, -46), Vector2(-590, -64),
+		Vector2(-569, -88), Presa.polar(-Presa.ANGULO_LOSA, Presa.R_CARRIL)], StreetPlan.CALLE, Piso.ASFALTO)
+	Presa.puentes(tramos.x)
+	Presa.losa()
+	_trazo("Panorámica norte", [Presa.polar(Presa.ANGULO_LOSA, Presa.R_CARRIL), Vector2(-504, -366), Vector2(-493, -388), Vector2(-497, -416),
+		Vector2(-518, -441), Vector2(-556, -458), Vector2(-604, -463), Vector2(-654, -460), Vector2(-706, -446), Vector2(-758, -432),
+		Vector2(-796, -438), Vector2(-776, -500), Vector2(-758, -570), Vector2(-784, -640), Vector2(-732, -694),
 		Vector2(-655, -748), Vector2(-580, -748), Vector2(-500, -718), Vector2(-420, -728), Vector2(-345, -768), Vector2(-268, -742),
 		Vector2(-205, -702), Vector2(-150, -666), Vector2(-100, -652), Vector2(-48, -676), Vector2(0, -716), Vector2(42, -704),
 		Vector2(60, -636), Vector2(54, -550), Vector2(52, -480), Vector2(52, -416)], StreetPlan.CALLE, Piso.ASFALTO)
-	Presa.puentes(tramos.x)
-	_trazo("Subida de los Riscos", [Vector2(-416, -260), Vector2(-462, -264), Vector2(-478, -304), Vector2(-476, -352), Vector2(-483, -402), Vector2(-508, -444),
-		Vector2(-552, -459), Vector2(-602, -458), Vector2(-648, -474), Vector2(-678, -525), Vector2(-690, -580), Vector2(-672, -650), Vector2(-655, -748)], StreetPlan.CALLE, Piso.ASFALTO)
-	_trazo("Paseo del Risco", [Vector2(-552, -459), Vector2(-544, -482), Vector2(-556, -560), Vector2(-600, -628), Vector2(-672, -650)],
+	# Es una sola carretera, que a la mitad pasa por la presa
+	var entera := PackedVector2Array()
+	for parte: String in ["Panorámica sur", "Carretera de la Presa", "Panorámica norte"]:
+		for q: Vector2 in calles[parte]:
+			if entera.is_empty() or entera[-1] != q:
+				entera.append(q)
+	calles["Carretera Panorámica"] = entera
+	calles.erase("Panorámica sur")
+	calles.erase("Panorámica norte")
+	_trazo("Subida de los Riscos", [Vector2(-416, -260), Vector2(-448, -266), Vector2(-461, -300), Vector2(-470, -345), Vector2(-493, -388)], StreetPlan.CALLE, Piso.ASFALTO)
+	_trazo("Calle de la Cumbre", [Vector2(-654, -460), Vector2(-676, -494), Vector2(-690, -540), Vector2(-690, -580), Vector2(-672, -650), Vector2(-655, -748)],
 		StreetPlan.CALLE, Piso.ASFALTO)
+	_trazo("Paseo del Risco", [Vector2(-548, -456), Vector2(-544, -482), Vector2(-556, -560), Vector2(-600, -628), Vector2(-672, -650)],
+		StreetPlan.CALLE, Piso.ASFALTO)
+	_trazo("Camino del Mirador", [Vector2(-758, -432), Vector2(-774, -398), Vector2(-784, -370), Vector2(-790, -348)], StreetPlan.CALLE, Piso.TERRACERIA)
 	# Entrada a la casa de la punta
-	_trazo("Camino de la Punta", [Vector2(-800, -425), Vector2(-828, -428), Vector2(-857, -424)], StreetPlan.CALLE, Piso.LOSA)
+	_trazo("Camino de la Punta", [Vector2(-796, -438), Vector2(-828, -430), Vector2(-857, -424)], StreetPlan.CALLE, Piso.LOSA)
 	# La Cañada: la calle del fondo, las dos de las lomas y la que cruza
 	_trazo("Calle del Agua", [Vector2(-104, -416), Vector2(-106, -466), Vector2(-126, -528), Vector2(-103, -580), Vector2(-113, -622), Vector2(-100, -652)],
 		StreetPlan.CALLE, Piso.EMPEDRADO)
@@ -359,11 +377,9 @@ static func build_streets() -> void:
 	_trazo("Cuesta de San Roque", [Vector2(-342, -566), Vector2(-286, -548), Vector2(-232, -530)], StreetPlan.CALLE, Piso.EMPEDRADO)
 	_trazo("Calle de la Loma", [Vector2(-126, -528), Vector2(-82, -512), Vector2(-36, -528), Vector2(6, -560), Vector2(54, -550)], StreetPlan.CALLE, Piso.EMPEDRADO)
 	# Valle del Poniente
-	_trazo("Camino de la Hacienda", [Vector2(-540, 226), Vector2(-558, 150), Vector2(-604, 90), Vector2(-616, 14), Vector2(-590, -28), Vector2(-542, -62),
-		Vector2(-500, -94), Vector2(-478, -136), Vector2(-468, -186), Vector2(-464, -230), Vector2(-464, -268)], StreetPlan.CALLE, Piso.TERRACERIA)
-	Presa.calles_nuevas()
-	_trazo("Camino Real", [Vector2(-416, -52), Vector2(-480, -54), Vector2(-542, -62)], StreetPlan.CALLE, Piso.TERRACERIA)
-	_trazo("Camino a la Playa", [Vector2(-616, 12), Vector2(-690, 28), Vector2(-764, 60)], StreetPlan.CALLE, Piso.TERRACERIA)
+	_trazo("Camino de la Hacienda", [Vector2(-540, 226), Vector2(-558, 150), Vector2(-588, 108), Vector2(-560, 78), Vector2(-508, 42), Vector2(-472, -4),
+		Vector2(-450, -44), Vector2(-416, -52)], StreetPlan.CALLE, Piso.TERRACERIA)
+	_trazo("Camino a la Playa", [Vector2(-588, 108), Vector2(-650, 100), Vector2(-710, 104), Vector2(-762, 100)], StreetPlan.CALLE, Piso.TERRACERIA)
 	_trazo("Camino del Sur", [Vector2(-680, 180), Vector2(-712, 250), Vector2(-700, 326), Vector2(-632, 372), Vector2(-552, 366), Vector2(-486, 326), Vector2(-416, 312)],
 		StreetPlan.CALLE, Piso.TERRACERIA)
 	for k in range(1, CASAS.size()):
@@ -473,19 +489,17 @@ static func _parte(nombre: String, a: Vector2, b: Vector2) -> PackedVector2Array
 ## Vueltas cerradas del tráfico: salen de la ciudad, recorren la zona y regresan por la calle del borde
 static func _recorridos() -> void:
 	var vueltas: Array[Array] = [
-		[["Subida de los Riscos", Vector2(-416, -260), Vector2(-655, -748)], ["Carretera Panorámica", Vector2(-655, -748), Vector2(-416, 208)],
+		[["Subida de los Riscos", Vector2(-416, -260), Vector2(-493, -388)], ["Carretera Panorámica", Vector2(-493, -388), Vector2(-654, -460)],
+			["Calle de la Cumbre", Vector2(-654, -460), Vector2(-655, -748)], ["Carretera Panorámica", Vector2(-655, -748), Vector2(-416, 208)],
 			[Vector2(-416, 156), Vector2(-416, 104), Vector2(-416, 52), Vector2(-416, 0), Vector2(-416, -52), Vector2(-416, -104), Vector2(-416, -156), Vector2(-416, -208)]],
 		[["Calle del Agua", Vector2(-104, -416), Vector2(-100, -652)], ["Carretera Panorámica", Vector2(-100, -652), Vector2(52, -416)],
 			[Vector2(0, -416), Vector2(-52, -416)]],
-		[["Camino Real", Vector2(-416, -52), Vector2(-542, -62)], ["Camino de la Hacienda", Vector2(-542, -62), Vector2(-464, -268)],
-			["Subida de los Riscos", Vector2(-464, -268), Vector2(-416, -260)], [Vector2(-416, -208), Vector2(-416, -156), Vector2(-416, -104)]],
+		[["Camino de la Hacienda", Vector2(-416, -52), Vector2(-540, 226)], ["Carretera Panorámica", Vector2(-540, 226), Vector2(-416, 208)],
+			[Vector2(-416, 156), Vector2(-416, 104), Vector2(-416, 52), Vector2(-416, 0)]],
 		[["Calle Alta", Vector2(-208, -416), Vector2(-205, -702)], ["Carretera Panorámica", Vector2(-205, -702), Vector2(-100, -652)],
 			["Calle del Agua", Vector2(-100, -652), Vector2(-104, -416)], [Vector2(-156, -416)]],
-		# Cruza la presa y baja por la costa
-		[["Subida de los Riscos", Vector2(-416, -260), Vector2(-478, -306)],
-			["Presa oriente", Vector2(-478, -306), Presa.punto(Presa.LOSA, Presa.CARRIL)],
-			["Carretera de la Presa", Presa.punto(Presa.LOSA, Presa.CARRIL), Presa.punto(-Presa.LOSA, Presa.CARRIL)],
-			["Presa poniente", Presa.punto(-Presa.LOSA, Presa.CARRIL), Presa.CRUCE], ["Carretera Panorámica", Presa.CRUCE, Vector2(-416, 208)],
+		# Cruza la presa y baja a la playa
+		[["Subida de los Riscos", Vector2(-416, -260), Vector2(-493, -388)], ["Carretera Panorámica", Vector2(-493, -388), Vector2(-416, 208)],
 			[Vector2(-416, 156), Vector2(-416, 104), Vector2(-416, 52), Vector2(-416, 0), Vector2(-416, -52), Vector2(-416, -104), Vector2(-416, -156), Vector2(-416, -208)]],
 	]
 	for vuelta: Array in vueltas:
@@ -552,7 +566,7 @@ static func labels() -> Dictionary:
 static func places() -> Dictionary:
 	if not enabled:
 		return {}
-	var lugares := {"Casa del Risco · H": HELIPUERTO, "Cala del Norte": Vector2(-96, -684), "Playa Poniente": Vector2(-800, 170), "Presa del Cobre": Presa.punto(0.0, Presa.CARRIL)}
+	var lugares := {"Casa del Risco · H": HELIPUERTO, "Cala del Norte": Vector2(-96, -684), "Playa Poniente": Vector2(-800, 170), "Presa del Cobre": Presa.polar(0.0, Presa.R_CARRIL)}
 	for par: Array in [["hotel_mar", "Hotel La Brisa"], ["g_casa", "Casa de La Cañada"]]:
 		if Moderna.abiertos.has(par[0]):
 			var at: Vector3 = (Moderna.abiertos[par[0]] as Transform3D).origin

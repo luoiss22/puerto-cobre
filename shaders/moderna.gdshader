@@ -10,7 +10,7 @@ render_mode cull_back;
 // Edificios de la ciudad (tools/build_urbanas.py): 17 pintura del lote 18 ladrillo 19 muro cortina
 // 20 acento 21 cantera 22 teja 23 lámina 24 cristal corrido 25 y 27 balcones y marcos vistos de lejos
 // 26 baranda de cristal 28 segunda pintura 29 escaparate
-// 30 pantalla encendida. En ellos INSTANCE_CUSTOM.rgb es la pintura del lote
+// 31 cortina de la presa. 30 pantalla encendida. En ellos INSTANCE_CUSTOM.rgb es la pintura del lote
 
 uniform sampler2D hormigon : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D piedra : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
@@ -22,6 +22,10 @@ uniform sampler2D marmol : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D cobre : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D pasto : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
 global uniform float noche;
+// Solo la presa: su cara ve al oriente y el sol del juego nunca le pega. De día la aclara el rebote del agua y
+// del cielo, y de noche los reflectores del patio
+uniform float relleno = 0.0;
+uniform vec3 relleno_hacia = vec3(1.0, 0.0, 0.0);
 
 varying vec3 tangente;
 varying vec3 arriba;
@@ -138,6 +142,20 @@ void fragment() {
 		base *= mix(1.0, 0.45, (1.0 - smoothstep(0.018, 0.028, length(j - vec2(0.3)))) * cerca);
 		base *= 1.0 - 0.16 * smoothstep(0.6, 0.95, veta);
 		rugoso = 0.78;
+	} else if (id == 31) {
+		// Concreto de la presa: colados de 12 m y escurrimientos largos. La textura se apaga a lo lejos, o su
+		// repetición se ve como ventanas
+		float detalle = 1.0 - smoothstep(30.0, 150.0, dist);
+		vec3 t = texture(hormigon, tuv / 3.4).rgb;
+		base *= mix(1.0, mix(1.0, gris(t) / 0.27, 0.8), detalle);
+		vec2 colado = vec2(UV.x / 12.0, UV.y / 6.0);
+		base *= mix(0.95, 1.04, azar(floor(colado)));
+		base *= mix(0.86, 1.06, ruido(UV * vec2(0.035, 0.022)) * 0.6 + ruido(UV * vec2(0.11, 0.05) + 7.0) * 0.4);
+		float escurre = ruido(vec2(UV.x * 0.55, UV.y * 0.018)) * 0.65 + ruido(vec2(UV.x * 1.7, UV.y * 0.05)) * 0.35 * detalle;
+		base *= mix(vec3(1.0), vec3(0.74, 0.70, 0.63), smoothstep(0.46, 0.85, escurre) * (0.35 + 0.65 * fract(UV2.x)));
+		vec2 j = (0.5 - abs(fract(colado) - 0.5)) * vec2(12.0, 6.0);
+		base *= mix(1.0, 0.72, (1.0 - smoothstep(0.03, 0.07, min(j.x, j.y))) * detalle);
+		rugoso = 0.85;
 	} else if (id == 2) {
 		vec3 t = texture(piedra, tuv / 2.6).rgb;
 		base = mix(vec3(gris(t)), t, 0.65) * vec3(1.02, 0.97, 0.90) * mix(0.85, 1.1, grande);
@@ -340,5 +358,11 @@ void fragment() {
 	ROUGHNESS = rugoso;
 	METALLIC = metal;
 	SPECULAR = espejo;
+	if (relleno > 0.0) {
+		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
+		float cara = clamp(dot(n, relleno_hacia) * 0.75 + 0.25, 0.0, 1.0);
+		brillo += ALBEDO * mix(0.45, 1.0, luz) * cara * (relleno * vec3(1.0, 0.94, 0.84) * (1.0 - noche)
+			+ vec3(1.0, 0.70, 0.40) * noche * 0.62 * exp(-max(mundo.y - 34.0, 0.0) / 42.0));
+	}
 	EMISSION = brillo;
 }
