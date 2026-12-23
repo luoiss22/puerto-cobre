@@ -264,6 +264,9 @@ const DE_CALLE := ["g_tienda", "g_portalito", "g_hastial", "g_mirador", "g_patio
 const DE_LADERA := ["g_azotea", "g_obra", "g_terrazas", "g_lamina", "g_mural", "g_hastial", "g_teja", "g_portalito", "g_ele", "g_hastial", "patio_lavadero", "patio_enramada", "patio_huerta"]
 
 
+const LOMA_CINE := Rect2(-288, -536, 38, 28)
+
+
 ## La Cañada: casas encimadas en las dos laderas, con callejones de escalones entre calle y calle
 func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	var area := Rect2(-352, -742, 424, 318)
@@ -300,6 +303,7 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 		if not sitio.is_empty():
 			_arbolitos(planner, sitio[0])
 	_cruz(planner)
+	_arboleda(planner, LOMA_CINE, 9, ["fresno_4", "tabachin_3", "fresno_5"], true)
 	var ladera := preload("res://scripts/ladera.gd").new(m, b, planner)
 	for flight: Array in callejones:
 		ladera.escaleras.append([flight[0], flight[1], float(flight[2]) + 0.5])
@@ -308,8 +312,11 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	m.frentes(planner, DE_CALLE, "canada")
 	ladera.hileras()
 	ladera.sueltas(func(p: Vector2) -> bool:
-		return Ensanche.contains(p) and Ensanche.shore(p) > 38.0 and Ensanche._canada(p) < 160.0)
+		# El montículo junto a la entrada del autocinema es muy parado por todos lados: arboleda, no casas
+		return Ensanche.contains(p) and Ensanche.shore(p) > 38.0 and Ensanche._canada(p) < 160.0 and not LOMA_CINE.has_point(p))
 	ladera.cerrar()
+	for flight: Array in callejones:
+		b.muros(flight, ladera.huecos)
 	for flight: Array in callejones:
 		_callejon(planner, flight)
 	# En los huecos que dejan las hileras, patios con sombra y casitas de teja
@@ -325,7 +332,8 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	_arboleda(planner, area, 230, ["fresno_4", "fresno_4", "fresno_4", "tabachin_3"], true)
 	m.bardas(planner, 1.9, 0.5)
 	var calles := func(p: Vector2) -> bool: return not Ensanche.contains(p) or Ensanche.playa(p) > 0.4
-	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, calles)
+	# La entrada del autocinema queda abierta: con banqueta alrededor de su punta, los coches topaban
+	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, func(p: Vector2) -> bool: return calles.call(p) or Rect2(-296, -510, 16, 16).has_point(p))
 	m.farolas(area, 19.0)
 	b._scatter(planner, area, 230, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande", "tabachin_1", "arbusto_grande_flores"])
 	b._sign(Vector2(-118, -474), 0.0, "CALLE DEL AGUA", "3f4a42")

@@ -7,7 +7,7 @@ extends RefCounted
 ## Salida, vuelta y green de cada hoyo
 const HOYOS := [
 	[Vector2(-414, -486), Vector2(-385, -476), Vector2(-352, -470)],
-	[Vector2(-360, -492), Vector2(-400, -502), Vector2(-446, -493)],
+	[Vector2(-360, -492), Vector2(-400, -502), Vector2(-446, -500)],
 	[Vector2(-343, -466), Vector2(-338, -492), Vector2(-345, -522)],
 	[Vector2(-401, -600), Vector2(-399, -614), Vector2(-391, -629)],
 	[Vector2(-365, -630), Vector2(-368, -608), Vector2(-363, -586)],
@@ -131,29 +131,6 @@ func _raya(a: Vector2, c: Vector2, color := "e8e4d8", ancho := 0.12) -> void:
 		b._box(Vector3(ancho, 0.03, p.distance_to(q) + 0.05), base, color)
 
 
-## Rampa de asfalto entre dos puntos, pegada al terreno
-func _franja(a: Vector2, c: Vector2, ancho: float) -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var largo := ceili(a.distance_to(c) * 2.0)
-	var lado := (c - a).normalized().orthogonal() * ancho * 0.5
-	for k in largo:
-		for i in 14:
-			# Se abre un poco al llegar a la calle
-			var q := func(u: float, v: float) -> Vector3:
-				var t := u / largo
-				var p := a.lerp(c, t) + lado * (v / 7.0 - 1.0) * (1.0 + 0.45 * smoothstep(0.55, 1.0, t))
-				return Vector3(p.x, CityGrid.ground_y(p.x, p.y) + 0.10, p.y)
-			CityTerrain.quad(st, q.call(k, i), q.call(k + 1, i), q.call(k + 1, i + 1), q.call(k, i + 1), Vector3.UP)
-	var node := MeshInstance3D.new()
-	node.mesh = st.commit()
-	node.material_override = _material_piso("asfalto")
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.visibility_range_end = 420.0
-	node.set_meta("movil", true)
-	b.add_child(node)
-
-
 # --- Autocinema -------------------------------------------------------------------------------
 
 func _autocinema() -> void:
@@ -200,7 +177,7 @@ func _autocinema() -> void:
 	b.add_child(tela)
 	b._g.text("AUTOCINEMA EL FARO", 1.25, 0.08, Transform3D(Basis.IDENTITY, Vector3(frente.x, suelo + 8.6, frente.y + 0.5)), b._g.material(Color("f3ead4")))
 	# Todo el lote y su entrada van de grava; cada fila es un lomo con su orilla marcada, de cara a la pantalla
-	_piso([[c + Vector2(0, -0.5), Vector2(22.6, 21.2)], [Vector2(-287.5, -523.0), Vector2(4.0, 22.6)]], "grava")
+	_piso([[c + Vector2(0, -0.5), Vector2(22.6, 21.2)]], "grava")
 	for fila in 3:
 		var z := -5.6 + fila * 7.5
 		_raya(c + Vector2(-20.5, z), c + Vector2(20.5, z), "b9a37c", 0.9)
@@ -212,7 +189,7 @@ func _autocinema() -> void:
 			var p := c + Vector2(-18.0 + k * 6.0, -9.5 + fila * 7.5)
 			b._g.cyl(0.05, 0.05, 1.2, b._at(p + Vector2(1.9, 0.8), 0.6), b._g.material(Color("d9d4c4")), 6)
 			b._box(Vector3(0.3, 0.24, 0.2), b._at(p + Vector2(1.9, 0.8), 1.2), "c4573a")
-	for item: Array in [[0, 1], [1, 4], [1, 2], [2, 3], [2, 5], [0, 5]]:
+	for item: Array in [[0, 1], [1, 4], [1, 2], [2, 2], [2, 5], [0, 5]]:
 		_aparca(["blue-sedan-car", "brown-hatchback-car", "compact-cargo-van"][int(item[1]) % 3], c + Vector2(-18.0 + int(item[1]) * 6.0, -9.0 + int(item[0]) * 7.5), PI)
 	# Barda baja de tablas alrededor, abierta hacia la entrada
 	for k in 15:
@@ -271,7 +248,7 @@ func _golf() -> void:
 ## Mancha ovalada pegada al terreno: green, arena o salida
 func _mancha(c: Vector2, radio: Vector2, color: String, semilla: int, lift: float) -> void:
 	var vueltas := 28
-	var anillos := 7
+	var anillos := 10
 	_pasto.set_color(Color(color))
 	var punto := func(anillo: int, k: int) -> Vector3:
 		var a := TAU * (k % vueltas) / vueltas
@@ -309,33 +286,20 @@ func _carretera() -> void:
 	_claim(RESTAURANTE + Vector2(0, 5), Colonial.planta("restaurante") + Vector2(4, 16), PI)
 	b._sign(Vector2(-322, -764), PI, "RESTAURANTE EL MIRADOR", "1f6f78")
 	_estacionamiento()
-	var gas := _busca("gasolinera", Rect2(-560, -800, 270, 130), 5.0)
-	if not gas.is_empty():
-		var yaw: float = gas[1]
-		var base := Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(Vector3(gas[0].x, 0.0, gas[0].y)))
-		var blanca := Color(0.95, 0.97, 1.0)
-		(_alumbra as Callable).call_deferred(b, [[base * Vector3(-6.0, 4.3, 4.8), blanca, 16.0, 4.5], [base * Vector3(4.0, 4.3, 4.8), blanca, 16.0, 4.5], [base * Vector3(-1.0, 3.2, -2.6), Color(1.0, 0.86, 0.62), 11.0, 2.4]])
-		for x: float in [-8.0, 8.0]:
-			var orilla: Vector3 = base * Vector3(x, 0, 10.8)
-			var sale := Vector2(orilla.x, orilla.z)
-			_franja(sale, _a_la_calle(sale, Vector2(base.basis.z.x, base.basis.z.z)), 6.4)
-		b._g.text("COBRE GAS", 0.9, 0.05, base.translated_local(Vector3(-1.0, 5.95, 10.1)), b._g.material(Color("f6efdf")))
-
-
-## Hasta dónde llega la rampa que sale de `p` hacia `rumbo`: la orilla del asfalto
-static func _a_la_calle(p: Vector2, rumbo: Vector2) -> Vector2:
-	for k in 60:
-		if StreetPlan.street_distance(p) < 7.0:
-			break
-		p += rumbo * 0.5
-	return p
+	# Sobre su explanada de ensanche.gd, con los dos accesos de Ensanche.ACCESOS
+	var gas := [Vector2(-560, -764), -0.18764797]
+	_pone("gasolinera", gas[0], gas[1], "plaza", 2.0)
+	var yaw: float = gas[1]
+	var base := Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(Vector3(gas[0].x, 0.0, gas[0].y)))
+	var blanca := Color(0.95, 0.97, 1.0)
+	(_alumbra as Callable).call_deferred(b, [[base * Vector3(-6.0, 4.3, 4.8), blanca, 16.0, 4.5], [base * Vector3(4.0, 4.3, 4.8), blanca, 16.0, 4.5], [base * Vector3(-1.0, 3.2, -2.6), Color(1.0, 0.86, 0.62), 11.0, 2.4]])
+	b._g.text("COBRE GAS", 0.9, 0.05, base.translated_local(Vector3(-1.0, 5.95, 10.1)), b._g.material(Color("f6efdf")))
 
 
 ## Estacionamiento con su entrada, cajones, arriates y árboles que lo separan de la carretera
 func _estacionamiento() -> void:
 	var c := LOTE_RESTAURANTE
 	_piso([[c, Vector2(17.0, 6.4)]], "asfalto")
-	_franja(Vector2(-302.0, -768.3), _a_la_calle(Vector2(-302.0, -768.3), Vector2(0, 1)), 7.0)
 	_claim(c + Vector2(0, 2), Vector2(37, 18))
 	_claim(Vector2(-302, -762), Vector2(9, 12))
 	for k in 8:

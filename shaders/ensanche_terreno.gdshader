@@ -102,6 +102,20 @@ void fragment() {
 		texelFetch(road_map, clamp(t0 + ivec2(0, 1), ivec2(0), tope), 0).b, texelFetch(road_map, clamp(t0 + ivec2(1, 1), ivec2(0), tope), 0).b);
 	vec4 peso = vec4((1.0 - tf.x) * (1.0 - tf.y), tf.x * (1.0 - tf.y), (1.0 - tf.x) * tf.y, tf.x * tf.y);
 	vec4 suma = vec4(dot(peso, step(abs(pisos), vec4(0.5))), dot(peso, step(abs(pisos - 1.0), vec4(0.5))), dot(peso, step(abs(pisos - 2.0), vec4(0.5))), dot(peso, step(abs(pisos - 3.0), vec4(0.5))));
+	if (max(max(pisos.x, pisos.y), max(pisos.z, pisos.w)) - min(min(pisos.x, pisos.y), min(pisos.z, pisos.w)) > 0.5) {
+		// En la unión se promedian dieciséis puntos, para que la orilla salga curva y no en escalones
+		vec2 f2 = tf * tf;
+		vec2 f3 = f2 * tf;
+		vec4 wx = vec4(1.0 - 3.0 * tf.x + 3.0 * f2.x - f3.x, 4.0 - 6.0 * f2.x + 3.0 * f3.x, 1.0 + 3.0 * tf.x + 3.0 * f2.x - 3.0 * f3.x, f3.x) / 6.0;
+		vec4 wy = vec4(1.0 - 3.0 * tf.y + 3.0 * f2.y - f3.y, 4.0 - 6.0 * f2.y + 3.0 * f3.y, 1.0 + 3.0 * tf.y + 3.0 * f2.y - 3.0 * f3.y, f3.y) / 6.0;
+		suma = vec4(0.0);
+		for (int fy = 0; fy < 4; fy++) {
+			for (int fx = 0; fx < 4; fx++) {
+				float piso = texelFetch(road_map, clamp(t0 + ivec2(fx - 1, fy - 1), ivec2(0), tope), 0).b;
+				suma += wx[fx] * wy[fy] * step(abs(vec4(piso) - vec4(0.0, 1.0, 2.0, 3.0)), vec4(0.5));
+			}
+		}
+	}
 	road.b = suma.x >= max(suma.y, max(suma.z, suma.w)) ? 0.0 : (suma.y >= max(suma.z, suma.w) ? 1.0 : (suma.z >= suma.w ? 2.0 : 3.0));
 	if (d < 12.0) {
 		float cerca = 1.0 - smoothstep(45.0, 150.0, dist);

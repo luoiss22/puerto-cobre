@@ -18,6 +18,8 @@ const COCHES: Array[VehicleDefinition] = [
 ]
 const SECTOR := 64
 const LOD_STEPS := [1, 2, 4]
+## Qué piso manda en una bocacalle: asfalto, terracería, empedrado y losa
+const RANGO := [3, 1, 2, 1]
 const LOD_RANGES := [0.0, 260.0, 620.0, 0.0]
 const SKIRT := 6.0
 const ROAD_FAR := 14.0
@@ -91,9 +93,11 @@ func _paint_roads() -> Image:
 				var real := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
 				var d := real * StreetPlan.AVENIDA / half if real <= half else StreetPlan.AVENIDA + real - half
 				var i := (row * size.x + col) * 3
-				# En una bocacalle manda la carretera de asfalto: la calle chica llega a su orilla y no la corta
-				if texels[i] < StreetPlan.AVENIDA + 0.2 and absf(texels[i + 2] - kind) > 0.5 and minf(texels[i + 2], kind) < 0.5:
-					if kind > 0.5:
+				# En una bocacalle manda la calle mayor (asfalto, luego empedrado): la otra llega a su orilla y no la corta
+				var rango: int = RANGO[int(kind)]
+				var antes: int = RANGO[int(texels[i + 2])]
+				if texels[i] < StreetPlan.AVENIDA + 0.2 and rango != antes:
+					if rango < antes:
 						continue
 					elif d < StreetPlan.AVENIDA + 0.2:
 						texels[i] = INF

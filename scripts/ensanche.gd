@@ -54,8 +54,17 @@ const CASAS := [
 	["cobertizos", Vector2(-556, -692), PI], ["terrazas", Vector2(-508, -564), PI * 0.5], ["ondas", Vector2(-478, -664), PI],
 	["patio_u", Vector2(-372, -668), 0.0],
 ]
-## Terrenos emparejados: centro, media planta, nivel y qué tan largo es el talud. Las dos canchas de tenis
-const EXPLANADAS := [[Vector2(-441.5, -463.5), Vector2(21.0, 19.5), 32.0, 9.0]]
+## Terrenos emparejados: centro, media planta, nivel y qué tan largo es el talud. Las dos canchas de tenis,
+## la gasolinera y el estacionamiento del restaurante
+const EXPLANADAS := [[Vector2(-441.5, -463.5), Vector2(21.0, 19.5), 32.0, 9.0], [Vector2(-560, -764), Vector2(16.0, 13.5), 40.6, 7.0],
+	[Vector2(-306, -774.5), Vector2(17.5, 7.0), 27.7, 8.0]]
+## Entradas de coches a los negocios de la Panorámica: [nombre, puntos desde la calle, nivel al llegar, piso]
+const ACCESOS := [
+	["Acceso poniente de la gasolinera", [Vector2(-564, -735), Vector2(-565.5, -744), Vector2(-566.0, -753.5)], 40.62, Piso.LOSA],
+	["Acceso oriente de la gasolinera", [Vector2(-546, -733), Vector2(-549.0, -743), Vector2(-550.2, -750.5)], 40.62, Piso.LOSA],
+	["Acceso del restaurante", [Vector2(-302, -755), Vector2(-302, -762), Vector2(-302, -769)], 27.72, Piso.LOSA],
+	["Acceso del autocinema", [Vector2(-287, -548), Vector2(-288, -524), Vector2(-288, -501)], 42.0, Piso.TERRACERIA],
+]
 const CALLEJONES := [
 	[Vector2(-211, -476), Vector2(-108, -482)], [Vector2(-225, -556), Vector2(-113, -560)], [Vector2(-221, -612), Vector2(-111, -610)],
 	[Vector2(-318, -626), Vector2(-223, -626)], [Vector2(-105, -588), Vector2(2, -560)], [Vector2(-330, -590), Vector2(-218, -582)],
@@ -416,6 +425,10 @@ static func build_streets() -> void:
 	_trazo("Costera Poniente", [Vector2(-600, 384), Vector2(-642, 394), Vector2(-698, 391), Vector2(-744, 380), Vector2(-772, 362)], StreetPlan.CALLE, Piso.LOSA)
 	for k in CASAS.size():
 		_entrada(k)
+	for acceso: Array in ACCESOS:
+		# Con nivel propio la punta no se pega al cruce más cercano
+		StreetPlan.node_levels[acceso[1][-1]] = acceso[2]
+		_trazo(acceso[0], acceso[1], StreetPlan.CALLEJON, acceso[3])
 	Presa.sierra()
 	Presa.corona()
 	# Callejones con escalones entre las calles de La Cañada

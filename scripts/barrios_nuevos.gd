@@ -441,8 +441,6 @@ func _stairs(flight: Array) -> void:
 	var flat := Basis(Vector3.UP, yaw)
 	var stone := _g.material(Color("b9a68a"))
 	var nose := _g.material(Color("cbb998"))
-	var wall := _g.material(Color("a2917a"))
-	var rail := _g.material(Color("33302c"), 0.4, 0.6)
 	for k in count:
 		var p := from + along * (k + 0.5) * tread
 		var top := ends.x + rise * (k + 1)
@@ -457,17 +455,51 @@ func _stairs(flight: Array) -> void:
 	var line := Vector3(middle.x, (ends.x + ends.y) * 0.5 + rise * 0.5, middle.y)
 	var span := sqrt(length * length + climb * climb)
 	_g.collider_box(Vector3(half * 2.0, 0.6, span), Transform3D(slope, line).translated_local(Vector3(0, -0.3, 0)))
-	var side := Vector3(along.y, 0, -along.x)
+	if _colonial == null or not Ensanche.contains(middle):
+		muros(flight)
+
+
+## Los muros de los lados de una escalinata, abiertos donde sale una vereda (`huecos`, puntos en la orilla)
+func muros(flight: Array, huecos: Array[Vector2] = []) -> void:
+	var from: Vector2 = flight[0]
+	var to: Vector2 = flight[1]
+	var ends: Vector2 = flight[3]
+	var length := from.distance_to(to)
+	var along := (to - from) / length
+	var wall := _g.material(Color("a2917a"))
+	var rail := _g.material(Color("33302c"), 0.4, 0.6)
+	var climb := ends.y - ends.x
+	var alza := absf(climb) / maxi(1, ceili(absf(climb) / 0.17)) * 0.5
+	var slope := Basis(Vector3.UP, atan2(along.x, along.y)) * Basis(Vector3.RIGHT, -atan2(climb, length))
 	for sign: float in [-1.0, 1.0]:
-		var offset := side * sign * (half + 0.2)
-		_g.box(Vector3(0.4, 1.7, span), Transform3D(slope, line + offset).translated_local(Vector3(0, 0.05, 0)), wall, true)
-		var low := Vector3(from.x, ends.x + 1.0, from.y) + offset
-		var high := Vector3(to.x, ends.y + 1.0, to.y) + offset
-		_g.cable(low + Vector3.UP * 0.2, high + Vector3.UP * 0.2, 0.0, 1, rail)
-		var posts := maxi(2, ceili(length / 3.0) + 1)
-		for i in posts:
-			var at := low.lerp(high, float(i) / (posts - 1))
-			_g.box(Vector3(0.06, 0.5, 0.06), Transform3D(Basis.IDENTITY, at + Vector3.UP * 0.0), rail)
+		var fuera := Vector2(along.y, -along.x) * sign * (float(flight[2]) + 0.2)
+		var cortes := []
+		for p in huecos:
+			var t := (p - from).dot(along)
+			if (p - from).dot(fuera) > 0.0 and t > -1.0 and t < length + 1.0:
+				cortes.append(t)
+		cortes.sort()
+		var tramos := []
+		var desde := 0.0
+		for t: float in cortes:
+			if t - 1.35 > desde + 0.4:
+				tramos.append(Vector2(desde, t - 1.35))
+			desde = maxf(desde, t + 1.35)
+		if desde < length - 0.4:
+			tramos.append(Vector2(desde, length))
+		for tramo: Vector2 in tramos:
+			var medio := (tramo.x + tramo.y) * 0.5
+			var p := from + along * medio + fuera
+			var line := Transform3D(slope, Vector3(p.x, lerpf(ends.x, ends.y, medio / length) + alza, p.y))
+			_g.box(Vector3(0.4, 1.7, (tramo.y - tramo.x) / cos(atan2(climb, length))), line.translated_local(Vector3(0, 0.05, 0)), wall, true)
+			var a := from + along * tramo.x + fuera
+			var c := from + along * tramo.y + fuera
+			var low := Vector3(a.x, lerpf(ends.x, ends.y, tramo.x / length) + 1.0, a.y)
+			var high := Vector3(c.x, lerpf(ends.x, ends.y, tramo.y / length) + 1.0, c.y)
+			_g.cable(low + Vector3.UP * 0.2, high + Vector3.UP * 0.2, 0.0, 1, rail)
+			var posts := maxi(2, ceili((tramo.y - tramo.x) / 3.0) + 1)
+			for i in posts:
+				_g.box(Vector3(0.06, 0.5, 0.06), Transform3D(Basis.IDENTITY, low.lerp(high, float(i) / (posts - 1))), rail)
 
 
 ## Mirador del Cerro de la Cruz: explanada, pretil, la cruz y bancas mirando a la ciudad

@@ -239,12 +239,16 @@ static func asienta(id: String, center: Vector2, yaw: float) -> bool:
 	return bounds.y - level < minf(3.4, float(Colonial.ficha()[id].alto) * 0.45) and level - bounds.x < 3.6
 
 
-func _escalones(at: Vector3, out: Vector3, width: float, banqueta: float, minimo := 0.2) -> void:
+func _escalones(at: Vector3, out: Vector3, width: float, banqueta: float, minimo := 0.1) -> void:
 	var foot := at + out * 0.7
 	var gap := at.y - CityGrid.ground_y(foot.x, foot.z) - banqueta
+	# Cuesta abajo el suelo se aleja: el pie se mide donde de veras termina la rampa
+	for _vez in 3:
+		foot = at + out * (0.7 + 1.42 * clampf(gap - 0.19, 0.0, 1.6))
+		gap = maxf(gap, at.y - CityGrid.ground_y(foot.x, foot.z) - banqueta)
 	if gap < minimo:
 		return
-	var count := clampi(ceili(gap / 0.19), 1, 7)
+	var count := clampi(ceili(gap / 0.19), 1, 10)
 	var rise := gap / count
 	var turn := Basis(Vector3.UP, atan2(out.x, out.z))
 	var work := obra(Vector2(at.x, at.z))
