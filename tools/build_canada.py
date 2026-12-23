@@ -463,6 +463,157 @@ def g_vecindad(M, r):
     macetas(M, 2.4, 7., -4.3, H + .02, 5)
 
 
+# ------------------------------------------------------------------ hileras
+def casa_t(M, r, x0, x1, n, mat, zoc, techo, puerta_u=None, y0=-3.8, y1=4.2, balcon=False, vecino=(9, 9)):
+    """Una casa de la hilera: muros medianeros a los lados y fachada con zócalo, cornisa y vanos.
+
+    vecino: pisos de la casa de cada lado; lo que asoma por encima lleva su ventana."""
+    w = x1 - x0
+    pu = puerta_u if puerta_u is not None else r.choice((1.1, w - 1.1))
+    libre = (1.9, w - .5) if pu < w / 2 else (.5, w - 1.9)
+    k = 2 if libre[1] - libre[0] > 4.2 else 1
+    frente = [(libre[0] + (libre[1] - libre[0]) * (i + .5) / k, 0, 1., 1.35, .9, 'marco') for i in range(k)]
+    for piso in range(1, n):
+        m = 2 if w > 5.4 else 1
+        for i in range(m):
+            u = w * (i + .5) / m
+            frente.append((u, piso, 1., 2.1, .1, 'marco') if balcon and piso == 1 else (u, piso, 1.05, 1.3, .85, 'marco'))
+    lados = [[(2.4, q, 1., 1.2, 1., 'marco')] if q >= v else [] for q, v in ((n - 1, vecino[0]), (n - 1, vecino[1]))]
+    z = volumen(M, x0, y0, x1, y1, 0, n, mat, frente, izq=lados[0], der=lados[1], zocalo_=zoc, pret=.55 if techo in ('azotea', 'parra', 'cuarto') else 0)
+    mu = Muro((x0, y0), (x1, y0))
+    puerta(M, mu, pu, 1.05, 2.25, r.choice(('madera', 'verde', 'tela_azul', 'alfombra')))
+    if balcon and n > 1:
+        balcon_g(M, mu, .5, w - .5, H, .75)
+    for q in range(1, n):
+        M.caja(mu.p, (w / 2, .04, q * H + .02), (w, .08, .12), 'cantera', 0, ('atras',))
+    if techo == 'teja':
+        dos_aguas(M, x0, x1, y0, y1, z, 1.75, .5, .06, mat)
+    elif techo == 'agua':
+        f, a = (x0 - .06, y0 - .5, z - .1), (x1 + .06, y1, z + 1.7)
+        nor = (0, -(a[2] - f[2]), a[1] - f[1])
+        M.cara([(f[0], f[1], f[2] + .1), (a[0], f[1], f[2] + .1), (a[0], a[1], a[2] + .1), (f[0], a[1], a[2] + .1)], 'teja', nor)
+        M.cara([(f[0], f[1], f[2]), (a[0], f[1], f[2]), (a[0], a[1], a[2]), (f[0], a[1], a[2])], 'madera', tuple(-q for q in nor), ao=[.5] * 4)
+        M.cara([(x0, y1, z), (x1, y1, z), (x1, y1, z + 1.7), (x0, y1, z + 1.7)], mat, (0, 1, 0))
+        for x, sg in ((x0, -1), (x1, 1)):
+            M.cara([(x, y0, z), (x, y1, z), (x, y1, z + 1.7)], mat, (sg, 0, 0))
+    elif techo == 'cuatro':
+        cuatro_aguas(M, x0 + .1, x1 - .1, y0, y1, z, 1.7, .35)
+    elif techo == 'cuarto':
+        # Cuarto de atrás con su teja y terraza al frente
+        volumen(M, x0, .6, x1, y1, z, 1, mat, [(w * .35, 0, 1., 2., .05, 'marco'), (w * .75, 0, 1., 1.2, .9, 'marco')], pret=0, alto=2.5)
+        dos_aguas(M, x0, x1, .6, y1, z + 2.5, 1., .35, .06, mat)
+        macetas(M, x0 + .5, x1 - .5, y0 + .5, z, 5)
+    elif techo == 'parra':
+        for x in (x0 + .4, x1 - .4):
+            for y in (-2.6, 1.2):
+                M.caja(MARCO, (x, y, z + 1.15), (.11, .11, 2.3), 'madera', 0, ('abajo',))
+        M.caja(MARCO, (x0 + w / 2, -.7, z + 2.34), (w - .5, 4.2, .1), 'hoja')
+        if not M.det:
+            for i in range(4):
+                bc.follaje(M, x0 + 1. + (w - 2.) * i / 3, -.7 + r.uniform(-1., 1.), z + 2.3, .75, r, 12)
+        tinaco_g(M, x1 - 1.1, 3.2, z, .7)
+    else:
+        tendedero(M, x0 + .5, x1 - .5, -.8, z, r)
+        tinaco_g(M, x0 + 1.1, 3., z, .8)
+        volumen(M, x1 - 2.8, 1.4, x1, y1, z, 1, mat, [(1.4, 0, .9, 1.95, .05, 'marco')], pret=0, alto=2.3)
+    return z
+
+
+def macizo(M, x0, x1, r):
+    """Jardinera corrida de mampostería con flores frente a la casa."""
+    M.caja(MARCO, ((x0 + x1) / 2, -4.02, .2), (x1 - x0, .4, .45), 'mamposteria', 0, ('abajo',))
+    n = max(2, round((x1 - x0) / .5)) if not M.det else 1
+    for i in range(n):
+        if M.det:
+            M.caja(MARCO, ((x0 + x1) / 2, -4.02, .55), (x1 - x0, .4, .3), 'hoja', 0, ('abajo',))
+        else:
+            bc.follaje(M, x0 + (x1 - x0) * (i + .5) / n, -4.02, .58, .3, r, 5)
+
+
+@modelo(20.4, 8.4, 'hilera')
+def tira_a(M, r):
+    """Teja de una planta, dos aguas de dos y terraza con parra."""
+    casa_t(M, r, -10.2, -3.4, 1, 'muro', 'segunda', 'teja', 5.6)
+    casa_t(M, r, -3.4, 3.6, 2, 'segunda', 'acento', 'teja', 1.1, balcon=True, vecino=(1, 9))
+    casa_t(M, r, 3.6, 10.2, 1, 'acento', 'mamposteria', 'parra', 1.1)
+    bugambilia(M, Muro((-3.4, -3.8), (3.6, -3.8)), 6.2, 0, 1.2, 3.4, r)
+    macizo(M, 5.6, 9.8, r)
+
+
+@modelo(19.6, 8.4, 'hilera')
+def tira_b(M, r):
+    """Tres alturas: cuarto con terraza, teja baja y dos pisos a un agua."""
+    casa_t(M, r, -9.8, -3.4, 2, 'acento', 'segunda', 'cuarto', 1.1, balcon=True, vecino=(1, 1))
+    casa_t(M, r, -3.4, 3.4, 1, 'muro', 'mamposteria', 'teja', 5.7)
+    casa_t(M, r, 3.4, 9.8, 2, 'segunda', 'muro', 'agua', 5.2, vecino=(1, 1))
+    macizo(M, -3., .9, r)
+
+
+@modelo(14., 8.4, 'hilera')
+def tira_c(M, r):
+    """Par de casas: dos pisos de teja y una planta con azotea vivida."""
+    casa_t(M, r, -7., .2, 2, 'muro', 'acento', 'teja', 1.1, balcon=True, vecino=(1, 1))
+    casa_t(M, r, .2, 7., 1, 'segunda', 'mamposteria', 'azotea', 5.6)
+    bugambilia(M, Muro((.2, -3.8), (7., -3.8)), 2.6, 0, 1.4, 2.8, r)
+
+
+@modelo(20.8, 8.4, 'hilera')
+def tira_d(M, r):
+    """Dos aguas bajas, tres pisos angostos con teja y dos pisos a un agua."""
+    casa_t(M, r, -10.4, -2.6, 1, 'segunda', 'acento', 'cuatro', 6.6)
+    casa_t(M, r, -2.6, 3.2, 3, 'muro', 'mamposteria', 'teja', 1.1, balcon=True, vecino=(2, 2))
+    casa_t(M, r, 3.2, 10.4, 2, 'acento', 'segunda', 'agua', 6.1, vecino=(9, 1))
+    macizo(M, -10., -5.4, r)
+
+
+@modelo(13.2, 8.4, 'hilera')
+def tira_e(M, r):
+    """Par bajo: teja corrida y terraza con parra."""
+    casa_t(M, r, -6.6, .8, 1, 'acento', 'segunda', 'teja', 6.2)
+    casa_t(M, r, .8, 6.6, 2, 'muro', 'segunda', 'cuarto', 1.1, vecino=(1, 1))
+    macizo(M, -6.2, -1.8, r)
+
+
+@modelo(7.4, 8.4, 'hilera')
+def tira_f(M, r):
+    """Casa sola de dos aguas para los pedazos cortos."""
+    casa_t(M, r, -3.7, 3.7, 2, 'muro', 'acento', 'teja', 1.1, balcon=True, vecino=(1, 1))
+
+
+@modelo(7., 8.4, 'hilera')
+def tira_g(M, r):
+    """Casa sola de dos plantas con azotea vivida."""
+    casa_t(M, r, -3.5, 3.5, 2, 'segunda', 'acento', 'azotea', 5.8, balcon=True, vecino=(1, 1))
+
+
+@modelo(7.2, 8.4, 'hilera')
+def tira_h(M, r):
+    """Casa sola: terraza al frente y cuarto de teja atrás."""
+    casa_t(M, r, -3.6, 3.6, 2, 'acento', 'mamposteria', 'cuarto', 1.1, vecino=(1, 1))
+    bugambilia(M, Muro((-3.6, -3.8), (3.6, -3.8)), 5.9, 0, 1.2, 4., r)
+
+
+@modelo(9., 7., 'unico')
+def lavaderos(M, r):
+    """Lavaderos del barrio: pila larga con sus tallas, bajo un techo de teja sobre postes."""
+    P = rect(-4.5, -3.5, 4.5, 3.5)
+    base(M, P, 'mamposteria')
+    M.tapa(P, .02, 'piso')
+    M.caja(MARCO, (0, 0, .45), (7.4, 1.3, .9), 'cantera', 0, ('abajo',))
+    M.tapa(rect(-3.5, -.45, 3.5, .45), .92, 'vidrio')
+    M.solidos.append((rect(-3.7, -1.5, 3.7, 1.5), 0, .85))
+    for s in (-1, 1):
+        for k in range(6):
+            x = -3.05 + 1.22 * k
+            M.caja(MARCO, (x, s * 1.05, .42), (1., .8, .84), 'segunda' if k % 2 else 'concreto', 0, ('abajo',))
+    for x in (-4.1, 0, 4.1):
+        for y in (-3.1, 3.1):
+            M.caja(MARCO, (x, y, 1.45), (.2, .2, 2.9), 'madera', 0, ('abajo',))
+            M.solidos.append((rect(x - .12, y - .12, x + .12, y + .12), 0, 2.9))
+    dos_aguas(M, -4.4, 4.4, -3.3, 3.3, 2.9, 1.5, .5, .3, None)
+    tendedero(M, -3.6, 3.6, 2.4, .02, r)
+
+
 # ------------------------------------------------------------------ patios que llenan los huecos
 def patio(M, w, d, suelo='concreto', h=1.7, mat='muro', abierto=1.4):
     P = rect(-w / 2, -d / 2, w / 2, d / 2)

@@ -291,23 +291,38 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	if not cancha.is_empty():
 		m.edificio("cancha", cancha[0], cancha[1], "canada")
 		planner.claim(cancha[2])
+	var pila := _terreno(planner, Colonial.planta("lavaderos") + Vector2.ONE, Rect2(-190, -600, 160, 130), 2.0)
+	if not pila.is_empty():
+		m.edificio("lavaderos", pila[0], pila[1], "plaza")
+		planner.claim(pila[2])
 	for hueco: Rect2 in [Rect2(-215, -640, 90, 70), Rect2(-90, -620, 120, 90), Rect2(-320, -560, 90, 110)]:
 		var sitio := _terreno(planner, Vector2(17, 14), hueco, 7.0)
 		if not sitio.is_empty():
 			_arbolitos(planner, sitio[0])
+	_cruz(planner)
+	var ladera := preload("res://scripts/ladera.gd").new(m, b, planner)
+	for flight: Array in callejones:
+		ladera.escaleras.append([flight[0], flight[1], float(flight[2]) + 0.5])
+	ladera.andadores(["Calle del Agua", "Calle de la Loma", "Calle Alta", "Calle del Mirador", "Carretera Panorámica"], 46.0, func(p: Vector2) -> bool:
+		return Ensanche.contains(p) and Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 165.0)
+	m.frentes(planner, DE_CALLE, "canada")
+	ladera.hileras()
+	ladera.sueltas(func(p: Vector2) -> bool:
+		return Ensanche.contains(p) and Ensanche.shore(p) > 38.0 and Ensanche._canada(p) < 160.0)
+	ladera.cerrar()
 	for flight: Array in callejones:
 		_callejon(planner, flight)
-	m.frentes(planner, DE_CALLE, "canada")
-	planner.fill_interior(DE_LADERA, Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
-		if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and ColonialMundo.asienta(id, p, yaw):
-			m.edificio(id, p, yaw, "canada"), 7.0)
+	# En los huecos que dejan las hileras, patios con sombra y casitas de teja
+	planner.fill_interior(["patio_huerta", "patio_enramada", "g_portalito", "patio_lavadero", "g_teja", "patio_huerta", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
+		if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and _llano(id, p, yaw):
+			m.edificio(id, p, yaw, "canada"), 9.0)
 	# Más arriba las casas se van soltando entre huertas
 	planner.fill_interior(["patio_huerta", "g_patio", "g_portalito", "g_terrazas", "patio_huerta", "g_lamina", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
-		if Ensanche.shore(p) > 40.0 and ColonialMundo.asienta(id, p, yaw):
+		if Ensanche.shore(p) > 40.0 and _llano(id, p, yaw):
 			m.edificio(id, p, yaw, "canada"), 17.0)
 	# La ladera que se ve desde la entrada es muy parada para casas: ahí va la huerta del barrio
 	_arboleda(planner, Rect2(-338, -590, 112, 80), 54, ["fresno_4", "tabachin_3", "nopal_alto"], true)
-	_arboleda(planner, area, 130, ["fresno_4", "fresno_4", "tabachin_3"])
+	_arboleda(planner, area, 230, ["fresno_4", "fresno_4", "fresno_4", "tabachin_3"], true)
 	m.bardas(planner, 1.9, 0.5)
 	var calles := func(p: Vector2) -> bool: return not Ensanche.contains(p) or Ensanche.playa(p) > 0.4
 	m.banquetas(Rect2(-352, -760, 424, 300), 1.8, calles)
@@ -336,6 +351,44 @@ func _terreno(planner: LotPlanner, size: Vector2, zona: Rect2, desnivel: float) 
 	return found
 
 
+func _al_ras(center: Vector2, size: Vector2, yaw: float) -> bool:
+	var suelo := ColonialMundo._fondo(center, size, yaw)
+	var umbral := center + Vector2(sin(yaw), cos(yaw)) * size.y * 0.5
+	return CityGrid.ground_y(umbral.x, umbral.y) - suelo.x < 2.4 and suelo.y - CityGrid.ground_y(umbral.x, umbral.y) < 3.4
+
+
+## Solo donde la casa queda casi al ras: nada de bases de piedra de dos pisos
+func _llano(id: String, p: Vector2, yaw: float) -> bool:
+	var suelo := ColonialMundo._fondo(p, Colonial.planta(id), yaw)
+	return suelo.y - suelo.x < 2.4 and ColonialMundo.asienta(id, p, yaw)
+
+
+## La cruz del barrio, blanca y alta, en lo más alto de la loma, con su atrio y sus bancas
+func _cruz(planner: LotPlanner) -> void:
+	var cima := Vector2.ZERO
+	var alto := -INF
+	for x in range(-306, -236, 4):
+		for z in range(-650, -540, 4):
+			var p := Vector2(x, z)
+			if CityGrid.ground_y(x, z) > alto and planner.fits(LotPlanner.rect_polygon(p, Vector2(13, 13), 0.0), 3.0, 1.0):
+				alto = CityGrid.ground_y(x, z)
+				cima = p
+	if alto == -INF:
+		return
+	planner.claim(LotPlanner.rect_polygon(cima, Vector2(14, 14), 0.0))
+	m.explanada(cima, Vector2(6.0, 6.0), 0.12)
+	var yaw := PI * 0.25
+	for k in 3:
+		b._box(Vector3(4.4 - k * 1.2, 0.55, 4.4 - k * 1.2), b._at(cima, 0.35 + k * 0.5, yaw), "cfc6b4", true)
+	b._box(Vector3(1.1, 13.0, 0.9), b._at(cima, 7.6, yaw), "f4f1e8", true)
+	b._box(Vector3(7.0, 1.1, 0.9), b._at(cima, 10.4, yaw), "f4f1e8")
+	for k in 4:
+		var way := Vector2.from_angle(k * PI * 0.5)
+		m.suelto("banca", cima + way * 5.0, atan2(-way.x, -way.y) + PI, 1.0, true, 0.13)
+		m.suelto("farola", cima + way.rotated(PI * 0.25) * 6.6, 0.0, 1.0, false, 0.1)
+	b._sign(cima + Vector2(0, 8.0), 0.0, "CERRO DE LA CRUZ", "3f4a42")
+
+
 func _arbolitos(planner: LotPlanner, c: Vector2) -> void:
 	planner.claim(LotPlanner.rect_polygon(c, Vector2(17, 14), 0.0))
 	for k in 7:
@@ -361,6 +414,9 @@ func _placita(planner: LotPlanner) -> void:
 	var frente := Vector2(sin(yaw), cos(yaw))
 	m.edificio("capilla", c - frente * 9.0, yaw, "plaza")
 	var patio := c + frente * 8.0
+	m.explanada(patio, Vector2(9.4, 9.0), 0.05)
+	# Hacia la calle queda abierta, sin barda
+	planner.claim(LotPlanner.rect_polygon(c + frente * 20.0, Vector2(22, 14), yaw))
 	m.suelto("fuente", patio, yaw, 0.7, true, 0.06)
 	for s: float in [-1.0, 1.0]:
 		b._prop("fresno_5", patio + lado * s * 8.4 + frente * 2.0, s, 1.0)
@@ -412,7 +468,7 @@ func _callejon(planner: LotPlanner, flight: Array) -> void:
 			var size := Colonial.planta(id)
 			var center := a + way * (t + size.x * 0.5) + normal * (float(flight[2]) + 0.75 + size.y * 0.5)
 			var polygon := LotPlanner.rect_polygon(center, size - Vector2.ONE * 0.1, yaw)
-			if planner.fits(polygon, 1.2, 1.0):
+			if planner.fits(polygon, 1.2, 1.0) and _al_ras(center, size, yaw):
 				# El piso queda al nivel del descanso frente a la puerta: nada de escalones que se metan al paso
 				var puerta: float = Colonial.ficha()[id].puertas[0][0]
 				var umbral := center + Vector2(cos(yaw), -sin(yaw)) * puerta + Vector2(sin(yaw), cos(yaw)) * (size.y * 0.5 + 0.7)
