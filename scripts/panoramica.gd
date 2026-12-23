@@ -14,7 +14,9 @@ const HOYOS := [
 ]
 const AUTOCINEMA := Vector2(-302, -479)
 ## Donde el barandal de la carretera se abre
-const ENTRADAS := [Vector2(-560, -750), Vector2(-315, -764)]
+const ENTRADAS := [Vector2(-560, -750), Vector2(-302, -759)]
+## Estacionamiento del restaurante, entre la carretera y la terraza
+const LOTE_RESTAURANTE := Vector2(-306, -774.5)
 const PATIO_CINE := Vector2(23, 22)
 const Matas := preload("res://scripts/matas.gd")
 const RESTAURANTE := Vector2(-308, -793)
@@ -90,6 +92,68 @@ func build() -> void:
 	_monte()
 
 
+## Piso pegado al terreno, en una sola malla: "asfalto" o "grava"
+func _piso(rects: Array, cual: String) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for r: Array in rects:
+		CityTerrain.patch(st, r[0], r[1], 0.07, 1.0)
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = _material_piso(cual)
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 420.0
+	node.set_meta("movil", true)
+	b.add_child(node)
+
+
+static func _material_piso(cual: String) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_texture = preload("res://assets/city/coast/worn_asphalt_diff_4k.jpg") if cual == "asfalto" else preload("res://assets/city/coast/sandy_gravel_diff_1k.jpg")
+	mat.albedo_color = Color(0.70, 0.78, 0.88) if cual == "asfalto" else Color(0.80, 0.72, 0.60)
+	mat.uv1_triplanar = true
+	mat.uv1_world_triplanar = true
+	mat.uv1_scale = Vector3.ONE * 0.16
+	mat.roughness = 0.95
+	return mat
+
+
+## Raya pintada que sigue el piso
+func _raya(a: Vector2, c: Vector2, color := "e8e4d8", ancho := 0.12) -> void:
+	var n := maxi(1, ceili(a.distance_to(c) / 2.5))
+	var yaw := atan2(c.x - a.x, c.y - a.y)
+	for k in n:
+		var p := a.lerp(c, float(k) / n)
+		var q := a.lerp(c, float(k + 1) / n)
+		var yp := CityGrid.ground_y(p.x, p.y)
+		var yq := CityGrid.ground_y(q.x, q.y)
+		var base := Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, -atan2(yq - yp, p.distance_to(q))), Vector3((p.x + q.x) * 0.5, (yp + yq) * 0.5 + 0.075, (p.y + q.y) * 0.5))
+		b._box(Vector3(ancho, 0.03, p.distance_to(q) + 0.05), base, color)
+
+
+## Rampa de asfalto entre dos puntos, pegada al terreno
+func _franja(a: Vector2, c: Vector2, ancho: float) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var largo := ceili(a.distance_to(c) * 2.0)
+	var lado := (c - a).normalized().orthogonal() * ancho * 0.5
+	for k in largo:
+		for i in 14:
+			# Se abre un poco al llegar a la calle
+			var q := func(u: float, v: float) -> Vector3:
+				var t := u / largo
+				var p := a.lerp(c, t) + lado * (v / 7.0 - 1.0) * (1.0 + 0.45 * smoothstep(0.55, 1.0, t))
+				return Vector3(p.x, CityGrid.ground_y(p.x, p.y) + 0.10, p.y)
+			CityTerrain.quad(st, q.call(k, i), q.call(k + 1, i), q.call(k + 1, i + 1), q.call(k, i + 1), Vector3.UP)
+	var node := MeshInstance3D.new()
+	node.mesh = st.commit()
+	node.material_override = _material_piso("asfalto")
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = 420.0
+	node.set_meta("movil", true)
+	b.add_child(node)
+
+
 # --- Autocinema -------------------------------------------------------------------------------
 
 func _autocinema() -> void:
@@ -135,6 +199,13 @@ func _autocinema() -> void:
 	tela.set_meta("movil", true)
 	b.add_child(tela)
 	b._g.text("AUTOCINEMA EL FARO", 1.25, 0.08, Transform3D(Basis.IDENTITY, Vector3(frente.x, suelo + 8.6, frente.y + 0.5)), b._g.material(Color("f3ead4")))
+	# Todo el lote y su entrada van de grava; cada fila es un lomo con su orilla marcada, de cara a la pantalla
+	_piso([[c + Vector2(0, -0.5), Vector2(22.6, 21.2)], [Vector2(-287.5, -523.0), Vector2(4.0, 22.6)]], "grava")
+	for fila in 3:
+		var z := -5.6 + fila * 7.5
+		_raya(c + Vector2(-20.5, z), c + Vector2(20.5, z), "b9a37c", 0.9)
+		for k in 8:
+			_raya(c + Vector2(-21.0 + k * 6.0, z - 6.0), c + Vector2(-21.0 + k * 6.0, z - 0.6))
 	# Lomos con su poste de bocina y los coches de la función
 	for fila in 3:
 		for k in 7:
@@ -194,6 +265,7 @@ func _golf() -> void:
 		b._sign((club[0] as Vector2) + frente * 14.5, club[1], "CLUB DE GOLF LOS RISCOS", "2f5a3a")
 	for x: float in [-452.0, -431.0]:
 		_pone("tenis", Vector2(x, -463.5), 0.0, "plaza", 1.0)
+		(_alumbra as Callable).call_deferred(b, [[CityGrid.lift(Vector3(x, 7.0, -472.0)), Color(0.96, 0.97, 1.0), 17.0, 3.2], [CityGrid.lift(Vector3(x, 7.0, -455.0)), Color(0.96, 0.97, 1.0), 17.0, 3.2]])
 
 
 ## Mancha ovalada pegada al terreno: green, arena o salida
@@ -236,16 +308,98 @@ func _carretera() -> void:
 	m.edificio("restaurante", RESTAURANTE, PI, "plaza", 0.25)
 	_claim(RESTAURANTE + Vector2(0, 5), Colonial.planta("restaurante") + Vector2(4, 16), PI)
 	b._sign(Vector2(-322, -764), PI, "RESTAURANTE EL MIRADOR", "1f6f78")
-	for k in 4:
-		var p := RESTAURANTE + Vector2(-7.0 + k * 4.6, 18.5)
-		_claim(p, Vector2(3, 5.4))
-		if k != 1:
-			_aparca(["compact-cargo-van", "blue-sedan-car", "brown-hatchback-car"][k % 3], p, PI)
+	_estacionamiento()
 	var gas := _busca("gasolinera", Rect2(-560, -800, 270, 130), 5.0)
 	if not gas.is_empty():
 		var yaw: float = gas[1]
 		var base := Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(Vector3(gas[0].x, 0.0, gas[0].y)))
+		var blanca := Color(0.95, 0.97, 1.0)
+		(_alumbra as Callable).call_deferred(b, [[base * Vector3(-6.0, 4.3, 4.8), blanca, 16.0, 4.5], [base * Vector3(4.0, 4.3, 4.8), blanca, 16.0, 4.5], [base * Vector3(-1.0, 3.2, -2.6), Color(1.0, 0.86, 0.62), 11.0, 2.4]])
+		for x: float in [-8.0, 8.0]:
+			var orilla: Vector3 = base * Vector3(x, 0, 10.8)
+			var sale := Vector2(orilla.x, orilla.z)
+			_franja(sale, _a_la_calle(sale, Vector2(base.basis.z.x, base.basis.z.z)), 6.4)
 		b._g.text("COBRE GAS", 0.9, 0.05, base.translated_local(Vector3(-1.0, 5.95, 10.1)), b._g.material(Color("f6efdf")))
+
+
+## Hasta dónde llega la rampa que sale de `p` hacia `rumbo`: la orilla del asfalto
+static func _a_la_calle(p: Vector2, rumbo: Vector2) -> Vector2:
+	for k in 60:
+		if StreetPlan.street_distance(p) < 7.0:
+			break
+		p += rumbo * 0.5
+	return p
+
+
+## Estacionamiento con su entrada, cajones, arriates y árboles que lo separan de la carretera
+func _estacionamiento() -> void:
+	var c := LOTE_RESTAURANTE
+	_piso([[c, Vector2(17.0, 6.4)]], "asfalto")
+	_franja(Vector2(-302.0, -768.3), _a_la_calle(Vector2(-302.0, -768.3), Vector2(0, 1)), 7.0)
+	_claim(c + Vector2(0, 2), Vector2(37, 18))
+	_claim(Vector2(-302, -762), Vector2(9, 12))
+	for k in 8:
+		_raya(c + Vector2(-16.4 + k * 3.0, -6.2), c + Vector2(-16.4 + k * 3.0, -1.0))
+	for item: Array in [[0, "blue-sedan-car"], [2, "brown-hatchback-car"], [5, "compact-cargo-van"]]:
+		_aparca(item[1], c + Vector2(-14.9 + int(item[0]) * 3.0, -3.5), 0.0)
+	# Guarnición por las orillas, abierta en la entrada y hacia la puerta
+	for tramo: Array in [[Vector2(-17.2, -6.6), Vector2(-17.2, 6.6)], [Vector2(17.2, -6.6), Vector2(17.2, 6.6)], [Vector2(-17.2, 6.6), Vector2(-0.4, 6.6)], [Vector2(8.4, 6.6), Vector2(17.2, 6.6)], [Vector2(-17.2, -6.6), Vector2(8.6, -6.6)]]:
+		_raya(c + tramo[0], c + tramo[1], "cfc8b8", 0.3)
+	for k in 5:
+		b._prop(["fresno_4", "fresno_5", "fresno_4"][k % 3], c + Vector2(-19.4, -5.0 + k * 4.6) if k < 2 else c + Vector2(-15.0 + (k - 2) * 7.0, 9.0), k * 1.3, 0.8)
+	for k in 7:
+		b._prop(["arbusto_flores", "arbusto_grande_flores"][k % 2], c + Vector2(-16.5 + k * 2.3, 7.9), k, 0.9)
+	for k in 5:
+		b._prop("arbusto_flores", c + Vector2(18.6, -5.0 + k * 2.6), k * 2.0, 0.9)
+	for x: float in [-16.0, 0.0, 15.5]:
+		m.suelto("farola", c + Vector2(x, 7.0), 0.0, 1.0, false, 0.05)
+	# Vereda de laja que rodea el restaurante y baja a un mirador con bancas sobre el mar, con jardín a los lados
+	var paseo := [Vector2(-322.6, -777), Vector2(-331, -780), Vector2(-331, -796), Vector2(-324, -809), Vector2(-309, -813), Vector2(-294, -808), Vector2(-287, -795), Vector2(-287, -780)]
+	for k in paseo.size() - 1:
+		_raya(paseo[k], paseo[k + 1], "cbb995", 2.2)
+		var medio: Vector2 = (paseo[k] + paseo[k + 1]) * 0.5
+		var hacia: Vector2 = (medio - RESTAURANTE).normalized()
+		for i in 3:
+			var p: Vector2 = (paseo[k] as Vector2).lerp(paseo[k + 1], (i + 0.5) / 3.0) + hacia * 2.4
+			if Ensanche.shore(p) > 5.0:
+				b._prop(["arbusto_flores", "arbusto_grande_flores", "arbusto_flores"][i], p, k + i * 2.0, 1.0)
+		if k % 2 == 0:
+			m.suelto("farola", medio - hacia * 1.6, 0.0, 1.0, false, 0.05)
+	# Arboledas de la loma, por grupos y sin tapar el mar desde la terraza
+	for grupo: Array in [[Vector2(-347, -784), 7], [Vector2(-352, -801), 5], [Vector2(-268, -772), 6], [Vector2(-266, -790), 5], [Vector2(-340, -768), 4], [Vector2(-280, -767), 3]]:
+		for k in int(grupo[1]):
+			var p: Vector2 = grupo[0] + Vector2.from_angle(k * 2.4) * 3.1 * sqrt(k)
+			if StreetPlan.street_distance(p) > 10.0 and Ensanche.shore(p) > 9.0:
+				b._prop(["fresno_4", "fresno_5", "fresno_3"][k % 3], p, k * 1.9, 0.75 + 0.08 * (k % 4))
+				b._prop("arbusto_grande_flores", p + Vector2(2.2, 1.3), k * 1.1, 1.0)
+	# La loma del mirador: manchones de pasto y nopal entre el restaurante y la orilla
+	var matas := [[] as Array[Transform3D], [] as Array[Transform3D]]
+	for k in 90:
+		var p := RESTAURANTE + Vector2.from_angle(k * 2.4) * (17.0 + 2.6 * sqrt(k))
+		if StreetPlan.street_distance(p) < 10.0 or Ensanche.shore(p) < 7.0 or absf(p.x - c.x) < 20.0 and absf(p.y - c.y) < 11.0 or sin(p.x * 0.31) * sin(p.y * 0.27) < -0.15:
+			continue
+		(matas[1 if k % 4 == 0 else 0] as Array[Transform3D]).append(Transform3D(Basis(Vector3.UP, k * 1.7).scaled(Vector3.ONE * (0.9 + 0.1 * (k % 6))), Vector3(p.x, CityGrid.ground_y(p.x, p.y) - 0.05, p.y)))
+	Matas.sembrar(b, "pasto", matas[0], 190.0)
+	Matas.sembrar(b, "nopal_tuna", matas[1], 190.0)
+
+
+## Luces de verdad de la gasolinera, prendidas de noche junto con las demás
+static func _alumbra(barrios_: Node3D, focos: Array) -> void:
+	var plata := barrios_.get_node_or_null("../Isla/Plata")
+	if plata == null:
+		return
+	for item: Array in focos:
+		var foco := OmniLight3D.new()
+		foco.position = item[0]
+		foco.light_color = item[1]
+		foco.omni_range = item[2]
+		foco.light_energy = item[3]
+		foco.distance_fade_enabled = true
+		foco.distance_fade_begin = 130.0
+		foco.distance_fade_length = 40.0
+		foco.visible = plata.night
+		barrios_.add_child(foco)
+		plata.lights.append(foco)
 
 
 func _mansiones() -> void:
