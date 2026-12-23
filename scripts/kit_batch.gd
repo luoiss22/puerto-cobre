@@ -24,7 +24,10 @@ func add(id: String, xform: Transform3D, paint := Color(0, 0, 0), solid := false
 	if not _items.has(key):
 		_items[key] = []
 	(_items[key] as Array).append([xform, paint])
-	if solid:
+	if solid and (id.begins_with("fresno") or id.begins_with("tabachin") or id.begins_with("pino_")):
+		# De un árbol solo estorba el tronco: bajo la copa se camina y pasan coches
+		collider(Vector3(0.45, 3.0, 0.45), Transform3D(Basis.IDENTITY, xform.origin + Vector3(0, 1.5, 0)))
+	elif solid:
 		var box := KitCatalog.mesh(id).get_aabb()
 		collider(Vector3(box.size.x, box.size.y, box.size.z) * xform.basis.get_scale(),
 			Transform3D(xform.basis.orthonormalized(), xform * box.get_center()))
@@ -40,6 +43,28 @@ func collider(size: Vector3, xform: Transform3D) -> void:
 	if not _bodies.has(sector):
 		_bodies[sector] = []
 	(_bodies[sector] as Array).append([_shapes[key], xform])
+
+
+## Quita las plantas ya puestas alrededor de un punto, con su tope
+func despeja(p: Vector2, radio: float) -> void:
+	for key: Array in _items:
+		var id: String = key[1]
+		if not ["fresno", "tabachin", "pino", "arbusto", "nopal", "agave"].any(func(mata: String) -> bool: return id.begins_with(mata)):
+			continue
+		var quedan := []  # si no queda ninguna, el modelo sale de la lista
+		for item: Array in _items[key]:
+			var o: Vector3 = (item[0] as Transform3D).origin
+			if Vector2(o.x, o.z).distance_to(p) > radio:
+				quedan.append(item)
+				continue
+			for sector: Vector2i in _bodies:
+				_bodies[sector] = (_bodies[sector] as Array).filter(func(cuerpo: Array) -> bool:
+					var c: Vector3 = (cuerpo[1] as Transform3D).origin
+					return Vector2(c.x, c.z).distance_to(Vector2(o.x, o.z)) > 0.6)
+		_items[key] = quedan
+	for key: Array in _items.keys():
+		if (_items[key] as Array).is_empty():
+			_items.erase(key)
 
 
 ## Volumen de oclusión para los edificios grandes

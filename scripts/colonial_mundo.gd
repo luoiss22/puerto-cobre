@@ -761,6 +761,10 @@ func suelto(id: String, p: Vector2, yaw := 0.0, size := 1.0, solid := false, ban
 
 
 ## Farolas alternadas en la orilla de la banqueta
+## Dónde quedó cada farola de banqueta, para no encimarle árboles ni coches
+var postes: Array[Vector2] = []
+
+
 func farolas(area: Rect2, every := 17.0, libre := Vector3.ZERO) -> void:
 	for index in StreetPlan.segments.size():
 		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN | StreetPlan.GRID_EDGE):
@@ -779,6 +783,7 @@ func farolas(area: Rect2, every := 17.0, libre := Vector3.ZERO) -> void:
 			var p := a + along * t + normal * side * (StreetPlan.half_widths[index] + 0.42)
 			if StreetPlan.street_distance(p) > StreetPlan.AVENIDA + 0.3 and CityGrid.deck_y(p.x, p.y) == -INF and p.distance_to(Vector2(libre.x, libre.y)) > libre.z:
 				suelto("farola", p, atan2(along.x, along.y), 1.0, false, ALTO)
+				postes.append(p)
 			t += every
 			side = -side
 

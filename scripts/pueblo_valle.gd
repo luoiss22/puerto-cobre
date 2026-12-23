@@ -57,7 +57,10 @@ func build() -> void:
 	m.bardas(planner, 1.5, 0.3)
 	m.banquetas(Ensanche.PUEBLO, ColonialMundo.ANCHO, func(p: Vector2) -> bool: return p.y > 196.0 and p.x > -470.0)
 	m.farolas(Ensanche.PUEBLO, 16.0, Vector3(c.x, c.y, 26.0))
-	b._scatter(planner, Ensanche.PUEBLO, 46, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande_flores", "fresno_3"])
+	_banquetas_vivas()
+	_papel_picado()
+	_patios()
+	b._scatter(planner, Ensanche.PUEBLO, 170, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande_flores", "fresno_3"])
 	b._sign(Vector2(-462, 97.5), PI * 0.5, "PUEBLO DEL VALLE", "3f4a42")
 	b._sign(Vector2(-540, 214.5), PI, "PUEBLO DEL VALLE", "3f4a42")
 
@@ -95,6 +98,147 @@ func _plaza(c: Vector2) -> void:
 			b._box(Vector3(0.62, 0.46, 0.02), Transform3D(Basis(Vector3.UP, atan2(-way.y, way.x)), Vector3(p.x, h, p.y)), colores[(k + ray) % 5])
 
 
+## Por dónde camina la gente en las banquetas: ida y vuelta por la misma acera
+const ACERAS := [
+	[[Vector2(-499, 110.2), Vector2(-468, 110.2)], 3],
+	[[Vector2(-499, 97.9), Vector2(-458, 97.9)], 3],
+	[[Vector2(-546, 160.6), Vector2(-524, 161.2)], 2],
+	[[Vector2(-546, 148.4), Vector2(-522, 148.8)], 3],
+	[[Vector2(-514, 161.6), Vector2(-480, 164.0)], 3],
+]
+
+
+## Árboles en su cajete, coches subidos a la banqueta, macetas y triciclos a lo largo de las calles
+func _banquetas_vivas() -> void:
+	var puestos: Array[Vector2] = []
+	var coches := 0
+	for index in StreetPlan.segments.size():
+		if StreetPlan.flags[index] & (StreetPlan.DECK | StreetPlan.SUNKEN | StreetPlan.GRID_EDGE):
+			continue
+		var edge := StreetPlan.segments[index]
+		var a := Vector2(edge.x, edge.y)
+		var z := Vector2(edge.z, edge.w)
+		if not Ensanche.PUEBLO.grow(-4.0).has_point((a + z) * 0.5):
+			continue
+		var along := (z - a).normalized()
+		var half := StreetPlan.half_widths[index]
+		var largo := a.distance_to(z)
+		for side: float in [-1.0, 1.0]:
+			var out := Vector2(-along.y, along.x) * side
+			var t := 1.0
+			while t < largo:
+				var borde := a + along * t + out * half
+				t += 2.0
+				var arbol := borde + out * 0.62
+				if puestos.any(func(q: Vector2) -> bool: return q.distance_to(borde) < 7.4) or m.postes.any(func(q: Vector2) -> bool: return q.distance_to(arbol) < 2.4):
+					continue
+				# En las bocacalles no va nada: ahí dan vuelta los coches
+				if StreetPlan.street_distance(arbol) < StreetPlan.AVENIDA + 0.5 or StreetPlan.street_distance(borde + out * 2.2) < StreetPlan.AVENIDA + 1.9:
+					continue
+				var turno := puestos.size()
+				var baldio: bool = planner.fits(LotPlanner.rect_polygon(borde + out * 3.6, Vector2(5.4, 1.6), atan2(out.x, out.y)), 0.0, 0.0)
+				var coche := borde + out * 0.92
+				if baldio and turno % 3 == 1 and coches < 9 and not m.postes.any(func(q: Vector2) -> bool: return q.distance_to(coche) < 3.9):
+					preload("res://scripts/playa_poniente.gd").aparca(["brown-hatchback-car", "compact-cargo-van", "blue-sedan-car"][coches % 3], coche, atan2(-along.x, -along.y) if side > 0.0 else atan2(along.x, along.y))
+					coches += 1
+				else:
+					b._box(Vector3(1.05, 0.05, 1.05), b._at(arbol, 0.16, atan2(along.x, along.y)), "5a4634")
+					b._prop(["tabachin_1", "fresno_3", "fresno_3", "tabachin_3"][turno % 4], arbol, turno * 1.7, [0.72, 0.8, 0.74, 0.68][turno % 4], true)
+				puestos.append(borde)
+
+
+## Tiras de papel picado de lado a lado en la calle del mercado y la de la parroquia
+func _papel_picado() -> void:
+	var colores := ["d9476a", "e8a33d", "3f9f8f", "7a5aa8", "f0ead8", "2f7fc1"]
+	for tramo: Array in [[Vector2(-546, 154.1), Vector2(-523, 154.9), 4], [Vector2(-517, 155.1), Vector2(-499, 155.9), 3], [Vector2(-498, 104), Vector2(-462, 104), 5]]:
+		var a: Vector2 = tramo[0]
+		var z: Vector2 = tramo[1]
+		var out := (z - a).normalized().orthogonal()
+		for k: int in tramo[2]:
+			var c := a.lerp(z, (k + 0.5) / float(tramo[2]))
+			var y := CityGrid.ground_y(c.x, c.y) + 5.3
+			var yaw := atan2(-out.y, out.x)
+			var ancho := [5.0, 5.0]
+			for s: float in [-1.0, 1.0]:
+				# El poste va en la banqueta, detrás del cordón
+				var fuera := 4.4
+				while fuera < 9.0 and StreetPlan.street_distance(c + out * s * fuera) < StreetPlan.AVENIDA + 0.35:
+					fuera += 0.2
+				var poste := c + out * s * fuera
+				ancho[int(s > 0.0)] = fuera
+				b._g.cyl(0.05, 0.07, 6.1, b._at(poste, 3.0), b._g.material(Color("4a3a30")), 6)
+			for i in 13:
+				var u := (i - 6) / 6.0
+				var p := c + out * u * (float(ancho[int(u > 0.0)]) - 0.3)
+				b._box(Vector3(0.6, 0.5, 0.015), Transform3D(Basis(Vector3.UP, yaw), Vector3(p.x, y + u * u * 0.75, p.y)), colores[(i + k) % 6])
+
+
+## Lo que se ve tras las bardas: huertas en surcos, tendederos, gallineros y frutales
+func _patios() -> void:
+	var area := Ensanche.PUEBLO.grow(-3.0)
+	var cual := 0
+	for ix in int(area.size.x / 3.0):
+		for iz in int(area.size.y / 3.0):
+			var p := area.position + Vector2(ix, iz) * 3.0
+			var lote := LotPlanner.rect_polygon(p, Vector2(5.8, 5.8), 0.0)
+			if not planner.fits(lote, 2.6, 0.2) or absf(CityGrid.ground_y(p.x - 3, p.y - 3) - CityGrid.ground_y(p.x + 3, p.y + 3)) > 1.2:
+				continue
+			planner.claim(LotPlanner.rect_polygon(p, Vector2(6.6, 6.6), 0.0))
+			match cual % 4:
+				0:
+					_huerta(p)
+				1:
+					_tendedero(p)
+				2:
+					_gallinero(p)
+				3:
+					b._prop("tabachin_1", p + Vector2(-1.6, 0.8), p.x, 0.85, true)
+					b._prop("arbusto_flores", p + Vector2(1.5, -1.4), p.y, 1.0)
+					b._prop("nopal", p + Vector2(1.9, 1.6), p.x, 1.0)
+			cual += 1
+
+
+func _huerta(p: Vector2) -> void:
+	for k in 5:
+		var x := -2.4 + k * 1.2
+		b._box(Vector3(0.62, 0.2, 5.4), b._at(p + Vector2(x, 0), 0.06), "5b412c")
+		var verde: String = ["4f7f35", "7fa040", "3f6f3a", "8a9a3c", "5f8f46"][k]
+		for i in 8:
+			var alto := [0.35, 0.22, 0.75, 0.28, 0.5][k] as float
+			b._g.sphere(0.24, b._at(p + Vector2(x, -2.4 + i * 0.68), 0.14 + alto * 0.5).scaled_local(Vector3(1.0, alto / 0.48, 1.0)), b._g.material(Color(verde)), 6)
+
+
+func _tendedero(p: Vector2) -> void:
+	var ropa := ["f1ece0", "d9476a", "3f7fb0", "e8a33d", "f1ece0", "4f9a7a", "7a5aa8"]
+	for z: float in [-1.1, 1.1]:
+		for s: float in [-2.7, 2.7]:
+			b._g.cyl(0.05, 0.06, 2.1, b._at(p + Vector2(s, z), 1.05), b._g.material(Color("6b4a30")), 6)
+		b._box(Vector3(5.4, 0.015, 0.015), b._at(p + Vector2(0, z), 2.02), "d8d4c8")
+		for i in 6:
+			var alto := 0.55 + 0.3 * ((i * 3 + int(p.x)) % 3) * 0.6
+			b._box(Vector3(0.62, alto, 0.02), b._at(p + Vector2(-2.1 + i * 0.84, z), 2.0 - alto * 0.5), ropa[(i + int(absf(p.y)) + (2 if z > 0.0 else 0)) % 7])
+	b._prop("fresno_3", p + Vector2(0.4, 2.9), p.y, 0.8, true)
+
+
+func _gallinero(p: Vector2) -> void:
+	var casa: Transform3D = b._at(p + Vector2(-1.6, -1.6), 0.0)
+	b._box(Vector3(2.0, 1.4, 1.5), casa.translated_local(Vector3(0, 0.95, 0)), "8a6238", true)
+	b._g.box(Vector3(2.4, 0.07, 2.0), casa.translated_local(Vector3(0, 1.8, 0)).rotated_local(Vector3.RIGHT, 0.16), b._g.material(Color("9aa3a5"), 0.5, 0.4))
+	b._box(Vector3(0.5, 0.6, 0.04), casa.translated_local(Vector3(0.3, 0.7, 0.77)), "2e231a")
+	for k in 9:
+		for s: float in [-2.8, 2.8]:
+			b._box(Vector3(0.07, 1.0, 0.07), b._at(p + Vector2(-2.8 + k * 0.7, s), 0.5), "7a5c3a")
+			if k > 0 and k < 8:
+				b._box(Vector3(0.07, 1.0, 0.07), b._at(p + Vector2(s, -2.8 + k * 0.7), 0.5), "7a5c3a")
+	for k in 6:
+		var q := p + Vector2(sin(k * 2.4) * 1.9 + 0.3, 0.3 + cos(k * 1.7) * 1.5)
+		var ave: Transform3D = b._at(q, 0.0, k * 1.3)
+		var tono: String = ["f0ece2", "9a4a26", "f0ece2", "3a2c26", "b0642e", "f0ece2"][k]
+		b._g.sphere(0.17, ave.translated_local(Vector3(0, 0.26, 0)).scaled_local(Vector3(0.8, 0.85, 1.2)), b._g.material(Color(tono)), 7)
+		b._g.sphere(0.08, ave.translated_local(Vector3(0, 0.44, 0.19)), b._g.material(Color(tono)), 6)
+		b._box(Vector3(0.03, 0.07, 0.09), ave.translated_local(Vector3(0, 0.53, 0.2)), "c8302a")
+
+
 ## Techumbre del mercado y puestos sueltos en la cuadra de enfrente
 func _mercado() -> void:
 	var at := Vector2(-531.5, 130.5)
@@ -117,4 +261,7 @@ static func paseos() -> Array:
 		vuelta.append(c + Vector2.from_angle(TAU * k / 12.0) * 8.4)
 	var orilla := PackedVector2Array([c + Vector2(-11.6, -13.8), c + Vector2(11.6, -13.8), c + Vector2(11.6, 13.8), c + Vector2(-11.6, 13.8)])
 	var mercado := PackedVector2Array([Vector2(-541, 116), Vector2(-522.6, 116), Vector2(-522.6, 145), Vector2(-541, 145)])
-	return [[vuelta, 5], [orilla, 6], [mercado, 5]]
+	var paseos := [[vuelta, 5], [orilla, 6], [mercado, 5]]
+	for item: Array in ACERAS:
+		paseos.append([PackedVector2Array(item[0]), item[1]])
+	return paseos

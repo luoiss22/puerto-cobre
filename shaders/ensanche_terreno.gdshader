@@ -41,7 +41,10 @@ void fragment() {
 	// Césped cortado de las casas, con las franjas de la podadora
 	float barrio = smoothstep(0.40, 0.60, min(COLOR.g, COLOR.a) + (medio - 0.5) * 0.3);
 	float regado = smoothstep(0.35, 0.65, COLOR.a + (medio - 0.5) * 0.25) * (1.0 - barrio);
-	vec3 cesped = verde * vec3(0.62, 0.95, 0.42) * mix(0.90, 1.06, step(0.5, fract((p.x + p.y) / 3.6)) * (1.0 - smoothstep(50.0, 140.0, dist)));
+	// En las huertas del pueblo el pasto crece sin podadora: manchado, no a rayas
+	float pueblo = 1.0 - smoothstep(0.0, 6.0, max(abs(p.x + 511.0) - 60.0, abs(p.y - 145.0) - 88.0));
+	float corte = mix(mix(0.90, 1.06, step(0.5, fract((p.x + p.y) / 3.6)) * (1.0 - smoothstep(50.0, 140.0, dist))), mix(0.72, 1.18, medio), pueblo);
+	vec3 cesped = mix(verde * vec3(0.62, 0.95, 0.42), seco * 0.9, pueblo * smoothstep(0.45, 0.75, ancho) * 0.6) * corte;
 	suelo = mix(suelo, cesped, regado * (1.0 - COLOR.b * 0.6));
 
 	// Campo del valle: parcelas con distinto cultivo y sus surcos
