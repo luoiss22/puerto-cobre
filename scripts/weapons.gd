@@ -492,7 +492,7 @@ func _sync_model() -> void:
 	if vehicle != null:
 		_weapon_model.visible = arm_pose.holds_right_arm() or arm_pose.holds_left_arm()
 	elif punch_progress < 0.0:
-		_weapon_model.visible = true
+		_weapon_model.visible = not player.nado.activo
 
 
 func _refresh_model(id: String = selected) -> void:

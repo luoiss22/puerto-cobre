@@ -129,6 +129,8 @@ func _ready() -> void:
 			animator.add_animation_library("nado", load(NADO_LIBRARY))
 			_clips["Swim"] = &"nado/Swim_Fwd"
 			_clips["SwimIdle"] = &"nado/Swim_Idle"
+			_clips["Crawl"] = &"nado/Crawl"
+			_clips["Arrow"] = &"nado/Arrow"
 		seated_time = 0.0
 	# Cada ciclo de la animación contiene dos apoyos
 	if _clips.has("Walk"):
@@ -200,6 +202,7 @@ func _physics_process(delta: float) -> void:
 		speed = walk_speed * Ajustes.num("jugador", "velocidad_agachado")
 	if weapons.zoom_enabled():
 		speed = walk_speed * 0.55
+	speed *= nado.vadeo
 	_jump_pending = maxf(0.0, _jump_pending - delta)
 	_ground_grace = EDGE_GRACE if is_on_floor() else maxf(0.0, _ground_grace - delta)
 	if can_move and not weapons.zoom_enabled() and Input.is_action_just_pressed("jump"):
@@ -271,6 +274,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		_update_lean(delta, 0.0, 0.0)
 	_update_animation(actual.length())
+	if nado.clavado:
+		nado.posar_clavado(delta)
 
 
 ## El cuerpo se echa hacia adelante según la velocidad y se ladea hacia adentro de la curva
@@ -374,7 +379,10 @@ func _update_animation(speed: float) -> void:
 		animator.speed_scale = 1.25
 		_play_animation("Roll", 0.08)
 		return
-	if not is_on_floor():
+	if nado.clavado and not is_on_floor():
+		_play_animation("Arrow", 0.25)
+		animator.speed_scale = 0.4
+	elif not is_on_floor():
 		var jump := "RunningJump" if _running_jump else "Jump"
 		_play_animation(jump)
 		if _clips.has(jump) and not String(_clips[jump]).begins_with("ual/"):

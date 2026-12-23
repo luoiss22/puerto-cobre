@@ -14,6 +14,8 @@ var aiming: bool = false
 var target_position: Vector3
 ## Arma que lleva en la mano; con "punos" no se toca la pose
 var weapon := "punos"
+## Nadando el arma va guardada y los brazos quedan libres
+var guardada := false
 ## En el coche se dispara con un solo brazo por la ventana
 var in_vehicle := false
 ## Hacia afuera por la ventana del conductor, en el mundo. Al frente y hacia ese lado se
@@ -63,7 +65,7 @@ func _process_modification() -> void:
 				return
 			_arms[side] = [upper, lower, hand]
 	var delta := get_process_delta_time()
-	var armed := weapon != "punos"
+	var armed := weapon != "punos" and not guardada
 	_blend = move_toward(_blend, 1.0 if aiming and armed else 0.0, delta * 9.0)
 	_low = move_toward(_low, 1.0 if armed and not aiming and not in_vehicle else 0.0, delta * 6.0)
 	if _blend <= 0.0 and _low <= 0.0:
