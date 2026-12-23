@@ -19,6 +19,9 @@ func _cars() -> Array:
 
 func _physics_process(_d: float) -> void:
 	frames += 1
+	# El tráfico lejano se congela: el jugador espera en la explanada de La Lonja
+	if frames == 60:
+		main.player.stand_at(Vector3(980, CityGrid.ground_y(980, -180) + 0.2, -180))
 	if frames == 120:
 		for car in _cars():
 			start[car] = car.global_position

@@ -1,6 +1,6 @@
 extends Node
 ## Revisa el nado: suelta al jugador en el agua cerca de la orilla en muchos puntos y mide si sale solo.
-##   godot --headless --path . --fixed-fps 60 res://_perf/nado_prueba.tscn -- --ensanche [--parte=0/3] [--basico]
+##   godot --headless --path . --fixed-fps 60 res://_perf/nado_prueba.tscn -- --ensanche [--parte=0/3] [--limite=1800] [--basico]
 var main: Node
 var p: PlayerController
 var game: Node
@@ -20,6 +20,9 @@ var fotos := ""
 var toma := -1
 var mar := Vector2.ZERO
 var parte := Vector2i(0, 1)
+var limite := 150  # segundos; para los 695 puntos completos hacen falta unos 1500 por tercio
+var con_lancha := {}
+var cerca := Vector2.INF  # --cerca=x,z: solo los puntos a menos de 40 m
 
 
 func _ready() -> void:
@@ -27,6 +30,11 @@ func _ready() -> void:
 		if a.begins_with("--parte="):
 			var n := a.substr(8).split("/")
 			parte = Vector2i(int(n[0]), int(n[1]))
+		if a.begins_with("--cerca="):
+			var q := a.substr(8).split(",")
+			cerca = Vector2(float(q[0]), float(q[1]))
+		if a.begins_with("--limite="):
+			limite = int(a.substr(9))
 		if a.begins_with("--fotos="):
 			fotos = a.substr(8)
 		lago = lago or a == "--lago"
@@ -68,6 +76,8 @@ func _buscar() -> void:
 				if n % parte.y == parte.x and (not lago or nivel == Presa.LAGO):
 					puntos.append([q, dir, nivel, mejor])
 		y += 24.0
+	if cerca != Vector2.INF:
+		puntos = puntos.filter(func(a: Array) -> bool: return (a[0] as Vector2).distance_to(cerca) < 40.0)
 	print("PUNTOS ", puntos.size(), " de ", n)
 
 
@@ -124,7 +134,7 @@ func _physics_process(delta: float) -> void:
 		k += 1
 		t = 0.0
 		seco = 0.0
-		if k >= puntos.size() or Time.get_ticks_msec() > 150000:
+		if k >= puntos.size() or Time.get_ticks_msec() > limite * 1000:
 			print("SALEN ", bien, " de ", k, " con lancha ", lanchas, " ATORADOS ", mal.size())
 			for m: Array in mal:
 				print("  ATORADO ", m)
@@ -140,10 +150,14 @@ func _physics_process(delta: float) -> void:
 	p.stamina = 1.0
 	Input.action_press("move_forward")
 	Input.action_press("sprint")
+	# La lancha ya lo dejó en tierra: se queda parado en vez de volver corriendo al mar
+	if con_lancha.has(k) and seco > 0.0:
+		_soltar()
 	# Topa con un acantilado y no avanza: pide la lancha
 	Input.action_release("interact")
 	if t > maxf(6.0, float(a[3]) / 4.0 + 3.0) and Engine.get_physics_frames() % 30 == 0:
-		lanchas += 1
+		con_lancha[k] = true
+		lanchas = con_lancha.size()
 		Input.action_press("interact")
 
 
