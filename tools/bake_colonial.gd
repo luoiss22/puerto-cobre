@@ -32,7 +32,7 @@ const MODERNAS := {
 	"piso": [5, "c4bcae", false], "marmol": [6, "cdbf9f", false], "vidrio": [7, "50616b", false], "metal": [8, "2a2b2d", false], "cobre": [9, "9c5a35", false],
 	"agua": [10, "3aa0a6", false], "pasto": [11, "6f8048", false], "luz": [12, "ffdfae", false], "negro": [13, "15130f", false], "tela": [14, "ece7da", false],
 	"hoja": [15, "4b6334", false], "azotea": [16, "cfcac0", false],
-	"cortina_presa": [31, "ece2cf", false],
+	"cortina_presa": [31, "ece2cf", false], "verde": [0, "2f6b3c", false], "cupula": [21, "d9cbb8", false],
 	# De aquí en adelante, solo tools/build_urbanas.py
 	"muro": [17, "ffffff", true], "ladrillo": [18, "a4654c", false], "cortina": [19, "6f8794", false], "acento": [20, "a8705a", false],
 	"cantera": [21, "bdb0a1", false], "sillar": [21, "c4b5a3", false], "moldura": [0, "e4ddcf", false], "mamposteria": [2, "ab9d8a", false],

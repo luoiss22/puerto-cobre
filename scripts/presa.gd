@@ -19,6 +19,8 @@ const POZA := -0.9
 ## cada línea se da por su radio
 const EJE_N := 532.0
 const RADIO := 640.0
+## Espalda del muro, donde empieza el lago: la corona mide casi 50 m de ancho
+const R_ESPALDA := 670.0
 const R_PIE := 588.0
 const R_CARRIL := 540.0
 const R_FRENTE := 532.0
@@ -26,48 +28,45 @@ const R_FRENTE := 532.0
 const ANGULO := 0.545
 const ANGULO_LOSA := 0.5
 const ANGULO_CLARO := 0.49
-## El lago es media elipse atrás del muro: centro en n y medios ejes
-const LAGO_N := -75.0
-const LAGO_EJES := Vector2(312, 190)
-const CAUCE := [Vector2(-722, -70), Vector2(-684, -14), Vector2(-662, 50), Vector2(-656, 120), Vector2(-672, 186),
-	Vector2(-724, 244), Vector2(-802, 282), Vector2(-910, 302)]
+## El lago son dos elipses unidas: la garganta junto al muro y el vaso grande atrás. [centro, medios ejes]
+const GARGANTA := [Vector2(0, -75), Vector2(312, 190)]
+const VASO := [Vector2(-30, -420), Vector2(400, 330)]
+## Calle de arriba, en medio de la corona, y la loma del sur donde el Camino de la Sierra da la vuelta para entrar
+const R_CORONA := 645.0
+const MEDIA_CORONA := 10.0
+const ANGULO_CORONA := 0.5
+const HOMBRO := Vector2(-842, 158)
+const CAUCE := [Vector2(-700, -76), Vector2(-664, -14), Vector2(-648, 50), Vector2(-648, 120), Vector2(-668, 186),
+	Vector2(-724, 254), Vector2(-802, 298), Vector2(-910, 316)]
 ## Nivel del agua a lo largo del cauce: [parte recorrida, nivel]. Llega al mar casi a nivel
 const PERFIL := [[0.0, -0.9], [0.55, -1.1], [0.74, -1.35], [0.82, -1.75], [0.9, -2.6], [1.0, -3.4]]
-const ANCHO_RIO := 32.0
-const TERRENO := Rect2(-1200, -730, 745, 1100)
-const PUENTE := Rect2(-770, 70, 190, 130)
+const ANCHO_RIO := 42.0
+const TERRENO := Rect2(-1680, -896, 1225, 1266)
+const PUENTE := Rect2(-770, 70, 220, 140)
 
 ## Se apaga mientras se trazan las calles, para que su rasante salga del terreno sin cortar
 static var cortada := true
 static var _rio := PackedVector2Array()
 static var _andado := PackedFloat32Array()
-static var _vaso := PackedVector2Array()
 static var _celdas := {}
 static var _suelo := {}
+## Tramos del Camino de la Sierra por cuadro: [a, b, niveles]
+static var _cuesta := {}
 
 
 static func preparar() -> void:
 	cortada = true
 	_suelo.clear()
+	_cuesta.clear()
 	if not _rio.is_empty():
 		return
 	_rio = Ensanche._parejo(Volcan._smooth(PackedVector2Array(CAUCE), 4), 5.0)
 	_andado = PackedFloat32Array([0.0])
 	for i in range(1, _rio.size()):
 		_andado.append(_andado[i - 1] + _rio[i - 1].distance_to(_rio[i]))
-	# El vaso se cierra por atrás del muro
-	_vaso = PackedVector2Array()
-	for k in 81:
-		var t := lerpf(0.7, -PI - 0.7, k / 80.0)
-		var l := Vector2(LAGO_EJES.x * cos(t), LAGO_N + LAGO_EJES.y * sin(t))
-		if _giro(l).y > RADIO + 1.0:
-			_vaso.append(punto(l.x, l.y))
-	var punta := _giro(local(_vaso[0])).x
-	for k in 61:
-		_vaso.append(polar(lerpf(-punta, punta, k / 60.0), RADIO))
 	for i in range(1, _rio.size()):
-		var lo := Vector2i((_rio[i - 1].min(_rio[i]) - Vector2.ONE * 90.0) / 20.0)
-		var hi := Vector2i((_rio[i - 1].max(_rio[i]) + Vector2.ONE * 90.0) / 20.0)
+		var lo := Vector2i((_rio[i - 1].min(_rio[i]) - Vector2.ONE * 130.0) / 20.0)
+		var hi := Vector2i((_rio[i - 1].max(_rio[i]) + Vector2.ONE * 130.0) / 20.0)
 		for x in range(lo.x - 1, hi.x + 1):
 			for y in range(lo.y - 1, hi.y + 1):
 				var key := Vector2i(x, y)
@@ -98,10 +97,6 @@ static func rio() -> PackedVector2Array:
 	return _rio
 
 
-static func vaso() -> PackedVector2Array:
-	return _vaso
-
-
 static func nivel_rio(parte: float) -> float:
 	for i in range(1, PERFIL.size()):
 		if parte <= float(PERFIL[i][0]):
@@ -126,18 +121,27 @@ static func al_rio(p: Vector2) -> Vector2:
 	return Vector2(sqrt(best), nivel_rio(parte))
 
 
+static func _elipse(l: Vector2, cual: Array) -> float:
+	var e := l - (cual[0] as Vector2)
+	var ejes: Vector2 = cual[1]
+	var k0 := (e / ejes).length()
+	return k0 * (1.0 - k0) / maxf(0.00001, (e / (ejes * ejes)).length())
+
+
 ## Metros hacia adentro del vaso; negativo en tierra
 static func _en_vaso(p: Vector2) -> float:
 	var l := local(p)
-	var e := Vector2(l.x, l.y - LAGO_N)
-	var k0 := (e / LAGO_EJES).length()
-	var k1 := maxf(0.00001, (e / (LAGO_EJES * LAGO_EJES)).length())
-	return minf(k0 * (1.0 - k0) / k1, _giro(l).y - RADIO)
+	return minf(-Ensanche._junta(-_elipse(l, GARGANTA), -_elipse(l, VASO), 90.0), _giro(l).y - R_ESPALDA)
+
+
+## Lejos del muro la sierra es ancha; junto a él se estrecha para dejar pasar la carretera
+static func _ancha(l: Vector2) -> float:
+	return smoothstep(-130.0, -320.0, l.y)
 
 
 ## Metros hacia adentro de la poza, que se mete por debajo de los arcos
 static func _en_poza(l: Vector2) -> float:
-	return Ensanche._junta(98.0 - l.x * l.x * 0.0006 - l.y, 246.0 - absf(l.x), 50.0)
+	return Ensanche._junta(lerpf(98.0, 150.0, smoothstep(170.0, 0.0, l.x)) - l.x * l.x * 0.0006 - l.y, 246.0 - absf(l.x), 50.0)
 
 
 ## Fondo y paredes del cañón
@@ -149,33 +153,41 @@ static func _canon(p: Vector2, l: Vector2, ondas: float) -> float:
 	return POZA - 0.3 - d * lerpf(1.6, 0.62, hacia_ciudad) - ondas * smoothstep(0.0, -10.0, d) * lerpf(1.3, 0.5, hacia_ciudad)
 
 
+## Metros desde la cresta hacia afuera: cuenta desde el lago, desde las puntas del muro y desde la loma del sur
+static func _a_la_sierra(p: Vector2, l: Vector2) -> float:
+	var g := _giro(l)
+	var punta := maxf((absf(g.x) - 0.575) * g.y * 1.15, maxf(612.0 - g.y, g.y - 690.0)) + 8.0
+	return minf(minf(-_en_vaso(p), punta), p.distance_to(HOMBRO) - 22.0)
+
+
 ## Sierra que sostiene el lago: una cresta alrededor del vaso que cae con peñas hacia afuera, casi toda al mar
 static func _sierra(p: Vector2, l: Vector2, ondas: float) -> float:
-	var d := -_en_vaso(p)
+	var d := _a_la_sierra(p, l)
 	# Peñas y barrancos, para que la ladera de afuera no sea un plano
 	d += smoothstep(8.0, 40.0, d) * (8.0 * sin(p.x * 0.034 + p.y * 0.026) + 4.0 * sin(p.y * 0.071 - p.x * 0.047 + 1.0) + 1.8 * sin(p.x * 0.13 + p.y * 0.11))
-	if d > 150.0:
+	var w := _ancha(l)
+	if d > 210.0:
 		return -INF
 	var cresta := CORONA + 9.0 + 9.0 * sin(p.x * 0.029 + 0.6) * sin(p.y * 0.026 + 1.9) + ondas
-	for pico: Array in [[Vector2(356, -120), 44.0], [Vector2(-352, -110), 30.0], [Vector2(-90, -292), 46.0], [Vector2(190, -262), 34.0], [Vector2(-250, -232), 22.0]]:
-		cresta += float(pico[1]) * exp(-l.distance_squared_to(pico[0]) / 4200.0)
-	var h := cresta - 4.0 * smoothstep(12.0, 0.0, d) - 2.3 * clampf(d - 14.0, 0.0, 44.0) - 3.1 * maxf(0.0, d - 58.0) + ondas * 1.2 * smoothstep(8.0, 26.0, d)
+	for pico: Array in [[Vector2(356, -120), 44.0], [Vector2(-352, -110), 30.0], [Vector2(-160, -800), 58.0], [Vector2(230, -745), 46.0], [Vector2(410, -480), 40.0], [Vector2(-480, -430), 44.0], [Vector2(-400, -690), 30.0]]:
+		cresta += float(pico[1]) * exp(-l.distance_squared_to(pico[0]) / lerpf(4200.0, 9000.0, w))
+	var h := cresta - 4.0 * smoothstep(12.0, 0.0, d) - lerpf(2.3, 1.7, w) * clampf(d - lerpf(14.0, 40.0, w), 0.0, 44.0) - lerpf(3.1, 2.7, w) * maxf(0.0, d - lerpf(58.0, 84.0, w)) + ondas * 1.2 * smoothstep(8.0, 26.0, d)
 	# Al frente se corta a plomo junto a los estribos para que pase la carretera
-	return minf(h, CAMINO - 0.3 + maxf(0.0, _giro(l).y - 562.0 + ondas * 0.8) * 3.0)
+	return minf(h, CAMINO - 0.3 + maxf(0.0, _giro(l).y - 557.0 + ondas * 0.8) * 3.6)
 
 
 ## 1 en la peña de la sierra y 0 afuera
 static func roca(p: Vector2) -> float:
 	if not TERRENO.has_point(p) or _giro(local(p)).y < 556.0:
 		return 0.0
-	return 1.0 - smoothstep(96.0, 116.0, -_en_vaso(p))
+	return 1.0 - smoothstep(96.0, 116.0, _a_la_sierra(p, local(p)) - 60.0 * _ancha(local(p)))
 
 
 ## Tope del terreno frente a la presa: una vega que baja hacia la poza, para que desde la ciudad se vean los arcos
 static func _vega(l: Vector2) -> float:
 	if l.y < 20.0 or l.x < -300.0:
 		return INF
-	var baja := 14.0 + 19.0 * smoothstep(8.0, 165.0, -_en_poza(l))
+	var baja := 14.0 + 19.0 * smoothstep(8.0, 140.0, -_en_poza(l))
 	return lerpf(baja, 36.0, smoothstep(30.0, 140.0, l.x)) + maxf(0.0, l.x - 235.0) * 0.32
 
 
@@ -186,17 +198,17 @@ static func excavar(p: Vector2, h: float) -> float:
 	var l := local(p)
 	var g := _giro(l)
 	var ondas := 1.6 * sin(p.x * 0.19 + p.y * 0.07) + 1.1 * sin(p.y * 0.31 - p.x * 0.11)
-	var abajo := absf(g.x) < ANGULO and g.y < RADIO
+	var abajo := absf(g.x) < ANGULO and g.y < R_ESPALDA
 	if g.y > 556.0 and not abajo:
-		var d := _en_vaso(p) + ondas * 1.2 * smoothstep(8.0, 30.0, g.y - RADIO)
+		var d := _en_vaso(p) + ondas * 1.2 * smoothstep(8.0, 30.0, g.y - R_ESPALDA)
 		if d > 0.0:
 			# Junto al muro el fondo es hondo: así el terreno no asoma por la cara
 			h = LAGO + 0.5 - minf(12.0, d * 0.8)
-			h = minf(h, lerpf(196.0, h, maxf(smoothstep(6.0, 40.0, g.y - RADIO), smoothstep(0.455, 0.485, absf(g.x)))))
+			h = minf(h, lerpf(196.0, h, maxf(smoothstep(6.0, 40.0, g.y - R_ESPALDA), smoothstep(0.455, 0.485, absf(g.x)))))
 		else:
 			h = maxf(h, _sierra(p, l, ondas))
 	h = minf(h, _vega(l) + ondas * 0.3)
-	if l.y > -120.0 and l.y < 190.0 and absf(l.x) < 340.0:
+	if l.y > -160.0 and l.y < 230.0 and absf(l.x) < 340.0:
 		if abajo and g.y > R_FRENTE - 1.0:
 			h = minf(_canon(p, l, 0.0), CAMINO - 1.6) if absf(g.x) < ANGULO_CLARO else CAMINO - 0.4
 		elif g.y < R_FRENTE:
@@ -205,10 +217,16 @@ static func excavar(p: Vector2, h: float) -> float:
 	if absf(g.x) >= ANGULO and absf(g.x) < 0.6 and g.y > R_FRENTE and g.y < 640.0:
 		h = maxf(h, CAMINO - 0.4 - maxf(0.0, absf(g.x) - 0.572) * 90.0)
 	var r := al_rio(p)
-	if r.x < 100.0:
+	if r.x < 140.0:
 		var fuera := r.x - ANCHO_RIO - ondas * 0.8
-		h = minf(h, r.y - 0.2 + (maxf(-4.6, fuera * 0.6) if fuera < 0.0 else fuera * 0.52 + ondas * 0.35 * smoothstep(0.0, 12.0, fuera)))
+		h = minf(h, r.y - 0.2 + (maxf(-4.6, fuera * 0.6) if fuera < 0.0 else fuera * lerpf(0.52, 3.2, roca(p)) + ondas * 0.35 * smoothstep(0.0, 12.0, fuera)))
 	return h
+
+
+## Arma las tablas de calles antes de repartir el horneado entre hilos
+static func armar_tablas() -> void:
+	_de_calle(CENTRO)
+	_de_cuesta(CENTRO)
 
 
 ## Metros al eje de la calle a nivel de suelo más cercana; las que van volando no cuentan
@@ -218,7 +236,7 @@ static func _de_calle(p: Vector2) -> float:
 			var edge := StreetPlan.segments[index]
 			var a := Vector2(edge.x, edge.y)
 			var b := Vector2(edge.z, edge.w)
-			if StreetPlan.flags[index] & StreetPlan.DECK or not TERRENO.has_point(a):
+			if StreetPlan.flags[index] & StreetPlan.DECK or not TERRENO.has_point(a) or index >= Ensanche.cuesta.x and index < Ensanche.cuesta.y:
 				continue
 			var lo := Vector2i(((a.min(b) - Vector2.ONE * 50.0) / 20.0).floor())
 			var hi := Vector2i(((a.max(b) + Vector2.ONE * 50.0) / 20.0).floor())
@@ -234,6 +252,69 @@ static func _de_calle(p: Vector2) -> float:
 	return sqrt(best)
 
 
+## [metros al eje del Camino de la Sierra, nivel de la calle ahí, y 1 del lado de afuera]
+static func _de_cuesta(p: Vector2) -> Vector3:
+	if _cuesta.is_empty():
+		_cuesta[Vector2i.MAX] = []
+		for index in range(Ensanche.cuesta.x, Ensanche.cuesta.y):
+			var edge := StreetPlan.segments[index]
+			var a := Vector2(edge.x, edge.y)
+			var b := Vector2(edge.z, edge.w)
+			var lo := Vector2i(((a.min(b) - Vector2.ONE * 110.0) / 20.0).floor())
+			var hi := Vector2i(((a.max(b) + Vector2.ONE * 110.0) / 20.0).floor())
+			for x in range(lo.x, hi.x + 1):
+				for y in range(lo.y, hi.y + 1):
+					var key := Vector2i(x, y)
+					if not _cuesta.has(key):
+						_cuesta[key] = []
+					(_cuesta[key] as Array).append([a, b, StreetPlan.levels[index]])
+	var best := INF
+	var nivel := 0.0
+	var cerca_ := p
+	for tramo: Array in _cuesta.get(Vector2i((p / 20.0).floor()), []):
+		var q := Geometry2D.get_closest_point_to_segment(p, tramo[0], tramo[1])
+		var d := q.distance_squared_to(p)
+		if d < best:
+			best = d
+			cerca_ = q
+			nivel = lerpf(tramo[2].x, tramo[2].y, (tramo[0] as Vector2).distance_to(q) / (tramo[0] as Vector2).distance_to(tramo[1]))
+	var centro := punto((VASO[0] as Vector2).x, (VASO[0] as Vector2).y)
+	return Vector3(sqrt(best), nivel, 1.0 if p.distance_squared_to(centro) > cerca_.distance_squared_to(centro) else 0.0)
+
+
+## Camino de la Sierra: sale junto a la Casa del Risco, rodea el lago por afuera de la cresta y llega a la corona
+## por el sur. Cada punto va donde la ladera tiene la altura que le toca a la calle, para cortar lo menos posible
+static func camino_sierra() -> Array:
+	var centro := punto((VASO[0] as Vector2).x, (VASO[0] as Vector2).y)
+	var line := [Vector2(-700, -704), Vector2(-742, -668), Vector2(-792, -652)]
+	const PASOS := 40
+	var desde := -(Vector2(-850, -640) - centro).angle()
+	var hasta := TAU - (Vector2(-946, 196) - centro).angle()
+	for k in PASOS + 1:
+		var t := float(k) / PASOS
+		var dir := Vector2.RIGHT.rotated(-lerpf(desde, hasta, t))
+		var nivel := lerpf(62.0, 246.0, t)
+		var cerca_ := 200.0
+		var lejos := 760.0
+		for _i in 24:
+			var medio := (cerca_ + lejos) * 0.5
+			if _ladera(local(centro + dir * medio), centro + dir * medio) > nivel + 3.0:
+				cerca_ = medio
+			else:
+				lejos = medio
+		line.append(centro + dir * lejos)
+	# Da la vuelta en la loma y toma la calle de la corona
+	line.append_array([Vector2(-892, 186), Vector2(-857, 183), Vector2(-830, 169), Vector2(-821, 148), polar(-0.572, R_CORONA)])
+	return line
+
+
+## La sierra sin peñas ni barrancos
+static func _ladera(l: Vector2, p: Vector2) -> float:
+	var w := _ancha(l)
+	var d := _a_la_sierra(p, l)
+	return CORONA + 8.0 - lerpf(2.3, 1.7, w) * clampf(d - lerpf(14.0, 40.0, w), 0.0, 44.0) - lerpf(3.1, 2.7, w) * maxf(0.0, d - lerpf(58.0, 84.0, w))
+
+
 ## Baja el terreno a `tope`, pero junto a una calle solo lo que da un talud de peña
 static func _rebajar(p: Vector2, h: float, tope: float) -> float:
 	return h if h <= tope else maxf(tope, h - maxf(0.0, _de_calle(p) - 8.5) * 1.6)
@@ -243,9 +324,35 @@ static func _rebajar(p: Vector2, h: float, tope: float) -> float:
 static func tajo(p: Vector2, h: float) -> float:
 	if not cortada or not TERRENO.has_point(p):
 		return h
+	h = _tallar(p, h)
+	var g := _giro(local(p))
+	# Bajo la losa el suelo queda escondido; en la orilla llega al ras para que no haya escalón
+	if absf(g.x) < 0.566 and g.y > 612.0 and g.y < R_ESPALDA + 6.0:
+		h = minf(h, CORONA - lerpf(1.2, 0.04, smoothstep(0.542, 0.549, absf(g.x))))
+	# La entrada del sur: explanada pareja delante de la torre y la loma cortada a los lados
+	var lado := absf(g.y - R_CORONA)
+	if g.x < -0.549 and g.x > -0.59 and lado < 40.0:
+		if lado < 13.0:
+			return CORONA - 0.04 if g.x > -0.58 else lerpf(CORONA - 0.04, h, (-0.58 - g.x) / 0.01)
+		h = minf(h, CORONA + (lado - 13.0) * lerpf(0.0, 3.0, smoothstep(-0.56, -0.59, g.x)))
+	return h
+
+
+static func _tallar(p: Vector2, h: float) -> float:
+	if not cortada or not TERRENO.has_point(p):
+		return h
 	var l := local(p)
 	var g := _giro(l)
-	if absf(g.x) < 0.6 and g.y < RADIO and l.y < 170.0:
+	var cuesta := _de_cuesta(p)
+	if cuesta.x < 96.0 and cuesta.x < _de_calle(p) and not (absf(g.x) < ANGULO and g.y < R_ESPALDA):
+		# Una repisa en la ladera: peña arriba y cantil abajo
+		var orilla := maxf(0.0, cuesta.x - 8.5)
+		h = clampf(Ensanche.relieve(p, 32.0, Ensanche.SEABED), cuesta.y - orilla * 4.6, cuesta.y + orilla * 3.2)
+		# Del lado del mar nada sobresale de la calle, para que se vea al manejar y desde afuera
+		if cuesta.z > 0.5 and cuesta.y > 70.0:
+			h = minf(h, cuesta.y + maxf(0.0, orilla - 14.0) * 3.2)
+		return h
+	if absf(g.x) < 0.6 and g.y < R_ESPALDA and l.y < 210.0:
 		if absf(g.x) < ANGULO_CLARO and g.y > R_FRENTE - 1.0:
 			return minf(h, minf(_canon(p, l, 0.0), CAMINO - 1.6))
 		if g.y <= R_FRENTE - 1.0:
@@ -256,10 +363,10 @@ static func tajo(p: Vector2, h: float) -> float:
 	if r.x < ANCHO_RIO + 14.0:
 		h = _rebajar(p, h, r.y - 0.2 + maxf(-4.6, (r.x - ANCHO_RIO) * 0.52))
 	# Al pie de la sierra la carretera va en una repisa: peña arriba, sin rampas de tierra
-	var fuera := -_en_vaso(p) if g.y > 556.0 and not (absf(g.x) < ANGULO and g.y < RADIO) else 0.0
-	if fuera > 0.0 and fuera < 150.0:
+	var fuera := -_en_vaso(p) if g.y > 556.0 and not (absf(g.x) < ANGULO and g.y < R_ESPALDA) else 0.0
+	if fuera > 0.0 and fuera < 210.0:
 		var lejos := _de_calle(p) - 9.0
-		if lejos > 0.0:
+		if lejos > 0.0 and lejos < 40.0:
 			var ondas := 1.6 * sin(p.x * 0.19 + p.y * 0.07) + 1.1 * sin(p.y * 0.31 - p.x * 0.11)
 			# Arranca suave y termina a plomo: así la malla de 2 m no saca picos
 			h = maxf(h, minf(_sierra(p, l, ondas), h + (0.25 * lejos * lejos if lejos < 6.8 else 3.4 * lejos - 11.56)))
@@ -282,9 +389,9 @@ static func agua(p: Vector2) -> float:
 	var l := local(p)
 	var suelo := CityGrid.ground_y(p.x, p.y)
 	var g := _giro(l)
-	if g.y > RADIO and suelo < LAGO - 0.1 and suelo > 150.0 and _en_vaso(p) > -3.0:
+	if g.y > R_ESPALDA and suelo < LAGO - 0.1 and suelo > 150.0 and _en_vaso(p) > -3.0:
 		return LAGO
-	if suelo < POZA - 0.1 and g.y < RADIO and l.y < 170.0 and _en_poza(l) > -3.0:
+	if suelo < POZA - 0.1 and g.y < RADIO and l.y < 220.0 and _en_poza(l) > -3.0:
 		return POZA
 	var r := al_rio(p)
 	return r.y if r.x < ANCHO_RIO + 4.0 and suelo < r.y - 0.1 else -INF
@@ -296,7 +403,7 @@ static func libre(p: Vector2, margen := 46.0) -> bool:
 		return true
 	var l := local(p)
 	var g := _giro(l)
-	if g.y < RADIO and absf(g.x) < 0.6 and _en_poza(l) > -maxf(26.0, margen) or _en_vaso(p) > (-150.0 if margen > 20.0 else -8.0):
+	if g.y < RADIO and absf(g.x) < 0.6 and _en_poza(l) > -maxf(26.0, margen) or _en_vaso(p) > (-210.0 if margen > 20.0 else -8.0):
 		return false
 	return al_rio(p).x > margen
 
@@ -306,7 +413,7 @@ static func cerca(p: Vector2) -> bool:
 	if not TERRENO.has_point(p):
 		return false
 	var g := _giro(local(p))
-	return g.y > R_FRENTE - 8.0 and (absf(g.x) < 0.56 or _en_vaso(p) > -70.0) and _en_vaso(p) > -110.0
+	return g.y > R_FRENTE - 8.0 and (absf(g.x) < 0.56 or _en_vaso(p) > -70.0) and _en_vaso(p) > -150.0
 
 
 ## Lo que hay entre la cara y la ciudad queda despejado de árboles altos
@@ -346,3 +453,63 @@ static func _volar(index: int, half: float) -> void:
 	var edge := StreetPlan.segments[index]
 	StreetPlan.flags[index] = StreetPlan.flags[index] | StreetPlan.DECK
 	StreetPlan.decks.append([Vector2(edge.x, edge.y), Vector2(edge.z, edge.w), half, StreetPlan.levels[index]])
+
+
+## Calle de la corona, de la loma del sur a la torre del norte
+static func corona() -> void:
+	var line := []
+	for k in 65:
+		line.append(polar(lerpf(-0.572, ANGULO_CORONA, k / 64.0), R_CORONA))
+	for p: Vector2 in [line[0], line[-1]]:
+		StreetPlan.node_levels[p] = CORONA
+	var antes := StreetPlan.segments.size()
+	Ensanche._trazo("Calle de la Corona", line, MEDIA_CORONA, Ensanche.Piso.ASFALTO)
+	for index in range(antes, StreetPlan.segments.size()):
+		_nivel(index, CORONA, CORONA)
+		# El primer tramo todavía pisa la loma
+		if index > antes:
+			_volar(index, 24.0)
+
+
+static func _nivel(index: int, a: float, b: float) -> void:
+	var edge := StreetPlan.segments[index]
+	StreetPlan.levels[index] = Vector2(a, b)
+	StreetPlan.node_levels[Vector2(edge.x, edge.y)] = a
+	StreetPlan.node_levels[Vector2(edge.z, edge.w)] = b
+
+
+static func sierra() -> void:
+	var line := camino_sierra()
+	StreetPlan.node_levels[line[-1]] = CORONA
+	var antes := StreetPlan.segments.size()
+	Ensanche._trazo("Camino de la Sierra", line, StreetPlan.CALLE, Ensanche.Piso.ASFALTO)
+	Ensanche.cuesta = Vector2i(antes, StreetPlan.segments.size())
+	var hecha: PackedVector2Array = Ensanche.calles["Camino de la Sierra"]
+	var total := 0.0
+	for i in range(1, hecha.size()):
+		total += hecha[i].distance_to(hecha[i - 1])
+	var abajo: float = StreetPlan.node_levels[hecha[0]]
+	# Pareja de abajo hasta la loma, con las dos puntas tendidas
+	var nivel := func(t: float) -> float:
+		var u := clampf(t / (1.0 - 62.0 / total), 0.0, 1.0)
+		return lerpf(abajo, CORONA, lerpf(u, smoothstep(0.0, 1.0, u), 0.22))
+	var andado := 0.0
+	for index in range(antes, StreetPlan.segments.size()):
+		var edge := StreetPlan.segments[index]
+		var largo := Vector2(edge.x, edge.y).distance_to(Vector2(edge.z, edge.w))
+		_nivel(index, nivel.call(andado / total), nivel.call((andado + largo) / total))
+		# Se ensancha al llegar, para entrar a la corona sin escalón en la orilla
+		StreetPlan.half_widths[index] = lerpf(StreetPlan.CALLE, MEDIA_CORONA, smoothstep(44.0, 4.0, total - andado - largo))
+		andado += largo
+
+
+## Vuelta de los coches por la corona: suben por el lado de la ciudad y regresan por el del lago
+static func vuelta_corona(a0: float, a1: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for k in 40:
+		out.append(polar(lerpf(a0, a1, k / 39.0), R_CORONA - 6.0))
+	for k in range(1, 6):
+		out.append(polar(a1, R_CORONA) + (polar(a1, R_CORONA - 6.0) - polar(a1, R_CORONA)).rotated(-PI * k / 6.0))
+	for k in 40:
+		out.append(polar(lerpf(a1, a0, k / 39.0), R_CORONA + 6.0))
+	return out

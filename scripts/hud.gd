@@ -856,7 +856,7 @@ class CityMap extends Control:
 		if Cardenillo.enabled:
 			world = world.merge(Cardenillo.AREA.grow(30.0))
 		if Ensanche.enabled:
-			world = world.merge(Rect2(-1150, -850, 640, 1330))
+			world = world.merge(Rect2(-1700, -850, 1190, 1330))
 		return world
 
 	func _fit() -> float:

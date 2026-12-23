@@ -39,6 +39,7 @@ func build() -> void:
 	add_child(presa)
 	presa.build()
 	_trafico()
+	_paseantes()
 	for car in Ensanche.estacionados:
 		get_parent().add_child(car)
 
@@ -300,3 +301,36 @@ func _trafico() -> void:
 		car.route_start_index = start
 		car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
 		get_parent().add_child(car)
+
+
+## Gente paseando por las dos banquetas de la corona y hasta las casetas del lago
+func _paseantes() -> void:
+	const ARRIBA := Presa.CORONA + 0.18
+	var rutas: Array[PackedVector3Array] = []
+	for radio: float in [Presa.RADIO - 12.5, Presa.RADIO + 22.0]:
+		var ruta := PackedVector3Array()
+		for k in range(0, 33):
+			var p := Presa.polar(lerpf(-0.47, 0.47, k / 32.0), radio)
+			ruta.append(Vector3(p.x, ARRIBA, p.y))
+		for k in range(31, 0, -1):
+			ruta.append(ruta[k])
+		rutas.append(ruta)
+	for a: float in [-0.157, 0.157]:
+		var ida := PackedVector3Array()
+		for radio: float in [Presa.RADIO + 20.0, Presa.RADIO + 32.0, Presa.RADIO + 44.0, Presa.RADIO + 55.0]:
+			var p := Presa.polar(a, radio)
+			ida.append(Vector3(p.x, ARRIBA, p.y))
+		ida.append_array([ida[2], ida[1]])
+		rutas.append(ida)
+	var traje := 0
+	for index in rutas.size():
+		var cuantos := 7 if index < 2 else 1
+		for k in cuantos:
+			var persona := Pedestrian.new()
+			persona.route = rutas[index]
+			persona.raised_walkway = true
+			persona.outfit = traje
+			persona.start_segment = (k * rutas[index].size()) / cuantos
+			persona.start_fraction = 0.3
+			traje += 1
+			get_parent().add_child(persona)

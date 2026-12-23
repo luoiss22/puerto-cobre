@@ -12,10 +12,10 @@ const SEABED := Isla.SEABED
 const CACHE_CELL := 2.0
 ## Orilla de la ciudad donde empieza la tierra nueva
 const MURO := 456.0
-const BOUNDS := Rect2(-1200, -900, 1384, 1440)
+const BOUNDS := Rect2(-1680, -900, 1864, 1440)
 enum { PONIENTE = 19, NORTE = 20 }
 ## Van un poco afuera del muro para que la franja de la ciudad siga siendo de la ciudad
-const AREAS := {PONIENTE: Rect2(-1200, -900, 741, 1440), NORTE: Rect2(-459, -900, 643, 441)}
+const AREAS := {PONIENTE: Rect2(-1680, -900, 1221, 1440), NORTE: Rect2(-459, -900, 643, 441)}
 const MAP_COLOR := "5f7a4a"
 
 ## Costa: cada lista da la orilla a lo largo de un lado, y entre punto y punto se redondea.
@@ -42,7 +42,7 @@ const ENTRADAS_NORTE := [-208.0, -104.0, 52.0]
 ## Los cinco miradores que estaban en el muro: [z o x de la orilla, lado], o [punto, giro] si no da al mar.
 ## El Poniente queda sobre la poza, de frente a la presa
 const MIRADORES := {
-	"MIRADOR PONIENTE": [Vector2(-606, -222), 0.0], "MIRADOR DE LA CRUZ": [-470.0, NORTE],
+	"MIRADOR PONIENTE": [Vector2(-566, -214), 0.0], "MIRADOR DE LA CRUZ": [-470.0, NORTE],
 	"MIRADOR EL VIENTO": [-585.0, NORTE], "MIRADOR DEL MINERO": [-345.0, NORTE], "MIRADOR LA CALETA": [44.0, NORTE],
 }
 
@@ -73,6 +73,8 @@ static var calles: Dictionary = {}
 static var pisos: Array[Vector3i] = []
 static var recorridos: Array[PackedVector2Array] = []
 static var tramos := Vector2i.ZERO
+## Primer y último tramo del Camino de la Sierra, que talla su propia repisa (ver Presa)
+static var cuesta := Vector2i.ZERO
 ## Explanada de cada casa: [centro, derecha, frente, media planta, nivel, origen de la casa, cuánto baja el frente]
 static var lotes: Array[Array] = []
 ## Coches que ensanche_mundo.gd pone cuando la escena ya tiene suelo
@@ -273,22 +275,40 @@ static func bake(shaped: Callable) -> void:
 	if not enabled:
 		return
 	var count := Vector2i(roundi(BOUNDS.size.x / CACHE_CELL) + 1, roundi(BOUNDS.size.y / CACHE_CELL) + 1)
+	# Se reparte por filas entre los núcleos: el relieve ya solo lee tablas armadas, y estas dos
+	# se arman en la primera consulta
+	Presa.armar_tablas()
+	var filas := []
+	filas.resize(count.y)
+	var turno := Mutex.new()
+	var tarea := WorkerThreadPool.add_group_task(func(row: int) -> void:
+		var fila := _fila(row, count.x, shaped)
+		turno.lock()
+		filas[row] = fila
+		turno.unlock(), count.y, -1, true)
+	WorkerThreadPool.wait_for_group_task_completion(tarea)
 	var heights := PackedFloat32Array()
-	heights.resize(count.x * count.y)
-	heights.fill(SEABED)
-	for row in count.y:
-		var z := BOUNDS.position.y + row * CACHE_CELL
-		for column in count.x:
-			var x := BOUNDS.position.x + column * CACHE_CELL
-			# Bajo la ciudad queda hondo: ahí manda su propio suelo
-			if (x > -MURO and z > -MURO) or (z > MURO and x > -MURO):
-				continue
-			var p := Vector2(x, z)
-			if shore(p) < -260.0 and _empalme(p) <= 0.0 and not Presa.TERRENO.has_point(p):
-				continue
-			heights[row * count.x + column] = shaped.call(x, z)
+	for fila: PackedFloat32Array in filas:
+		heights.append_array(fila)
 	_cache = heights
 	_cache_count = count
+
+
+static func _fila(row: int, ancho: int, shaped: Callable) -> PackedFloat32Array:
+	var heights := PackedFloat32Array()
+	heights.resize(ancho)
+	heights.fill(SEABED)
+	var z := BOUNDS.position.y + row * CACHE_CELL
+	for column in ancho:
+		var x := BOUNDS.position.x + column * CACHE_CELL
+		# Bajo la ciudad queda hondo: ahí manda su propio suelo
+		if (x > -MURO and z > -MURO) or (z > MURO and x > -MURO):
+			continue
+		var p := Vector2(x, z)
+		if shore(p) < -260.0 and _empalme(p) <= 0.0 and not Presa.TERRENO.has_point(p):
+			continue
+		heights[column] = shaped.call(x, z)
+	return heights
 
 
 static func cached_y(x: float, z: float) -> float:
@@ -377,6 +397,8 @@ static func build_streets() -> void:
 	_trazo("Camino a la Playa", [Vector2(-616, 312), Vector2(-672, 330), Vector2(-724, 346), Vector2(-772, 362)], StreetPlan.CALLE, Piso.TERRACERIA)
 	for k in range(1, CASAS.size()):
 		_entrada(k)
+	Presa.sierra()
+	Presa.corona()
 	# Callejones con escalones entre las calles de La Cañada
 	for callejon: Array in CALLEJONES:
 		StreetPlan.stairs.append([callejon[0], callejon[1], 3.4])
@@ -507,6 +529,25 @@ static func _recorridos() -> void:
 		recorridos.append(Isla.lane(ring, 2.4))
 		ring.reverse()
 		recorridos.append(Isla.lane(ring, 2.4))
+	# Por la corona dan vuelta varios coches; otro sube y baja por la sierra
+	var arriba := Presa.vuelta_corona(-0.46, 0.46)
+	for p in range(1, 6):
+		arriba.append(Presa.polar(-0.46, Presa.R_CORONA) + (Presa.polar(-0.46, Presa.R_CORONA + 6.0) - Presa.polar(-0.46, Presa.R_CORONA)).rotated(-PI * p / 6.0))
+	for k in 5:
+		recorridos.append(arriba.slice(k * 16) + arriba.slice(0, k * 16))
+	var sube: PackedVector2Array = calles["Camino de la Sierra"]
+	var baja := sube.duplicate()
+	baja.reverse()
+	var entero := Isla.lane(sube, 2.4, false)
+	entero.append_array(Presa.vuelta_corona(-0.545, 0.44))
+	entero.append_array(Isla.lane(baja, 2.4, false))
+	# Regresa por la Panorámica y la Punta
+	var punta := _parte("Camino de la Punta", Vector2(-700, -704), Vector2(-652, -688))
+	var ida := punta.duplicate()
+	ida.reverse()
+	entero.append_array(Isla.lane(punta, 2.4, false))
+	entero.append_array(Isla.lane(ida, 2.4, false))
+	recorridos.append(entero)
 
 
 static func piso(index: int) -> int:

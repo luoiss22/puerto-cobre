@@ -168,7 +168,7 @@ func _physics_process(delta: float) -> void:
 		var ceiling := CEILING + (90.0 if Volcan.contains(Vector2(global_position.x, global_position.z)) else 0.0)
 		# Y junto a la presa, para pasar por encima del muro. Sube poco a poco al acercarse
 		if Ensanche.enabled:
-			ceiling += 190.0 * smoothstep(950.0, 420.0, Vector2(global_position.x, global_position.z).distance_to(Presa.CENTRO))
+			ceiling += 200.0 * smoothstep(1000.0, 560.0, Vector2(global_position.x, global_position.z).distance_to(Presa.punto(0.0, -200.0)))
 		if global_position.y > ceiling:
 			goal = minf(goal, (ceiling - global_position.y) * 0.5)
 		# Con el rotor a medias no sostiene todo el peso

@@ -25,12 +25,15 @@ from colonial_piezas import *  # noqa: E402,F403
 CORONA, LAGO, CAMINO, POZA = 260., 250., 34., -.9
 RADIO, EJE_N, R_PIE, R_CARRIL, R_FRENTE = 640., 532., 588., 540., 532.
 UMBRAL = 233.
+R_CORONA = 645.  # eje de la calle de arriba
+CASETAS = [-.43, -.157, .157, .43]
+ESPALDA = -30.  # la corona mide casi 50 m de ancho
 FONDO = -7.  # hasta donde bajan pilas y machones, ya dentro del agua
 
 FIN = .56  # medio ángulo del muro; sus orillas quedan dentro de la peña
-VERTEDOR = .17
-VANOS = 7
-COSTILLAS = [.208, .246, .284, .322, .36, .398, .436, .474, .512]
+VERTEDOR = .34
+VANOS = 13
+COSTILLAS = [.376, .412, .448, .484, .52]
 # Perfil de la cara: (cuánto sale de la línea de la corona, cota)
 CARA = [(52., 33.8), (39., 74.), (28., 116.), (19., 166.), (13.6, 212.), (11.6, 243.)]
 ARCOS, PASO = 13, .98 / 13
@@ -165,13 +168,18 @@ def muro(M):
         curva(M, a0, a1, 11.6, 243., 11.6, 251.5, 'cortina_presa', man=(.8, .8), ao=(.7, .45))
         barrido(M, a0, a1, [(11.6, 245.), (15.4, 247.6), (15.4, 251.5)], 'cortina_presa')
         barrido(M, a0, a1, [(11.6, 251.5), (19., 251.5), (19., 253.2), (20.2, 254.2), (20.2, 260.), (20.2, 261.3), (19.4, 261.3), (19.4, 260.)], 'blanco')
-        curva(M, a0, a1, 19.4, 260., .8, 260., 'piso')
-        barrido(M, a0, a1, [(0, 190.), (0, 261.3), (.8, 261.3), (.8, 260.)], 'cortina_presa', -1)
+        curva(M, a0, a1, 19.4, 260., ESPALDA + .8, 260., 'piso')
+        barrido(M, a0, a1, [(ESPALDA, 190.), (ESPALDA, 260.)], 'cortina_presa', -1)
+    # Tapas de las puntas, por si la peña no las cubre
+    canto = CARA + [(11.6, 251.5), (20.2, 253.), (20.2, 259.9)]
+    for s in (-1, 1):
+        for (e0, z0), (e1, z1) in zip(canto, canto[1:]):
+            M.cara([P(s * FIN, e0, z0), P(s * FIN, e1, z1), P(s * FIN, ESPALDA, z1), P(s * FIN, ESPALDA, z0)], 'cortina_presa', (math.cos(FIN) * s, -math.sin(FIN), 0))
     for a in [s * a for a in COSTILLAS for s in (-1, 1)]:
         costilla(M, a, 3.4, 2.4, 243.)
     # Estribos: la pared se engruesa donde se mete en la peña
     for s in (-1, 1):
-        costilla(M, s * .548, 30., 8., 249.)
+        costilla(M, s * .546, 36., 12., 251.)
     # Galerías: ventanas de tamaño normal, que junto a la pared se ven como puntos
     filas = [VERTEDOR] + COSTILLAS
     for i in range(len(filas) - 1):
@@ -186,7 +194,7 @@ def muro(M):
                         curva(M, a - f, a + f, e0 + .3, z - .4, e1 + .25, z + 2.7, 'blanco')
                     curva(M, a - d, a + d, e0 + .42, z, e1 + .38, z + 2.3, 'luz' if (k + i + int(z)) % 3 == 0 else 'vidrio')
     # Colisión: talud, corona y pretiles
-    perfil = CARA + [(11.6, 251.5), (20.2, 252.), (20.2, 261.3), (19.4, 261.3), (19.4, 260.), (.8, 260.), (.8, 261.3), (0, 261.3), (0, 188.)]
+    perfil = CARA + [(11.6, 251.5), (20.2, 252.), (20.2, 261.3), (19.4, 261.3), (19.4, 260.), (ESPALDA, 260.), (ESPALDA, 188.)]
     n = 64
     for k in range(n):
         a, b = -FIN + 2 * FIN * k / n, -FIN + 2 * FIN * (k + 1) / n
@@ -195,26 +203,28 @@ def muro(M):
 
 
 def vertedor(M):
-    """Siete vanos con compuertas de cobre. El agua cae 195 m por la rampa y pasa bajo la carretera"""
+    """Trece vanos con compuertas de cobre. El agua cae 195 m por la rampa y pasa bajo la carretera"""
     a = VERTEDOR
     rampa = [(e - 2.4, z) for e, z in CARA[:-1]] + [(10.4, UMBRAL)]
     for (e0, z0), (e1, z1) in zip(rampa, rampa[1:]):
         curva(M, -a, a, e0, z0, e1, z1, 'cortina_presa', man=(.8, .9), ao=(.6, .8))
     curva(M, -a, a, 10.4, UMBRAL, 6., UMBRAL + .8, 'cortina_presa', man=(.9, .9), ao=(.8, .6))
-    curva(M, -a, a, 6., UMBRAL + .8, 0, UMBRAL - 2., 'cortina_presa', ao=(.5, .5))
-    curva(M, -a, a, 0, 190., 0, UMBRAL - 2., 'cortina_presa', -1)
+    curva(M, -a, a, 6., UMBRAL + .8, ESPALDA, UMBRAL - 2., 'cortina_presa', ao=(.5, .5))
+    curva(M, -a, a, ESPALDA, 190., ESPALDA, UMBRAL - 2., 'cortina_presa', -1)
     # Puente de la corona sobre los vanos
-    barrido(M, -a, a, [(0, 254.5), (0, 261.3), (.8, 261.3), (.8, 260.)], 'blanco', -1)
-    curva(M, -a, a, 19.4, 260., .8, 260., 'piso')
-    curva(M, -a, a, 20., 254.5, 0, 254.5, 'cortina_presa', -1, ao=(.4, .4))
+    barrido(M, -a, a, [(ESPALDA, 254.5), (ESPALDA, 260.)], 'blanco', -1)
+    curva(M, -a, a, 19.4, 260., ESPALDA + .8, 260., 'piso')
+    curva(M, -a, a, 20., 254.5, ESPALDA, 254.5, 'cortina_presa', -1, ao=(.4, .4))
     barrido(M, -a, a, [(20., 254.5), (20.2, 254.8), (20.2, 261.3), (19.4, 261.3), (19.4, 260.)], 'blanco')
     for k in range(VANOS + 1):
         c = -a + 2 * a * k / VANOS
         costilla(M, c, 4., 3., 232.)
         d = 2.2 / RADIO
-        bloque(M, c - d, c + d, RADIO - 23., RADIO + 5., 226., 266., 'blanco', solido=False)
-        x, y, _ = P(c, 21., 0)
-        farol(M, x, y, 266., 3.2)
+        bloque(M, c - d, c + d, RADIO - 23., RADIO + 37., 226., 259.6, 'blanco', solido=False)
+        # Remates: del lado de la ciudad con su tapa de cobre; del lago, a la altura del pretil
+        bloque(M, c - d, c + d, RADIO - 23.5, RADIO - 19.2, 258., 264.6, 'blanco')
+        bloque(M, c - d * 1.25, c + d * 1.25, RADIO - 24., RADIO - 18.7, 264.6, 265.2, 'cobre', solido=False)
+        bloque(M, c - d, c + d, RADIO + 29.2, RADIO + 37., 258., 261.5, 'blanco')
     for k in range(VANOS):
         c, d = -a + 2 * a * (k + .5) / VANOS, a / VANOS - 2.2 / RADIO
         # Compuerta radial a medio abrir, con sus costillas
@@ -224,40 +234,130 @@ def vertedor(M):
             for t in (-.84, -.6, -.36, -.12, .12, .36, .6, .84):
                 curva(M, c + d * t - .25 / RADIO, c + d * t + .25 / RADIO, 7.6, 239., 11., 254.5, 'cobre')
     # Pileta donde cae el agua antes de meterse bajo la calle
-    bloque(M, -.182, .182, 552., 553.4, CAMINO - .2, CAMINO + 2.6, 'blanco')
+    bloque(M, -.348, .348, 552., 553.4, CAMINO - .2, CAMINO + 2.6, 'blanco')
     for s in (-1, 1):
-        a0, a1 = sorted((s * .182, s * .1795))
+        a0, a1 = sorted((s * .348, s * .3458))
         bloque(M, a0, a1, 553.4, 594., CAMINO - .2, CAMINO + 2.6, 'blanco')
 
 
-def tomas(M):
-    """Torres de toma dentro del lago: asoman sobre la corona"""
+def tuberias(M):
+    """Tubos gemelos que bajan por la cara, entre las costillas de los lados, con abrazaderas"""
     for s in (-1, 1):
-        a = .25 * s
-        x, y, _ = P(a, -34., 0)
-        M.torno((x, y, 0), [(14., 190.), (14., 264.), (16.4, 265.6), (16.4, 268.4), (13., 268.4)], 32, 'blanco')
-        M.torno((x, y, 0), [(12., 268.4), (12., 285.)], 32, 'vidrio')
-        for k in range(18 if M.det < 2 else 0):
-            t = TAU * k / 18
-            M.barra((x + 12.3 * math.cos(t), y + 12.3 * math.sin(t), 268.4), (x + 12.3 * math.cos(t), y + 12.3 * math.sin(t), 285.), .5, 'blanco')
-        M.torno((x, y, 0), [(15.8, 284.4), (16.3, 286.2), (13.6, 291.2), (7., 298.2), (1.6, 301.6), (.5, 310.), (0, 310.6)], 32, 'cobre')
-        M.solidos.append(([(x + 14.4 * math.cos(TAU * k / 12), y + 14.4 * math.sin(TAU * k / 12)) for k in range(12)], 190., 286.))
-        bloque(M, a - 2.4 / RADIO, a + 2.4 / RADIO, RADIO - .8, RADIO + 21., 258.2, 260., 'cortina_presa', ('lados',))
-        for t in (-1, 1):
-            b = a + 2.3 * t / RADIO
-            bloque(M, b - .12 / RADIO, b + .12 / RADIO, RADIO, RADIO + 21., 260., 261.2, 'metal')
+        for t in (.388, .4, .46, .472):
+            puntos = [P(s * t, e + 1.7, z) for e, z in CARA if z > 60]
+            puntos = [P(s * t, sale(47.) + 1.7, 47.)] + puntos
+            for a, b in zip(puntos, puntos[1:]):
+                M.barra(a, b, 1.15, 'cobre', 8 if not M.det else 5)
+            if M.det < 2:
+                for z in range(60, 240, 18):
+                    f = L(s * t, RADIO - sale(z))
+                    caja(M, f, -1.7, 1.7, -.6, 3.2, z - .5, z + .5, 'cortina_presa', solido=False)
+
+
+def corona(M):
+    """Lo de arriba: banquetas anchas a los lados de la calle, faroles, pretiles y postes de la malla"""
+    R0 = R_CORONA - 10.
+    R1 = R_CORONA + 10.
+    for r0, r1 in ((RADIO - 19.4, R0), (R1, RADIO + 29.2)):
+        bloque(M, -.5565, .5565, r0, r1, CORONA - .1, CORONA + .16, 'piso', solido=False)
+        macizo(M, -.5565, .5565, r0, r1, CORONA - .5, CORONA + .16)
+    # Pretil del lago, abierto donde salen las pasarelas
+    bordes = [-.5565] + [a + s * 4.6 / (RADIO + 30) for a in CASETAS for s in (-1, 1)] + [.5565]
+    for a0, a1 in zip(bordes[::2], bordes[1::2]):
+        bloque(M, a0, a1, RADIO + 29.2, RADIO + 30., CORONA - .1, CORONA + 1.3, 'blanco')
+    n = 27
+    for k in range(n):
+        a = -.49 + .98 * k / (n - 1)
+        for r in (R0 - 1.6, R1 + 1.6):
+            x, y, _ = P(a, RADIO - r, 0)
+            farol(M, x, y, CORONA + .16, 6.4)
+    # Postes de la malla: derechos y con la punta echada hacia la calle, para el alambre de púas
+    if not M.det:
+        for k in range(161):
+            a = -.503 + 1.006 * k / 160
+            M.barra(P(a, 18.9, CORONA), P(a, 18.9, 264.4), .06, 'metal')
+            M.barra(P(a, 18.9, 264.4), P(a, 17.9, 265.3), .05, 'metal')
+
+
+def casetas(M):
+    """Casetas de toma dentro del lago: ocho lados, cúpula de piedra y puerta verde, al final de una pasarela"""
+    for a in CASETAS:
+        f = L(a, RADIO + 72.)
+        x, y, _ = f(0, 0, 0)
+        esq = lambda r, z: [f(r * math.cos(TAU * (k + .5) / 8), r * math.sin(TAU * (k + .5) / 8), z) for k in range(8)]
+        prev = None
+        for r, z, mat in ((16.5, 190., 'cortina_presa'), (16.5, 257.6, 'cortina_presa'), (17.6, 258.4, 'blanco'), (17.6, 260.16, 'blanco'), (13.6, 260.16, 'piso'),
+                          (13.6, 270., 'blanco'), (14.7, 270.3, 'blanco'), (14.7, 272., 'blanco'), (12.7, 272., 'blanco')):
+            A = esq(r, z)
+            if prev:
+                for k in range(8):
+                    j = (k + 1) % 8
+                    m = (A[k] + A[j]) / 2 - f(0, 0, z)
+                    arriba = 0 if abs(z - prev[1]) > .5 else (1 if r < prev[2] else -1)
+                    M.cara([prev[0][k], prev[0][j], A[j], A[k]], mat, (m.x, m.y, 0) if not arriba else (0, 0, arriba))
+            prev = (A, z, r)
+        M.torno((x, y, 0), [(12.9 * math.cos(math.pi / 2 * i / 8), 272. + 11.4 * math.sin(math.pi / 2 * i / 8)) for i in range(8)] + [(.5, 283.3), (.5, 285.4), (0, 286.6)], 32, 'cupula')
+        M.solidos.append(([tuple(q[:2]) for q in esq(17.4, 0)][::-1], 190., 260.16))
+        M.solidos.append(([tuple(q[:2]) for q in esq(13.6, 0)][::-1], 260., 278.))
+        ap = 13.6 * math.cos(math.pi / 8)
+        hacia = f(0, 1, 0) - f(0, 0, 0)
+        q = lambda u0, u1, z0, z1, o, mat: M.cara([f(u0, o, z0), f(u1, o, z0), f(u1, o, z1), f(u0, o, z1)], mat, hacia)
+        caja(M, f, -2.9, 2.9, ap - .2, ap + .4, 260.16, 267.4, 'cortina_presa', .08, solido=False)
+        q(-2.2, 2.2, 260.2, 264.9, ap + .43, 'verde')
+        q(-2.2, 2.2, 265.2, 266.9, ap + .43, 'negro')
+        if M.det < 2:
+            q(-.04, .04, 260.2, 264.9, ap + .45, 'negro')
+            for s in (-1, 1):
+                q(*sorted((s * .5, s * 1.4)), 263.2, 264., ap + .45, 'negro')
+                q(*sorted((s * 3.4, s * 4.9)), 261.4, 263., ap + .04, 'negro')
+            q(-.6, .6, 267.7, 268.3, ap + .06, 'luz')
+        # Pasarela: sale de la corona y se apoya en dos machones
+        g = L(a, 0.)
+        r0, r1 = RADIO + 29., RADIO + 72. - ap + .2
+        caja(M, g, -4.6, 4.6, -r1, -r0, 258.8, 260.16, 'piso', .05)
+        for r in (RADIO + 44.,):
+            caja(M, g, -3.6, 3.6, -r - 1.2, -r + 1.2, 190., 258.8, 'cortina_presa', .1)
+        for s in (-1, 1):
+            u0, u1 = sorted((s * 4.3, s * 4.45))
+            M.solidos.append(([tuple(g(u, -r, 0)[:2]) for u, r in ((u0, r0), (u0, r1 - 3.), (u1, r1 - 3.), (u1, r0))], 260., 262.1))
 
 
 def garitas(M):
-    """Dos torres en las puntas de la corona"""
+    """Una torre en cada punta de la corona; la calle pasa por en medio"""
     for s in (-1, 1):
-        f = L(s * .53, RADIO - 10.)
-        caja(M, f, -12., 12., -14., 12., 246., 284., 'blanco', .2)
-        caja(M, f, -13.2, 13.2, -15.2, 13.2, 281., 284.6, 'blanco', .15, solido=False)
-        for u in (-8.4, -4.2, 0, 4.2, 8.4):
-            for z in (264., 272.6):
-                M.cara([f(u - 1.2, 12.06, z), f(u + 1.2, 12.06, z), f(u + 1.2, 12.06, z + 6.), f(u - 1.2, 12.06, z + 6.)], 'luz', f(0, 1, 0) - f(0, 0, 0))
-        techo_cobre(M, L(s * .53, RADIO - 9.), 12., 13., 284.6, 19., 2.2)
+        f = L(s * .53, RADIO + 5.)
+        caja(M, f, -16., 16., -29., 24., 238., 246., 'cortina_presa', .2, solido=False)
+        for o0, o1 in ((-31., -11.4), (11.4, 26.4)):
+            caja(M, f, -17., 17., o0, o1, 246., 288., 'blanco', .02)
+        caja(M, f, -17., 17., -11.4, 11.4, 246., 259.9, 'blanco', .02, solido=False)
+        caja(M, f, -17., 17., -11.4, 11.4, 270.5, 288., 'blanco', .02)
+        for u in (-17.2, 17.2):
+            caja(M, f, u - .3, u + .3, -12.6, 12.6, 270.5, 272., 'cobre', .05, solido=False)
+        if s > 0:
+            # La del norte cierra la calle con su portón
+            caja(M, f, 3., 4., -11.4, 11.4, 259.9, 270.5, 'cortina_presa', .1)
+            hacia = f(-1, 0, 0) - f(0, 0, 0)
+            M.cara([f(2.95, -6., 260.), f(2.95, 6., 260.), f(2.95, 6., 267.), f(2.95, -6., 267.)], 'verde', hacia)
+            for o in (-3., 0, 3.):
+                M.cara([f(2.92, o - .05, 260.), f(2.92, o + .05, 260.), f(2.92, o + .05, 267.), f(2.92, o - .05, 267.)], 'negro', hacia)
+        caja(M, f, -18.4, 18.4, -32.4, 27.8, 284.4, 288.8, 'blanco', .2, solido=False)
+        for u in (-12.8, -8.5, -4.3, 0, 4.3, 8.5, 12.8):
+            for z in (264., 274.):
+                M.cara([f(u - 1.3, 26.46, z), f(u + 1.3, 26.46, z), f(u + 1.3, 26.46, z + 7.), f(u - 1.3, 26.46, z + 7.)], 'luz', f(0, 1, 0) - f(0, 0, 0))
+        # Zócalo de piedra, ventanas altas y cornisa intermedia en los dos lados por donde entra la calle
+        for u, w in ((-17., -1), (17., 1)):
+            hacia = f(w, 0, 0) - f(0, 0, 0)
+            uu = u + w * .06
+            for o0, o1 in ((-31., -13.), (13., 26.4)):
+                M.cara([f(uu, o0, 260.), f(uu, o1, 260.), f(uu, o1, 263.2), f(uu, o0, 263.2)], 'piedra', hacia)
+                for k in range(3):
+                    c = o0 + (o1 - o0) * (k + .5) / 3
+                    for z0, z1 in ((265.6, 270.2), (275.4, 282.)):
+                        M.cara([f(uu, c - 1.2, z0), f(uu, c + 1.2, z0), f(uu, c + 1.2, z1), f(uu, c - 1.2, z1)], 'luz' if k == 1 else 'vidrio', hacia)
+            for o in (-7.2, -2.4, 2.4, 7.2):
+                M.cara([f(uu, o - 1.2, 275.4), f(uu, o + 1.2, 275.4), f(uu, o + 1.2, 282.), f(uu, o - 1.2, 282.)], 'vidrio', hacia)
+            caja(M, f, min(u, u + w * .5), max(u, u + w * .5), -31.4, 26.8, 272.4, 273.3, 'cortina_presa', .05, solido=False)
+        techo_cobre(M, L(s * .53, RADIO + 7.3), 17., 28.7, 288.8, 22., 2.4)
 
 
 # --------------------------------------------------------------------- plataforma y arcos
@@ -282,7 +382,7 @@ def plataforma(M):
             x, y, _ = f(0, 0, 0)
             farol(M, x, y, CAMINO + 1.5, 4.6)
         # Defensa del lado del patio, con pasos
-        for a0, a1 in ((-.485, -.45), (-.42, -.34), (-.32, -.22), (-.18, .18), (.2, .27), (.29, .37), (.39, .47)):
+        for a0, a1 in ((-.485, -.44), (-.42, -.365), (-.345, .345), (.365, .42), (.44, .485)):
             n = round((a1 - a0) * 546.6 / 5)
             for k in range(n):
                 p, q = P(a0 + (a1 - a0) * k / n, e(546.6), CAMINO), P(a0 + (a1 - a0) * (k + 1) / n, e(546.6), CAMINO)
@@ -292,7 +392,7 @@ def plataforma(M):
 
 
 def arcos(M):
-    """Trece arcos de 30 m de claro sobre la poza; por los siete del centro sale el agua"""
+    """Trece arcos de 30 m de claro sobre la poza; por los nueve del centro sale el agua"""
     luz, arranque, fondo, z1 = 30., 14., 552., 32.
     r = luz / 2
     seg = (24, 14, 8)[M.det]
@@ -316,11 +416,11 @@ def arcos(M):
                 M.cara([P(A(a), h, arranque + za), P(A(b), h, arranque + zb), P(A(b), F, arranque + zb), P(A(a), F, arranque + za)], 'blanco', N[0] + N[1], ao=[.7] * 4)
                 M.cara([P(A(a * g), h, arranque + za * g), P(A(b * g), h, arranque + zb * g), P(A(b * g), F, arranque + zb * g), P(A(a * g), F, arranque + za * g)], 'blanco', -(N[0] + N[1]))
         M.cara([P(A(-r), B, FONDO), P(A(r), B, FONDO), P(A(r), B, arranque), P(A(-r), B, arranque)], 'cortina_presa', hacia, ao=[.35, .35, .3, .3])
-        if abs(k) < 4:
+        if abs(k) < 5:
             # Boca por donde sale el agua que pasó bajo la carretera
             f = L(c, fondo)
-            caja(M, f, -12., 12., 0, 5., 17.4, 18.8, 'blanco', .08, solido=False)
-            M.cara([f(-11.4, .06, 18.8), f(11.4, .06, 18.8), f(11.4, .06, 24.5), f(-11.4, .06, 24.5)], 'negro', hacia)
+            caja(M, f, -14., 14., 0, 5., 17.4, 18.8, 'blanco', .08, solido=False)
+            M.cara([f(-13.6, .06, 18.8), f(13.6, .06, 18.8), f(13.6, .06, 24.5), f(-13.6, .06, 24.5)], 'negro', hacia)
         elif M.det < 2:
             # Ventanas de la galería baja
             f = L(c, fondo)
@@ -354,11 +454,11 @@ def arcos(M):
 
 
 # --------------------------------------------------------------------- patio de máquinas
-def casa_maquinas(M):
-    """Casa de máquinas de 110 m. Junto a la pared se ve como un juguete, y esa es la idea"""
-    f = L(-.33, 571.)
+def casa_maquinas(M, a):
+    """Casa de máquinas de 72 m, una a cada lado de las caídas. Junto a la pared se ve como un juguete, y esa es la idea"""
+    f = L(a, 571.)
     hacia = f(0, 1, 0) - f(0, 0, 0)
-    h, o0, o1, z0, z1 = 55., -10., 10., CAMINO, 50.
+    h, o0, o1, z0, z1 = 36., -10., 10., CAMINO, 50.
     caja(M, f, -h, h, o0, o1, z0 - .2, z0 + 1.6, 'piedra', .08)
     caja(M, f, -h + .4, h - .4, o0, o1 - .4, z0 + 1.6, z1, 'blanco', .08)
     caja(M, f, -h - .3, h + .3, o0, o1 + .3, z1, z1 + 1.1, 'blanco', .08, solido=False)
@@ -373,7 +473,7 @@ def casa_maquinas(M):
         M.cara([f(-h + .5, oa, za), f(h - .5, oa, za), f(h - .5, ob, zb), f(-h + .5, ob, zb)], 'cobre', nn((oa + ob) / 2, (za + zb) / 2), nor=[nn(oa, za), nn(oa, za), nn(ob, zb), nn(ob, zb)])
     for u, s in ((-h + .5, -1), (h - .5, 1)):
         M.cara([f(u, *pt(i)) for i in range(seg + 1)], 'blanco', (f(1, 0, 0) - f(0, 0, 0)) * s)
-    n = 21
+    n = 14
     w = (2 * h - 2.) / n
     for k in range(n):
         u, a0 = -h + 1. + w * (k + .5), 1.4
@@ -389,68 +489,18 @@ def casa_maquinas(M):
                 caja(M, f, u - a0, u + a0, o1 - .4, o1 - .28, z0 + z, z0 + z + .08, 'metal', 0, ('atras',), solido=False)
 
 
-def contenedor(M, f, u, o, z, mat, giro=0):
-    """Caja de 6 m con sus costillas"""
-    a, b = (3.05, 1.22) if not giro else (1.22, 3.05)
-    caja(M, f, u - a, u + a, o - b, o + b, z, z + 2.6, mat, .03)
-    if M.det or giro:
-        return
-    for k in range(-9, 10):
-        caja(M, f, u + k * .3 - .07, u + k * .3 + .07, o + b, o + b + .05, z + .2, z + 2.4, mat, 0, ('atras',), solido=False)
-
-
-def patio(M):
-    # Transformadores con aletas y aisladores, entre la casa de máquinas y la pileta
-    for k in range(6):
-        f = L(-.482 + k * .0105, 568.)
-        caja(M, f, -1.9, 1.9, -1.4, 1.4, CAMINO, CAMINO + .4, 'cortina_presa', .04)
-        caja(M, f, -1.5, 1.5, -1., 1., CAMINO + .4, CAMINO + 3.4, 'metal', .06)
-        if M.det == 0:
-            for i in range(7):
-                caja(M, f, -1.25 + i * .4, -1.15 + i * .4, 1., 1.4, CAMINO + .7, CAMINO + 3., 'metal', 0, ('atras',), solido=False)
-        for i in (-.9, 0, .9):
-            x, y, _ = f(i, 0, 0)
-            M.torno((x, y, CAMINO + 3.4), [(.2, 0), (.09, .15), (.2, .3), (.09, .45), (.2, .6), (.07, .75), (.05, 1.4)], 8, 'blanco')
-    # Contenedores apilados, como en cualquier obra que nunca se acaba de recoger
-    tonos = ['teja', 'tela_azul', 'tela_ocre', 'tela_gris']
-    n = 0
-    azar = random.Random(7)
-    for g in range(22):
-        a = .198 + g * .0125
-        if .33 < a < .372:
-            continue
-        for r in (581., 577.6, 574.2, 562.):
-            pisos = azar.choice((0, 1, 2, 3, 4) if r > 570 else (0, 0, 1, 2))
-            for k in range(pisos):
-                contenedor(M, L(a, r), (n % 3 - 1) * .2, 0, CAMINO + 2.6 * k, tonos[(n * 7 + k * 3) % 4])
-                n += 1
-    # Grúa pórtico de cobre a mitad del patio
-    f = L(.351, 571.)
-    for u in (-7., 7.):
-        for o in (-8., 8.):
-            caja(M, f, u - .5, u + .5, o - .5, o + .5, CAMINO, CAMINO + 15., 'cobre', .05)
-        caja(M, f, u - .6, u + .6, -8.5, 8.5, CAMINO, CAMINO + 1., 'metal', .05, solido=False)
-        caja(M, f, u - .6, u + .6, -10., 12., CAMINO + 14., CAMINO + 15.6, 'cobre', .05, solido=False)
-    caja(M, f, -7.5, 7.5, 1., 2.4, CAMINO + 15.4, CAMINO + 16.8, 'cobre', .05, solido=False)
-    caja(M, f, -2., 2., .2, 3.2, CAMINO + 16.4, CAMINO + 18.6, 'blanco', .08, solido=False)
-    M.barra(f(0, 1.7, CAMINO + 15.4), f(0, 1.7, CAMINO + 6.), .08, 'metal')
-    contenedor(M, f, 0, 1.7, CAMINO + 3.4, 'tela_azul')
-
-
 def presa(M, r):
     M.rampas = []
     muro(M)
     vertedor(M)
-    tomas(M)
+    tuberias(M)
+    corona(M)
+    casetas(M)
     garitas(M)
     plataforma(M)
     arcos(M)
-    casa_maquinas(M)
-    patio(M)
-    if M.det < 2:
-        for a in [s * t for t in (.19, .227, .265, .303, .341, .379, .417, .455, .493) for s in (-1, 1)]:
-            x, y, _ = P(a, 18.6, 0)
-            farol(M, x, y, CORONA, 6.)
+    for s in (-1, 1):
+        casa_maquinas(M, s * .43)
 
 
 def main():
@@ -467,7 +517,7 @@ def main():
             bc.solido('presa_solido', M)
     bpy.ops.export_scene.gltf(filepath=os.path.join(destino, 'presa.glb'), export_format='GLB', export_yup=True, export_apply=False,
                               export_materials='EXPORT', export_normals=True, export_tangents=False, export_texcoords=True, export_animations=False)
-    json.dump({'presa': {'ancho': 700., 'fondo': 200., 'alto': round(alto, 2), 'oclusor': []}}, open(os.path.join(destino, 'catalogo.json'), 'w', encoding='utf-8'), indent=1)
+    json.dump({'presa': {'ancho': 700., 'fondo': 230., 'alto': round(alto, 2), 'oclusor': []}}, open(os.path.join(destino, 'catalogo.json'), 'w', encoding='utf-8'), indent=1)
     print(f'MODELO presa: {cuenta[0]} de cerca, {cuenta[1]} de lejos, {cuenta[2]} al fondo, {alto:.1f} m')
 
 
