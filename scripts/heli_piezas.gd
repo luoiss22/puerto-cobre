@@ -5,8 +5,6 @@ const DISCO: Shader = preload("res://shaders/rotor.gdshader")
 ## Cadera del tripulante sobre cada asiento, en el espacio del modelo
 const ASIENTO_PILOTO := Vector3(0.32, -0.30, -0.86)
 const ASIENTO_COPILOTO := Vector3(-0.32, -0.30, -0.86)
-const RADIO_PRINCIPAL := 5.1
-const RADIO_COLA := 0.8
 
 
 ## Cuerpo de assets/gente quieto en la postura de manejo
@@ -25,13 +23,17 @@ static func sentar(modelo: Node3D, quien: String, asiento: Vector3) -> Node3D:
 
 
 ## Disco borroso que reemplaza a las palas cuando el rotor va rápido
-static func disco(rotor: Node3D, de_cola: bool) -> MeshInstance3D:
+static func disco(rotor: Node3D, de_cola: bool, cuantas := 4) -> MeshInstance3D:
+	var caja := (rotor.find_child("Palas*", false, false) as MeshInstance3D).get_aabb()
+	var radio := maxf(caja.end.y, caja.end.z) if de_cola else maxf(caja.end.x, caja.end.z)
+	# El rotor carenado es chico, de ocho palas y sin puntas pintadas
+	var carenado := de_cola and radio < 0.6
 	var plano := PlaneMesh.new()
-	plano.size = Vector2.ONE * (RADIO_COLA if de_cola else RADIO_PRINCIPAL) * 2.0
+	plano.size = Vector2.ONE * radio * 2.0
 	var material := ShaderMaterial.new()
 	material.shader = DISCO
-	material.set_shader_parameter("palas", 2.0 if de_cola else 4.0)
-	material.set_shader_parameter("punta", Vector2(0.61, 0.9) if de_cola else Vector2(0.912, 0.951))
+	material.set_shader_parameter("palas", 8.0 if carenado else 2.0 if de_cola else float(cuantas))
+	material.set_shader_parameter("punta", Vector2(2.0, 3.0) if carenado else Vector2(0.61, 0.9) if de_cola else Vector2(0.912, 0.951))
 	plano.material = material
 	var pieza := MeshInstance3D.new()
 	pieza.name = "Disco"

@@ -13,6 +13,8 @@ Modelado para Puerto Cobre, con cabina redondeada, patines, franja policial y ro
 
 Salen dos versiones: `assets/vehicles/heli/cobre.glb` para el jugador (`scripts/flyable_heli.gd`) y `assets/vehicles/heli/policia.glb` (`scripts/police_heli.gd`). La tripulación usa los cuerpos de `assets/gente`.
 
+`tools/arma_flota.py` hace los demás de `assets/vehicles/heli` a partir del mismo modelo: `obsidiana`, `mosco`, `canal8`, `gaviota` y `jaguar` cambian fuselaje, cola, tren y equipo. `mula`, el carguero de dos rotores, es diseño propio y solo toma las palas. `scripts/helicopteros.gd` los reparte por las islas.
+
 El helicóptero anterior, propio y hecho por código, se conserva sin uso en `scripts/police_heli_model.gd`, `tools/build_helicopter.py`, `art/police_heli.blend` y `assets/models/police_heli.glb`.
 
 ## Torre Cobre

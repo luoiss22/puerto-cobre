@@ -91,7 +91,10 @@ func _process(delta: float) -> void:
 
 
 func _update_flight() -> void:
-	var heli := get_tree().get_first_node_in_group("flyable_helis") as FlyableHelicopter
+	var heli: FlyableHelicopter = null
+	for otro: FlyableHelicopter in get_tree().get_nodes_in_group("flyable_helis"):
+		if otro.piloted:
+			heli = otro
 	if heli != null and heli.piloted and not heli.wrecked:
 		var p := to_local(heli.global_position)
 		var distance := Vector2(p.x, p.z).distance_to(CENTER)

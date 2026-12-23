@@ -123,13 +123,17 @@ def rotor(o, nombre, radial, laca, puntas):
     return [vacio, o, buje]
 
 
-def arma(version):
-    v = {k: (c.lineal(x) if isinstance(x, str) and k in ("alto", "franja", "panza", "motor", "cola", "deriva") else x) for k, x in VERSIONES[version].items()}
+def prepara(datos, quita=None, mapa=None, color_extra=None, vidrio=((0.16, 0.24, 0.28), 0.3)):
+    """Modelo base ya pintado y en cinco materiales, con los patines en z = 0 y el morro hacia +Y.
+
+    quita(material, centro) descarta caras, mapa(punto) deforma, color_extra(material, cara, color) repinta.
+    """
+    v = {k: (c.lineal(x) if isinstance(x, str) and k in ("alto", "franja", "panza", "motor", "cola", "deriva") else x) for k, x in datos.items()}
     c._medias.clear()
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=os.path.join(c.T, "descargas", "helicopter.glb"))
     G = {"laca": c.grupo_nuevo("Laca", (1, 1, 1), 0.15, 0.25, capa=0.7), "metal": c.grupo_nuevo("Metal", (1, 1, 1), 0.85, 0.35),
-        "mate": c.grupo_nuevo("Mate", (1, 1, 1), 0.0, 0.7), "vidrio": c.grupo_nuevo("Vidrio", (0.16, 0.24, 0.28), 0.1, 0.04, alfa=0.3)}
+        "mate": c.grupo_nuevo("Mate", (1, 1, 1), 0.0, 0.7), "vidrio": c.grupo_nuevo("Vidrio", vidrio[0], 0.1, 0.04, alfa=vidrio[1])}
     cuerpo = bpy.data.objects["Helicopter"]
     principal, cola = bpy.data.objects["Main_Rotor"], bpy.data.objects["Tail_Rotor"]
     bpy.context.view_layer.update()
@@ -137,10 +141,9 @@ def arma(version):
         m = o.matrix_world.copy()
         o.parent = None
         o.matrix_world = m
-    hechos = rotor(principal, "MainRotor", (Vector((1, 0, 0)), Vector((0, 1, 0))), G["laca"], (4.65, 4.85))
+    rotores = rotor(principal, "MainRotor", (Vector((1, 0, 0)), Vector((0, 1, 0))), G["laca"], (4.65, 4.85))
     piezas_cola = rotor(cola, "TailRotor", (Vector((0, 0, 1)),), G["laca"], (0.5, 0.72))
     piezas_cola[1].name, piezas_cola[2].name = "Palas cola", "Buje cola"
-    hechos += piezas_cola
     cuerpo.data.transform(Matrix.Rotation(math.pi, 4, "Z") @ cuerpo.matrix_world)
     cuerpo.parent = None
     cuerpo.matrix_world = Matrix.Identity(4)
@@ -148,6 +151,12 @@ def arma(version):
     me = cuerpo.data
     nombres = [s.material.name.split(".")[0] for s in cuerpo.material_slots]
     tono = [c.color_de(s.material)[0] for s in cuerpo.material_slots]
+    if quita:
+        bm = bmesh.new()
+        bm.from_mesh(me)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if quita(nombres[f.material_index], f.calc_center_median())], context="FACES")
+        bm.to_mesh(me)
+        bm.free()
 
     def color(p):
         n, q = nombres[p.material_index], p.center
@@ -161,14 +170,18 @@ def arma(version):
             return v["panza"] if p.normal.z < -0.45 else v["franja"]
         return {"Glass_Dark": (0.006, 0.010, 0.014), "Lamp_White": (1, 0.95, 0.85), "Screen": (0.02, 0.16, 0.2), "Seat": (0.09, 0.06, 0.045)}.get(n, tono[p.material_index])
 
-    pinta(cuerpo, color)
+    pinta(cuerpo, (lambda p: color_extra(nombres[p.material_index], p, color(p))) if color_extra else color)
+    if mapa:
+        for x in me.vertices:
+            x.co = mapa(x.co)
+        for vacio in (rotores[0], piezas_cola[0]):
+            q = mapa(vacio.location + Vector((0, 0, PATINES)))
+            vacio.location = q - Vector((0, 0, PATINES))
+        me.update()
     vs = [x.co.copy() for x in me.vertices]
     lados = [p for p in me.polygons if nombres[p.material_index] in ("Paint_Red", "Paint_White", "Glass_Dark", "Canopy")]
     arbol = BVHTree.FromPolygons(vs, [tuple(p.vertices) for p in lados])
     ventana = np.array([vs[i][:] for p in me.polygons if nombres[p.material_index] == "Glass_Dark" for i in p.vertices])
-    print("DATO ventanas", ventana.min(0).round(2), ventana.max(0).round(2), "patines", round(min(x.z for x in vs), 3))
-    burbuja = np.array([vs[i][:] for p in me.polygons if nombres[p.material_index] == "Canopy" for i in p.vertices])
-    print("DATO burbuja", burbuja.min(0).round(2), burbuja.max(0).round(2))
     orden = ["laca", "metal", "mate", "vidrio"]
     destino = [orden.index("vidrio" if n == "Canopy" else "mate" if n in MATE else "metal" if n in ("Aluminium", "Dark_Metal") else "laca") for n in nombres]
     cual = [destino[p.material_index] for p in me.polygons]
@@ -177,6 +190,12 @@ def arma(version):
         me.materials.append(G[k])
     for p, k in zip(me.polygons, cual):
         p.material_index = k
+    return dict(v=v, G=G, cuerpo=cuerpo, rotores=rotores, cola=piezas_cola, arbol=arbol, ventana=ventana)
+
+
+def arma(version):
+    b = prepara(VERSIONES[version])
+    v, G, cuerpo, arbol, ventana = b["v"], b["G"], b["cuerpo"], b["arbol"], b["ventana"]
     # Puertas, letreros y matrícula
     y0, y1 = ventana[:, 1].max(), ventana[:, 1].min()
     z1 = ventana[:, 2].max()
@@ -210,9 +229,13 @@ def arma(version):
         extra.append(solido("cylinder", G["laca"], "0a2a3a", Matrix.Translation((0.0, 1.10, z - 0.03)) @ Matrix.Rotation(math.radians(-100), 4, "X"), vertices=14, radius=0.07, depth=0.05))
         # Cortacables
         extra.append(c.bloque("Cortacables", (0.02, 0.16, 0.24), Vector((0, 0.75, arriba(0.75) + 0.1)), G["mate"], "1a1c1f"))
-    cuerpo = c.junta([cuerpo] + extra, "Body")
+    guarda(version, cuerpo, extra, b["rotores"] + b["cola"])
+
+
+def guarda(version, cuerpo, extra, hechos):
+    cuerpo = c.junta(([cuerpo] if cuerpo else []) + extra, "Body")
     cuerpo.data.transform(Matrix.Translation((0, 0, -PATINES)))
-    hechos.append(cuerpo)
+    hechos = hechos + [cuerpo]
     for x in bpy.context.selected_objects:
         x.select_set(False)
     for o in hechos:
@@ -225,5 +248,6 @@ def arma(version):
     print("DATO", version, "triangulos", tris, "MB", round(os.path.getsize(ruta) / 1e6, 2))
 
 
-for n in VERSIONES:
-    arma(n)
+if __name__ == "__main__":
+    for n in VERSIONES:
+        arma(n)
