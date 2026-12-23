@@ -11,7 +11,6 @@ const VIA: Shader = preload("res://shaders/presa_via.gdshader")
 const MALLA: Shader = preload("res://shaders/presa_malla.gdshader")
 const FAROL: Shader = preload("res://shaders/presa_farol.gdshader")
 const Elevador := preload("res://scripts/presa_elevador.gd")
-const CASETAS := [-0.43, -0.157, 0.157, 0.43]
 ## Se ve desde el Cerro de la Cruz y las azoteas, así que cambia de versión mucho más lejos que una casa
 const CERCA := 420.0
 const MEDIO := 900.0
@@ -75,15 +74,16 @@ func _muro() -> void:
 	var material := Moderna.material().duplicate() as ShaderMaterial
 	material.set_shader_parameter("relleno", 0.78)
 	material.set_shader_parameter("relleno_hacia", Vector3(Presa.HACIA.x, 0.0, Presa.HACIA.y))
-	for step: Array in [["", 0.0, CERCA], ["_lejos", CERCA, MEDIO], ["_fondo", MEDIO, 0.0]]:
-		var node := _pintado(load(CARPETA + "presa%s.res" % step[0]), xform)
-		node.material_override = material
-		node.visibility_range_begin = step[1]
-		node.visibility_range_end = step[2]
-	var collider := CollisionShape3D.new()
-	collider.shape = load(CARPETA + "presa_solido.res")
-	collider.transform = xform
-	_body.add_child(collider)
+	for pieza: String in ["presa", "pasarelas"]:
+		for step: Array in [["", 0.0, CERCA], ["_lejos", CERCA, MEDIO], ["_fondo", MEDIO, 0.0]]:
+			var node := _pintado(load(CARPETA + pieza + "%s.res" % step[0]), xform)
+			node.material_override = material
+			node.visibility_range_begin = step[1]
+			node.visibility_range_end = step[2]
+		var collider := CollisionShape3D.new()
+		collider.shape = load(CARPETA + pieza + "_solido.res")
+		collider.transform = xform
+		_body.add_child(collider)
 
 
 ## Los datos por copia que pide moderna.gdshader solo caben en un MultiMesh
@@ -294,8 +294,31 @@ func _calzada() -> void:
 	_pista(line)
 	var arriba := PackedVector3Array()
 	for k in 113:
-		arriba.append(_polar(lerpf(-0.5305, 0.5305, k / 112.0), Presa.R_CORONA, Presa.CORONA + 0.03))
+		arriba.append(_polar(lerpf(-0.5575, 0.5565, k / 112.0), Presa.R_CORONA, Presa.CORONA + 0.03))
 	_pista(arriba, Presa.MEDIA_CORONA)
+
+
+static func _largo(k: int) -> float:
+	return Presa.arranque(k).distance_to(Presa.PASARELAS[k][1])
+
+
+## Punto de una pasarela: u a los lados y o metros desde su caseta hacia la corona
+static func _en_pasarela(k: int, u: float, o: float, y: float) -> Vector3:
+	var fin: Vector2 = Presa.PASARELAS[k][1]
+	var dir := (Presa.arranque(k) - fin).normalized()
+	var l := fin + dir * o + Vector2(dir.y, -dir.x) * u
+	return _en(l.x, y, l.y)
+
+
+## Dónde cruza el costado de la pasarela el arco de radio r: sale en diagonal de la corona
+static func _orilla(k: int, u: float, r: float) -> float:
+	var o := _largo(k) - 20.0
+	while o < _largo(k) + 20.0:
+		var p := _en_pasarela(k, u, o, 0.0)
+		if Presa._giro(Presa.local(Vector2(p.x, p.z))).y <= r:
+			break
+		o += 0.05
+	return o
 
 
 ## Malla con alambre de púas en la orilla que da al vacío, y rejas negras en las pasarelas de las casetas.
@@ -317,25 +340,18 @@ func _mallas() -> void:
 			continue
 		plano.call(_polar(a, r, 261.2), _polar(b, r, 261.2), _polar(b, r, 264.4), _polar(a, r, 264.4), a * r, b * r, 3.2, tejido)
 		plano.call(_polar(a, r, 264.4), _polar(b, r, 264.4), _polar(b, r + 1.0, 265.3), _polar(a, r + 1.0, 265.3), a * r, b * r, 1.35, puas)
-	for a: float in CASETAS:
-		var lado := Vector3(Presa.polar(a + 0.001, 700.0).x - Presa.polar(a, 700.0).x, 0.0, Presa.polar(a + 0.001, 700.0).y - Presa.polar(a, 700.0).y).normalized() * 4.38
+	# Mismo trazo que la colisión de casetas() en tools/build_presa.py
+	for k in Presa.PASARELAS.size():
+		var medio := _largo(k) * 0.5
 		for s: float in [-1.0, 1.0]:
-			var p := _polar(a, Presa.RADIO + 29.2, 260.16) + lado * s
-			var q := _polar(a, Presa.RADIO + 56.6, 260.16) + lado * s
-			plano.call(p, q, q + Vector3.UP * 2.0, p + Vector3.UP * 2.0, 0.0, p.distance_to(q), 2.0, reja)
-		# Alrededor de la caseta la reja sigue la orilla de los ocho lados, abierta donde llega la pasarela
-		var centro := _polar(a, Presa.RADIO + 72.0, 260.16)
-		var frente := (_polar(a, Presa.RADIO, 260.16) - centro).normalized()
-		var esquinas := []
-		for k in 9:
-			var t := TAU * (k + 0.5) / 8.0
-			esquinas.append(centro + (lado.normalized() * sin(t) + frente * cos(t)) * 17.2)
-		for k in 7:
-			plano.call(esquinas[k], esquinas[k + 1], esquinas[k + 1] + Vector3.UP * 2.0, esquinas[k] + Vector3.UP * 2.0, 0.0, (esquinas[k] as Vector3).distance_to(esquinas[k + 1]), 2.0, reja)
-		for s: float in [-1.0, 1.0]:
-			var p := _polar(a, Presa.RADIO + 56.2, 260.16) + lado * s
-			var q: Vector3 = esquinas[0] if s > 0.0 else esquinas[7]
-			plano.call(p, q, q + Vector3.UP * 2.0, p + Vector3.UP * 2.0, 0.0, p.distance_to(q), 2.0, reja)
+			var linea := [Vector2(4.4, _orilla(k, s * 4.4, 669.2)), Vector2(4.4, medio + 8.8), Vector2(9.2, medio + 8.8), Vector2(9.2, medio - 8.8), Vector2(4.4, medio - 8.8), Vector2(4.4, 15.9)]
+			for c in 4:
+				linea.append(Vector2.DOWN.rotated(-TAU * (c + 0.5) / 8.0) * 17.2)
+			linea.append(Vector2(0.0, -17.2 * cos(TAU / 16.0)))
+			for c in linea.size() - 1:
+				var p := _en_pasarela(k, s * linea[c].x, linea[c].y, 260.14)
+				var q := _en_pasarela(k, s * linea[c + 1].x, linea[c + 1].y, 260.14)
+				plano.call(p, q, q + Vector3.UP * 2.0, p + Vector3.UP * 2.0, 0.0, p.distance_to(q), 2.0, reja)
 	for item: Array in [[tejido, 0], [puas, 1], [reja, 2]]:
 		var node := _liquido(item[0][0], PackedColorArray(), item[0][1], 0.0, MALLA)
 		(node.material_override as ShaderMaterial).set_shader_parameter("tipo", item[1])
@@ -360,6 +376,15 @@ func _charcos() -> void:
 				for v: Vector2 in [Vector2(-1, desde), Vector2(1, desde), Vector2(1, hasta), Vector2(-1, desde), Vector2(1, hasta), Vector2(-1, hasta)]:
 					points.append(_polar(a + v.x * d, r + v.y, parte[2]))
 					uvs.append(Vector2(v.x, v.y / ALCANCE))
+	# Los de las pasarelas, que solo alumbran su piso
+	for k in Presa.PASARELAS.size():
+		var largo := _largo(k)
+		for i in range(1, 11):
+			var o := 16.0 + (largo - 24.0) * i / 11.0
+			var u := 3.9 if i % 2 else -3.9
+			for v: Vector2 in [Vector2(-4.4, -1), Vector2(4.4, -1), Vector2(4.4, 1), Vector2(-4.4, -1), Vector2(4.4, 1), Vector2(-4.4, 1)]:
+				points.append(_en_pasarela(k, v.x, o + v.y * ALCANCE, Presa.CORONA + 0.19))
+				uvs.append(Vector2((v.x - u) / ALCANCE, v.y))
 	var node := _liquido(points, PackedColorArray(), uvs, 0.0, FAROL)
 	node.visibility_range_end = 1600.0
 

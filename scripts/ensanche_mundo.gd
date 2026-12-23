@@ -315,16 +315,20 @@ func _paseantes() -> void:
 		for k in range(31, 0, -1):
 			ruta.append(ruta[k])
 		rutas.append(ruta)
-	for a: float in [-0.157, 0.157]:
+	for k in Presa.PASARELAS.size():
 		var ida := PackedVector3Array()
-		for radio: float in [Presa.RADIO + 20.0, Presa.RADIO + 32.0, Presa.RADIO + 44.0, Presa.RADIO + 55.0]:
-			var p := Presa.polar(a, radio)
+		var desde := Presa.arranque(k)
+		var hasta := desde.move_toward(Presa.PASARELAS[k][1], desde.distance_to(Presa.PASARELAS[k][1]) - 16.0)
+		for paso in 13:
+			var l := desde.lerp(hasta, paso / 12.0)
+			var p := Presa.punto(l.x, l.y)
 			ida.append(Vector3(p.x, ARRIBA, p.y))
-		ida.append_array([ida[2], ida[1]])
+		for paso in range(11, 0, -1):
+			ida.append(ida[paso])
 		rutas.append(ida)
 	var traje := 0
 	for index in rutas.size():
-		var cuantos := 7 if index < 2 else 1
+		var cuantos := 7 if index < 2 else 2
 		for k in cuantos:
 			var persona := Pedestrian.new()
 			persona.route = rutas[index]

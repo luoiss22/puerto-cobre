@@ -30,6 +30,7 @@ func build() -> void:
 	var pista: Vector2 = Ensanche.HELIPUERTO
 	Moderna.poner(self, _body, "helipuerto", Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(pista.x, CityGrid.ground_y(pista.x, pista.y) + 0.35, pista.y)), 0.4)
 	_barandal()
+	_barandal_sierra()
 	_faroles()
 	_muros()
 	_arboleda()
@@ -170,6 +171,22 @@ func _barandal() -> void:
 		carry -= length
 
 
+## El Camino de la Sierra lleva barandal del lado del cantil en toda la subida
+func _barandal_sierra() -> void:
+	var line: PackedVector2Array = Ensanche.calles.get("Camino de la Sierra", PackedVector2Array())
+	for side: float in [-1.0, 1.0]:
+		var last := Vector2.INF
+		for i in range(3, line.size() - 1):
+			var out := (line[i + 1] - line[i - 1]).normalized().orthogonal() * side
+			for q: Vector2 in [line[i].lerp(line[i - 1], 0.5) + out * (StreetPlan.CALLE + 1.5), line[i] + out * (StreetPlan.CALLE + 1.5)]:
+				if CityGrid.ground_y(line[i].x, line[i].y) - CityGrid.ground_y(q.x + out.x * 8.0, q.y + out.y * 8.0) < 2.0 or StreetPlan.nearest_street(q, 30.0, 0)[1] < 1.0:
+					last = Vector2.INF
+					continue
+				if last != Vector2.INF:
+					_tramo(last, q)
+				last = q
+
+
 static func _cruce(p: Vector2) -> bool:
 	for name: String in Ensanche.calles:
 		if name == "Carretera Panorámica":
@@ -194,7 +211,7 @@ func _tramo(a: Vector2, b: Vector2) -> void:
 
 ## Postes delgados con brazo, alternados en los dos lados
 func _faroles() -> void:
-	for name: String in CALLES + ["Carretera Panorámica"]:
+	for name: String in CALLES + ["Carretera Panorámica", "Camino de la Sierra"]:
 		var line: PackedVector2Array = Ensanche.calles.get(name, PackedVector2Array())
 		var half := StreetPlan.CALLE
 		var step := 34.0 if name in CALLES else 46.0

@@ -73,6 +73,8 @@ static var calles: Dictionary = {}
 static var pisos: Array[Vector3i] = []
 static var recorridos: Array[PackedVector2Array] = []
 static var tramos := Vector2i.ZERO
+## Primer y último tramo del Camino de la Sierra, que talla su propia repisa (ver Presa)
+static var cuesta := Vector2i.ZERO
 ## Explanada de cada casa: [centro, derecha, frente, media planta, nivel, origen de la casa, cuánto baja el frente]
 static var lotes: Array[Array] = []
 ## Coches que ensanche_mundo.gd pone cuando la escena ya tiene suelo
@@ -394,6 +396,7 @@ static func build_streets() -> void:
 	_trazo("Camino a la Playa", [Vector2(-616, 312), Vector2(-672, 330), Vector2(-724, 346), Vector2(-772, 362)], StreetPlan.CALLE, Piso.TERRACERIA)
 	for k in CASAS.size():
 		_entrada(k)
+	Presa.sierra()
 	Presa.corona()
 	# Callejones con escalones entre las calles de La Cañada
 	for callejon: Array in CALLEJONES:
@@ -530,12 +533,25 @@ static func _recorridos() -> void:
 		recorridos.append(Isla.lane(ring, 2.4))
 		ring.reverse()
 		recorridos.append(Isla.lane(ring, 2.4))
-	# Por la corona dan vuelta varios coches
+	# Por la corona dan vuelta varios coches; otro sube y baja por la sierra
 	var arriba := Presa.vuelta_corona(-0.46, 0.46)
 	for p in range(1, 6):
 		arriba.append(Presa.polar(-0.46, Presa.R_CORONA) + (Presa.polar(-0.46, Presa.R_CORONA + 6.0) - Presa.polar(-0.46, Presa.R_CORONA)).rotated(-PI * p / 6.0))
 	for k in 5:
 		recorridos.append(arriba.slice(k * 16) + arriba.slice(0, k * 16))
+	var sube: PackedVector2Array = calles["Camino de la Sierra"]
+	var baja := sube.duplicate()
+	baja.reverse()
+	var entero := Isla.lane(sube, 2.4, false)
+	entero.append_array(Presa.vuelta_corona(-0.545, 0.44))
+	entero.append_array(Isla.lane(baja, 2.4, false))
+	# Regresa por la Panorámica y la Punta
+	var punta := _parte("Camino de la Punta", Vector2(-700, -704), Vector2(-652, -688))
+	var ida := punta.duplicate()
+	ida.reverse()
+	entero.append_array(Isla.lane(punta, 2.4, false))
+	entero.append_array(Isla.lane(ida, 2.4, false))
+	recorridos.append(entero)
 
 
 static func piso(index: int) -> int:

@@ -89,14 +89,14 @@ La Carretera Panorámica (2.3 km) la recorre completa, de la avenida poniente a 
 
 #### Presa del Cobre
 
-La Carretera Panorámica cruza al pie del muro. A la calle de la corona se sube en los dos elevadores de coches, uno en cada punta: entra manejando o a pie, detente adentro y la cabina sube sola en 15 segundos. Arriba se sale de frente, sobre un puente.
+La Carretera Panorámica cruza al pie del muro. A la calle de la corona se llega de dos formas: por el Camino de la Sierra, 2.4 km que salen de Los Riscos y rodean el lago hasta la punta sur, o en los dos elevadores de coches. En el elevador entra manejando o a pie, detente adentro y la cabina sube sola en 15 segundos. La punta norte termina en una explanada para dar la vuelta. Cuatro pasarelas de 300 m salen de la corona hasta las casetas, a medio lago.
 
 | Archivo | Contenido |
 | --- | --- |
 | `scripts/presa.gd` | Medidas, corte del terreno, lago, poza, río y calles de la presa |
-| `scripts/presa_mundo.gd` | Agua, caídas, calzadas, mallas y el puente de la Panorámica |
+| `scripts/presa_mundo.gd` | Agua, caídas, calzadas, mallas, rejas y el puente de la Panorámica |
 | `scripts/presa_elevador.gd` | Cabina, barreras y viaje de los elevadores |
-| `tools/build_presa.py` | Muro, arcos, casetas y torres. Se convierte con `tools/bake_colonial.gd -- --presa --glb=carpeta` |
+| `tools/build_presa.py` | Muro, arcos, torres y, en un modelo aparte, las pasarelas con sus casetas. Se convierte con `tools/bake_colonial.gd -- --presa --glb=carpeta` |
 
 #### Casas de Los Riscos
 
