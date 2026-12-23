@@ -9,7 +9,7 @@ const PASO := 3.0
 const TOPE := 9.6
 const SHADER := preload("res://shaders/nado_fondo.gdshader")
 const ALGAS := 130
-const PECES := 42
+const PECES := 108
 
 var _centro := Vector2.INF
 var _arena := MeshInstance3D.new()
@@ -159,10 +159,10 @@ func _plantar(nivel: float) -> void:
 				var especie := rng.randf()
 				for i in PECES / 3:
 					var j: int = banco * (PECES / 3) + i
-					var talla := rng.randf_range(0.7, 1.25)
-					_peces.set_instance_transform(j, Transform3D(Basis.IDENTITY, Vector3(mata.x, fondo + rng.randf_range(1.4, 3.2), mata.y)).scaled_local(Vector3.ONE * talla))
+					var talla := rng.randf_range(1.2, 2.2)
+					_peces.set_instance_transform(j, Transform3D(Basis.IDENTITY, Vector3(mata.x, fondo + rng.randf_range(1.8, 3.8), mata.y)).scaled_local(Vector3.ONE * talla))
 					# Van juntos: ángulos cercanos dentro del mismo banco
-					_peces.set_instance_custom_data(j, Color(rng.randf() * 0.3, rng.randf() * 0.35, rng.randf(), especie))
+					_peces.set_instance_custom_data(j, Color(rng.randf() * 0.32, rng.randf() * 0.6, rng.randf(), especie))
 				banco += 1
 	_algas.visible_instance_count = k
 	_peces.visible_instance_count = banco * (PECES / 3)

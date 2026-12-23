@@ -1,6 +1,6 @@
 extends Node
 ## Capturas del nado en el mar, de lado y con la cámara del juego.
-##   godot --path . res://_perf/nado_vistas.tscn -- --salida=carpeta [--noche] [--clavado]
+##   godot --path . res://_perf/nado_vistas.tscn -- --salida=carpeta [--noche] [--clavado | --lugares]
 const EN := Vector2(-560, 330)
 ## nombre, teclas, segundos antes de la primera toma, tomas, segundos entre tomas, vista
 const FASES := [
@@ -19,6 +19,14 @@ const CLAVADO := [
 	["frena", [], 0.15, 4, 0.2, "lado"],
 	["linea", [], 0.5, 1, 0.4, "linea"],
 ]
+## En otros lugares: el último valor es dónde se le suelta
+const LUGARES := [
+	["lago", ["move_forward", "sprint"], 2.5, 2, 0.4, "juego", Vector2(-1000, -100)],
+	["lago_bucea", ["crouch"], 1.6, 1, 0.4, "juego", Vector2(-1000, -100)],
+	["poza", ["move_forward"], 2.5, 1, 0.4, "juego", Vector2(-650, 0)],
+	["rio", ["move_forward", "sprint"], 1.5, 1, 0.4, "juego", Vector2(-650, 120)],
+	["peces", ["crouch"], 2.0, 3, 0.5, "peces", Vector2(-960, 330)],
+]
 var fases: Array = FASES
 var main: Node
 var p: PlayerController
@@ -36,6 +44,8 @@ func _ready() -> void:
 			salida = a.substr(9)
 	if "--clavado" in OS.get_cmdline_user_args():
 		fases = CLAVADO
+	if "--lugares" in OS.get_cmdline_user_args():
+		fases = LUGARES
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	add_child(cam)
@@ -70,6 +80,9 @@ func _physics_process(delta: float) -> void:
 		p.stand_at(p.global_position + Vector3.UP * 5.5)
 		p.velocity = Vector3(-2.5, 5.0, -8.0)
 		p.visual.rotation.y = 0.3
+	if f.size() > 6 and t == 0.0:
+		p.stand_at(Vector3(f[6].x, Isla.water_y(f[6]) - 1.4, f[6].y))
+		p.camera_rig.snap_to_target()
 	if f[0] == "armado":
 		if p.weapons.selected != "pistola":
 			p.weapons.collect("pistola")
@@ -87,6 +100,15 @@ func _physics_process(delta: float) -> void:
 	elif f[5] == "aire":
 		cam.make_current()
 		cam.look_at_from_position(Vector3(q.x + 7.5, Isla.SEA_Y + 2.0, q.z - 3.0), Vector3(q.x, maxf(q.y, Isla.SEA_Y) + 0.6, q.z))
+	elif f[5] == "peces":
+		# Primero la cámara del juego, para que el fondo se arme aquí; luego junto al banco más cercano
+		var peces: MultiMesh = p.nado._agua._fondo._peces
+		var banco := peces.get_instance_transform(0).origin
+		if t > 1.2 and peces.visible_instance_count > 0 and banco.distance_to(q) < 60.0:
+			cam.make_current()
+			cam.look_at_from_position(banco + Vector3(0, 0.4, 7.5), banco)
+		else:
+			p.camera_rig.camera.make_current()
 	elif f[5] == "linea":
 		cam.make_current()
 		cam.look_at_from_position(Vector3(q.x + 1.8, nivel + 0.01, q.z - 1.2), Vector3(q.x, nivel - 0.1, q.z))

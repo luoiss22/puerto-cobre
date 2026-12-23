@@ -125,7 +125,8 @@ func _physics_process(delta: float) -> void:
 	if k < 0 or seco > 1.5 and t > 2.0 or t > 26.0:
 		if k >= 0:
 			var a: Array = puntos[k]
-			var fuera := not p.nado.activo and p.global_position.y > float(a[2]) - 1.45
+			# Subido a un coche no cuenta: S en tierra lo aborda y ya no vuelve al agua
+			var fuera := p.visible and not p.nado.activo and p.global_position.y > float(a[2]) - 1.45
 			if fuera and not p.is_dead:
 				bien += 1
 				if lago: print("  LAGO sale en ", p.global_position.snapped(Vector3.ONE))
@@ -155,7 +156,7 @@ func _physics_process(delta: float) -> void:
 		_soltar()
 	# Topa con un acantilado y no avanza: pide la lancha
 	Input.action_release("interact")
-	if t > maxf(6.0, float(a[3]) / 4.0 + 3.0) and Engine.get_physics_frames() % 30 == 0:
+	if t > maxf(6.0, float(a[3]) / 4.0 + 3.0) and p.nado.activo and Engine.get_physics_frames() % 30 == 0:
 		con_lancha[k] = true
 		lanchas = con_lancha.size()
 		Input.action_press("interact")
