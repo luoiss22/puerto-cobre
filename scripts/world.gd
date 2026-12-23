@@ -250,10 +250,74 @@ func _build_sidewalks(centers: Array[Vector2]) -> void:
 		add_child(sidewalks)
 
 
+## Altura de la banqueta de una manzana, con los mismos triángulos de CityTerrain.sidewalk
+func _losa_y(center: Vector2, p: Vector2) -> float:
+	var half := CityGrid.BLOCK_SIZE * 0.5
+	var n := ceili(half * 2.0 / 4.7)
+	var paso := half * 2.0 / n
+	var g := (p - center + Vector2.ONE * half) / paso
+	var c := Vector2(clampf(floorf(g.x), 0.0, n - 1), clampf(floorf(g.y), 0.0, n - 1))
+	var f := g - c
+	var o := center - Vector2.ONE * half + c * paso
+	var a := CityGrid.ground_y(o.x, o.y)
+	var d := CityGrid.ground_y(o.x + paso, o.y + paso)
+	if f.x >= f.y:
+		var b := CityGrid.ground_y(o.x + paso, o.y)
+		return a + (b - a) * f.x + (d - b) * f.y + CityGrid.SIDEWALK_Y
+	var e := CityGrid.ground_y(o.x, o.y + paso)
+	return a + (e - a) * f.y + (d - e) * f.x + CityGrid.SIDEWALK_Y
+
+
+func _sobre_losa(st: SurfaceTool, center: Vector2, lo: Vector2, hi: Vector2, alto: float) -> void:
+	var half := CityGrid.BLOCK_SIZE * 0.5
+	var paso := half * 2.0 / ceili(half * 2.0 / 4.7)
+	# Se corta en las rayas de la losa, así cada triángulo cae entero sobre uno de ella
+	var cortes := [[], []]
+	for eje in 2:
+		var v := lo[eje]
+		while v < hi[eje] - 0.001:
+			cortes[eje].append(v)
+			var k := floorf((v - center[eje] + half) / paso * 2.0 + 0.001) + 1.0
+			v = minf(hi[eje], center[eje] - half + k * paso * 0.5)
+		cortes[eje].append(hi[eje])
+	for i in cortes[0].size() - 1:
+		for j in cortes[1].size() - 1:
+			var puntos: Array[Vector3] = []
+			for q: Vector2 in [Vector2(cortes[0][i], cortes[1][j]), Vector2(cortes[0][i + 1], cortes[1][j]), Vector2(cortes[0][i + 1], cortes[1][j + 1]), Vector2(cortes[0][i], cortes[1][j + 1])]:
+				puntos.append(Vector3(q.x, _losa_y(center, q) + alto, q.y))
+			var medio := (puntos[0] + puntos[1] + puntos[2] + puntos[3]) * 0.25
+			medio.y = maxf(medio.y, _losa_y(center, Vector2(medio.x, medio.z)) + alto)
+			for k in 4:
+				for v: Vector3 in [puntos[k], puntos[(k + 1) % 4], medio]:
+					st.set_normal(CityTerrain.normal_at(v.x, v.z))
+					st.set_uv2(Vector2.ZERO)
+					st.add_vertex(v)
+
+
 func _park(center: Vector2) -> void:
-	CityTerrain.patch(_surface(Color("6d8a55")), center, Vector2.ONE * CityGrid.LAWN_HALF, 0.131, 4.0)
-	CityTerrain.patch(_surface(Color("c9b48f")), center, Vector2(CityGrid.PATH_HALF, CityGrid.LAWN_HALF), 0.138, 4.0)
-	CityTerrain.patch(_surface(Color("c9b48f")), center, Vector2(CityGrid.LAWN_HALF, CityGrid.PATH_HALF), 0.14, 4.0)
+	# El pasto y los andadores siguen la losa de la manzana, no el terreno: así ninguna la atraviesa en picos
+	var pasto := Vector2.ONE * CityGrid.LAWN_HALF
+	_sobre_losa(_surface(Color("6d8a55")), center, center - pasto, center + pasto, 0.03)
+	var andador := Vector2(CityGrid.PATH_HALF, CityGrid.LAWN_HALF)
+	_sobre_losa(_surface(Color("c9b48f")), center, center - andador, center + andador, 0.045)
+	andador = Vector2(andador.y, andador.x)
+	_sobre_losa(_surface(Color("c9b48f")), center, center - andador, center + andador, 0.05)
+	# Guarnición alrededor del pasto, abierta donde llegan los andadores
+	var guarnicion := _surface(Color("bdb6a6"))
+	for side: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var across := Vector2(-side.y, side.x)
+		for mitad: float in [-1.0, 1.0]:
+			var n := 9
+			for k in n:
+				var p := center + side * CityGrid.LAWN_HALF + across * mitad * lerpf(CityGrid.PATH_HALF, CityGrid.LAWN_HALF + 0.18, float(k) / n)
+				var q := center + side * CityGrid.LAWN_HALF + across * mitad * lerpf(CityGrid.PATH_HALF, CityGrid.LAWN_HALF + 0.18, float(k + 1) / n)
+				var fuera := side * 0.18
+				var alto := func(v: Vector2, y: float) -> Vector3:
+					return Vector3(v.x, _losa_y(center, v) + y, v.y)
+				var dir := Vector3(side.x, 0, side.y)
+				CityTerrain.quad(guarnicion, alto.call(p, 0.14), alto.call(q, 0.14), alto.call(q + fuera, 0.14), alto.call(p + fuera, 0.14), Vector3.UP)
+				CityTerrain.quad(guarnicion, alto.call(p + fuera, 0.14), alto.call(q + fuera, 0.14), alto.call(q + fuera, -0.02), alto.call(p + fuera, -0.02), dir)
+				CityTerrain.quad(guarnicion, alto.call(p, 0.14), alto.call(q, 0.14), alto.call(q, 0.0), alto.call(p, 0.0), -dir)
 	# La fuente, las bancas, los árboles y los juegos los pone CityLandmarks.
 	# Dos palmeras altas enmarcan la entrada norte del andador.
 	for x: float in [-3.4, 3.4]:
