@@ -59,6 +59,7 @@ func build(palms: Array[Vector3], buildings: Neighborhoods) -> void:
 		panoramica.build()
 		_colonial.canada(panoramica.reservas)
 		_colonial.valle()
+		preload("res://scripts/verdor.gd").new(self).build()
 		_g.commit(self, 0.0, true)
 	_drawn.append_array(_kits.commit(self, 95.0, 190.0))
 	for item in _drawn:

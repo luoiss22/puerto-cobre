@@ -36,6 +36,8 @@ var _body: StaticBody3D
 var _bays: Array[Bay] = []
 var _interior: Node3D
 var _next_bay := 0
+## Cancha y gradas sencillas que se ven desde el aire mientras no se carga el interior
+var _sencillo: Node3D
 var _cooldown := 0.0
 var _seats: Array[Transform3D] = []
 var _colors: Array[Color] = []
@@ -73,6 +75,7 @@ func build(batch: GeoBatch, palms: Array[Vector3]) -> void:
 		_entry(sx, palms)
 		for sz: float in [-1.0, 1.0]:
 			_quarter(Vector2(sx, sz))
+	_silueta()
 	g = null
 
 
@@ -106,11 +109,49 @@ func _update_flight() -> void:
 		if offset.length_squared() <= 1.0:
 			return
 	_interior.queue_free()
+	_sencillo.show()
 	_interior = null
 	_body = null
 	g = null
 	_seats.clear()
 	_colors.clear()
+
+
+## Dos tribunas lisas con franjas de color y el césped: una malla para las gradas y otra para la cancha
+func _silueta() -> void:
+	_sencillo = Node3D.new()
+	add_child(_sencillo)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tramos := [[0.0, 0.0, 0.0, 1.25, "706f68"], [0.0, 0.15, 1.25, 2.9, COPPER], [0.15, 0.31, 2.9, 4.7, "e6dcc4"], [0.31, 0.46, 4.7, WALK, COPPER],
+		[0.46, 0.57, WALK, WALK, "b3ae9f"], [0.57, 0.57, WALK, UPPER, GLASS], [0.57, 0.78, UPPER, 12.9, TEAL], [0.78, 1.0, 12.9, BACK, "2f7f86"]]
+	for bay in _bays:
+		for item: Array in tramos:
+			st.set_color(Color(item[4]))
+			var cara: Vector3 = (Vector3.UP - bay.out).normalized()
+			CityTerrain.quad(st, bay.at(0.0, item[0], item[2]), bay.at(1.0, item[0], item[2]), bay.at(1.0, item[1], item[3]), bay.at(0.0, item[1], item[3]), cara)
+	var gradas := MeshInstance3D.new()
+	gradas.mesh = st.commit()
+	var mate := StandardMaterial3D.new()
+	mate.vertex_color_use_as_albedo = true
+	mate.vertex_color_is_srgb = true
+	mate.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mate.roughness = 0.95
+	gradas.material_override = mate
+	gradas.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gradas.visibility_range_end = 900.0
+	_sencillo.add_child(gradas)
+	var plano := PlaneMesh.new()
+	plano.size = (PITCH + Vector2(4, 4)) * 2.0
+	var cesped := MeshInstance3D.new()
+	cesped.mesh = plano
+	cesped.position = _v3(CENTER, 0.32)
+	var material := ShaderMaterial.new()
+	material.shader = preload("res://shaders/pitch.gdshader")
+	cesped.material_override = material
+	cesped.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	cesped.visibility_range_end = 900.0
+	_sencillo.add_child(cesped)
 
 
 func _begin_interior() -> void:
@@ -159,6 +200,7 @@ func _build_slice() -> void:
 	g.commit(_interior, 0.0, false)
 	g = null
 	_interior.show()
+	_sencillo.hide()
 
 
 func _v3(p: Vector2, lift := 0.0) -> Vector3:

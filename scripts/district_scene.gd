@@ -114,10 +114,14 @@ func _yard() -> void:
 		var meters := 8.0 if lot[0] == "nave_r" else 9.0 if lot[0] == "nave_a" else 9.8
 		_buildings.place_lot(lot[0], p, lot[1], meters, lot[2])
 	var paints := ["a6402c", "dc912d", "25576a", "288885", "d6ceac"]
-	for x in range(-84, 90, 14):
-		for z in range(-291, -119, 10):
+	for x in range(-84, 90, 13):
+		for z in range(-291, -119, 5):
 			var p := Vector2(x, z)
-			if StreetPlan.street_distance(p) < 15.0 or _rng.randf() < 0.24:
+			# La caja mide 11.8 × 3.7: cuentan sus esquinas, y cada tantas filas queda un pasillo
+			var libre := posmod(z + 291, 20) != 15 and _rng.randf() > 0.2
+			for esquina: Vector2 in [Vector2(-5.9, -1.9), Vector2(5.9, -1.9), Vector2(-5.9, 1.9), Vector2(5.9, 1.9), Vector2.ZERO]:
+				libre = libre and StreetPlan.street_distance(p + esquina) > StreetPlan.AVENIDA + 2.8
+			if not libre:
 				continue
 			if p.distance_to(Vector2(-82,-280)) < 11 or p.distance_to(Vector2(-65,-280)) < 11 or p.distance_to(Vector2(-75,-244)) < 12 or p.distance_to(Vector2(71,-178)) < 12 or p.distance_to(Vector2(-25,-283)) < 12:
 				continue

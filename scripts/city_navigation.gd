@@ -17,6 +17,9 @@ func _ready() -> void:
 	_mesh.agent_radius = 0.5
 	_mesh.agent_height = 2.0
 	_mesh.agent_max_climb = 0.25
+	# Las islas sueltas de menos de 36 m² (azoteas chicas, techos de contenedor) no llevan a ningún
+	# lado y agotan los 65 mil vértices que admite una sola malla
+	_mesh.region_min_size = 12.0
 	_mesh.geometry_parsed_geometry_type = NavigationMesh.PARSED_GEOMETRY_STATIC_COLLIDERS
 	_mesh.geometry_collision_mask = 1
 	var border := CityGrid.border()

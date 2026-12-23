@@ -36,6 +36,8 @@ func build(palms: Array[Vector3]) -> void:
 	_cerrar(520.0)
 	_miradores()
 	_cerrar(300.0)
+	if Ensanche.enabled:
+		_parque_lineal()
 	_vegetacion()
 	_rocas()
 	_kits.sector_size = 96.0
@@ -543,6 +545,60 @@ func _miradores() -> void:
 		if not Ensanche.calle(-434.0, a + 8.0):
 			_piso("arena", Vector2(-434.0, a + 8.0), Vector2(1.5, 8.0), 0.08)
 		a += 16.0
+
+
+## Parque lineal entre la ciudad y el valle: canchas de colores, jardines, quioscos y dos hileras de árboles
+func _parque_lineal() -> void:
+	var clases := ["basquet", "jardin", "voleibol", "quiosco", "patinaje", "jardin"]
+	var nombres := ["AGUAS FRESCAS", "ELOTES EL GÜERO", "TORTAS LA ESPERANZA", "RASPADOS"]
+	var ocupados: Array[Vector2] = []
+	var cual := 0
+	var z := -396.0
+	while z < 400.0:
+		var c := Vector2(-446.5, z)
+		var half := Vector2(7.6, 15.0)
+		# Se salta las bocacalles, las obras y donde el terreno ya baja al valle
+		var libre := true
+		var bajo := INF
+		var alto := -INF
+		for dx: float in [-1.0, 0.0, 1.0]:
+			for dz: float in [-1.0, -0.5, 0.0, 0.5, 1.0]:
+				var q := c + half * Vector2(dx, dz)
+				var y := CityGrid.ground_y(q.x, q.y)
+				bajo = minf(bajo, y)
+				alto = maxf(alto, y)
+				libre = libre and not Ensanche.calle(q.x, q.y) and StreetPlan.nearest_street(q, 14.0, 0)[1] > 3.0 and not ColonialMundo.actual.ocupado(q)
+		if not libre or alto - bajo > 1.1:
+			z += 6.0
+			continue
+		match clases[cual % clases.size()]:
+			"basquet":
+				_basquet(c, half)
+			"jardin":
+				_jardin(c, half)
+			"voleibol":
+				_voleibol(c, half)
+			"patinaje":
+				_patinaje(c, half)
+			"quiosco":
+				_piso("patio", c, half)
+				_quiosco(c + Vector2(-4.0, 0), nombres[(cual / 6) % nombres.size()], ["d7583c", "2f7fc1", "2f9e74", "e0699a"][(cual / 6) % 4])
+				for k: float in [-10.0, 10.0]:
+					_palapa(c.x, c.y + k)
+		_farol(-437.6, z)
+		_cerrar(300.0)
+		ocupados.append(Vector2(z - half.y - 2.0, z + half.y + 2.0))
+		cual += 1
+		z += 46.0
+	var t := -410.0
+	while t < 412.0:
+		for x: float in [-428.6, -439.0]:
+			var p := Vector2(x, t + (5.0 if x < -430.0 else 0.0))
+			var cancha := ocupados.any(func(o: Vector2) -> bool: return p.y > o.x and p.y < o.y)
+			if (x < -430.0 and cancha) or StreetPlan.nearest_street(p, 14.0, 0)[1] < 3.4 or ColonialMundo.actual.ocupado(p):
+				continue
+			_planta("tabachin_3" if int(t / 10.0) % 4 == 0 else "fresno_4", p.x, p.y, _rng.randf_range(0.8, 1.0), true)
+		t += 10.0
 
 
 ## Terraza redonda volada sobre el cantil, con el vacío hacia -X
