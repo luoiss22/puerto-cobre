@@ -4,6 +4,7 @@ extends Node3D
 ## de detalle, colisión, calles pintadas en el suelo y el tráfico que la recorre. Mismo sistema que
 ## el suelo de Isla Brasa.
 
+const JuntaLejos := preload("res://scripts/junta_lejos.gd")
 const Panoramica := preload("res://scripts/panoramica.gd")
 const SHADER: Shader = preload("res://shaders/ensanche_terreno.gdshader")
 const Horneado := preload("res://scripts/horneado.gd")
@@ -90,6 +91,12 @@ func _paint_roads() -> Image:
 				var real := Geometry2D.get_closest_point_to_segment(p, a, b).distance_to(p)
 				var d := real * StreetPlan.AVENIDA / half if real <= half else StreetPlan.AVENIDA + real - half
 				var i := (row * size.x + col) * 3
+				# En una bocacalle manda la carretera de asfalto: la calle chica llega a su orilla y no la corta
+				if texels[i] < StreetPlan.AVENIDA + 0.2 and absf(texels[i + 2] - kind) > 0.5 and minf(texels[i + 2], kind) < 0.5:
+					if kind > 0.5:
+						continue
+					elif d < StreetPlan.AVENIDA + 0.2:
+						texels[i] = INF
 				if d < texels[i]:
 					texels[i] = d
 					texels[i + 1] = clampf(d if (b - a).cross(p - a) >= 0.0 else -d, -3.0, 3.0)
@@ -186,6 +193,7 @@ func _material() -> ShaderMaterial:
 func _terrain() -> void:
 	var count := Ensanche.cache_count()
 	var material := _material()
+	var lejanos: Array[MeshInstance3D] = []
 	for row in range(0, count.y - 1, SECTOR):
 		for col in range(0, count.x - 1, SECTOR):
 			var cells := Vector2i(mini(SECTOR, count.x - 1 - col), mini(SECTOR, count.y - 1 - row))
@@ -201,6 +209,9 @@ func _terrain() -> void:
 				tile.visibility_range_begin = LOD_RANGES[level]
 				tile.visibility_range_end = LOD_RANGES[level + 1]
 				add_child(tile)
+				if level == LOD_STEPS.size() - 1:
+					lejanos.append(tile)
+	JuntaLejos.suelos(self, lejanos, 400.0, 950.0)
 
 
 ## Un sector con celdas de `step` × 2 m, o null si todo es fondo del mar o ciudad

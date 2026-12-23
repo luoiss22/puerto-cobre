@@ -6,6 +6,7 @@ extends Node3D
 ## son casas de colores que rodean el cerro a tres niveles y el Cerro del Mirador es bosque
 ## con el observatorio en la cumbre y el faro en el acantilado.
 
+const JuntaLejos := preload("res://scripts/junta_lejos.gd")
 const TERRAIN_SHADER: Shader = preload("res://shaders/isla_terreno.gdshader")
 const SEA_SHADER: Shader = preload("res://shaders/isla_mar.gdshader")
 const TRIPLANAR: Shader = preload("res://shaders/isla_triplanar.gdshader")
@@ -554,6 +555,7 @@ func _terrain() -> void:
 	var material := _terrain_material()
 	var sector := roundi(SECTOR / cell)
 	var city := CityGrid.border() + 2.0
+	var pedazos: Array[MeshInstance3D] = []
 	for row in range(0, count.y - 1, sector):
 		for col in range(0, count.x - 1, sector):
 			var cells := Vector2i(mini(sector, count.x - 1 - col), mini(sector, count.y - 1 - row))
@@ -565,6 +567,8 @@ func _terrain() -> void:
 			tile.material_override = material
 			tile.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			add_child(tile)
+			pedazos.append(tile)
+	JuntaLejos.suelos(self, pedazos, 420.0, 600.0)
 
 
 func _terrain_sector(heights: PackedFloat32Array, count: Vector2i, start: Vector2i, cells: Vector2i, city: float) -> ArrayMesh:
@@ -694,6 +698,8 @@ func _sea() -> void:
 	material.set_shader_parameter("region", Vector4(region.position.x, region.position.y, region.size.x, region.size.y))
 	var seco := StreetLayouts.DREN_SECO
 	material.set_shader_parameter("seco", Vector4(seco.position.x, seco.position.y, seco.size.x, seco.size.y))
+	if Ensanche.enabled:
+		material.set_shader_parameter("boca", Vector4(-800.0, 296.0, 60.0, 230.0))
 	var plane := PlaneMesh.new()
 	plane.size = Vector2(9000, 9000)
 	plane.subdivide_width = 8

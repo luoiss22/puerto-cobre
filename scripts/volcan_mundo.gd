@@ -8,6 +8,7 @@ extends Node3D
 ## lejos. Cada sector lleva un faldón vertical en su orilla para tapar la rendija que deja un
 ## vecino con otro nivel de detalle.
 
+const JuntaLejos := preload("res://scripts/junta_lejos.gd")
 const SHADER: Shader = preload("res://shaders/volcan_terreno.gdshader")
 const EDIFICIOS := "res://assets/isla/edificios/"
 const ARBOLES := "res://assets/isla/arboles/"
@@ -339,6 +340,7 @@ func _material() -> ShaderMaterial:
 func _terrain() -> void:
 	var count := Volcan.cache_count()
 	var material := _material()
+	var lejanos: Array[MeshInstance3D] = []
 	for row in range(0, count.y - 1, SECTOR):
 		for col in range(0, count.x - 1, SECTOR):
 			var cells := Vector2i(mini(SECTOR, count.x - 1 - col), mini(SECTOR, count.y - 1 - row))
@@ -354,6 +356,9 @@ func _terrain() -> void:
 				tile.visibility_range_begin = LOD_RANGES[level]
 				tile.visibility_range_end = LOD_RANGES[level + 1]
 				add_child(tile)
+				if level == LOD_STEPS.size() - 1:
+					lejanos.append(tile)
+	JuntaLejos.suelos(self, lejanos, 400.0, 950.0)
 
 
 ## Un sector con celdas de `step` × 2 m. Devuelve null si todo queda en el fondo del mar o

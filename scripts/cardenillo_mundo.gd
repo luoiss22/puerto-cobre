@@ -4,6 +4,7 @@ extends Node3D
 ## tools/build_cardenillo.py, vegetación, agua, sonido, gente y coches estacionados.
 ## Los modelos vienen sin materiales: aquí se asignan por nombre.
 
+const JuntaLejos := preload("res://scripts/junta_lejos.gd")
 const TERRENO: Shader = preload("res://shaders/cardenillo_terreno.gdshader")
 const PIEDRA: Shader = preload("res://shaders/cardenillo_piedra.gdshader")
 const CASCADA: Shader = preload("res://shaders/cardenillo_cascada.gdshader")
@@ -88,6 +89,7 @@ func _terrain() -> void:
 	material.set_shader_parameter("roca", _tex("acantilado.jpg"))
 	material.set_shader_parameter("pasto_relieve", load("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
 	material.set_shader_parameter("sea_level", Cardenillo.SEA_Y)
+	var lejanos: Array[MeshInstance3D] = []
 	for row in range(0, side - 1, SECTOR):
 		for col in range(0, side - 1, SECTOR):
 			for level in LOD_STEPS.size():
@@ -102,6 +104,9 @@ func _terrain() -> void:
 				tile.visibility_range_begin = LOD_RANGES[level]
 				tile.visibility_range_end = LOD_RANGES[level + 1]
 				add_child(tile)
+				if level == LOD_STEPS.size() - 1:
+					lejanos.append(tile)
+	JuntaLejos.suelos(self, lejanos, 400.0, 950.0)
 
 
 ## Un sector con celdas de `step` metros y un faldón que tapa la rendija con el sector vecino.

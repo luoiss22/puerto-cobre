@@ -7,6 +7,8 @@ uniform sampler2D shore : filter_linear, repeat_disable;
 uniform vec4 region = vec4(-560.0, -560.0, 2120.0, 1120.0);
 // Rectángulo (x, z, ancho, alto) bajo el nivel del mar que está seco: el Dren del Cobre
 uniform vec4 seco = vec4(0.0);
+// Boca del río (x, z, radio claro, radio donde ya es mar): el agua turquesa del río se abre en abanico
+uniform vec4 boca = vec4(0.0);
 uniform vec3 shallow : source_color = vec3(0.16, 0.56, 0.55);
 uniform vec3 deep : source_color = vec3(0.02, 0.17, 0.27);
 varying vec3 world_position;
@@ -38,11 +40,21 @@ void fragment() {
 	if (uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) {
 		depth = texture(shore, uv).r;
 	}
+	float abanico = 1.0;
+	if (boca.w > 0.0) {
+		float lejos = distance(p, boca.xy);
+		if (lejos < boca.w * 1.4) {
+			abanico = smoothstep(boca.z, boca.w, lejos + (noise(p * 0.021 + TIME * 0.01) - 0.5) * 90.0 + (noise(p * 0.09 - TIME * 0.03) - 0.5) * 26.0);
+		}
+	}
 	float a = sin(p.x * 0.11 + p.y * 0.05 + TIME * 1.1);
 	float b = cos(p.x * 0.047 - p.y * 0.13 + TIME * 0.8);
 	float c = sin(p.x * 0.31 - p.y * 0.27 + TIME * 2.3);
 	float wave = a + b + c * 0.4;
-	vec3 tint = mix(shallow, deep, smoothstep(0.0, 0.7, depth));
+	vec3 tint = mix(shallow, deep, smoothstep(0.0, 0.7, depth) * abanico);
+	if (boca.w > 0.0) {
+		tint *= mix(0.74, 1.0, smoothstep(boca.z * 0.4, boca.w * 0.8, distance(p, boca.xy)));
+	}
 	// Espuma en la línea de la orilla, que avanza y retrocede
 	float surf = 1.0 - smoothstep(0.0, 0.07 + 0.03 * sin(TIME * 0.9 + p.x * 0.05), depth);
 	float far = 1.0 - smoothstep(60.0, 220.0, length(VERTEX));

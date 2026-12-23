@@ -5,6 +5,7 @@ extends RefCounted
 ## el suelo, las calles, las banquetas, el pasto de las plazas y el muro del borde
 
 ## Altura compartida por el asfalto y la colisión sobre la cota de CityGrid.
+const JuntaLejos := preload("res://scripts/junta_lejos.gd")
 const COLLISION_LIFT := 0.04
 const COLLISION_CELL := 2.0
 ## Distancia al centro del sector (104 m por lado) a la que el suelo pasa a celdas de 4 m
@@ -117,6 +118,7 @@ static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: M
 		var at := origin + (i + 0.5) * COLLISION_CELL
 		var nearest := clampf(roundf(at / CityGrid.PITCH) * CityGrid.PITCH, -limit, limit)
 		street[i] = 1 if absf(at - nearest) <= CityGrid.ASPHALT_HALF else 0
+	var lejanos: Array[MeshInstance3D] = []
 	for row in range(0, count - 1, sector):
 		for col in range(0, count - 1, sector):
 			var cells := Vector2i(mini(sector, count - 1 - col), mini(sector, count - 1 - row))
@@ -132,6 +134,9 @@ static func build_ground(parent: Node3D, half: float, asphalt: Material, sand: M
 					tile.visibility_range_end = SUELO_LEJOS if step == 1 else 0.0
 					tile.visibility_range_begin = SUELO_LEJOS if step == 2 else 0.0
 				parent.add_child(tile)
+				if tile.visibility_range_end == 0.0:
+					lejanos.append(tile)
+	JuntaLejos.suelos(parent, lejanos, 420.0, 480.0)
 
 
 static func _sector(heights: PackedFloat32Array, count: int, origin: float, start: Vector2i,
