@@ -180,6 +180,12 @@ func _process(delta: float) -> void:
 		elif not _driving and _look_delay <= 0.0:
 			_follow_travel(delta)
 	var focus := target_transform.origin + Vector3.UP * _focus_height
+	var nado: Node3D = (_target as PlayerController).nado if _target is PlayerController else null
+	var nada: bool = nado != null and nado.activo
+	if nada and not nado.buceando:
+		# Flotando, la cámara mira desde arriba del agua
+		focus.y = maxf(focus.y, nado.nivel + 0.8)
+		_pitch = minf(_pitch, lerpf(_pitch, -0.12, 1.0 - exp(-6.0 * delta))) if _pitch > -0.12 else _pitch
 	focus.y = lerpf(global_position.y, focus.y, 1.0 - exp(-12.0 * delta))
 	global_position = focus
 	# El vistazo trasero sigue al vehículo sin modificar la orientación manual
@@ -206,6 +212,10 @@ func _process(delta: float) -> void:
 		target_fov += minf(_target.ground_speed * 0.2, 8.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-3.0 * delta))
 	_update_clearance(delta)
+	if nada and nado.buceando and focus.y < nado.nivel - 0.4 and camera.global_position.y > nado.nivel - 0.25:
+		# Sumergido, la cámara se acerca para no salir del agua
+		var sube := camera.global_position.y - focus.y
+		camera.position.z *= clampf((nado.nivel - 0.25 - focus.y) / sube, 0.15, 1.0)
 
 
 ## El giro automático sigue el avance sin girar también el rumbo de la

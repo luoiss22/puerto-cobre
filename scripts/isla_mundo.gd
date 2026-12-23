@@ -86,8 +86,6 @@ const CIVILIAN_CARS: Array[VehicleDefinition] = [
 	preload("res://assets/vehicles/yellow-taxi-cab.tres"),
 ]
 var _water_check := 0.0
-var _player: Node3D
-var _player_searched := false
 
 
 func _spawn_life() -> void:
@@ -156,7 +154,7 @@ func _spawn_life() -> void:
 			outfit += 1
 
 
-## Quien cae al mar se hunde: el coche se arruina y una persona se ahoga, como en el puerto
+## Un coche que cae al agua se hunde y se pierde. El jugador nada (nado.gd)
 ## Barcos que se mecen con el oleaje: [nodo, transformación de reposo, fase, amplitud]
 var _floating: Array[Array] = []
 
@@ -246,16 +244,7 @@ func _physics_process(delta: float) -> void:
 		if car == null or car.is_destroyed:
 			continue
 		if car.global_position.y < Isla.water_y(Vector2(car.global_position.x, car.global_position.z)) - 0.9:
-			car.apply_damage(car.max_health * 0.5, false)
-	if _player == null and not _player_searched:
-		_player_searched = true
-		var scene := get_tree().current_scene
-		if scene != null:
-			_player = scene.find_child("Player", true, false) as Node3D
-	var player := _player
-	if player != null and player.has_method("apply_damage") and \
-			player.global_position.y < Isla.water_y(Vector2(player.global_position.x, player.global_position.z)) - 1.3:
-		player.apply_damage(45.0)
+			car.hundir()
 
 
 # --- Utilidades ---------------------------------------------------------------------------

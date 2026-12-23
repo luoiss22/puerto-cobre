@@ -265,7 +265,9 @@ static func is_water(p: Vector2) -> bool:
 
 ## Superficie del agua en este punto, sea el mar o el lago, la poza y el río de la presa; -INF si está seco
 static func water_y(p: Vector2) -> float:
-	return SEA_Y if is_water(p) else Presa.agua(p)
+	# El fondo de la poza y del río también queda bajo el nivel del mar: el agua dulce va primero
+	var dulce := Presa.agua(p)
+	return dulce if dulce > -INF else SEA_Y if is_water(p) else -INF
 
 
 # --- Puente -------------------------------------------------------------------------------

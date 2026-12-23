@@ -112,6 +112,17 @@ static func play_crash(parent: Node3D, speed: float) -> void:
 	player.play()
 
 
+## Entrar al agua o dar una brazada, según la fuerza
+static func chapuzon(parent: Node3D, fuerza: float) -> void:
+	var player := _create_spatial(parent, "chapuzon", 12.0, "golpes")
+	if player == null:
+		return
+	player.volume_db += linear_to_db(clampf(fuerza, 0.05, 1.0))
+	player.pitch_scale = _rng.randf_range(0.9, 1.1) * lerpf(1.5, 0.85, clampf(fuerza, 0.0, 1.0))
+	player.finished.connect(player.queue_free)
+	player.play()
+
+
 static func play_horn(parent: Node3D) -> void:
 	var player := _create_spatial(parent, "claxon", 18.0)
 	if player != null:
@@ -208,6 +219,8 @@ static func _sintetizar(kind: String) -> AudioStreamWAV:
 			duration = 1.8
 		"claxon":
 			duration = 0.35
+		"chapuzon":
+			duration = 0.9
 		"choque":
 			duration = 0.47
 		"golpes":
@@ -243,6 +256,10 @@ static func _sintetizar(kind: String) -> AudioStreamWAV:
 			"explosiones":
 				var phase := TAU * (38.0 * time + 14.0 * (1.0 - exp(-time * 8.0)))
 				sample = 0.6 * sin(phase) * exp(-time * 4.0) + 0.9 * filtered_noise * exp(-time * 2.8) + 0.2 * noise * exp(-time * 25.0)
+			"chapuzon":
+				# Golpe de agua y burbujas que se apagan
+				sample = (0.75 * filtered_noise + 0.12 * noise) * (1.0 - exp(-time * 60.0)) * exp(-time * 6.5)
+				sample += 0.12 * sin(TAU * (260.0 + 90.0 * sin(TAU * 11.0 * time)) * time) * exp(-time * 9.0)
 			"claxon":
 				sample = 0.28 * sin(TAU * 370.0 * time) + 0.22 * sin(TAU * 466.0 * time)
 			"derrape":

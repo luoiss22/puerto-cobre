@@ -157,7 +157,7 @@ La partida empieza junto al obelisco de la **Plaza del Estrecho**. Sigue el pase
 
 El tráfico tiene diez recorridos propios, incluido un circuito de deportivos por la glorieta de Paseo Ámbar. Dos forman un circuito que cruza por un puente y regresa por el otro, uno en cada sentido. También hay un circuito costero, una subida a la cumbre, coches estacionados en el distrito y peatones en las banquetas.
 
-Quien cae al mar se hunde. El coche se arruina y a pie te ahogas. El helicóptero explota si se posa en el agua.
+A pie se nada en el mar, en el lago de la presa, en la poza y en el río: las flechas nadan, **Z** acelera, **V** se sumerge y **Espacio** sube o trepa a un muelle o a una barda de hasta 2.5 m. Donde solo hay acantilado, **S** pide una lancha que te deja en la playa más cercana, si no te sigue la policía. Bajo el agua se gasta la barra azul de aire (`segundos_aire` en `[jugador]`); al vaciarse baja la vida. Un coche que cae al agua se hunde y se pierde, y quien iba dentro sale nadando. El helicóptero explota si se posa en el agua. Todo está en `scripts/nado.gd`; `_perf/nado_prueba.tscn` suelta al jugador junto a las orillas y revisa que pueda salir.
 
 Para que las dos islas no pesen al mismo tiempo, los coches y peatones a más de 650 y 450 m de la cámara se congelan hasta que te acercas. La isla solo aparece con `manzanas_por_lado=16`. Para quitarla, pon `isla=0` en la sección `[mapa]` de `ajustes.cfg`. El trazo está en `scripts/isla.gd`, y los edificios, los puentes y el mar en `scripts/isla_mundo.gd`. Las casas, hoteles, naves, torres y el observatorio se arman en `scripts/isla_taller.gd`, y las oficinas y bodegas de ladrillo con las piezas modulares en `scripts/isla_fachadas.gd`. Los conjuntos diseñados por zona están en `scripts/plata_distrito.gd` y `scripts/plata_costa.gd`. Comparten las piezas de `scripts/plata_obra.gd` y registran las interacciones en `scripts/plata.gd`. Las capturas se toman con `_perf/isla_shots.tscn` (la serie `juego` va a la altura de la cámara del coche) y las pendientes se revisan con `_perf/isla_pendientes.tscn`.
 
@@ -265,7 +265,7 @@ Se llega por la Calzada del Aro, que sale del circuito costero de Isla Plata det
 | Laguna y pozas de marea | La laguna del sur se derrama por un arroyo hasta las pozas de la costa. |
 | Muelle | Cinco lanchas de madera en la caleta del noroeste. |
 
-Si te hundes en el cenote o en el tajo, sales a la orilla. En mar abierto te ahogas como en las otras islas. Los caminos son de tierra y caben los coches; la acequia y el arroyo pasan por debajo. Con **F6** se encienden los nichos, los tubos, los escalones y El Aro. El helipuerto está en la orilla oriente.
+Si te hundes en el cenote o en el tajo, sales a la orilla. En mar abierto se nada como en las otras islas. Los caminos son de tierra y caben los coches; la acequia y el arroyo pasan por debajo. Con **F6** se encienden los nichos, los tubos, los escalones y El Aro. El helipuerto está en la orilla oriente.
 
 Para quitar la isla, pon `cardenillo=0` en la sección `[mapa]` de `ajustes.cfg`. Solo aparece con Isla Plata activa.
 
@@ -322,7 +322,7 @@ La parroquia, el zócalo y el mercado comparten una explanada a 12 m sobre el Ma
 
 **Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Avanza a 62 m/s, sube a 15 y baja a 26, y frena solo antes de tocar el piso o una azotea. Se ajusta en `[helicoptero_cobre]` de `ajustes.cfg`. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
 
-Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS, F4 para gráficos y F6 para alternar la noche con Isla Plata activa
+Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie o bucear al nadar (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS, F4 para gráficos y F6 para alternar la noche con Isla Plata activa
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
 
 R queda bloqueada mientras tengas estrellas, una entrega o un turno de taxi activo

@@ -59,6 +59,8 @@ var signed_speed: float = 0.0
 var health: float = 1000.0
 var max_health: float = 1000.0
 var is_destroyed: bool = false
+## Se perdió en el agua (isla_mundo.gd)
+var hundido := false
 var police_kind: String = ""
 var pursuit_target: Node3D
 ## Coche que huye de este nodo por la cuadrícula (misión de vigilante)
@@ -1548,6 +1550,13 @@ func _ignite() -> void:
 	ignited.emit()
 
 
+## Se va al fondo: queda inservible, sin fuego ni explosión
+func hundir() -> void:
+	if not is_destroyed:
+		hundido = true
+		_explode()
+
+
 func _explode() -> void:
 	wake()
 	health = 0.0
@@ -1565,6 +1574,15 @@ func _explode() -> void:
 	traffic_route.clear()
 	for light in _siren:
 		light.visible = false
+	if hundido:
+		if _smoke != null:
+			_smoke.queue_free()
+			_smoke = null
+		Sonidos.chapuzon(self, 1.0)
+		if police_kind != "" and _damaged_by_player:
+			Eventos.crimen.emit("destruir_patrulla", global_position)
+		Eventos.coche_destruido.emit(self)
+		return
 	var burnt := StandardMaterial3D.new()
 	burnt.albedo_color = Color(0.05, 0.045, 0.04, 0.82)
 	burnt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

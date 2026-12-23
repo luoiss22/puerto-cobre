@@ -3,6 +3,7 @@ extends SceneTree
 # esqueleto HumanArmature de luis.glb y pedestrian.glb, y guarda una
 # AnimationLibrary por modelo en assets/animations/.
 # Uso: godot --headless --path . -s _perf/bake_ual.gd
+# Con `-- --nado` pasa solo los dos clips de nado de Luis a assets/animations/nado_luis.res
 # La copia aplica a cada hueso el mismo giro, en el mundo, que hace el hueso
 # de la fuente desde su pose de reposo; los dos esqueletos reposan en pose T.
 
@@ -19,6 +20,7 @@ const MAP := {
 	"Thumb1.L": "DEF-thumb.01.L", "Thumb2.L": "DEF-thumb.02.L", "Thumb1.R": "DEF-thumb.01.R", "Thumb2.R": "DEF-thumb.02.R",
 }
 var frame := 0
+var _solo := []
 
 
 func _process(_d: float) -> bool:
@@ -29,6 +31,11 @@ func _process(_d: float) -> bool:
 		return false
 	if frame < 4:
 		return false
+	if "--nado" in OS.get_cmdline_user_args():
+		_solo = ["Swim_Fwd", "Swim_Idle"]
+		_bake("res://assets/models/luis.glb", "res://assets/animations/nado_luis.res")
+		quit()
+		return true
 	for pair in [["res://assets/models/luis.glb", "res://assets/animations/ual_luis.res"], ["res://assets/models/pedestrian.glb", "res://assets/animations/ual_peaton.res"]]:
 		_bake(pair[0], pair[1])
 	quit()
@@ -52,7 +59,7 @@ func _bake(model_path: String, out: String) -> void:
 	var lib := AnimationLibrary.new()
 	var body := tsk.find_bone("Body")
 	for clip_name in sap.get_animation_list():
-		if clip_name in SKIP:
+		if (clip_name not in _solo) if not _solo.is_empty() else clip_name in SKIP:
 			continue
 		var src_anim: Animation = sap.get_animation(clip_name)
 		var anim := Animation.new()

@@ -11,6 +11,8 @@ signal died
 const JUMP_BUFFER := 0.12
 const EDGE_GRACE := 0.09
 const Controles := preload("res://scripts/controles.gd")
+## Nada en el mar, el lago y el río (nado.gd)
+var nado := preload("res://scripts/nado.gd").new()
 var _jump_pending := 0.0
 var _ground_grace := 0.0
 var stamina := 1.0
@@ -67,6 +69,7 @@ var _ride_offset := Vector3.ZERO
 var seated_time := 0.8
 ## Clips de la Universal Animation Library (Quaternius, CC0) ya pasados al esqueleto de Luis
 const UAL_LIBRARY := "res://assets/animations/ual_luis.res"
+const NADO_LIBRARY := "res://assets/animations/nado_luis.res"
 const UAL_CLIPS := {
 	"Idle": "Idle", "Walk": "Walk", "Run": "Jog_Fwd", "Sprint": "Sprint", "Jump": "Jump", "RunningJump": "Jump", "Land": "Jump_Land",
 	"Death": "Death01", "Punch": "Punch_Jab", "Cross": "Punch_Cross", "Sitting": "Driving", "SitDown": "Sitting_Enter",
@@ -104,6 +107,7 @@ var _contact := preload("res://scripts/contact_shadow.gd").new(Vector2(0.91, 0.6
 
 func _ready() -> void:
 	visual.add_child(_contact)
+	nado.preparar(self)
 	# Se avanza en cada cuadro dibujado: a 60 Hz los brazos y piernas iban a saltos
 	# en pantallas más rápidas, aunque el cuerpo se moviera interpolado
 	animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_IDLE
@@ -121,6 +125,10 @@ func _ready() -> void:
 		for key: String in UAL_CLIPS:
 			_clips[key] = StringName("ual/" + UAL_CLIPS[key])
 		_clip_speed = UAL_SPEED.duplicate()
+		if ResourceLoader.exists(NADO_LIBRARY):
+			animator.add_animation_library("nado", load(NADO_LIBRARY))
+			_clips["Swim"] = &"nado/Swim_Fwd"
+			_clips["SwimIdle"] = &"nado/Swim_Idle"
 		seated_time = 0.0
 	# Cada ciclo de la animación contiene dos apoyos
 	if _clips.has("Walk"):
@@ -171,6 +179,8 @@ func _physics_process(delta: float) -> void:
 		if _hit_time >= 1.0:
 			_hit_pose = null
 	hurt_flash = maxf(0.0, hurt_flash - delta)
+	if nado.paso(delta):
+		return
 	var can_move := not controls_locked and not is_dead
 	if _foot_tracking and global_position.distance_squared_to(_foot_last_position) > 0.25:
 		_reset_footsteps()
@@ -302,6 +312,7 @@ func recover_stamina(delta: float) -> void:
 
 
 func _reset_motion() -> void:
+	nado.reiniciar()
 	_bailing = false
 	_roll_time = 0.0
 	_tap_window = 0.0

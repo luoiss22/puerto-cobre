@@ -209,7 +209,7 @@ func update_combat(delta: float, current_vehicle: DriveableCar, enabled: bool) -
 
 
 func _can_fire() -> bool:
-	return not get_tree().paused and not player.controls_locked and not player.is_dead and camera != null
+	return not get_tree().paused and not player.controls_locked and not player.is_dead and not player.nado.activo and camera != null
 
 
 ## El punto opcional permite dirigir el mismo disparo hitscan desde herramientas headless

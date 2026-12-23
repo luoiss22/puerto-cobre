@@ -85,7 +85,7 @@ Los enlaces de descarga originales están registrados en `assets/city/sources.js
 ## Animaciones
 
 [Universal Animation Library](https://quaternius.itch.io/universal-animation-library) (versión Standard) de Quaternius, bajo CC0.
-`_perf/bake_ual.gd` pasa sus clips al esqueleto de Luis, de los peatones y de la policía (`assets/animations/ual_luis.res` y `ual_peaton.res`). El original está en `assets/anim_src/ual/`.
+`_perf/bake_ual.gd` pasa sus clips al esqueleto de Luis, de los peatones y de la policía (`assets/animations/ual_luis.res`, `nado_luis.res` y `ual_peaton.res`). El original está en `assets/anim_src/ual/`.
 
 ## Plazas y puerto
 

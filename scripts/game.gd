@@ -21,6 +21,7 @@ var _prompt_remaining := 0.0
 var _blips: Array = []
 var _blips_remaining := 0.0
 var _respawning: bool = false
+var _lancha_avisada := false
 ## Dónde empieza la partida y adónde regresa R: el centro de Puerto Cobre o la plaza de Isla Plata
 var _home := PLAYER_SPAWN
 var _fire_warned := false
@@ -375,6 +376,14 @@ func _update_vehicle_interaction(delta: float) -> void:
 			_cancel_boarding()
 			_enter_car(car)
 		return
+	if player.nado.activo:
+		if player.nado.contra_pared > 1.6 and not _lancha_avisada:
+			_lancha_avisada = true
+			_notice("Por aquí no se sube   ·   S para pedir una lancha")
+		if pressed:
+			_pedir_lancha()
+		return
+	_lancha_avisada = false
 	if not pressed or not player.is_on_floor():
 		return
 	if _plata != null:
@@ -726,6 +735,9 @@ func _leave_vehicle(spot: Vector3, jumping := false) -> void:
 func _on_car_destroyed(car: Node3D) -> void:
 	if car != _current_vehicle:
 		return
+	if _current_vehicle.hundido:
+		_salir_nadando(_current_vehicle)
+		return
 	var spot: Variant = _exit_spot(_current_vehicle)
 	if spot == null:
 		spot = car.global_position + Vector3.UP * (_current_vehicle.definition.collision_size.y + 0.12)
@@ -733,6 +745,38 @@ func _on_car_destroyed(car: Node3D) -> void:
 	# Quedarse dentro hasta la explosión duele mucho más que la onda a pie
 	player.apply_damage(Ajustes.num("coches", "danio_explosion_dentro"))
 	_notice("El coche explotó")
+
+
+## Desde el agua, una lancha lleva a la playa más cercana. Con policía encima nadie se acerca
+func _pedir_lancha() -> void:
+	if _wanted.stars > 0:
+		_notice("Con la policía encima ninguna lancha se acerca")
+		return
+	var spot: Vector3 = player.nado.orilla(_standing_spot)
+	if spot == Vector3.INF:
+		_return_on_foot()
+	else:
+		player.stand_at(spot)
+	camera_rig.snap_to_target()
+	_notice("Una lancha te dejó en la orilla")
+
+
+## El coche se pierde en el agua, pero quien iba dentro sale a flote junto a él
+func _salir_nadando(car: DriveableCar) -> void:
+	var at := car.global_position
+	var y := maxf(at.y, Isla.water_y(Vector2(at.x, at.z)) - 1.35)
+	var spot := Vector3(at.x, maxf(y, at.y + car.definition.collision_size.y + 0.1), at.z)
+	for side: float in [-1.0, 1.0]:
+		var p := car.to_global(Vector3(side * (car.definition.collision_size.x * 0.5 + 0.8), 0, 0))
+		p.y = y
+		_exit_query.exclude = [player.get_rid(), car.get_rid()]
+		_exit_query.transform = Transform3D(Basis.IDENTITY, p + player.body_shape.position)
+		if get_world_3d().direct_space_state.intersect_shape(_exit_query, 1).is_empty():
+			spot = p
+			break
+	_exit_query.exclude = [player.get_rid()]
+	_leave_vehicle(spot)
+	_notice("El coche se hundió   ·   Nada hacia la orilla")
 
 
 func _on_explosion(where: Vector3) -> void:
@@ -814,6 +858,7 @@ func _update_hud(delta: float) -> void:
 	hud.update_parking(reversing, rear_gap, _current_vehicle.gear if driving else 0)
 	hud.update_vitals(player.health, player.max_health, player.armor, player.max_armor, player.hurt_flash)
 	hud.update_stamina(player.stamina, player.exhausted, not driving and not flying and not _respawning)
+	hud.update_air(player.nado.aire if not driving and not flying and not _respawning else 1.0)
 	hud.update_arrest(_wanted.arrest_progress / _wanted.arrest_duration(driving) if not _respawning else 0.0)
 	hud.update_weapon(player.weapons, camera_rig.camera)
 	hud.update_wanted(_wanted.stars, _wanted.stars > 0 and not _wanted.is_seen)

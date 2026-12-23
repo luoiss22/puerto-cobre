@@ -340,6 +340,13 @@ func update_stamina(value: float, tired: bool, on_foot: bool) -> void:
 		_vitals.queue_redraw()
 
 
+## Aire que queda bajo el agua; llena no se dibuja
+func update_air(value: float) -> void:
+	if _vitals.air != value:
+		_vitals.air = value
+		_vitals.queue_redraw()
+
+
 func show_route(status: String) -> void:
 	if _route.text != status:
 		_route.text = status
@@ -618,12 +625,16 @@ class VitalBars extends Control:
 	var armor: float = 0.0
 	var stamina := 1.0
 	var tired := false
+	var air := 1.0
 
 	func _draw() -> void:
 		_bar(Rect2(0.0, 0.0, size.x, 12.0), health, Color("e25b4d"))
 		_bar(Rect2(0.0, 19.0, size.x, 9.0), armor, Color("6fa8dc"))
-		if stamina < 1.0:
+		# Bajo el agua el aire toma el lugar de la resistencia
+		if stamina < 1.0 and air >= 1.0:
 			_bar(Rect2(0.0, 34.0, size.x, 6.0), stamina, Color("ff997e") if tired else MINT)
+		if air < 1.0:
+			_bar(Rect2(0.0, 34.0, size.x, 6.0), air, Color("ff6b5e") if air < 0.25 else Color("8fe3ff"))
 
 	func _bar(rect: Rect2, ratio: float, color: Color) -> void:
 		draw_rect(rect.grow(2.0), Color(0.05, 0.1, 0.12, 0.8))
