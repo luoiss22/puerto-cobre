@@ -129,7 +129,7 @@ func sembrar(otros: LotPlanner) -> void:
 	var desde := (_parcela(Vector2(-720, -130)) / LOTE).floor() - Vector2(3, 3)
 	var hasta := (_parcela(Vector2(-460, 390)) / LOTE).ceil() + Vector2(3, 3)
 	var mata := [_malla_vid(), _malla_maiz(), _malla_agave()]
-	var surco := [_malla_surco(Color("5d7a35"), 0.5, 1.5, 0.75), _malla_surco(Color("7f9440"), 0.62, 1.9, 0.0), _malla_surco(Color("5c7f84"), 0.75, 0.85, 0.0)]
+	var surco := [_surco_vid(), _surco_maiz(), _surco_agave()]
 	var paso := [2.0, 0.9, 2.3]
 	for x in range(int(desde.x), int(hasta.x)):
 		for y in range(int(desde.y), int(hasta.y)):
@@ -143,7 +143,7 @@ func sembrar(otros: LotPlanner) -> void:
 
 
 func _campo(p: Vector2) -> bool:
-	return Ensanche.contains(p) and p.x < -462.0 and p.y > -128.0 and Ensanche.shore(p) > 72.0 and Presa.al_rio(p).x > Presa.ANCHO_RIO + 5.0 and not Ensanche.PUEBLO.grow(5.0).has_point(p)
+	return Ensanche.contains(p) and p.x < -462.0 and p.y > -128.0 and Ensanche.shore(p) > 34.0 and Presa.al_rio(p).x > Presa.ANCHO_RIO + 5.0 and not Ensanche.PUEBLO.grow(5.0).has_point(p)
 
 
 func _parcela_sembrada(lote: Vector2, tipo: int, por_x: bool, mata: Mesh, surco: Mesh, paso: float, otros: LotPlanner) -> void:
@@ -156,23 +156,26 @@ func _parcela_sembrada(lote: Vector2, tipo: int, por_x: bool, mata: Mesh, surco:
 	var linea := ceilf((a + 2.4) / SURCO) * SURCO
 	var eje := EJE_Y if por_x else EJE_X
 	var rumbo := atan2(-eje.y, eje.x)
-	var tramo := 6.0
+	var tramo := 4.0
 	while linea < a + ancho - 2.2:
-		var t := 2.6
-		while t < largo - 2.6:
+		var t := 2.2
+		while t < largo - 3.4:
 			# Se revisa por tramos de surco: cuesta mucho menos que mata por mata
-			var fin := minf(t + tramo, largo - 2.4)
+			var fin := minf(t + tramo, largo - 2.0)
 			var medio := (t + fin) * 0.5
 			var g := Vector2(linea, origen.y + medio) if por_x else Vector2(origen.x + medio, linea)
 			var p := _mapa(g)
-			if _campo(p) and _campo(p + eje * 3.0) and _campo(p - eje * 3.0):
+			if _campo(p) and _campo(p + eje * 2.0) and _campo(p - eje * 2.0):
 				var pisa := LotPlanner.rect_polygon(p, Vector2(fin - t, 1.6), rumbo)
-				var alto_a := CityGrid.ground_y(p.x - eje.x * 3.0, p.y - eje.y * 3.0)
-				var alto_b := CityGrid.ground_y(p.x + eje.x * 3.0, p.y + eje.y * 3.0)
-				if absf(alto_a - alto_b) < 1.9 and planner.fits(pisa, 3.0, 0.0) and otros.fits(pisa, 3.0, 0.0):
-					var way := Vector3(eje.x * 6.0, alto_b - alto_a, eje.y * 6.0).normalized()
+				var alto_a := CityGrid.ground_y(p.x - eje.x * 2.0, p.y - eje.y * 2.0)
+				var alto_b := CityGrid.ground_y(p.x + eje.x * 2.0, p.y + eje.y * 2.0)
+				if absf(alto_a - alto_b) < 1.7 and planner.fits(pisa, 3.0, 0.0) and otros.fits(pisa, 3.0, 0.0):
+					var way := Vector3(eje.x * 4.0, alto_b - alto_a, eje.y * 4.0).normalized()
 					var basis := Basis(way, Vector3.UP, way.cross(Vector3.UP).normalized())
-					lejos.append(Transform3D(basis.scaled_local(Vector3((fin - t) * 1.02, 1.0, 1.0)), Vector3(p.x, (alto_a + alto_b) * 0.5, p.y)))
+					# Cada tramo cambia de talla y de sentido para que el surco no se repita
+					var azar := fposmod(p.x * 0.731 + p.y * 1.37, 1.0)
+					var vuelta := -1.0 if azar > 0.5 else 1.0
+					lejos.append(Transform3D(basis.scaled_local(Vector3((fin - t) * 0.25 * vuelta, 0.86 + 0.3 * azar, (0.9 + 0.2 * fposmod(azar * 7.0, 1.0)) * vuelta)), Vector3(p.x, (alto_a + alto_b) * 0.5, p.y)))
 					var n := maxi(1, int((fin - t) / paso))
 					for k in n:
 						var q := p + eje * ((k + 0.5) / n - 0.5) * (fin - t)
@@ -251,7 +254,7 @@ static func _malla_agave() -> Mesh:
 		var vuelta := k * 2.4
 		var alza := k / 17.0
 		var lado := Vector3(cos(vuelta), 0, sin(vuelta))
-		_hoja(st, lado * 0.08 + Vector3.UP * 0.12, lado, lerpf(0.95, 0.3, alza), lerpf(0.3, 0.95, alza), lerpf(-0.18, -0.42, alza), 0.085, Color("6b9396"))
+		_hoja(st, lado * 0.08 + Vector3.UP * 0.12, lado, lerpf(0.95, 0.3, alza), lerpf(0.3, 0.95, alza), lerpf(-0.18, -0.42, alza), 0.085, Color("7d957c").lerp(Color("93a382"), alza))
 	st.set_material(_material())
 	return st.commit()
 
@@ -297,35 +300,105 @@ static func _malla_vid() -> Mesh:
 	tabla.call(Vector3(0.0, 0.4, 0), Vector3(0.04, 0.42, 0.04), Color("5a4030"))
 	for alto: float in [0.85, 1.6]:
 		tabla.call(Vector3(0, alto, 0), Vector3(1.0, 0.01, 0.01), Color("8b8b86"))
-	for k in 30:
+	for k in 84:
 		var u := fposmod(k * 0.618, 1.0)
-		var v := fposmod(k * 0.381 + 0.13, 1.0)
+		var v := fposmod(k * 0.755 + 0.13, 1.0)
 		var vuelta := k * 2.4
 		var lado := Vector3(cos(vuelta) * 0.6, 0, sin(vuelta)).normalized()
-		_hoja(st, Vector3(u * 2.0 - 1.0, 0.72 + v * 0.95, 0), lado, 0.36, 0.1, 0.2, 0.15, Color("5f8a35").lerp(Color("8a9c3c"), fposmod(k * 0.27, 1.0)))
-	for k in 5:
-		tabla.call(Vector3(-0.8 + k * 0.4, 0.68, 0.1 if k % 2 else -0.1), Vector3(0.06, 0.12, 0.06), Color("4b2350"))
+		var grueso := 0.06 + 0.2 * sin(PI * (0.15 + v * 0.7)) * fposmod(k * 0.47, 1.0)
+		_parra(st, Vector3(u * 2.0 - 1.0, 0.74 + v * 0.98, 0) + lado * grueso, lado, 0.10 + 0.05 * fposmod(k * 0.29, 1.0), Color("4f7a2e").lerp(Color("8a9c3c"), fposmod(k * 0.27, 1.0)) * (0.7 + 0.35 * v))
+	# Racimos: uvas de seis puntas que se angostan hacia abajo
+	for k in 4:
+		var pie := Vector3(-0.72 + k * 0.48, 0.78, 0.17 if k % 2 else -0.17)
+		for i in 9:
+			var piso := [0, 0, 0, 0, 1, 1, 1, 2, 2][i] as int
+			var giro := i * 1.57 + piso * 0.6
+			_uva(st, pie + Vector3(cos(giro), 0, sin(giro)) * (0.055 - 0.018 * piso) - Vector3(0, 0.065 * piso, 0), 0.036, Color("5b2b63").lerp(Color("3a1c4a"), fposmod(i * 0.37, 1.0)))
 	st.set_material(_material())
 	return st.commit()
 
 
-## Un surco visto de lejos: lomo de un metro que se estira a lo largo
-static func _malla_surco(color: Color, medio: float, alto: float, desde: float) -> Mesh:
+## Hoja de parra: cinco puntas en abanico, colgada hacia fuera
+static func _parra(st: SurfaceTool, pie: Vector3, lado: Vector3, talla: float, color: Color) -> void:
+	var cruz := lado.cross(Vector3.UP).normalized()
+	var baja := (lado * 0.62 - Vector3.UP * 0.55).normalized()
+	var n := (lado * 0.75 + Vector3.UP * 0.6).normalized()
+	var orilla: Array[Vector3] = []
+	for q: Vector2 in [Vector2(-0.35, -0.15), Vector2(-1.0, 0.45), Vector2(-0.5, 0.75), Vector2(0.0, 1.55), Vector2(0.5, 0.75), Vector2(1.0, 0.45), Vector2(0.35, -0.15)]:
+		orilla.append(pie + (cruz * q.x + baja * q.y) * talla)
+	for k in 6:
+		for v: Vector3 in [pie + baja * talla * 0.3, orilla[k], orilla[k + 1]]:
+			st.set_normal(n)
+			st.set_color(color * (1.0 if k % 2 else 0.9))
+			st.add_vertex(v)
+
+
+static func _uva(st: SurfaceTool, c: Vector3, radio: float, color: Color) -> void:
+	for k in 4:
+		var a := Vector3(cos(k * PI * 0.5), 0, sin(k * PI * 0.5))
+		var d := Vector3(cos((k + 1) * PI * 0.5), 0, sin((k + 1) * PI * 0.5))
+		for s: float in [-1.0, 1.0]:
+			for v: Vector3 in [a, d, Vector3.UP * s]:
+				st.set_normal(v)
+				st.set_color(color * (1.15 if s > 0.0 else 0.8))
+				st.add_vertex(c + v * radio)
+
+
+# --- Surcos de lejos: cuatro metros cada uno, con matas disparejas y no un lomo liso ---------
+
+static func _bulto(st: SurfaceTool, c: Vector3, medio: Vector3, lados: int, giro: float, abajo: Color, arriba: Color) -> void:
+	for k in lados:
+		var a := giro + TAU * k / lados
+		var d := giro + TAU * (k + 1) / lados
+		var p := Vector3(cos(a) * medio.x, 0, sin(a) * medio.z)
+		var q := Vector3(cos(d) * medio.x, 0, sin(d) * medio.z)
+		var alto := Vector3.UP * medio.y
+		var n := ((p + q).normalized() + Vector3.UP * 0.7).normalized()
+		for v: Array in [[c + p * 0.8, abajo], [c + q * 0.8, abajo], [c + q + alto * 0.55, arriba], [c + p * 0.8, abajo], [c + q + alto * 0.55, arriba], [c + p + alto * 0.55, arriba], [c + p + alto * 0.55, arriba], [c + q + alto * 0.55, arriba], [c + alto, arriba]]:
+			st.set_normal(n)
+			st.set_color(v[1])
+			st.add_vertex(v[0])
+
+
+static func _surco_vid() -> Mesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for s: float in [-1.0, 1.0]:
-		var pie := Vector3(0, desde, s * medio)
-		var cresta := Vector3(0, alto, s * medio * 0.45)
-		var n := Vector3(0, 0.55, s * 0.83)
-		for v: Array in [[pie - Vector3(0.5, 0, 0), 0.55], [pie + Vector3(0.5, 0, 0), 0.55], [cresta + Vector3(0.5, 0, 0), 1.0], [pie - Vector3(0.5, 0, 0), 0.55], [cresta + Vector3(0.5, 0, 0), 1.0], [cresta - Vector3(0.5, 0, 0), 1.0]]:
-			st.set_normal(n)
-			st.set_color(Color(color.r * v[1], color.g * v[1], color.b * v[1]))
-			st.add_vertex(v[0])
-	var c := Vector3(0, alto, 0)
-	for v: Vector3 in [Vector3(-0.5, 0, -1), Vector3(0.5, 0, -1), Vector3(0.5, 0, 1), Vector3(-0.5, 0, -1), Vector3(0.5, 0, 1), Vector3(-0.5, 0, 1)]:
-		st.set_normal(Vector3.UP)
-		st.set_color(color)
-		st.add_vertex(c + Vector3(v.x, 0, v.z * medio * 0.45))
+	for k in 6:
+		var x := -1.72 + k * 0.69 + 0.1 * sin(k * 4.1)
+		var color := Color("66823a").lerp(Color("869748"), fposmod(k * 0.62, 1.0))
+		_bulto(st, Vector3(x, 0.72, 0.05 * sin(k * 2.7)), Vector3(0.46 + 0.05 * sin(k * 5.0), 0.98 + 0.16 * sin(k * 3.3), 0.29 + 0.07 * sin(k * 1.9)), 5, k * 0.9, color * 0.5, color)
+	for x: float in [-1.9, 0.1]:
+		_bulto(st, Vector3(x, 0.0, 0.0), Vector3(0.06, 1.0, 0.06), 3, 0.0, Color("5a4030"), Color("6a5440"))
+	st.set_material(_material())
+	return st.commit()
+
+
+static func _surco_maiz() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 9:
+		var pie := Vector3(-1.78 + k * 0.445, 0.0, (0.34 if k % 2 else -0.34) + 0.08 * sin(k * 2.3))
+		var alto := 2.0 + 0.24 * sin(k * 4.7)
+		var color := Color("6f8a38").lerp(Color("97a24a"), fposmod(k * 0.41, 1.0))
+		for i in 5:
+			var a := k * 1.3 + i * TAU / 5.0
+			var lado := Vector3(cos(a), 0, sin(a))
+			_hoja(st, pie + Vector3.UP * (0.35 + 0.26 * i), lado, 0.62, 0.5, 0.5, 0.13, color)
+		_bulto(st, pie, Vector3(0.09, alto, 0.09), 3, k, color * 0.55, color)
+		_bulto(st, pie + Vector3.UP * (alto - 0.1), Vector3(0.11, 0.34, 0.11), 3, k, Color("b9a05a"), Color("d2bb78"))
+	st.set_material(_material())
+	return st.commit()
+
+
+static func _surco_agave() -> Mesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in 2:
+		var pie := Vector3(-1.0 + 2.0 * k, 0.05, 0.08 - 0.16 * k)
+		for i in 11:
+			var alza := i / 10.0
+			var a := i * 2.4 + k
+			_hoja(st, pie, Vector3(cos(a), 0, sin(a)), lerpf(0.92, 0.25, alza), lerpf(0.32, 0.9, alza), lerpf(-0.16, -0.36, alza), 0.13, Color("7d957c").lerp(Color("98a686"), alza))
 	st.set_material(_material())
 	return st.commit()
 
