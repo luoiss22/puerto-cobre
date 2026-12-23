@@ -15,6 +15,7 @@ var basico := false
 var fase := 0
 var lago := false
 var lanchas := 0
+var seco := 0.0
 var fotos := ""
 var toma := -1
 var mar := Vector2.ZERO
@@ -109,7 +110,9 @@ func _physics_process(delta: float) -> void:
 		_basico(delta)
 		return
 	t += delta
-	if k < 0 or not p.nado.activo and t > 0.6 or t > 22.0:
+	# Segundo y medio seguido fuera del nado: tocar fondo un instante no cuenta como salir
+	seco = 0.0 if p.nado.activo else seco + delta
+	if k < 0 or seco > 1.5 and t > 2.0 or t > 26.0:
 		if k >= 0:
 			var a: Array = puntos[k]
 			var fuera := not p.nado.activo and p.global_position.y > float(a[2]) - 1.45
@@ -120,6 +123,7 @@ func _physics_process(delta: float) -> void:
 				mal.append([(a[0] as Vector2).snapped(Vector2.ONE), (a[1] as Vector2).snapped(Vector2.ONE * 0.1), snappedf(a[2], 0.1), snappedf(a[3], 1), p.global_position.snapped(Vector3.ONE), snappedf(t, 0.1)])
 		k += 1
 		t = 0.0
+		seco = 0.0
 		if k >= puntos.size() or Time.get_ticks_msec() > 150000:
 			print("SALEN ", bien, " de ", k, " con lancha ", lanchas, " ATORADOS ", mal.size())
 			for m: Array in mal:
