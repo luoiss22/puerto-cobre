@@ -17,6 +17,8 @@ static func malla(tipo: String) -> Mesh:
 				_mallas[tipo] = _nopal(23, Color("5f8a5c"), true)
 			"organo":
 				_mallas[tipo] = _organo()
+			"agave":
+				_mallas[tipo] = load("res://scripts/campo_valle.gd")._malla_agave()
 			_:
 				_mallas[tipo] = _pasto()
 	return _mallas[tipo]

@@ -4,6 +4,8 @@ extends RefCounted
 ## Patios de Aduana, el varadero de La Lonja, el paseo de los planetas de la Glorieta del Sol y el
 ## jardín de lavanda de Las Curvas. Lo llama barrios_nuevos.gd.
 
+const Matas := preload("res://scripts/matas.gd")
+
 const LLANO := Vector2(-300, 440)
 const TIANGUIS := Vector2(-214, 440)
 const ESCULTURAS := Vector2(176, 440)
@@ -362,15 +364,21 @@ func _esculturas() -> void:
 		var bola := lerpf(0.2, 0.75, i / 25.0)
 		g.sphere(bola, caracol.translated_local(Vector3(cos(a) * r, 2.4 + sin(a) * r, i * 0.012)), _m("ead9bb", 0.45), 8)
 	g.cyl(1.0, 1.3, 0.8, caracol.translated_local(Vector3(0, 0.4, 0)), _m("8f8672"), 12, true)
+	var agaves: Array[Transform3D] = []
 	for k in 26:
 		var x := -56.0 + k * 4.5
 		var onda := sin(x * 0.11) * 5.0
 		var lado := 1.0 if k % 2 else -1.0
 		if absf(x) < 15.0:
 			continue
-		_planta(["agave", "arbusto_flores", "fresno_4", "agave", "arbusto_grande_flores"][k % 5], c + Vector2(x, onda + lado * 4.6), 0.95)
+		var p := c + Vector2(x, onda + lado * 4.6)
+		if k % 5 in [0, 3]:
+			agaves.append(_at(p, _rng.randf() * TAU, -0.16).scaled_local(Vector3.ONE * 1.3))
+		else:
+			_planta(["", "arbusto_flores", "fresno_4", "", "arbusto_grande_flores"][k % 5], p, 0.95)
 		if k % 4 == 0:
 			_farol(c + Vector2(x + 2.0, onda - lado * 2.4), "fff0c8")
+	Matas.sembrar(b, "agave", agaves)
 	b._sign(c + Vector2(-60.0, -13.0), PI, "JARDÍN DE LAS OLAS", "1f6f78")
 
 
