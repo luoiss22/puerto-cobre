@@ -362,7 +362,7 @@ void fragment() {
 		vec3 n = (INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 		float cara = clamp(dot(n, relleno_hacia) * 0.75 + 0.25, 0.0, 1.0);
 		brillo += ALBEDO * mix(0.45, 1.0, luz) * cara * (relleno * vec3(1.0, 0.94, 0.84) * (1.0 - noche)
-			+ vec3(1.0, 0.70, 0.40) * noche * 0.62 * exp(-max(mundo.y - 34.0, 0.0) / 42.0));
+			+ vec3(1.0, 0.70, 0.40) * noche * 0.62 * exp(-max(mundo.y - 34.0, 0.0) / 120.0));
 	}
 	EMISSION = brillo;
 }

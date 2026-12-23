@@ -113,8 +113,9 @@ func _paint_masks() -> void:
 			for lote: Array in Ensanche.lotes:
 				var q := Ensanche.en_lote(lote, p)
 				jardin = maxf(jardin, 1.0 - smoothstep(0.0, 7.0, maxf(absf(q.x) - 22.0, maxf(q.y - 20.0, -q.y - 23.0))))
+			var roca := Presa.roca(p)
 			var valle := smoothstep(-190.0, -40.0, p.y) * (1.0 - smoothstep(-500.0, -462.0, p.x)) * smoothstep(62.0, 104.0, s) * smoothstep(24.0, 32.0, Presa.al_rio(p).x)
-			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)), valle, 1.0 - smoothstep(6.0, 34.0, s), jardin)
+			_masks[row * _mask_count.x + col] = Color(Ensanche.playa(p) * (1.0 - smoothstep(40.0, 74.0, s)) * (1.0 - roca), valle * (1.0 - roca), maxf(roca, 1.0 - smoothstep(6.0, 34.0, s)), jardin)
 
 
 func _mask_at(col: int, row: int) -> Color:
