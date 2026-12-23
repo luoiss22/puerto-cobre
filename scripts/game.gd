@@ -376,7 +376,12 @@ func _update_vehicle_interaction(delta: float) -> void:
 			_cancel_boarding()
 			_enter_car(car)
 		return
+	if player.nado.escalera.activa:
+		return
 	if player.nado.activo:
+		if not _lancha_avisada and player.nado.salida() != Vector3.INF:
+			_lancha_avisada = true
+			_notice("Hay escalera en el punto amarillo del radar   ·   S para pedir una lancha", 6.0)
 		if player.nado.contra_pared > 1.6 and not _lancha_avisada:
 			_lancha_avisada = true
 			_notice("Por aquí no se sube   ·   S para pedir una lancha")
@@ -881,6 +886,9 @@ func _radar_blips(center: Vector3) -> Array:
 		blips.append({"position": _delivery.global_position, "kind": "delivery"})
 	if _taxi.active:
 		blips.append({"position": _taxi.marker_position(), "kind": "delivery"})
+	# Nadando en la presa, la salida más cercana
+	if player.visible and player.nado.activo and player.nado.salida() != Vector3.INF:
+		blips.append({"position": player.nado.salida(), "kind": "delivery"})
 	blips.append({"position": _armory.entrance(), "kind": "shop"})
 	if is_instance_valid(_heli) and not _flying and not _heli.wrecked:
 		blips.append({"position": _heli.global_position, "kind": "helipad"})

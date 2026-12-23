@@ -42,6 +42,7 @@ func build() -> void:
 	presa.name = "Presa"
 	add_child(presa)
 	presa.build()
+	preload("res://scripts/presa_salidas.gd").new().build(presa)
 	_trafico()
 	_paseantes()
 	for car in Ensanche.estacionados:

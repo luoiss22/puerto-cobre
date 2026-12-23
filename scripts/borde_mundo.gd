@@ -830,6 +830,8 @@ func _roca(p: Vector2, metros: float) -> void:
 	var y := CityGrid.ground_y(p.x, p.y)
 	var giro := Basis.from_euler(Vector3(_rng.randf_range(-0.3, 0.3), _rng.randf() * TAU, _rng.randf_range(-0.3, 0.3)))
 	var id: String = ROCAS[_rng.randi() % 2 if metros > 3.0 else 2 + _rng.randi() % 3]
+	if preload("res://scripts/presa_salidas.gd").en_escalinata(p, metros * 0.6):
+		return
 	var key := [id, Vector2i((p / 128.0).floor())]
 	if not _piedra.has(key):
 		_piedra[key] = []

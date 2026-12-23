@@ -2,8 +2,9 @@ extends Node3D
 
 ## Nado del jugador en el mar, el lago, la poza y el río. player.gd le cede el movimiento mientras el
 ## agua lo cubre: flota y nada de pecho, Z pasa a crol, V se sumerge, Espacio sube o trepa a un muelle.
-## Saltar con vuelo desde un muelle o una peña es un clavado. Bajo el agua se gasta el aire; sin aire
-## baja la vida. Lo que se ve y se oye del agua está en nado_agua.gd.
+## Saltar con vuelo desde un muelle o una peña es un clavado. Nadar no cansa. El aire solo se gasta si
+## segundos_aire es mayor que 0; sin aire baja la vida. Lo que se ve y se oye del agua está en nado_agua.gd
+## y las escaleras de la presa, en nado_escalera.gd.
 
 const Controles := preload("res://scripts/controles.gd")
 ## De los pies a la superficie: flotando, para empezar a nadar y para volver a caminar
@@ -46,6 +47,7 @@ var _quiere_bajar := false
 ## Cuánto frena el agua al caminar por la orilla: 1 en seco
 var vadeo := 1.0
 var _agua := preload("res://scripts/nado_agua.gd").new()
+var escalera := preload("res://scripts/nado_escalera.gd").new()
 
 
 func preparar(player: PlayerController) -> void:
@@ -60,6 +62,7 @@ func reiniciar() -> void:
 	buceando = false
 	aire = 1.0
 	_trepa = -1.0
+	escalera.activa = false
 	contra_pared = 0.0
 	vadeo = 1.0
 	_impulso = 0.0
@@ -71,6 +74,13 @@ func paso(delta: float) -> bool:
 	if _trepa >= 0.0:
 		_subir(delta)
 		return true
+	if escalera.activa:
+		aire = minf(1.0, aire + delta / 3.0)
+		_p.recover_stamina(delta)
+		if escalera.paso(_p, delta):
+			return true
+		_salir()
+		return false
 	var at := _p.global_position
 	nivel = Isla.water_y(Vector2(at.x, at.z)) if Isla.enabled else -INF
 	var hondo := nivel - at.y
@@ -78,6 +88,8 @@ func paso(delta: float) -> bool:
 		aire = minf(1.0, aire + delta / 3.0)
 		_vadear(delta, at, hondo)
 		_prever_clavado(at)
+		if _p.is_on_floor() and not _p.controls_locked and not _p.is_dead and _agarrar(_p.camera_rig.movement_direction(Controles.stick()), false, delta):
+			return true
 		if clavado and hondo > -0.35:
 			_entrar()
 			_nadar(delta, at)
@@ -90,6 +102,20 @@ func paso(delta: float) -> bool:
 		_salir()
 		return false
 	_nadar(delta, at)
+	return true
+
+
+## Empieza a subir por una escalera de la presa
+func _agarrar(rumbo: Vector3, sube: bool, delta: float) -> bool:
+	if not escalera.agarrar(_p, rumbo, sube, delta):
+		return false
+	activo = false
+	buceando = false
+	var giro := _p.visual.rotation.y
+	_enderezar()
+	_p.visual.rotation.y = giro
+	_p._contact.visible = false
+	_p.weapons.arm_pose.guardada = true
 	return true
 
 
@@ -180,12 +206,8 @@ func _nadar(delta: float, at: Vector3) -> void:
 	var manda := not _p.controls_locked and not _p.is_dead
 	var eje := Controles.stick() if manda and not Input.is_action_pressed("camera_look") else Vector2.ZERO
 	var rumbo := _p.camera_rig.movement_direction(eje)
-	var prisa := manda and Input.is_action_pressed("sprint") and not _p.exhausted and eje.length() > 0.2
-	if prisa:
-		_p.stamina = maxf(0.0, _p.stamina - delta / 22.0)
-		_p.exhausted = _p.stamina <= 0.0
-	else:
-		_p.recover_stamina(delta)
+	var prisa := manda and Input.is_action_pressed("sprint") and eje.length() > 0.2
+	_p.recover_stamina(delta)
 	_impulso = maxf(0.0, _impulso - delta)
 	# Cada brazada empuja y luego se desliza
 	_ciclo = _p.animator.current_animation_position / maxf(0.01, _p.animator.current_animation_length)
@@ -222,6 +244,9 @@ func _nadar(delta: float, at: Vector3) -> void:
 		vertical = -2.4
 	else:
 		vertical = clampf((flote - at.y) * 5.0, -3.0, 3.4)
+		# Ya pisa una rampa: se impulsa hacia arriba, porque flotar lo regresaría al agua
+		if _p.is_on_floor() and not rumbo.is_zero_approx():
+			vertical = 1.8
 	if _p.is_dead:
 		vertical = clampf((nivel - 0.5 - at.y) * 1.5, -1.0, 1.0)
 	var plano := Vector3(_p.velocity.x, 0, _p.velocity.z).move_toward(rumbo * paso_nado, (9.0 if not rumbo.is_zero_approx() else 3.0) * delta)
@@ -244,6 +269,8 @@ func _nadar(delta: float, at: Vector3) -> void:
 	# Trepar: con Espacio, o empujando un momento contra la orilla
 	_empuja = _empuja + delta if _p.is_on_wall() and not rumbo.is_zero_approx() else 0.0
 	contra_pared = contra_pared + delta if _empuja > 0.0 else maxf(0.0, contra_pared - delta * 0.25)
+	if manda and at.y > nivel - 3.0 and _agarrar(rumbo, sube, delta):
+		return
 	if manda and not buceando and (sube or _empuja > 0.35):
 		_buscar_borde(rumbo if not rumbo.is_zero_approx() else -_p.visual.global_basis.z)
 
@@ -253,7 +280,11 @@ func _respirar(delta: float) -> void:
 		aire = minf(1.0, aire + delta / 2.5)
 		_ahogo = 0.0
 		return
-	aire = maxf(0.0, aire - delta / maxf(1.0, Ajustes.num("jugador", "segundos_aire")))
+	var dura := Ajustes.num("jugador", "segundos_aire")
+	if dura <= 0.0:
+		aire = 1.0
+		return
+	aire = maxf(0.0, aire - delta / dura)
 	if aire <= 0.0:
 		_ahogo -= delta
 		if _ahogo <= 0.0:
@@ -331,6 +362,11 @@ func _estela(delta: float, avance: float, prisa: bool) -> void:
 func _salpicar(fuerza: float) -> void:
 	Sonidos.chapuzon(_p, fuerza)
 	_agua.chapuzon(_a_flote(_p.global_position), fuerza)
+
+
+## El pie de la escalera más cercana, si nada en el lago o en la poza de la presa. Vector3.INF si no hay
+func salida() -> Vector3:
+	return escalera.Salidas.cercana(_p.global_position, nivel)
 
 
 ## La orilla más cercana donde se puede estar de pie, para la lancha. Vector3.INF si no hay

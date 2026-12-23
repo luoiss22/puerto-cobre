@@ -131,6 +131,7 @@ func _ready() -> void:
 			_clips["SwimIdle"] = &"nado/Swim_Idle"
 			_clips["Crawl"] = &"nado/Crawl"
 			_clips["Arrow"] = &"nado/Arrow"
+			_clips["Climb"] = &"nado/Climb"
 		seated_time = 0.0
 	# Cada ciclo de la animación contiene dos apoyos
 	if _clips.has("Walk"):

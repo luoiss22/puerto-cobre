@@ -209,7 +209,7 @@ func update_combat(delta: float, current_vehicle: DriveableCar, enabled: bool) -
 
 
 func _can_fire() -> bool:
-	return not get_tree().paused and not player.controls_locked and not player.is_dead and not player.nado.activo and camera != null
+	return not get_tree().paused and not player.controls_locked and not player.is_dead and not player.nado.activo and not player.nado.escalera.activa and camera != null
 
 
 ## El punto opcional permite dirigir el mismo disparo hitscan desde herramientas headless
@@ -492,7 +492,7 @@ func _sync_model() -> void:
 	if vehicle != null:
 		_weapon_model.visible = arm_pose.holds_right_arm() or arm_pose.holds_left_arm()
 	elif punch_progress < 0.0:
-		_weapon_model.visible = not player.nado.activo
+		_weapon_model.visible = not player.nado.activo and not player.nado.escalera.activa
 
 
 func _refresh_model(id: String = selected) -> void:

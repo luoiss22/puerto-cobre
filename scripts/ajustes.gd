@@ -41,7 +41,7 @@ const DEFAULTS := {
 		"prisa_subir_con_estrellas": 1.7,
 		"segundos_carrera": 12.0,
 		"segundos_recuperacion": 6.0,
-		"segundos_aire": 26.0,
+		"segundos_aire": 0.0,
 		"vida_maxima": 200.0,
 		"blindaje_maximo": 150.0,
 		"blindaje_inicial": 50.0,
