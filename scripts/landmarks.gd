@@ -13,7 +13,10 @@ var _meshes := {}
 var _kits := KitBatch.new()
 ## Juegos, canchas y pérgolas de los parques
 var _geo := GeoBatch.new()
-const SHADE_TREES := ["fresno_3", "fresno_4", "fresno_5", "tabachin_1", "tabachin_3", "tabachin_4", "tabachin_5"]
+const SHADE_TREES := ["fresno_4", "fresno_4", "tabachin_3"]
+## Los árboles van aparte, en cuadros grandes, para que los parques se vean verdes desde lejos
+var _sombra := KitBatch.new()
+var _focos: Array[Vector3] = []
 
 
 func build(parks: Array[Vector2]) -> void:
@@ -28,6 +31,10 @@ func build(parks: Array[Vector2]) -> void:
 		# su propio centro para que los juegos cercanos sigan visibles.
 		_geo.commit(self, 140.0)
 	_kits.commit(self, 95.0, 160.0)
+	_sombra.sector_size = 420.0
+	_sombra.commit(self, 330.0, 330.0)
+	# Plata se arma después de los parques
+	_alumbrar.call_deferred()
 
 
 ## Fuera del muro ya no hay nada: el mar, el muelle y las boyas se quitaron
@@ -39,6 +46,24 @@ func _waterfront(border: float) -> void:
 	for z: float in [-126.0, -86.0, 20.0, 32.0, 74.0, 134.0, 174.0]:
 		_bench(Transform3D(to_wall, CityGrid.lift(Vector3(border - 3.4, 0.0, z))))
 		_bin(Transform3D(to_wall, CityGrid.lift(Vector3(border - 3.6, 0.0, z + 1.9))), int(z) % 3 == 0)
+
+
+func _alumbrar() -> void:
+	var plata := get_node_or_null("../Isla/Plata")
+	if plata == null:
+		return
+	for at in _focos:
+		var foco := OmniLight3D.new()
+		foco.position = at
+		foco.light_color = Color(1.0, 0.78, 0.48)
+		foco.omni_range = 15.0
+		foco.light_energy = 2.0
+		foco.distance_fade_enabled = true
+		foco.distance_fade_begin = 90.0
+		foco.distance_fade_length = 30.0
+		foco.visible = plata.night
+		add_child(foco)
+		plata.lights.append(foco)
 
 
 ## Plaza de barrio: fuente redonda al centro, bancas junto a los andadores, botes, macetas,
@@ -118,8 +143,25 @@ func _park_life(center: Vector2, index: int, cart: Vector2, armory: bool) -> voi
 			var id: String = SHADE_TREES[rng.randi() % SHADE_TREES.size()]
 			var where := Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.1)), CityGrid.lift(Vector3(tree.x, 0.12, tree.y)))
 			where = KitBatch.settle(id, where)
-			_kits.add(id, where)
+			_sombra.add(id, where)
 			_kits.collider(Vector3(0.6, 3.0, 0.6), Transform3D(Basis.IDENTITY, where.origin + Vector3.UP * 1.5))
+	# Un farol a la entrada de cada andador; dos de los cuatro alumbran de verdad
+	for arm: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		var at := center + arm * 12.9 + Vector2(-arm.y, arm.x) * 2.1
+		var base := Transform3D(Basis.IDENTITY, CityGrid.lift(Vector3(at.x, 0.14, at.y)))
+		_geo.cyl(0.06, 0.11, 3.8, base.translated_local(Vector3(0, 1.9, 0)), _geo.material(Color("2b3f49")), 8, true)
+		_geo.sphere(0.27, base.translated_local(Vector3(0, 4.0, 0)), _geo.material(Color("ffdd8c"), 0.4, 0.0, 1.0), 10)
+		if arm.y == 0.0:
+			_focos.append(base.origin + Vector3.UP * 3.7)
+	# Hilera junto a los setos: desde el aire el parque se lee como una mancha verde
+	for side: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
+		for k: float in [-9.4, -4.6, 4.6, 9.4]:
+			var tree := center + side * (CityGrid.LAWN_HALF - 1.9) + Vector2(-side.y, side.x) * k
+			if tree.distance_to(center + Vector2(14.4, -12.5)) < 4.0 or tree.distance_to(center + feature * 9.6) < 6.5 or tree.distance_to(center + Vector2(cart.x * 5.2, cart.y * 9.5)) < 4.5:
+				continue
+			var where := KitBatch.settle("fresno_4", Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.7, 0.9)), CityGrid.lift(Vector3(tree.x, 0.12, tree.y))))
+			_sombra.add("fresno_4", where)
+			_kits.collider(Vector3(0.45, 2.6, 0.45), Transform3D(Basis.IDENTITY, where.origin + Vector3.UP * 1.3))
 	# Setos bajos por la orilla del parque, abiertos donde llegan los andadores
 	for side: Vector2 in [Vector2.RIGHT, Vector2.LEFT, Vector2.UP, Vector2.DOWN]:
 		var across := Vector2(-side.y, side.x)

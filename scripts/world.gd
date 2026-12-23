@@ -593,6 +593,7 @@ func _material(color: Color) -> ShaderMaterial:
 			_paving(material, 4.5, preload("res://assets/city/coast/concrete_pavement_02_diff_4k.jpg"))
 		elif color == Color("6d8a55"):
 			_paving(material, 5.0, preload("res://assets/city/coast/grass_ground_diff_1k.jpg"), preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))
+			material.set_shader_parameter("tinte", Vector3(0.68, 0.96, 0.5))
 		elif color == Color("c9b48f") or color == Color("b6a38a"):
 			_paving(material, 6.0, preload("res://assets/city/coast/sandy_gravel_diff_1k.jpg"))
 		if (color == ASPHALT or color == SIDEWALK) and Ajustes.valor("mapa", "colonial"):

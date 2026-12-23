@@ -90,6 +90,7 @@ func _material(clase: String) -> ShaderMaterial:
 	m.shader = SURFACE_SHADER
 	match clase:
 		"pasto":
+			m.set_shader_parameter("tinte", Vector3(0.68, 0.96, 0.5))
 			m.set_shader_parameter("tile_meters", 5.0)
 			m.set_shader_parameter("paving", preload("res://assets/city/coast/grass_ground_diff_1k.jpg"))
 			m.set_shader_parameter("relief", preload("res://assets/city/coast/grass_ground_nor_gl_1k.jpg"))

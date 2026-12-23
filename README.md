@@ -522,7 +522,7 @@ La carpeta `.tools/` y los archivos temporales de Godot están excluidos de Git
 ## Barrio y variedad
 
 La ciudad se genera como una cuadrícula de manzanas. El tamaño, la cantidad de parques y la semilla están en `[mapa]` de `ajustes.cfg`
-Las cuatro manzanas del centro conservan el barrio original y el resto mezcla estilos de edificio y parques. Cada parque tiene su fuente, fresnos y tabachines de sombra, setos en la orilla, flores alrededor de la fuente y, según el parque, juegos infantiles, una media cancha de básquet o una pérgola con mesas (`scripts/landmarks.gd`)
+Las cuatro manzanas del centro conservan el barrio original y el resto mezcla estilos de edificio y parques. Cada parque tiene su fuente, fresnos y tabachines de sombra que se ven desde lejos, setos y una hilera de fresnos en la orilla, faroles en las entradas, flores alrededor de la fuente y, según el parque, juegos infantiles, una media cancha de básquet o una pérgola con mesas (`scripts/landmarks.gd`)
 Los edificios se dibujan por manzana y dejan de dibujarse a la distancia de `distancia_dibujo`
 
 El barrio original contiene cuatro manzanas con 16 edificios exteriores y ocho estilos

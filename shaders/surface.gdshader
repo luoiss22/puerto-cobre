@@ -7,6 +7,8 @@ uniform sampler2D paving : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D matte : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile_meters = 0.0;
+// Tiñe la textura: el pasto regado de los parques es más verde que el del campo
+uniform vec3 tinte = vec3(1.0);
 #include "res://shaders/colonial_suelo.gdshaderinc"
 uniform float road_pitch = 52.0;
 uniform float city_limit = 208.0;
@@ -216,5 +218,5 @@ void fragment() {
 			SPECULAR = 0.35;
 		}
 	}
-	ALBEDO = tint;
+	ALBEDO = tint * tinte;
 }
