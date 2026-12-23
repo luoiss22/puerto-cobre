@@ -8,8 +8,9 @@ signal arrested
 signal escaped
 
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
-const POLICE_SEDAN: VehicleDefinition = preload("res://assets/vehicles/blue-sedan-car.tres")
-const POLICE_VAN: VehicleDefinition = preload("res://assets/vehicles/compact-cargo-van.tres")
+const POLICE_SEDAN: VehicleDefinition = preload("res://assets/vehicles/patrulla.tres")
+const POLICE_VAN: VehicleDefinition = preload("res://assets/vehicles/swat.tres")
+const ARMY_TRUCK: VehicleDefinition = preload("res://assets/vehicles/ejercito.tres")
 
 var player: PlayerController
 var camera: Camera3D
@@ -309,7 +310,7 @@ func _update_roadblock(delta: float, target: Node3D) -> void:
 		if not get_world_3d().direct_space_state.intersect_shape(_space_query, 1).is_empty():
 			continue
 		var car := CAR_SCENE.instantiate() as DriveableCar
-		car.definition = POLICE_SEDAN if kind == "policia" else POLICE_VAN
+		car.definition = POLICE_SEDAN if kind == "policia" else ARMY_TRUCK if kind == "ejercito" else POLICE_VAN
 		car.transform = Transform3D(Basis(Vector3.UP, yaw), spot)
 		add_child(car)
 		car.make_police(kind)
@@ -338,7 +339,7 @@ func _unit_kind() -> String:
 
 func _spawn_police_car(target: Node3D, forced_kind := "") -> DriveableCar:
 	var kind := forced_kind if forced_kind != "" else _unit_kind()
-	var definition := POLICE_SEDAN if kind == "policia" else POLICE_VAN
+	var definition := POLICE_SEDAN if kind == "policia" else ARMY_TRUCK if kind == "ejercito" else POLICE_VAN
 	var origin := target.global_position
 	for attempt in range(30):
 		var angle := _rng.randf() * TAU

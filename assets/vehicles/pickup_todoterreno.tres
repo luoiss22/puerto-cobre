@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/pickup_todoterreno.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "ARRIERO 4X4"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.9, 2.01, 5.63)
+wheel_radius = 0.405
+top_speed = 34.5
+acceleration = 16.4
+mass_kg = 2350.0
+pinturas = PackedColorArray(0.5412, 0.4902, 0.4000, 1, 0.1098, 0.1216, 0.1373, 1, 0.6588, 0.3137, 0.1216, 1, 0.2980, 0.3529, 0.2275, 1)

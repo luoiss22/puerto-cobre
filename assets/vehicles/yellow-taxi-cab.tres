@@ -1,16 +1,15 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/yellow-taxi-cab.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/taxi.glb" id="2"]
 
 [resource]
 script = ExtResource("1")
 title = "TAXI COBRE"
-mass_kg = 1580.0
 model = ExtResource("2")
-detail_range = 45.0
-merge_distant = true
-collision_size = Vector3(2.1, 1.834, 4.9)
-wheel_radius = 0.34
+detail_range = 32.0
+collision_size = Vector3(1.89, 1.49, 5.01)
+wheel_radius = 0.345
 top_speed = 36.4
 acceleration = 20.0
+mass_kg = 1580.0

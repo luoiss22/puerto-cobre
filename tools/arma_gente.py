@@ -284,6 +284,14 @@ def arma(quien, nombre, esq, jugador=False):
     N = N @ np.linalg.inv(Rn).T
     N = N @ np.eye(3)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-12
+    # Las tiras del pelo se iluminan como una cabeza redonda; con la normal de cada tira salen rayas
+    es_pelo = np.isin(z["MI"], [k for k, m in enumerate(z["mats"]) if str(m).endswith("_opacity")])
+    if es_pelo.any():
+        centro = malla["Head"] + np.array([0.0, 0.07, 0.0])
+        redonda = P[es_pelo] - centro
+        redonda = redonda / (np.linalg.norm(redonda, axis=1, keepdims=True) + 1e-9) + np.array([0.0, 0.25, 0.0])
+        N[es_pelo] = redonda @ G_arm[:3, :3] / esc
+        N[es_pelo] /= np.linalg.norm(N[es_pelo], axis=1, keepdims=True)
     orden = {nodos[j]["name"]: k for k, j in enumerate(esq.huesos)}
     W = np.zeros((len(P), len(esq.huesos)), np.float32)
     for k, h in enumerate(z["huesos"]):
@@ -312,7 +320,7 @@ def arma(quien, nombre, esq, jugador=False):
         if normal is not None:
             m["normalTexture"] = imagen(normal, "%s_%s_normal.jpg" % (nombre, nom.lower()))
         if corte:
-            m.update(alphaMode="MASK", alphaCutoff=0.45, doubleSided=True)
+            m.update(alphaMode="MASK", alphaCutoff=0.4)
         doc["materials"].append(m)
 
     pelo = [k for k, t in enumerate(tipo) if t == "opacity"]
@@ -362,6 +370,8 @@ def arma(quien, nombre, esq, jugador=False):
     prims, tris = [], 0
     for m, lista in enumerate(grupos):
         T = z["T"][np.isin(z["MI"][z["T"][:, 0]], lista)]
+        if doc["materials"][m]["name"] == "Pelo":
+            T = np.r_[T, T[:, ::-1]]
         usados, nuevo = np.unique(T, return_inverse=True)
         tris += len(T)
         prims.append({"material": m, "indices": g.dato(nuevo.reshape(-1).astype(np.uint32), "SCALAR", 5125, 34963), "attributes": {

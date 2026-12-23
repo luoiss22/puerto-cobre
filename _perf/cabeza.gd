@@ -5,7 +5,7 @@ var frames := 0
 var cars := []
 var players := []
 var cam: Camera3D
-const DEFS := ["blue-sedan-car", "brown-hatchback-car", "yellow-taxi-cab", "compact-cargo-van", "grand-tourer", "muscle-coupe", "boxy-off-roader", "cobre_gt"]
+const DEFS := ["blue-sedan-car", "brown-hatchback-car", "yellow-taxi-cab", "compact-cargo-van", "grand-tourer", "muscle-coupe", "boxy-off-roader", "cobre_gt", "electrico", "sedan_sport", "suv", "limusina", "compacto", "superdeportivo", "pickup", "camion", "camion_comida", "patrulla"]
 
 func _ready() -> void:
 	var env := WorldEnvironment.new()
@@ -50,7 +50,7 @@ func _process(_d: float) -> void:
 		if shot % 4 == 0 and shot / 4 < cars.size():
 			cam.current = true
 			var c: Node3D = cars[shot / 4]
-			cam.look_at_from_position(c.global_position + Vector3(-3.6, 1.6, 0.6), c.global_position + Vector3(-0.4, 0.9, 0.4))
+			cam.look_at_from_position(c.global_position + Vector3(-5.2, 1.0, 0.0), c.global_position + Vector3(-0.4, 0.75, 0.0))
 		return
 	shot /= 4
 	if shot >= cars.size():
@@ -61,9 +61,9 @@ func _process(_d: float) -> void:
 	cam.current = true
 	cam.fov = 40.0
 	# Por la ventana del conductor, de lado y un poco arriba
-	cam.look_at_from_position(p + Vector3(-3.6, 1.6, 0.6), p + Vector3(-0.4, 0.9, 0.4))
+	cam.look_at_from_position(p + Vector3(-5.2, 1.0, 0.0), p + Vector3(-0.4, 0.75, 0.0))
 	await RenderingServer.frame_post_draw
-	get_viewport().get_texture().get_image().save_png("/home/user/cab7/cabeza_%s.png" % DEFS[shot])
+	get_viewport().get_texture().get_image().save_png((OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() else "/home/user/cab7") + "/cabeza_%s.png" % DEFS[shot])
 
 func _measure(car: Node3D, player: Node3D, name: String) -> void:
 	var skel := player.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D

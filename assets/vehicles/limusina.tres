@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/limusina.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "IMPERIAL"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.96, 1.64, 5.49)
+wheel_radius = 0.39
+top_speed = 38.0
+acceleration = 16.5
+mass_kg = 2350.0
+pinturas = PackedColorArray(0.7020, 0.6510, 0.5490, 1, 0.1098, 0.1216, 0.1373, 1, 0.9098, 0.9098, 0.8941, 1)

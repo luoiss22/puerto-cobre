@@ -77,9 +77,9 @@ const UAL_CLIPS := {
 	"Standing": "Sitting_Exit", "Crouch": "Crouch_Idle", "CrouchWalk": "Crouch_Fwd", "PistolIdle": "Pistol_Idle",
 	"HitChest": "Hit_Chest", "HitHead": "Hit_Head", "Roll": "Roll",
 }
-## Velocidad a la que cada clip pisa sin patinar, medida con el pie de apoyo en luis.glb.
+## Velocidad a la que cada clip pisa sin patinar, medida con la suela de apoyo en tools/bake_cuerpos.gd.
 ## Caminar es lento (Shift o el stick a medias); moverse normal ya es trotar, como en GTA
-const UAL_SPEED := {"Walk": 0.95, "Run": 6.6, "Sprint": 9.4, "CrouchWalk": 0.55}
+const UAL_SPEED := {"Walk": 1.05, "Run": 5.6, "Sprint": 8.4, "CrouchWalk": 0.6}
 ## Desde esta velocidad el trote pasa a carrera abierta. Para volver al trote baja un poco más
 const SPRINT_FROM := 8.2
 const SPRINT_UNTIL := 7.4

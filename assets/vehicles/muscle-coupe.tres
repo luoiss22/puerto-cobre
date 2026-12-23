@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/muscle-coupe.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/brasa_v8.glb" id="2"]
 
 [resource]
 script = ExtResource("1")
 title = "BRASA V8"
-mass_kg = 1700.0
 model = ExtResource("2")
-detail_range = 28.0
-collision_size = Vector3(1.99, 1.37, 4.92)
-wheel_radius = 0.355
+detail_range = 32.0
+collision_size = Vector3(1.96, 1.36, 4.87)
+wheel_radius = 0.35
 top_speed = 42.9
 acceleration = 22.5
+mass_kg = 1700.0

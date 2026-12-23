@@ -1,15 +1,15 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/grand-tourer.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/bahia_gt.glb" id="2"]
 
 [resource]
 script = ExtResource("1")
-title = "BAHÃA GT"
-mass_kg = 1580.0
+title = "BAHÍA GT"
 model = ExtResource("2")
-detail_range = 28.0
-collision_size = Vector3(1.97, 1.33, 4.85)
-wheel_radius = 0.358
+detail_range = 32.0
+collision_size = Vector3(1.95, 1.32, 4.78)
+wheel_radius = 0.355
 top_speed = 44.2
 acceleration = 21.2
+mass_kg = 1580.0

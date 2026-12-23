@@ -1,16 +1,23 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/blue-sedan-car.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/sedan.glb" id="2"]
+[ext_resource type="Resource" path="res://assets/vehicles/electrico.tres" id="electrico"]
+[ext_resource type="Resource" path="res://assets/vehicles/limusina.tres" id="limusina"]
+[ext_resource type="Resource" path="res://assets/vehicles/sedan_sport.tres" id="sedan_sport"]
+[ext_resource type="Resource" path="res://assets/vehicles/superdeportivo.tres" id="superdeportivo"]
+[ext_resource type="Resource" path="res://assets/vehicles/suv.tres" id="suv"]
 
 [resource]
 script = ExtResource("1")
 title = "COSTA S"
-mass_kg = 1460.0
 model = ExtResource("2")
-detail_range = 45.0
-merge_distant = true
-collision_size = Vector3(1.973, 1.434, 4.6)
-wheel_radius = 0.34
+detail_range = 32.0
+collision_size = Vector3(1.89, 1.49, 5.01)
+wheel_radius = 0.345
 top_speed = 40.3
 acceleration = 20.0
+mass_kg = 1560.0
+peso = 4
+variantes = Array[ExtResource("1")]([ExtResource("electrico"), ExtResource("electrico"), ExtResource("sedan_sport"), ExtResource("sedan_sport"), ExtResource("suv"), ExtResource("suv"), ExtResource("suv"), ExtResource("limusina"), ExtResource("superdeportivo")])
+pinturas = PackedColorArray(0.9098, 0.9098, 0.8941, 1, 0.6627, 0.6902, 0.7020, 1, 0.3529, 0.3765, 0.4000, 1, 0.1098, 0.1216, 0.1373, 1, 0.2353, 0.3725, 0.5255, 1, 0.4275, 0.1255, 0.1569, 1, 0.7255, 0.6510, 0.5176, 1)

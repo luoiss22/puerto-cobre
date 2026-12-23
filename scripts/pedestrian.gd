@@ -45,7 +45,7 @@ var _run_ref := 4.5
 const CLIPS_HOMBRE := "res://assets/animations/ual_hombre.res"
 const CLIPS_MUJER := "res://assets/animations/ual_mujer.res"
 const UAL_WALK_SPEED := 1.0
-const UAL_RUN_SPEED := 4.6
+const UAL_RUN_SPEED := 5.0
 ## Tiempo que le queda para levantarse del suelo
 var _rising: float = 0.0
 var fleeing: bool = false

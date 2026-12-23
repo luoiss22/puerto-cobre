@@ -86,8 +86,8 @@ func _ready() -> void:
 		# Clips de la Universal Animation Library (Quaternius, CC0) pasados a este esqueleto
 		_animator.add_animation_library("ual", load(UAL_LIBRARY))
 		_clips = {"Idle": &"ual/Idle", "Walk": &"ual/Walk", "Run": &"ual/Jog_Fwd", "Death": &"ual/Death01", "Aim": &"ual/Pistol_Idle"}
-		_walk_ref = 2.81
-		_run_ref = 7.17
+		_walk_ref = 2.95
+		_run_ref = 6.3
 		if _arm_pose != null:
 			_hit_pose = preload("res://scripts/punch_pose.gd").new()
 			_arm_pose.get_skeleton().add_child(_hit_pose)

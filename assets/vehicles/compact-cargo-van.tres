@@ -1,16 +1,22 @@
 [gd_resource type="Resource" script_class="VehicleDefinition" format=3]
 
 [ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
-[ext_resource type="PackedScene" path="res://assets/vehicles/compact-cargo-van.glb" id="2"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/van.glb" id="2"]
+[ext_resource type="Resource" path="res://assets/vehicles/camion.tres" id="camion"]
+[ext_resource type="Resource" path="res://assets/vehicles/camion_comida.tres" id="camion_comida"]
+[ext_resource type="Resource" path="res://assets/vehicles/pickup.tres" id="pickup"]
+[ext_resource type="Resource" path="res://assets/vehicles/pickup_todoterreno.tres" id="pickup_todoterreno"]
 
 [resource]
 script = ExtResource("1")
-title = "FURGÃ“N COSTA"
-mass_kg = 2050.0
+title = "FURGÓN COSTA"
 model = ExtResource("2")
-detail_range = 45.0
-merge_distant = true
-collision_size = Vector3(2.1, 2.403, 4.8)
-wheel_radius = 0.35
+detail_range = 32.0
+collision_size = Vector3(2.06, 2.61, 5.97)
+wheel_radius = 0.345
 top_speed = 29.9
 acceleration = 15.0
+mass_kg = 2400.0
+peso = 2
+variantes = Array[ExtResource("1")]([ExtResource("pickup"), ExtResource("pickup"), ExtResource("pickup_todoterreno"), ExtResource("camion"), ExtResource("camion_comida")])
+pinturas = PackedColorArray(0.8627, 0.8706, 0.8588, 1, 0.6627, 0.6902, 0.7020, 1, 0.1098, 0.1216, 0.1373, 1, 0.2353, 0.3725, 0.5255, 1)

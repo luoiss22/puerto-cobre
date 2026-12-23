@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="VehicleDefinition" format=3]
+
+[ext_resource type="Script" path="res://scripts/vehicle_definition.gd" id="1"]
+[ext_resource type="PackedScene" path="res://assets/vehicles/coches/superdeportivo.glb" id="2"]
+
+[resource]
+script = ExtResource("1")
+title = "RELÁMPAGO"
+model = ExtResource("2")
+detail_range = 32.0
+collision_size = Vector3(1.99, 1.14, 4.46)
+wheel_radius = 0.33
+top_speed = 49.0
+acceleration = 27.0
+mass_kg = 1420.0
+pinturas = PackedColorArray(0.8941, 0.6588, 0.0588, 1, 0.7608, 0.2314, 0.1176, 1, 0.1098, 0.1216, 0.1373, 1, 0.9098, 0.9098, 0.8941, 1)

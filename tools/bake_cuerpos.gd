@@ -20,6 +20,7 @@ func _process(_delta: float) -> bool:
 		for nombre: String in CERRAR:
 			if lib.has_animation(nombre):
 				_cerrar(lib.get_animation(nombre), sk, deg_to_rad(CERRAR[nombre]))
+		_a_los_pedales(lib.get_animation("Driving"), sk)
 		ResourceSaver.save(lib, "res://assets/animations/ual_%s.res" % par[1], ResourceSaver.FLAG_COMPRESS)
 		_pasos(par[1], lib, sk)
 	quit()
@@ -63,6 +64,31 @@ func _cerrar(clip: Animation, sk: Skeleton3D, angulo: float) -> void:
 	for k in clip.track_get_key_count(tb):
 		clip.track_set_key_value(tb, k, clip.track_get_key_value(tb, k) + sube)
 	_pies(clip, sk, giros, lugares)
+
+
+## La fuente maneja sentada en una silla, con las pantorrillas a plomo, y en un coche bajo los pies
+## salían por el piso. Aquí las piernas van estiradas hacia los pedales
+func _a_los_pedales(clip: Animation, sk: Skeleton3D) -> void:
+	var giros := {}
+	var lugares := {}
+	for t in clip.get_track_count():
+		var h := sk.find_bone(clip.track_get_path(t).get_subname(0))
+		(giros if clip.track_get_type(t) == Animation.TYPE_ROTATION_3D else lugares)[h] = t
+	var lado_a_lado := (Cuerpo._al_modelo(sk).basis.inverse() * Vector3.RIGHT).normalized()
+	for lado: String in ["L", "R"]:
+		for par: Array in [["LowerLeg.", 56.0], ["Foot.", 34.0]]:
+			var hueso := sk.find_bone(par[0] + lado)
+			var padre := sk.get_bone_parent(hueso)
+			var t: int = giros[hueso]
+			for k in clip.track_get_key_count(t):
+				var arriba := Cuerpo._global(clip, sk, padre, clip.track_get_key_time(t, k), giros, lugares).basis.orthonormalized()
+				var eje := (arriba.inverse() * lado_a_lado).normalized()
+				clip.track_set_key_value(t, k, Quaternion(eje, deg_to_rad(par[1])) * (clip.track_get_key_value(t, k) as Quaternion))
+	_pies(clip, sk, giros, lugares)
+	var m := Cuerpo._al_modelo(sk)
+	var cadera := (m * Cuerpo._global(clip, sk, sk.find_bone("Hips"), 0.0, giros, lugares).origin)
+	var pie := (m * Cuerpo._global(clip, sk, sk.find_bone("Foot.L"), 0.0, giros, lugares).origin)
+	print("PASO manejando, tobillo respecto a la cadera ", (pie - cadera).snapped(Vector3.ONE * 0.01))
 
 
 func _pies(clip: Animation, sk: Skeleton3D, giros: Dictionary, lugares: Dictionary) -> void:
