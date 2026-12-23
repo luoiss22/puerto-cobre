@@ -6,14 +6,14 @@ El jugador, los peatones, la policía, las fuerzas especiales y el ejército vie
 `tools/arma_gente.py` pone esos cuerpos sobre los huesos de `luis.glb`, junta sus texturas y cambia las insignias por las de Puerto Cobre.
 El esqueleto parte de [Man de Quaternius](https://poly.pizza/m/HMnuH5geEG), publicado bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
-## Helicóptero policial
+## Helicópteros
 
 Modelado para Puerto Cobre, con cabina redondeada, patines, franja policial y rotores separados
-El modelo procedural está en `scripts/police_heli_model.gd`
-El generador de Blender `tools/build_helicopter.py` prepara el editable `art/police_heli.blend` y la exportación `assets/models/police_heli.glb`
-Esta entrega utiliza el modelo procedural porque el sandbox denegó la ejecución de Blender
-Los letreros POLICÍA usan las tipografías del proyecto
-El Helicóptero Cobre que pilota el jugador reutiliza este modelo con pintura cobre y el letrero PUERTO COBRE (`scripts/flyable_heli.gd`)
+[Helicopter](https://vinish.dev/free-3d-models/aircraft) de [vinish.dev](https://vinish.dev/free-3d-models/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). `tools/arma_heli.py` lo modifica: reduce los materiales, cambia la pintura y agrega puertas marcadas, letreros, matrícula, antenas y, en el de la policía, faro buscador y cámara.
+
+Salen dos versiones: `assets/vehicles/heli/cobre.glb` para el jugador (`scripts/flyable_heli.gd`) y `assets/vehicles/heli/policia.glb` (`scripts/police_heli.gd`). La tripulación usa los cuerpos de `assets/gente`.
+
+El helicóptero anterior, propio y hecho por código, se conserva sin uso en `scripts/police_heli_model.gd`, `tools/build_helicopter.py`, `art/police_heli.blend` y `assets/models/police_heli.glb`.
 
 ## Torre Cobre
 

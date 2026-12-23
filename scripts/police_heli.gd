@@ -3,8 +3,8 @@ extends Node3D
 
 ## Helicóptero que vuela en círculos sobre el jugador, lo ilumina y dispara desde cierto número de estrellas
 
-const MODEL_PATH := "res://assets/models/police_heli.glb"
-const PROCEDURAL_MODEL: Script = preload("res://scripts/police_heli_model.gd")
+const Piezas := preload("res://scripts/heli_piezas.gd")
+const MODEL: PackedScene = preload("res://assets/vehicles/heli/policia.glb")
 const GROUND_LIGHT: Shader = preload("res://shaders/heli_ground_light.gdshader")
 
 var target: Node3D
@@ -44,14 +44,14 @@ func _ready() -> void:
 	_hit_body.add_child(collider)
 	add_to_group("police_helis")
 	Sonidos.start_loop(self, "helicoptero", 70.0)
-	var model: Node3D
-	if ResourceLoader.exists(MODEL_PATH):
-		model = (load(MODEL_PATH) as PackedScene).instantiate() as Node3D
-	else:
-		model = PROCEDURAL_MODEL.new() as Node3D
+	var model := MODEL.instantiate() as Node3D
 	add_child(model)
 	_rotor = model.find_child("MainRotor", true, false) as Node3D
 	_tail_rotor = model.find_child("TailRotor", true, false) as Node3D
+	Piezas.girar(_rotor, Piezas.disco(_rotor, false), 1.0)
+	Piezas.girar(_tail_rotor, Piezas.disco(_tail_rotor, true), 1.0)
+	Piezas.sentar(model, "policia", Piezas.ASIENTO_PILOTO)
+	Piezas.sentar(model, "swat", Piezas.ASIENTO_COPILOTO)
 	_build_lights()
 	_spot = SpotLight3D.new()
 	_spot.position = Vector3(0.0, -0.9, -1.6)
@@ -201,13 +201,13 @@ func _roof_height(point: Vector3) -> float:
 
 
 func _build_lights() -> void:
-	var positions: Array[Vector3] = [Vector3(-1.3, 0.1, 0.8), Vector3(1.3, 0.1, 0.8), Vector3(0.0, 1.1, 6.5)]
+	var positions: Array[Vector3] = [Vector3(-0.88, 0.52, 5.66), Vector3(0.88, 0.52, 5.66), Vector3(0.0, 0.52, 6.8)]
 	var colors: Array[Color] = [Color("ff2424"), Color("25ff70"), Color("ffffff")]
 	for index in range(positions.size()):
 		var lamp := MeshInstance3D.new()
 		var bulb := SphereMesh.new()
-		bulb.radius = 0.16
-		bulb.height = 0.32
+		bulb.radius = 0.09
+		bulb.height = 0.18
 		bulb.radial_segments = 8
 		bulb.rings = 4
 		var material := StandardMaterial3D.new()

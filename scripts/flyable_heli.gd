@@ -9,7 +9,8 @@ extends CharacterBody3D
 signal crashed(where: Vector3)
 
 const Controles := preload("res://scripts/controles.gd")
-const MODEL: PackedScene = preload("res://assets/models/police_heli.glb")
+const Piezas := preload("res://scripts/heli_piezas.gd")
+const MODEL: PackedScene = preload("res://assets/vehicles/heli/cobre.glb")
 ## Del origen del modelo a la base de los patines
 const SKIDS := 1.44
 const SIDE_SPEED := 22.0
@@ -21,8 +22,6 @@ const CEILING := 160.0
 const CRASH_SPEED := 14.0
 const RESPAWN_SECONDS := 20.0
 const TITLE := "HELICÓPTERO COBRE"
-## Colores de la versión civil sobre los materiales del helicóptero policial
-const LIVERY := {"Azul marino policial": Color("b5653a"), "Franja azul claro": Color("1f3f46")}
 
 var forward_speed := Ajustes.num("helicoptero_cobre", "velocidad")
 var climb_speed := Ajustes.num("helicoptero_cobre", "subida")
@@ -37,6 +36,9 @@ var home := Transform3D.IDENTITY
 var _model: Node3D
 var _rotor: Node3D
 var _tail: Node3D
+var _disc: MeshInstance3D
+var _tail_disc: MeshInstance3D
+var _pilot: Node3D
 var _audio: AudioStreamPlayer3D
 var _yaw_rate := 0.0
 var _respawn := 0.0
@@ -53,9 +55,12 @@ func _ready() -> void:
 	_add_shape(Vector3(0.7, 0.9, 4.2), Vector3(0.0, 0.6, 4.4))
 	_model = MODEL.instantiate() as Node3D
 	add_child(_model)
-	_repaint()
 	_rotor = _model.find_child("MainRotor", true, false) as Node3D
 	_tail = _model.find_child("TailRotor", true, false) as Node3D
+	_disc = Piezas.disco(_rotor, false)
+	_tail_disc = Piezas.disco(_tail, true)
+	_pilot = Piezas.sentar(_model, "jugador", Piezas.ASIENTO_PILOTO)
+	_pilot.visible = false
 	_audio = Sonidos.start_loop(self, "helicoptero", 70.0)
 	home = global_transform
 	_update_audio()
@@ -68,34 +73,6 @@ func _add_shape(size: Vector3, offset: Vector3) -> void:
 	collider.shape = shape
 	collider.position = offset
 	add_child(collider)
-
-
-func _repaint() -> void:
-	for part: MeshInstance3D in _model.find_children("*", "MeshInstance3D", true, false):
-		if String(part.name).begins_with("Polic"):
-			part.visible = false
-			continue
-		for surface in part.mesh.get_surface_count():
-			var source := part.mesh.surface_get_material(surface) as BaseMaterial3D
-			if source == null or not LIVERY.has(source.resource_name):
-				continue
-			var paint := source.duplicate() as BaseMaterial3D
-			paint.albedo_color = LIVERY[source.resource_name]
-			paint.metallic = 0.45
-			paint.roughness = 0.4
-			part.set_surface_override_material(surface, paint)
-	for side: float in [-1.0, 1.0]:
-		var label := Label3D.new()
-		label.text = "PUERTO COBRE"
-		label.font = preload("res://assets/fonts/barlow-condensed.ttf")
-		label.font_size = 80
-		label.pixel_size = 0.005
-		label.position = Vector3(side * 1.21, -0.45, 0.2)
-		label.rotation.y = side * PI * 0.5
-		label.modulate = Color("f4ead6")
-		label.outline_size = 0
-		label.double_sided = false
-		_model.add_child(label)
 
 
 ## Parado sobre algo firme: se puede subir o bajar
@@ -134,6 +111,9 @@ func _physics_process(delta: float) -> void:
 	spin = move_toward(spin, 1.0 if piloted else 0.0, delta / (2.2 if piloted else 5.0))
 	_rotor.rotate_y(delta * 32.0 * spin)
 	_tail.rotate_x(delta * 45.0 * spin)
+	Piezas.girar(_rotor, _disc, spin)
+	Piezas.girar(_tail, _tail_disc, spin)
+	_pilot.visible = piloted
 	_update_audio()
 	var lift := 0.0
 	var stick := Vector2.ZERO

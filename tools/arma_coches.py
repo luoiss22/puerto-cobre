@@ -507,5 +507,6 @@ def arma(nombre):
     print("COCHE", nombre, json.dumps(medidas))
 
 
-for n in (ARG[1:] or COCHES):
-    arma(n)
+if __name__ == "__main__":
+    for n in (ARG[1:] or COCHES):
+        arma(n)
