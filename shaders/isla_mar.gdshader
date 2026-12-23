@@ -1,5 +1,6 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, depth_draw_always;
+#include "res://shaders/agua_clara.gdshaderinc"
 
 // Mar abierto alrededor de Puerto Cobre y de Isla Plata.
 // shore guarda la profundidad (0 en la orilla, 1 a diez metros o más) en el rectángulo region.
@@ -9,8 +10,8 @@ uniform vec4 region = vec4(-560.0, -560.0, 2120.0, 1120.0);
 uniform vec4 seco = vec4(0.0);
 // Boca del río (x, z, radio claro, radio donde ya es mar): el agua turquesa del río se abre en abanico
 uniform vec4 boca = vec4(0.0);
-uniform vec3 shallow : source_color = vec3(0.16, 0.56, 0.55);
-uniform vec3 deep : source_color = vec3(0.02, 0.17, 0.27);
+uniform vec3 shallow : source_color = vec3(0.13, 0.62, 0.60);
+uniform vec3 deep : source_color = vec3(0.02, 0.25, 0.36);
 varying vec3 world_position;
 
 float hash(vec2 q) {
@@ -72,6 +73,8 @@ void fragment() {
 	tint *= 1.0 + drift * 0.22 * (1.0 - calm);
 	ALBEDO = tint * (1.0 + 0.06 * wave) + vec3(0.35, 0.45, 0.45) * glint;
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(a * 0.06 + c * 0.03, 0.0, b * 0.07));
+	float roce = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
+	ALPHA = clamp(max(agua_tapa(VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, 0.095), max(roce * 0.7, max(surf * 0.6, glint * 1.5))), 0.0, 1.0);
 	ROUGHNESS = 0.18;
 	SPECULAR = 0.6;
 }

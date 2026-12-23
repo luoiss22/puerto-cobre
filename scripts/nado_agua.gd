@@ -72,6 +72,11 @@ func _ready() -> void:
 	_patada.emission_sphere_radius = 0.2
 	add_child(_fondo)
 	_grave.cutoff_hz = 620.0
+	# El mar transparente se pinta antes que ondas, vidrios y humo, para no taparlos
+	material.render_priority = 1
+	for mar: MeshInstance3D in get_tree().root.find_children("Mar", "MeshInstance3D", true, false):
+		if mar.material_override != null:
+			mar.material_override.render_priority = -20
 	_sol = get_tree().root.find_child("Sun", true, false) as DirectionalLight3D
 
 
@@ -161,17 +166,18 @@ func quieto() -> void:
 
 
 ## Vista y sonido de abajo según dónde esté la cámara
-func mira(camera: Camera3D, nivel: float, nada: bool) -> void:
-	var cerca := nada and camera != null and camera.global_position.y < nivel + 0.2
+func mira(camera: Camera3D, nivel: float, nada: bool, delta: float) -> void:
+	var cerca := nada and camera != null and camera.global_position.y < nivel + 0.5
 	var abajo := cerca and camera.global_position.y < nivel - 0.02
 	_velo.visible = cerca
 	_motas.emitting = abajo
 	_motas.visible = abajo
 	_sordo(abajo)
+	# El fondo también se ve desde arriba, a través del agua
+	if camera != null:
+		_fondo.sigue(camera.global_position, delta)
 	if not cerca:
-		_fondo.hide()
 		return
-	_fondo.sigue(camera.global_position, nivel)
 	_motas.global_position = camera.global_position - camera.global_basis.z * 4.0
 	_vista.set_shader_parameter("nivel", nivel)
 	_vista.set_shader_parameter("luz", clampf(_sol.light_energy / 1.2, 0.1, 1.0) if is_instance_valid(_sol) else 1.0)

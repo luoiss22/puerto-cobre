@@ -1,6 +1,6 @@
 extends Node
 ## Capturas del nado en el mar, de lado y con la cámara del juego.
-##   godot --path . res://_perf/nado_vistas.tscn -- --salida=carpeta [--noche] [--clavado | --lugares]
+##   godot --path . res://_perf/nado_vistas.tscn -- --salida=carpeta [--noche] [--clavado | --lugares | --zambulle | --orillas]
 const EN := Vector2(-560, 330)
 ## nombre, teclas, segundos antes de la primera toma, tomas, segundos entre tomas, vista
 const FASES := [
@@ -27,6 +27,24 @@ const LUGARES := [
 	["rio", ["move_forward", "sprint"], 1.5, 1, 0.4, "juego", Vector2(-650, 120)],
 	["peces", ["crouch"], 2.0, 3, 0.5, "peces", Vector2(-960, 330)],
 ]
+## La cámara del juego al sumergirse mirando de frente y mirando hacia abajo
+const ZAMBULLE := [
+	["frente", ["crouch"], 0.1, 6, 0.2, "juego"],
+	["avanza", ["move_forward"], 0.4, 1, 0.3, "juego"],
+	["sale", ["jump"], 0.3, 3, 0.5, "juego"],
+	["picado", ["crouch"], 0.1, 6, 0.2, "juego"],
+]
+## Desde tierra y desde el aire: posición de la cámara y adónde mira
+const ORILLAS := [
+	["canal", Vector3(400, 70, 130), Vector3(440, 0, 20)],
+	["canal_cerca", Vector3(448, 7, 60), Vector3(470, -2, 25)],
+	["playa", Vector3(465, 1.5, -40), Vector3(520, -2, -60)],
+	["sin_sombra", Vector3(465, 1.5, -40), Vector3(520, -2, -60)],
+	["riscos", Vector3(-520, 25, 330), Vector3(-600, -2, 300)],
+	["lago", Vector3(-760, 268, 20), Vector3(-860, 249, 0)],
+	["rio", Vector3(-690, 14, 120), Vector3(-650, -1, 150)],
+	["islas", Vector3(-300, 120, 600), Vector3(-200, 0, 380)],
+]
 var fases: Array = FASES
 var main: Node
 var p: PlayerController
@@ -46,6 +64,8 @@ func _ready() -> void:
 		fases = CLAVADO
 	if "--lugares" in OS.get_cmdline_user_args():
 		fases = LUGARES
+	if "--zambulle" in OS.get_cmdline_user_args():
+		fases = ZAMBULLE
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
 	add_child(cam)
@@ -75,6 +95,9 @@ func _physics_process(delta: float) -> void:
 		print("MAR ", at, " nivel ", Isla.SEA_Y)
 	if n < 120:
 		return
+	if "--orillas" in OS.get_cmdline_user_args():
+		_orilla()
+		return
 	var f: Array = fases[fase]
 	if f[0] == "salto" and t == 0.0:
 		p.stand_at(p.global_position + Vector3.UP * 5.5)
@@ -91,6 +114,8 @@ func _physics_process(delta: float) -> void:
 	p.stamina = 1.0
 	p.camera_rig._yaw = 0.3
 	p.camera_rig._look_delay = 100.0
+	if f[0] == "picado":
+		p.camera_rig._pitch = -0.6
 	if f[0].begins_with("buceo"):
 		p.nado.aire = 1.0
 	var q := p.global_position
@@ -132,7 +157,27 @@ func _physics_process(delta: float) -> void:
 			get_tree().quit()
 
 
+func _orilla() -> void:
+	var o: Array = ORILLAS[fase]
+	cam.fov = 60.0
+	main.get_node("Sun").shadow_enabled = o[0] != "sin_sombra"
+	cam.make_current()
+	cam.look_at_from_position(o[1], o[2])
+	p.global_position = Vector3(o[1].x, o[1].y + 40.0, o[1].z)
+	p.velocity = Vector3.ZERO
+	tomas += 1
+	if tomas < 25:
+		return
+	tomas = 0
+	_foto("%s/%d%s.png" % [salida, fase, o[0]])
+	fase += 1
+	if fase >= ORILLAS.size():
+		set_physics_process(false)
+		await get_tree().create_timer(0.5).timeout
+		get_tree().quit()
+
+
 func _foto(ruta: String) -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(ruta)
-	print("FOTO ", ruta.get_file(), " vel ", snappedf(Vector2(p.velocity.x, p.velocity.z).length(), 0.1), " hondo ", snappedf(p.nado.nivel - p.global_position.y, 0.01))
+	print("FOTO ", ruta.get_file(), " vel ", snappedf(Vector2(p.velocity.x, p.velocity.z).length(), 0.1), " hondo ", snappedf(p.nado.nivel - p.global_position.y, 0.01), " camara ", snappedf(p.nado.nivel - p.camera_rig.camera.global_position.y, 0.01))

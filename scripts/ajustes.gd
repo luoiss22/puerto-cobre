@@ -42,6 +42,8 @@ const DEFAULTS := {
 		"segundos_carrera": 12.0,
 		"segundos_recuperacion": 6.0,
 		"segundos_aire": 0.0,
+		"velocidad_nado": 5.0,
+		"velocidad_nado_rapido": 10.0,
 		"vida_maxima": 200.0,
 		"blindaje_maximo": 150.0,
 		"blindaje_inicial": 50.0,

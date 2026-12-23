@@ -12,8 +12,8 @@ const FLOTA := 1.42
 const ENTRA := 1.3
 const SALE := 1.08
 const HONDO := 7.0
-const LENTO := 2.9
-const RAPIDO := 5.4
+## Metros por segundo que sube o baja con Espacio y V
+const VERTICAL := 4.2
 ## Lo más alto que alcanza a trepar desde el agua
 const TREPA := 2.5
 ## El cuerpo se inclina sobre la cadera, no sobre los pies
@@ -53,6 +53,8 @@ var escalera := preload("res://scripts/nado_escalera.gd").new()
 func preparar(player: PlayerController) -> void:
 	_p = player
 	name = "Nado"
+	# Después de la cámara, para que la vista de abajo no llegue un cuadro tarde
+	process_priority = 100
 	_p.add_child(self)
 	add_child(_agua)
 
@@ -212,20 +214,20 @@ func _nadar(delta: float, at: Vector3) -> void:
 	# Cada brazada empuja y luego se desliza
 	_ciclo = _p.animator.current_animation_position / maxf(0.01, _p.animator.current_animation_length)
 	var ritmo := 1.0 + (0.1 * cos(TAU * 2.0 * _ciclo) if prisa else 0.22 * cos(TAU * (_ciclo - 0.3)))
-	var paso_nado := (RAPIDO if prisa else LENTO) * (0.85 if buceando else 1.0) * ritmo
+	var paso_nado := Ajustes.num("jugador", "velocidad_nado_rapido" if prisa else "velocidad_nado") * ritmo
 	var baja := manda and Input.is_action_pressed("crouch")
 	var sube := manda and Input.is_action_pressed("jump")
 	var flote := nivel - FLOTA + 0.04 * sin(Time.get_ticks_msec() * 0.0021)
 	var vertical := 0.0
 	if buceando:
-		vertical = 2.4 * (float(sube) - float(baja))
+		vertical = VERTICAL * (float(sube) - float(baja))
 		if not rumbo.is_zero_approx():
 			# Nadando de frente, el cuerpo sigue la mirada hacia abajo o hacia arriba
 			# La inclinación normal de la cámara no cuenta: así se avanza parejo sin irse al fondo
 			var mira: float = _p.camera_rig.global_rotation.x + 0.15
 			mira = signf(mira) * maxf(0.0, absf(mira) - 0.12)
 			vertical += sin(mira) * 1.25 * paso_nado * maxf(0.0, -eje.y)
-		elif not baja and not sube:
+		elif not baja and not sube and Ajustes.num("jugador", "segundos_aire") > 0.0:
 			vertical = 1.5
 		_quiere_bajar = _quiere_bajar or baja
 		if not _quiere_bajar and not sube:
@@ -241,7 +243,7 @@ func _nadar(delta: float, at: Vector3) -> void:
 	elif baja:
 		buceando = true
 		_quiere_bajar = true
-		vertical = -2.4
+		vertical = -VERTICAL
 	else:
 		vertical = clampf((flote - at.y) * 5.0, -3.0, 3.4)
 		# Ya pisa una rampa: se impulsa hacia arriba, porque flotar lo regresaría al agua
@@ -249,7 +251,7 @@ func _nadar(delta: float, at: Vector3) -> void:
 			vertical = 1.8
 	if _p.is_dead:
 		vertical = clampf((nivel - 0.5 - at.y) * 1.5, -1.0, 1.0)
-	var plano := Vector3(_p.velocity.x, 0, _p.velocity.z).move_toward(rumbo * paso_nado, (9.0 if not rumbo.is_zero_approx() else 3.0) * delta)
+	var plano := Vector3(_p.velocity.x, 0, _p.velocity.z).move_toward(rumbo * paso_nado, (18.0 if not rumbo.is_zero_approx() else 6.0) * delta)
 	_p.velocity = Vector3(plano.x, move_toward(_p.velocity.y, vertical, (17.0 if _impulso > 0.0 else 24.0) * delta), plano.z)
 	_p.move_and_slide()
 	_respirar(delta)
@@ -302,10 +304,10 @@ func _animar(avance: float, prisa: bool) -> void:
 			_p.animator.speed_scale = 1.5 if prisa else 1.0
 		elif prisa:
 			_p._play_animation("Crawl", 0.35)
-			_p.animator.speed_scale = clampf(avance / RAPIDO, 0.7, 1.1)
+			_p.animator.speed_scale = clampf(avance / Ajustes.num("jugador", "velocidad_nado_rapido"), 0.7, 1.1) * 1.25
 		else:
 			_p._play_animation("Swim", 0.35)
-			_p.animator.speed_scale = 1.0
+			_p.animator.speed_scale = 1.2
 	else:
 		_p._play_animation("SwimIdle", 0.35)
 		_p.animator.speed_scale = 1.0
@@ -353,7 +355,8 @@ func _estela(delta: float, avance: float, prisa: bool) -> void:
 			_agua.espuma(mano, 0.42, 1.0, 1.1)
 		Sonidos.chapuzon(_p, 0.2 if prisa else 0.1)
 	_brazada += avance * delta
-	if _brazada > 0.55:
+	# Más separada al ir rápido: caben las mismas ondas
+	if _brazada > maxf(0.55, avance * 0.1):
 		_brazada = 0.0
 		_agua.espuma(_a_flote(pies), 0.75 if prisa else 0.42, 1.0 if prisa else 0.55, 3.0 if prisa else 1.6)
 		_agua.onda(_a_flote(_p.global_position), 2.6 if prisa else 1.7, 0.45, 2.2)
@@ -444,6 +447,6 @@ func _subir(delta: float) -> void:
 		_p.velocity = Vector3.ZERO
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	var camera := get_viewport().get_camera_3d()
-	_agua.mira(camera, nivel, activo or clavado)
+	_agua.mira(camera, nivel, activo or clavado, delta)

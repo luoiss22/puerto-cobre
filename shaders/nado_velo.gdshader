@@ -6,9 +6,9 @@ uniform sampler2D pantalla : hint_screen_texture, filter_linear, repeat_disable;
 uniform sampler2D hondura : hint_depth_texture, filter_nearest, repeat_disable;
 uniform float nivel = 0.0;
 uniform float luz = 1.0;
-uniform vec3 claro : source_color = vec3(0.20, 0.68, 0.74);
-uniform vec3 oscuro : source_color = vec3(0.02, 0.24, 0.36);
-uniform float densidad = 0.048;
+uniform vec3 claro : source_color = vec3(0.24, 0.78, 0.82);
+uniform vec3 oscuro : source_color = vec3(0.03, 0.36, 0.50);
+uniform float densidad = 0.026;
 
 void vertex() {
 	POSITION = vec4(VERTEX.xy, 1.0, 1.0);
@@ -40,8 +40,18 @@ void fragment() {
 	vec2 uv = SCREEN_UV + vec2(sin(SCREEN_UV.y * 17.0 + TIME * 1.7), cos(SCREEN_UV.x * 15.0 + TIME * 1.4)) * 0.0016;
 	vec3 fondo = textureLod(pantalla, uv, 0.0).rgb;
 	float lejos = length(punto(INV_PROJECTION_MATRIX, uv, textureLod(hondura, uv, 0.0).r));
-	if (dir.y > 0.001) {
-		lejos = min(lejos, max(0.0, nivel - ojo.y) / dir.y + 0.4);
+	// La superficie vista desde abajo: arriba se ve el cielo por una ventana redonda y alrededor es un espejo
+	float techo = dir.y > 0.001 ? max(0.0, nivel - ojo.y) / dir.y : 1e6;
+	if (techo < lejos) {
+		lejos = techo;
+		vec2 q = ojo.xz + dir.xz * techo;
+		float t = TIME * 1.3;
+		float cerca = exp(-techo * 0.05);
+		float o = sin(q.x * 1.3 + 0.9 * sin(q.y * 0.8 + t * 0.5) + t) + sin(q.y * 1.7 - 1.1 * sin(q.x * 0.6) - t * 0.8) + 0.6 * sin((q.x - q.y) * 2.9 + t * 1.6) * cerca;
+		float ventana = smoothstep(0.46, 0.78, dir.y + o * 0.07 * cerca);
+		vec3 espejo = mix(oscuro, claro, 0.62 + 0.14 * o * cerca) * (0.12 + 0.9 * luz);
+		vec3 cielo = mix(fondo, vec3(0.72, 0.95, 0.97) * (0.1 + 0.95 * luz), 0.45) * 1.15;
+		fondo = mix(espejo, cielo, ventana) + vec3(0.5, 0.62, 0.6) * smoothstep(1.35, 2.3, o) * cerca * luz * 0.55;
 	}
 	vec3 toca = ojo + dir * lejos;
 	float hondo = max(0.0, nivel - ojo.y);
@@ -60,7 +70,7 @@ void fragment() {
 	}
 	agua += vec3(0.35, 0.62, 0.6) * rayo * 0.12 * sol;
 	float niebla = 1.0 - exp(-lejos * densidad - 0.05);
-	vec3 color = mix(fondo * vec3(0.72, 1.12, 1.15), agua, niebla);
+	vec3 color = mix(fondo * vec3(0.80, 1.08, 1.10), agua, niebla);
 	// Filo claro donde el agua toca la cámara
 	color = mix(color, vec3(0.6, 0.82, 0.84) * (0.15 + 0.85 * luz), (1.0 - smoothstep(0.0, 0.0015, bajo)) * 0.6);
 	ALBEDO = color;

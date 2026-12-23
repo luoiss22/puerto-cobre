@@ -122,6 +122,7 @@ func _liquido(points: PackedVector3Array, colors: PackedColorArray, uvs: PackedV
 	material.shader = shader
 	if shader == AGUA:
 		material.set_shader_parameter("corriente", corriente)
+		material.render_priority = -20
 	var node := MeshInstance3D.new()
 	node.mesh = st.commit()
 	node.material_override = material

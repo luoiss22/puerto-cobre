@@ -23,6 +23,8 @@ var _center_heading := 0.0
 var _move_axis := Vector2.ZERO
 var _move_yaw := 0.0
 var _impact := 0.0
+## De 0 a 1: cuánto se ha sumergido la cámara con el buzo
+var _bajo := 0.0
 var _impact_time := 0.0
 ## Punto que la cámara voltea a ver sola y cuánto falta para soltarlo
 var _watch := Vector3.ZERO
@@ -212,10 +214,27 @@ func _process(delta: float) -> void:
 		target_fov += minf(_target.ground_speed * 0.2, 8.0)
 	camera.fov = lerpf(camera.fov, target_fov, 1.0 - exp(-3.0 * delta))
 	_update_clearance(delta)
-	if nada and nado.buceando and focus.y < nado.nivel - 0.4 and camera.global_position.y > nado.nivel - 0.25:
-		# Sumergido, la cámara se acerca para no salir del agua
-		var sube := camera.global_position.y - focus.y
-		camera.position.z *= clampf((nado.nivel - 0.25 - focus.y) / sube, 0.15, 1.0)
+	camera.position.y = 0.0
+	camera.rotation.x = 0.0
+	_bajo = move_toward(_bajo, 1.0 if nada and nado.buceando else 0.0, delta * 3.5)
+	if nada and _bajo > 0.0:
+		_sumergir(nado.nivel - 0.5)
+
+
+## Con el buzo la cámara también baja: se acerca un poco y, si no alcanza, se hunde hasta quedar bajo el agua
+func _sumergir(techo: float) -> void:
+	var sobra := camera.global_position.y - techo
+	if sobra <= 0.0:
+		return
+	var sube := camera.global_position.y - global_position.y
+	if sube > 0.0 and camera.position.z > 2.6:
+		var cerca := maxf(clampf((techo - global_position.y) / sube, 0.0, 1.0), 2.6 / camera.position.z)
+		camera.position.z *= lerpf(1.0, cerca, _bajo)
+	var at := camera.global_position
+	var meta := maxf(minf(at.y, techo), CityGrid.ground_y(at.x, at.z) + 0.3)
+	camera.global_position.y = lerpf(at.y, minf(at.y, meta), smoothstep(0.0, 1.0, _bajo))
+	# Bajó más que el buzo: levanta la vista para no perderlo por arriba de la pantalla
+	camera.rotation.x = clampf(atan2(-camera.position.y, maxf(0.5, camera.position.z)), 0.0, 1.2)
 
 
 ## El giro automático sigue el avance sin girar también el rumbo de la

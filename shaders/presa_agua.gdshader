@@ -1,9 +1,10 @@
 shader_type spatial;
-render_mode cull_disabled;
+render_mode cull_disabled, depth_draw_always;
+#include "res://shaders/agua_clara.gdshaderinc"
 
 // Lago, poza y río de la presa. COLOR.r = espuma, COLOR.g = agua somera, COLOR.b = agua de mar; UV corre con la corriente en el río
-uniform vec3 hondo : source_color = vec3(0.035, 0.13, 0.145);
-uniform vec3 somero : source_color = vec3(0.12, 0.27, 0.235);
+uniform vec3 hondo : source_color = vec3(0.02, 0.19, 0.24);
+uniform vec3 somero : source_color = vec3(0.12, 0.40, 0.36);
 uniform float corriente = 0.0;
 varying vec3 mundo;
 varying float caida;
@@ -29,6 +30,10 @@ void fragment() {
 	if (corriente > 0.0 && ruido(mundo.xz * 0.16 + TIME * 0.05) * 0.6 + ruido(mundo.xz * 0.55 - TIME * 0.09) * 0.4 < smoothstep(0.5, 0.92, COLOR.b) * 0.9 - 0.08) {
 		discard;
 	}
+	// El río trae las caras al revés: sin esto queda sin sol, gris y morado
+	if (dot(NORMAL, VIEW_MATRIX[1].xyz) < 0.0) {
+		NORMAL = -NORMAL;
+	}
 	float dist = length(VERTEX);
 	float calma = 1.0 - smoothstep(60.0, 260.0, dist);
 	// En el río el dibujo baja con el agua; en el lago solo se mece
@@ -44,6 +49,7 @@ void fragment() {
 	float espuma = smoothstep(0.55, 1.0, COLOR.r * 0.95 + (a + b - 1.0) * 0.55 + smoothstep(0.004, 0.06, caida) * 0.75);
 	ALBEDO = mix(agua, vec3(0.80, 0.87, 0.87), espuma);
 	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(a - 0.5, 0.0, b - 0.5) * 0.14 * calma);
+	ALPHA = clamp(max(agua_tapa(VERTEX, SCREEN_UV, INV_PROJECTION_MATRIX, 0.11), max(fresnel * 0.7, espuma)), 0.0, 1.0);
 	ROUGHNESS = mix(0.10, 0.6, espuma);
 	SPECULAR = 0.6;
 }
