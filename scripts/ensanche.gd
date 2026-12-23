@@ -54,6 +54,8 @@ const CASAS := [
 	["cobertizos", Vector2(-556, -692), PI], ["terrazas", Vector2(-508, -564), PI * 0.5], ["ondas", Vector2(-478, -664), PI],
 	["patio_u", Vector2(-372, -668), 0.0],
 ]
+## Terrenos emparejados: centro, media planta, nivel y qué tan largo es el talud. Las dos canchas de tenis
+const EXPLANADAS := [[Vector2(-441.5, -463.5), Vector2(21.0, 19.5), 32.0, 9.0]]
 const CALLEJONES := [
 	[Vector2(-211, -476), Vector2(-108, -482)], [Vector2(-225, -556), Vector2(-113, -560)], [Vector2(-221, -612), Vector2(-111, -610)],
 	[Vector2(-318, -626), Vector2(-223, -626)], [Vector2(-105, -588), Vector2(2, -560)], [Vector2(-330, -590), Vector2(-218, -582)],
@@ -234,6 +236,11 @@ static func relieve(p: Vector2, edge: float, sea: float) -> float:
 		if v.y > -2.0 and lado < LOTE_MARGEN:
 			var tope := float(lote[4]) - 0.25 - float(lote[6]) * clampf((v.y + 2.0) / 15.0, 0.0, 1.0)
 			tierra = minf(tierra, lerpf(tope, tierra, smoothstep(0.0, LOTE_MARGEN, lado)))
+	for plano: Array in EXPLANADAS:
+		var q := (p - (plano[0] as Vector2)).abs() - (plano[1] as Vector2)
+		var hueco := Vector2(maxf(q.x, 0.0), maxf(q.y, 0.0)).length()
+		if hueco < float(plano[3]):
+			tierra = lerpf(float(plano[2]), tierra, smoothstep(0.0, float(plano[3]), hueco))
 	# El cantil cae casi a plomo, con repisas; la playa entra tendida
 	var caida := lerpf(9.0 + 3.0 * sin(p.x * 0.11 + p.y * 0.09), 62.0, arena)
 	return Presa.excavar(p, maxf(vieja, lerpf(SEA_Y - 0.6, tierra, smoothstep(0.0, caida, s))))
@@ -400,9 +407,9 @@ static func build_streets() -> void:
 	# Pueblo del Valle: el Camino Real llega de la ciudad a la plaza y tres calles cortas cierran las cuadras
 	_trazo("Camino Real", [Vector2(-416, 104), Vector2(-470, 104), Vector2(-503, 104)], StreetPlan.CALLE, Piso.EMPEDRADO)
 	_trazo("Calle del Río", [Vector2(-503, 104), Vector2(-530, 104), Vector2(-544, 112), Vector2(-549, 140), Vector2(-554, 168), Vector2(-560, 196)],
-		StreetPlan.CALLE, Piso.EMPEDRADO)
-	_trazo("Calle Hidalgo", [Vector2(-549, 154), Vector2(-534, 155), Vector2(-520, 155)], StreetPlan.CALLE, Piso.EMPEDRADO)
-	_trazo("Calle de la Parroquia", [Vector2(-520, 155), Vector2(-496, 156), Vector2(-476, 158), Vector2(-466, 170), Vector2(-464, 208)], StreetPlan.CALLE, Piso.EMPEDRADO)
+		StreetPlan.ANGOSTA, Piso.EMPEDRADO)
+	_trazo("Calle Hidalgo", [Vector2(-549, 154), Vector2(-534, 155), Vector2(-520, 155)], StreetPlan.ANGOSTA, Piso.EMPEDRADO)
+	_trazo("Calle de la Parroquia", [Vector2(-520, 155), Vector2(-496, 156), Vector2(-476, 158), Vector2(-466, 170), Vector2(-464, 208)], StreetPlan.ANGOSTA, Piso.EMPEDRADO)
 	_empedrar("Camino de la Hacienda", PUEBLO)
 	_trazo("Camino a la Playa", [Vector2(-616, 312), Vector2(-672, 330), Vector2(-724, 346), Vector2(-772, 362)], StreetPlan.CALLE, Piso.TERRACERIA)
 	# La Costera corre pegada a la arena y cierra la vuelta con el Camino a la Playa
@@ -503,6 +510,9 @@ static func _entrada(k: int) -> void:
 	if best == Vector2.INF:
 		return
 	var points := [best, curva, patio] if best.distance_to(curva) > 9.0 else [best, patio]
+	if CASAS[k][0] == "cobertizos":
+		# Derecho quedaba en 15 %: da la vuelta por el oriente para bajar más tendido
+		points = [best, Vector2(-552, -636), Vector2(-541, -652), Vector2(-546, -667), patio]
 	_trazo("Entrada %d" % k, points, StreetPlan.CALLEJON, Piso.LOSA)
 
 

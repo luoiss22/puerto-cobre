@@ -114,7 +114,7 @@ vec3 calle(vec2 p, float d, int zone, float dist, out vec2 rel, out float rough)
 		// Remiendos y grietas rellenas
 		float grieta = abs(mota(p * 0.9 + 40.0) + (fino - 0.5) * 0.3 - 0.5);
 		base *= mix(0.72, 1.0, smoothstep(0.003, 0.012, grieta + 0.012 * step(0.42, mota(p * 0.13 + 7.0)) + 0.012 * (1.0 - cerca)));
-		base = mix(base, base * 1.7, smoothstep(0.70, 0.74, mota(p * 0.21 + 80.0)) * 0.5);
+		base = mix(base, base * 1.35, smoothstep(0.66, 0.80, mota(p * 0.21 + 80.0)) * 0.5);
 		float gastada = smoothstep(0.35, 0.7, mota(p * 1.7 + 9.0));
 		base = mix(base, vec3(dot(c, vec3(0.3333))) * vec3(0.50, 0.52, 0.55) * mix(0.9, 1.1, grande), nuevo * 0.8);
 		float filo = 1.0 - smoothstep(0.06, 0.09 + clamp(fwidth(d), 0.02, 0.3), abs(d - 6.2));

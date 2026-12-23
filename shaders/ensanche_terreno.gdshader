@@ -52,7 +52,7 @@ void fragment() {
 	vec2 q = abs(fract(giro / vec2(58.0, 42.0)) - 0.5) * vec2(58.0, 42.0);
 	float lindero = 1.0 - smoothstep(0.8, 2.2, min(29.0 - q.x, 21.0 - q.y));
 	float surco = abs(fract((suerte > 0.5 ? giro.x : giro.y) / 2.6) - 0.5) * 2.0;
-	vec3 siembra = suerte < 0.34 ? seco * vec3(1.12, 1.02, 0.80) : (suerte < 0.68 ? verde * vec3(0.74, 0.92, 0.52) : tierra * vec3(0.92, 0.84, 0.76));
+	vec3 siembra = suerte < 0.34 ? mix(tierra * vec3(1.12, 1.0, 0.84), seco, 0.35) : (suerte < 0.68 ? mix(tierra, verde, 0.45) * vec3(0.92, 0.94, 0.66) : tierra * vec3(1.18, 0.88, 0.70));
 	siembra *= mix(1.0, mix(0.80, 1.06, smoothstep(0.25, 0.65, surco)), 1.0 - smoothstep(60.0, 190.0, dist));
 	siembra = mix(siembra, verde * 0.62, lindero);
 	suelo = mix(suelo, siembra, smoothstep(0.35, 0.65, COLOR.g + (medio - 0.5) * 0.2) * (1.0 - smoothstep(0.03, 0.09, slope)) * (1.0 - barrio));
@@ -93,6 +93,16 @@ void fragment() {
 	rel *= (1.0 - a_plomo) * (1.0 - orilla) * 0.8;
 	vec3 road = texture(road_map, (p - road_rect.xy + 0.5) / road_rect.zw).rgb;
 	float d = road.r;
+	// El tipo de piso no se mezcla: entre asfalto (0) y empedrado (2) saldría una orilla de tierra (1)
+	vec2 tq = p - road_rect.xy;
+	ivec2 t0 = ivec2(floor(tq));
+	vec2 tf = tq - vec2(t0);
+	ivec2 tope = textureSize(road_map, 0) - 1;
+	vec4 pisos = vec4(texelFetch(road_map, clamp(t0, ivec2(0), tope), 0).b, texelFetch(road_map, clamp(t0 + ivec2(1, 0), ivec2(0), tope), 0).b,
+		texelFetch(road_map, clamp(t0 + ivec2(0, 1), ivec2(0), tope), 0).b, texelFetch(road_map, clamp(t0 + ivec2(1, 1), ivec2(0), tope), 0).b);
+	vec4 peso = vec4((1.0 - tf.x) * (1.0 - tf.y), tf.x * (1.0 - tf.y), (1.0 - tf.x) * tf.y, tf.x * tf.y);
+	vec4 suma = vec4(dot(peso, step(abs(pisos), vec4(0.5))), dot(peso, step(abs(pisos - 1.0), vec4(0.5))), dot(peso, step(abs(pisos - 2.0), vec4(0.5))), dot(peso, step(abs(pisos - 3.0), vec4(0.5))));
+	road.b = suma.x >= max(suma.y, max(suma.z, suma.w)) ? 0.0 : (suma.y >= max(suma.z, suma.w) ? 1.0 : (suma.z >= suma.w ? 2.0 : 3.0));
 	if (d < 12.0) {
 		float cerca = 1.0 - smoothstep(45.0, 150.0, dist);
 		float aa = clamp(fwidth(d), 0.02, 0.4);
@@ -105,16 +115,24 @@ void fragment() {
 			via *= mix(1.0, 0.7, smoothstep(6.2, 6.5, d));
 		} else if (road.b > 1.5) {
 			// El desfase evita la zona norte que colonial_suelo pinta de asfalto
-			via = calle(p - vec2(1000.0, 0.0), min(d, 7.0), 6, dist, via_rel, via_rough);
+			via = calle(p - vec2(1000.0, 1000.0), min(d, 7.0), 6, dist, via_rel, via_rough);
 		} else if (road.b > 0.5) {
 			float huella = 1.0 - smoothstep(0.5, 1.5, abs(d - 3.0));
 			via = texture(sand, p / 4.0).rgb * vec3(0.86, 0.72, 0.54) * mix(0.86, 1.10, huella) * mix(0.88, 1.06, medio);
 			via = mix(via, seco * 0.9, (1.0 - smoothstep(0.3, 1.3, d)) * smoothstep(0.4, 0.7, medio) * 0.7);
 		} else {
 			vec3 c = texture(paving, p / 7.5).rgb;
-			via = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.03, 1.0, 0.97), 0.8) * mix(0.95, 1.22, ancho);
+			via = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.03, 1.0, 0.97), 0.8) * mix(1.0, 1.12, ancho);
 			float centro = (1.0 - smoothstep(0.08, 0.08 + aa, abs(abs(road.g) - 0.22))) * step(d, 1.2) * cerca;
 			float raya = (1.0 - smoothstep(0.08, 0.08 + aa, abs(d - 6.3))) * cerca;
+			// En las bocacalles se interrumpe la raya de la orilla
+			if (raya > 0.01) {
+				for (int k = 0; k < 4; k++) {
+					vec2 paso = vec2(k < 2 ? (k == 0 ? 2.4 : -2.4) : 0.0, k < 2 ? 0.0 : (k == 2 ? 2.4 : -2.4));
+					vec3 junto = texture(road_map, (p + paso - road_rect.xy + 0.5) / road_rect.zw).rgb;
+					raya *= junto.b > 0.4 && junto.r < 7.0 ? 0.0 : 1.0;
+				}
+			}
 			via = mix(via, vec3(0.78, 0.55, 0.14), centro * 0.8);
 			via = mix(via, vec3(0.80, 0.79, 0.74), raya * 0.7);
 		}
