@@ -678,6 +678,8 @@ func _sea() -> void:
 		region = region.merge(Cardenillo.BOUNDS)
 	if Ensanche.enabled:
 		region = region.merge(Ensanche.BOUNDS)
+	if GranPlata.enabled:
+		region = region.merge(GranPlata.BOUNDS)
 	var step := 4.0
 	var size := Vector2i(int(region.size.x / step), int(region.size.y / step))
 	var image: Image
@@ -685,12 +687,24 @@ func _sea() -> void:
 	if saved.size() == 1:
 		image = Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, saved[0])
 	else:
-		image = Image.create(size.x, size.y, false, Image.FORMAT_L8)
-		for y in size.y:
+		# Con las islas grandes es más de un millón de puntos: se reparte por filas entre los núcleos
+		var filas := []
+		filas.resize(size.y)
+		var turno := Mutex.new()
+		var tarea := WorkerThreadPool.add_group_task(func(y: int) -> void:
+			var fila := PackedByteArray()
+			fila.resize(size.x)
 			for x in size.x:
 				var p := region.position + Vector2(x + 0.5, y + 0.5) * step
-				var depth := Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)
-				image.set_pixel(x, y, Color.from_hsv(0.0, 0.0, clampf(depth / 10.0, 0.0, 1.0)))
+				fila[x] = roundi(clampf((Isla.SEA_Y - CityGrid.ground_y(p.x, p.y)) / 10.0, 0.0, 1.0) * 255.0)
+			turno.lock()
+			filas[y] = fila
+			turno.unlock(), size.y, -1, true)
+		WorkerThreadPool.wait_for_group_task_completion(tarea)
+		var hondo := PackedByteArray()
+		for fila: PackedByteArray in filas:
+			hondo.append_array(fila)
+		image = Image.create_from_data(size.x, size.y, false, Image.FORMAT_L8, hondo)
 		Horneado.guardar("mar", [image.get_data()], "res://scripts/isla_mundo.gd")
 	var material := ShaderMaterial.new()
 	material.shader = SEA_SHADER
@@ -701,14 +715,14 @@ func _sea() -> void:
 	if Ensanche.enabled:
 		material.set_shader_parameter("boca", Vector4(-800.0, 296.0, 60.0, 230.0))
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(9000, 9000)
+	plane.size = Vector2(9000, 9000) if not GranPlata.enabled else Vector2(24000, 24000)
 	plane.subdivide_width = 8
 	plane.subdivide_depth = 8
 	var water := MeshInstance3D.new()
 	water.name = "Mar"
 	water.mesh = plane
 	water.material_override = material
-	water.position = Vector3(500, Isla.SEA_Y, 0)
+	water.position = Vector3(500, Isla.SEA_Y, 0) if not GranPlata.enabled else Vector3(2600, Isla.SEA_Y, 0)
 	water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(water)
 

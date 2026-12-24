@@ -179,9 +179,48 @@ xvfb-run -a godot --path . --rendering-driver opengl3 --resolution 640x360 res:/
 
 `KitBatch.settle` baja un arbusto, seto, roca o puesto en una ladera hasta que ninguna orilla de su pie quede en el aire, y los letreros, puestos, carretas y pretiles se recorren o se quitan cuando pisarían el arroyo.
 
+## Isla Amurallada
+
+Está al oriente de Isla Plata y es la isla más grande del juego: 11.4 km² de tierra, contra 2.29 km² de Puerto Cobre con su lago. Isla Plata queda como estaba. Se llega por el Puente Real, un viaducto de ocho arcos de 340 m que da directo a la puerta poniente.
+
+Tres muros grises la dividen en anillos. Los tres son más altos que la presa, que mide 261 m:
+
+| Muro | Alto | Qué encierra |
+|---|---|---|
+| Muro de la Ribera | 300 m | Campos, granjas y cuatro pueblos |
+| Muro de los Campos | 330 m | Los Relojes, La Fundición, El Zoco y Los Canales |
+| Muro Real | 360 m | Paseo del Cobre y Las Quintas, con el palacio a 41 m sobre el mar |
+
+Cada muro tiene cuatro puertas, una por rumbo, y cuatro calzadas las cruzan hasta el centro. Cada calzada se endereza antes de la puerta para pasar por en medio del hueco. Arriba corre una calle de 27 m de ancho que da la vuelta completa. Se sube en coche por un elevador que hay junto a cada puerta, por dentro.
+
+De lejos cada tramo de muro es una silueta ligera. A menos de 520 m se carga el tramo completo, con su choque, y se suelta al pasar de 680 m. Una lámina invisible dentro del muro evita dibujar lo que queda detrás.
+
+La costa, el relieve, las calles y los nombres están en `scripts/gran_plata.gd`; el suelo, los árboles y el tráfico, en `scripts/gran_plata_mundo.gd`; el puente, en `scripts/gran_plata_puente.gd`. La forma de los muros está en `scripts/muralla.gd` y su carga en `scripts/muralla_mundo.gd`. En `[mapa]` de `ajustes.cfg`, `muralla=false` quita los muros y `gran_plata=false` quita la isla.
+
+`_perf/superficies.tscn` mide los km² de cada isla, `_perf/gran_plata_calles.tscn` revisa pendientes y cruces de las calles nuevas y `_perf/mapa_foto.tscn` guarda una captura del mapa de pausa. El diseño de referencia de la muralla es `tools/muro_redondeado.py`, para Blender.
+
+### La ciudad
+
+| Distrito | Cómo es |
+|---|---|
+| Los Relojes | Callejones torcidos de casas de madera y la torre de los cuatro relojes |
+| La Fundición | Bodegas de ladrillo, chimeneas y vías viejas |
+| El Zoco | Pasajes con lonas, puestos y el mercado de la cúpula |
+| Los Canales | Agua en lugar de calles, puentes y casas flotantes. Se puede nadar y salir por la orilla |
+| Paseo del Cobre | Avenidas arboladas, teatro, casino y un parque con lago |
+| Las Quintas | El palacio y casonas con jardín |
+| La Caleta | Pueblo de pescadores en terrazas, afuera de la muralla |
+| Pueblos de los Campos | El Roble Viejo, Peña Gris, Calicanto y Vuelta del Viento |
+
+Cada distrito tiene sus modelos en `tools/ciudad/<id>.py` (Blender), que arma `assets/ciudad/<id>.bin`; su acomodo en `scripts/distritos/<id>.gd` y sus calles y terreno en `scripts/distritos/<id>_trazo.gd`. `scripts/ciudad_obra.gd` trae lo que usan todos para poner casas sin que choquen, tapen una calle o se repitan cerca, y `scripts/ciudad_mundo.gd` las carga por cercanía. Cómo hacer uno nuevo está en `tools/ciudad/GUIA.md`. `ciudad=false` en `[mapa]` de `ajustes.cfg` quita los distritos.
+
+El acomodo se guarda en la carpeta de datos del juego la primera vez, que por eso tarda más en cargar, y se rehace solo si cambia un distrito.
+
+`_perf/distrito.tscn` con `--choques` pasa un coche fantasma por todas las calles y los elevadores buscando estorbos. `_perf/ciudad_viva.tscn` prueba el juego completo: `--maneja` recorre calles en coche, `--nada` revisa que se salga del agua, `--trafico` que nadie se atore y `--fotos=` mide cuadros y guarda capturas. Hay capturas en `docs/capturas/ciudad`.
+
 ## Isla Brasa
 
-Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Mide 1.33 km², 4.4 veces Isla Plata (0.30 km²). Al centro está el Volcán Tizón, con el filo a unos 183 m sobre el mar, y adentro del cráter hay un pueblo, La Caldera. Se construye con basalto, tezontle, concreto aparente, acero corten y cal, y ningún edificio sale del catálogo de las otras dos islas. Las casas son fachadas. Puedes recorrer a pie los portales de los talleres y cruzar la bodega entre las barricas.
+Isla Brasa está al sur de Puerto Cobre, separada de la ciudad y de Isla Plata. Mide 1.33 km², 4.4 veces la parte antigua de Isla Plata (0.30 km²). Al centro está el Volcán Tizón, con el filo a unos 183 m sobre el mar, y adentro del cráter hay un pueblo, La Caldera. Se construye con basalto, tezontle, concreto aparente, acero corten y cal, y ningún edificio sale del catálogo de las otras dos islas. Las casas son fachadas. Puedes recorrer a pie los portales de los talleres y cruzar la bodega entre las barricas.
 
 Se llega por el Puente del Tizón, un viaducto de basalto de 208 m con seis arcos y un portal con braseros a la mitad. Sale de la avenida x = 260 de la calle del borde sur y desemboca en Puerto Ceniza. De ahí salen la Carretera de la Costa (3.9 km, vuelta completa) y, unos 70 m al oriente, el Camino al Cráter.
 

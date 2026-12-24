@@ -6,11 +6,8 @@ extends Node3D
 ## Coordenadas del nodo: x a lo largo de la presa, y la cota del juego, z hacia la ciudad.
 
 const RADIO := 574.5
-const ABAJO := Presa.CAMINO + 0.03
-const ARRIBA := Presa.CORONA + 0.01
 const MEDIO := Vector2(4.95, 8.6)
 const ALTO := 5.4
-const VIAJE := 15.0
 ## Vacía va más rápido, para que ya esté ahí cuando llegas
 const VACIA := 9.0
 const LEJOS := 420.0
@@ -18,15 +15,19 @@ const BARRERA := 1.35
 
 enum Fase { QUIETA, CIERRA, VIAJA, ABRE }
 
+## muralla_elevador.gd los cambia por los suyos
+var abajo := Presa.CAMINO + 0.03
+var arriba := Presa.CORONA + 0.01
+var viaje := 15.0
 var lado := 1.0
 var _cabina := StaticBody3D.new()
 var _fase := Fase.QUIETA
 var _reloj := 0.0
 var _espera := 0.0
 var _arriba := false
-var _dura := VIAJE
-var _desde := ABAJO
-var _hasta := ABAJO
+var _dura := viaje
+var _desde := abajo
+var _hasta := abajo
 ## Ya se usó y falta que salga el jugador para volver a moverse sola
 var _usada := false
 ## Toma por fuera de la torre mientras viaja el jugador, con las caídas de agua atrás
@@ -39,20 +40,24 @@ var _barreras: Array[Array] = []
 
 func build(hacia: float) -> void:
 	lado = hacia
-	process_physics_priority = -20
 	var centro := Presa.polar(lado * Presa.ANGULO_ELEVADOR, RADIO)
 	var fuera := (Presa.polar(lado * Presa.ANGULO_ELEVADOR, RADIO - 1.0) - centro).normalized()
-	transform = Transform3D(Basis(Vector3(fuera.y, 0.0, -fuera.x), Vector3.UP, Vector3(fuera.x, 0.0, fuera.y)), Vector3(centro.x, 0.0, centro.y))
+	armar(Transform3D(Basis(Vector3(fuera.y, 0.0, -fuera.x), Vector3.UP, Vector3(fuera.x, 0.0, fuera.y)), Vector3(centro.x, 0.0, centro.y)))
+
+
+func armar(sitio: Transform3D) -> void:
+	process_physics_priority = -20
+	transform = sitio
 	_hacer_cabina()
 	_barrera(_cabina, MEDIO.y - 0.25, 0.0, MEDIO.x * 2.0 - 0.5)
 	_barrera(_cabina, -MEDIO.y + 0.25, 0.0, MEDIO.x * 2.0 - 0.5)
-	_barrera(self, 11.4, ABAJO, 10.4)
-	_barrera(self, -11.0, ARRIBA, 10.2)
+	_barrera(self, 11.4, abajo, 10.4)
+	_barrera(self, -11.0, arriba, 10.2)
 	_letreros()
 	_toma.fov = 62.0
 	_toma.far = 5000.0
 	add_child(_toma)
-	_colocar(ABAJO)
+	_colocar(abajo)
 	_acomodar(1.0)
 
 
@@ -136,7 +141,7 @@ func _barrera(padre: Node3D, z: float, y: float, ancho: float) -> void:
 func _letreros() -> void:
 	var g := GeoBatch.new()
 	var tinta := g.material(Color("f3ead6"), 0.5, 0.0, 0.9)
-	for cara: Array in [[12.0, ABAJO + 9.6, 0.0, "ELEVADOR"], [-11.6, ARRIBA + 7.0, PI, "ELEVADOR"]]:
+	for cara: Array in [[12.0, abajo + 9.6, 0.0, "ELEVADOR"], [-11.6, arriba + 7.0, PI, "ELEVADOR"]]:
 		var base := Transform3D(Basis(Vector3.UP, cara[2]), Vector3(0, cara[1], cara[0]))
 		g.box(Vector3(11.4, 2.0, 0.3), base, g.material(Color("244a47")))
 		g.box(Vector3(11.8, 0.16, 0.4), base.translated_local(Vector3(0, 1.05, 0)), g.material(Color("b4623a"), 0.45, 0.5))
@@ -156,6 +161,11 @@ func _colocar(y: float) -> void:
 			(hijo as StaticBody3D).force_update_transform()
 	_toma.position = Vector3(lado * 23.0, y + 6.5, 27.0)
 	_toma.basis = Basis.looking_at(Vector3(0.0, y + 2.4, 0.0) - _toma.position)
+	_anotar(y)
+
+
+## Deja dicho a qué altura va el piso de la cabina
+func _anotar(y: float) -> void:
 	Presa.cabinas[0 if lado < 0.0 else 1] = y
 
 
@@ -226,18 +236,18 @@ func _physics_process(delta: float) -> void:
 			if _del_jugador(dentro):
 				_espera = _espera + delta if _listo(dentro) and not _usada else 0.0
 				if _espera > 0.7:
-					_salir(VIAJE)
+					_salir(viaje)
 				return
 			_usada = false
 			_espera = 0.0
 			# Va por el jugador a la calle donde anda
-			if dentro.is_empty() and (lejos.y > (ABAJO + ARRIBA) * 0.5) != _arriba:
+			if dentro.is_empty() and (lejos.y > (abajo + arriba) * 0.5) != _arriba:
 				_salir(VACIA)
 		Fase.CIERRA:
 			if _acomodar(delta * 2.2):
 				_fase = Fase.VIAJA
 				_reloj = 0.0
-				if _dura == VIAJE and _camara != null and vista == _camara.camera:
+				if _dura == viaje and _camara != null and vista == _camara.camera:
 					_toma.reset_physics_interpolation()
 					_toma.make_current()
 		Fase.VIAJA:
@@ -263,7 +273,7 @@ func _physics_process(delta: float) -> void:
 func _salir(segundos: float) -> void:
 	_fase = Fase.CIERRA
 	_dura = segundos
-	_usada = segundos == VIAJE
+	_usada = segundos == viaje
 	_espera = 0.0
 	_desde = _cabina.position.y
-	_hasta = ABAJO if _arriba else ARRIBA
+	_hasta = abajo if _arriba else arriba

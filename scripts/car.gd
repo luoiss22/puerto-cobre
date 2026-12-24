@@ -1233,6 +1233,19 @@ func leave_patrol() -> void:
 			nearest = distance
 			center = candidate
 	traffic_route = CityGrid.loop_route(center)
+	# La isla amurallada queda lejos de la cuadrícula: ahí se va por la avenida que tenga más cerca
+	var aqui := Vector2(global_position.x, global_position.z)
+	if GranPlata.contains(aqui):
+		nearest = INF
+		var vuelta := PackedVector2Array()
+		for item: Array in GranPlata.recorridos:
+			for q: Vector2 in item[0]:
+				if q.distance_squared_to(aqui) < nearest:
+					nearest = q.distance_squared_to(aqui)
+					vuelta = item[0]
+		traffic_route.clear()
+		for q in vuelta:
+			traffic_route.append(CityGrid.lift(Vector3(q.x, 0.05, q.y)))
 	var best := INF
 	for index in range(traffic_route.size()):
 		var previous := traffic_route[(index - 1 + traffic_route.size()) % traffic_route.size()]

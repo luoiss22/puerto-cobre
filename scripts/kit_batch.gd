@@ -24,7 +24,7 @@ func add(id: String, xform: Transform3D, paint := Color(0, 0, 0), solid := false
 	if not _items.has(key):
 		_items[key] = []
 	(_items[key] as Array).append([xform, paint])
-	if solid and (id.begins_with("fresno") or id.begins_with("tabachin") or id.begins_with("pino_")):
+	if solid and (id.begins_with("fresno") or id.begins_with("tabachin") or id.begins_with("pino_") or id.begins_with("palma_")):
 		# De un árbol solo estorba el tronco: bajo la copa se camina y pasan coches
 		collider(Vector3(0.45, 3.0, 0.45), Transform3D(Basis.IDENTITY, xform.origin + Vector3(0, 1.5, 0)))
 	elif solid:

@@ -9,7 +9,7 @@ extends RefCounted
 
 const CARPETA := "user://horneado/"
 const FUENTES := ["res://scripts/city_grid.gd", "res://scripts/street_plan.gd", "res://scripts/street_layouts.gd",
-	"res://scripts/isla.gd", "res://scripts/volcan.gd", "res://scripts/costa.gd", "res://scripts/cardenillo.gd", "res://scripts/ensanche.gd", "res://scripts/rasante_roque.gd", "res://scripts/presa.gd",
+	"res://scripts/isla.gd", "res://scripts/volcan.gd", "res://scripts/costa.gd", "res://scripts/cardenillo.gd", "res://scripts/ensanche.gd", "res://scripts/gran_plata.gd", "res://scripts/rasante_roque.gd", "res://scripts/presa.gd",
 	"res://assets/isla_cardenillo/relieve.bin", "res://assets/isla_cardenillo/lugares.json"]
 
 static var _sello := ""
@@ -19,7 +19,7 @@ static var _sello := ""
 static func sellar(datos: Array) -> void:
 	var resumen := HashingContext.new()
 	resumen.start(HashingContext.HASH_SHA256)
-	for ruta: String in FUENTES:
+	for ruta: String in FUENTES + Ciudad.fuentes():
 		var texto := FileAccess.get_file_as_bytes(ruta)
 		if texto.is_empty():
 			# Sin el código a la vista no hay forma de saber si cambió: mejor calcular

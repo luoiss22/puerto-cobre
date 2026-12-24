@@ -196,7 +196,7 @@ static func outer_y(x: float, z: float, city_edge: float) -> float:
 	if Volcan.enabled and z > b and Volcan.BOUNDS.has_point(Vector2(x, z)):
 		sea = maxf(sea, Volcan.natural_y(x, z))
 	if enabled and x > b:
-		return maxf(sea, natural_y(x, z))
+		return maxf(maxf(sea, natural_y(x, z)), GranPlata.relieve(Vector2(x, z)))
 	return sea
 
 
@@ -267,6 +267,8 @@ static func is_water(p: Vector2) -> bool:
 static func water_y(p: Vector2) -> float:
 	# El fondo de la poza y del río también queda bajo el nivel del mar: el agua dulce va primero
 	var dulce := Presa.agua(p)
+	if dulce == -INF:
+		dulce = Ciudad.agua(p)
 	return dulce if dulce > -INF else SEA_Y if is_water(p) else -INF
 
 
@@ -689,6 +691,9 @@ static func district(p: Vector2) -> String:
 	var id := zone(p)
 	if id >= 0:
 		return NAMES[id]
+	var nueva := GranPlata.district(p)
+	if nueva != "":
+		return nueva
 	if enabled and p.x > CityGrid.border() and p.x < 1500.0 and absf(p.y) < 500.0:
 		return "EL ESTRECHO"
 	return ""

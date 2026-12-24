@@ -11,6 +11,8 @@ uniform sampler2D strata : source_color, filter_linear_mipmap_anisotropic, repea
 // Por pixel: r = distancia a la calle, g = la misma con signo, b = piso (0 asfalto, 1 tierra, 2 empedrado, 3 losa)
 uniform sampler2D road_map : filter_linear, repeat_disable;
 uniform vec4 road_rect = vec4(0.0, 0.0, 1.0, 1.0);
+// Metros por punto de road_map
+uniform float road_step = 1.0;
 uniform float sea_level = -1.6;
 varying vec3 world_position;
 varying vec3 world_normal;
@@ -99,15 +101,20 @@ void fragment() {
 	float rough = 0.94;
 	vec2 rel = texture(relief, p / 5.0).xy * 2.0 - 1.0;
 	rel *= (1.0 - a_plomo) * (1.0 - orilla) * 0.8;
-	vec3 road = texture(road_map, (p - road_rect.xy + 0.5) / road_rect.zw).rgb;
+	vec3 road = texture(road_map, ((p - road_rect.xy) / road_step + 0.5) / road_rect.zw).rgb;
 	float d = road.r;
 	// El tipo de piso no se mezcla: entre asfalto (0) y empedrado (2) saldría una orilla de tierra (1)
-	vec2 tq = p - road_rect.xy;
+	vec2 tq = (p - road_rect.xy) / road_step;
 	ivec2 t0 = ivec2(floor(tq));
 	vec2 tf = tq - vec2(t0);
 	ivec2 tope = textureSize(road_map, 0) - 1;
-	vec4 pisos = vec4(texelFetch(road_map, clamp(t0, ivec2(0), tope), 0).b, texelFetch(road_map, clamp(t0 + ivec2(1, 0), ivec2(0), tope), 0).b,
-		texelFetch(road_map, clamp(t0 + ivec2(0, 1), ivec2(0), tope), 0).b, texelFetch(road_map, clamp(t0 + ivec2(1, 1), ivec2(0), tope), 0).b);
+	vec2 e0 = texelFetch(road_map, clamp(t0, ivec2(0), tope), 0).gb;
+	vec2 e1 = texelFetch(road_map, clamp(t0 + ivec2(1, 0), ivec2(0), tope), 0).gb;
+	vec2 e2 = texelFetch(road_map, clamp(t0 + ivec2(0, 1), ivec2(0), tope), 0).gb;
+	vec2 e3 = texelFetch(road_map, clamp(t0 + ivec2(1, 1), ivec2(0), tope), 0).gb;
+	vec4 pisos = vec4(e0.y, e1.y, e2.y, e3.y);
+	// En los cruces grandes el mapa trae 9 en lugar de la distancia: sin raya amarilla
+	float con_raya = step(max(max(e0.x, e1.x), max(e2.x, e3.x)), 5.0);
 	vec4 peso = vec4((1.0 - tf.x) * (1.0 - tf.y), tf.x * (1.0 - tf.y), (1.0 - tf.x) * tf.y, tf.x * tf.y);
 	vec4 suma = vec4(dot(peso, step(abs(pisos), vec4(0.5))), dot(peso, step(abs(pisos - 1.0), vec4(0.5))), dot(peso, step(abs(pisos - 2.0), vec4(0.5))), dot(peso, step(abs(pisos - 3.0), vec4(0.5))));
 	if (max(max(pisos.x, pisos.y), max(pisos.z, pisos.w)) - min(min(pisos.x, pisos.y), min(pisos.z, pisos.w)) > 0.5) {
@@ -146,13 +153,13 @@ void fragment() {
 		} else {
 			vec3 c = texture(paving, p / 7.5).rgb;
 			via = mix(c, vec3(dot(c, vec3(0.3333))) * vec3(1.03, 1.0, 0.97), 0.8) * mix(1.0, 1.12, ancho);
-			float centro = (1.0 - smoothstep(0.08, 0.08 + aa, abs(abs(road.g) - 0.22))) * step(d, 1.2) * cerca;
+			float centro = (1.0 - smoothstep(0.08, 0.08 + aa, abs(abs(road.g) - 0.22))) * step(d, 0.2 + road_step) * cerca * con_raya;
 			float raya = (1.0 - smoothstep(0.08, 0.08 + aa, abs(d - 6.3))) * cerca;
 			// En las bocacalles se interrumpe la raya de la orilla
 			if (raya > 0.01) {
 				for (int k = 0; k < 4; k++) {
 					vec2 paso = vec2(k < 2 ? (k == 0 ? 2.4 : -2.4) : 0.0, k < 2 ? 0.0 : (k == 2 ? 2.4 : -2.4));
-					vec3 junto = texture(road_map, (p + paso - road_rect.xy + 0.5) / road_rect.zw).rgb;
+					vec3 junto = texture(road_map, ((p + paso - road_rect.xy) / road_step + 0.5) / road_rect.zw).rgb;
 					raya *= junto.b > 0.4 && junto.r < 7.0 ? 0.0 : 1.0;
 				}
 			}

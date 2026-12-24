@@ -122,6 +122,22 @@ func _ready() -> void:
 		isla.name = "Isla"
 		add_child(isla)
 		isla.build()
+	if GranPlata.enabled:
+		var grande := preload("res://scripts/gran_plata_mundo.gd").new()
+		grande.name = "GranPlata"
+		add_child(grande)
+		grande.build()
+		if Muralla.activa():
+			var muralla := preload("res://scripts/muralla_mundo.gd").new()
+			muralla.name = "Muralla"
+			add_child(muralla)
+			muralla.build()
+		if Ciudad.activa():
+			var ciudad := preload("res://scripts/ciudad_mundo.gd").new()
+			ciudad.name = "Ciudad"
+			add_child(ciudad)
+			ciudad.build()
+			ciudad.poblar(self)
 	if Volcan.enabled:
 		var volcan := preload("res://scripts/volcan_mundo.gd").new()
 		volcan.name = "Volcan"
