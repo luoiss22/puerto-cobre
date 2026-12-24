@@ -110,7 +110,7 @@ func _pylon(g: GeoBatch, p: Vector2, axes: Basis, top: Vector3) -> void:
 		g.cyl(0.26, 0.26, 0.38, sheave, g.material(Color("f3b949")), 12)
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_travel = fposmod(_travel + SPEED * delta, _path.get_baked_length())
 	_elapsed += delta
 	var camera := get_viewport().get_camera_3d()

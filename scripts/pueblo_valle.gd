@@ -62,8 +62,6 @@ func build() -> void:
 	_papel_picado()
 	_patios()
 	b._scatter(planner, Ensanche.PUEBLO, 170, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande_flores", "fresno_3"])
-	b._sign(Vector2(-462, 97.5), PI * 0.5, "PUEBLO DEL VALLE", "3f4a42")
-	b._sign(Vector2(-540, 214.5), PI, "PUEBLO DEL VALLE", "3f4a42")
 
 
 func _plaza(c: Vector2) -> void:

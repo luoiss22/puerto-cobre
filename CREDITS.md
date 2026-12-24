@@ -207,3 +207,7 @@ Los nueve modelos iniciales con prefijo `pc_` de `assets/city/urbanas/modelos/` 
 ## Cubiertas y mirador de la Cantera
 
 Las cuatro variantes `pc_alta_*`, `tira_mansarda`, `tira_fogon` y los remates de las hileras A, D y F son originales de Puerto Cobre, generados en Blender con `tools/cubiertas.py`, `tools/build_frentes.py`, `tools/build_altos.py` y `tools/build_canada.py`. Estas adiciones y la geometría nueva de `scripts/mirador_cantera.gd` y `scripts/carga_puerto.gd` se ofrecen bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Los fresnos, los tabachines y los materiales pertenecen al catálogo ya acreditado del juego.
+
+## Flota de la dársena
+
+Los ocho modelos de `assets/flota` y la geometría de los pantalanes de `scripts/flota_marina.gd` son originales de Puerto Cobre y se ofrecen bajo [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Se modelaron en Blender con `tools/astillero.py` y se convirtieron a mallas de Godot con `tools/hornear_flota.gd`. Usan color por vértice sin texturas externas.

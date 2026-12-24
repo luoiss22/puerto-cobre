@@ -205,7 +205,6 @@ const DEFAULTS := {
 		"chalecos": 8,
 		"segundos_reaparicion_objetos": 45.0,
 		"mobiliario_calles": true,
-		"rampas": true,
 		"isla": 1,
 		"gran_plata": true,
 		"muralla": true,

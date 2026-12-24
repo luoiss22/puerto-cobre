@@ -68,7 +68,6 @@ func build() -> void:
 	_boats()
 	_nature()
 	_lamps()
-	_signs()
 	_plata.finish()
 	_commit()
 	var navigation := CityNavigation.new()
@@ -1877,27 +1876,6 @@ func _lamps() -> void:
 			var p := (a + b) * 0.5 + Vector2(-dir.y, dir.x) * 7.6
 			if _free(p, 1.2):
 				_place("farol_terraza", single, Transform3D(Basis(Vector3.UP, atan2(dir.y, -dir.x)), _on_ground(p)), 120.0)
-
-
-func _signs() -> void:
-	var welcome := Label3D.new()
-	welcome.text = "ISLA PLATA\nDISTRITO PLATA"
-	welcome.font_size = 64
-	welcome.pixel_size = 0.018
-	welcome.modulate = Color("e9edf2")
-	welcome.outline_modulate = Color("2b2f3a")
-	welcome.outline_size = 12
-	var at := Vector2(838, -69)
-	welcome.position = _on_ground(at) + Vector3(0, 6.0, 0)
-	welcome.rotation.y = -PI * 0.5
-	add_child(welcome)
-	var g := GeoBatch.new()
-	var board := g.material(Color(0.2, 0.22, 0.28))
-	var post := g.material(Color(0.55, 0.57, 0.6), 0.4, 0.5)
-	g.box(Vector3(0.25, 3.0, 10.4), Transform3D(Basis.IDENTITY, welcome.position + Vector3(0.15, 0, 0)), board)
-	for side: float in [-1.0, 1.0]:
-		g.box(Vector3(0.35, 7.6, 0.35), Transform3D(Basis.IDENTITY, _on_ground(at + Vector2(0.15, side * 5.4)) + Vector3(0, 3.5, 0)), post, true)
-	g.commit(self, 200.0)
 
 
 # --- Lotes --------------------------------------------------------------------------------

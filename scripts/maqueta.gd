@@ -234,7 +234,7 @@ func _reducir(piece: Dictionary, chunks: Dictionary, known: Dictionary) -> void:
 	# Un objeto angosto o un árbol no puede quedar en una sola celda
 	cell = minf(cell, float(piece.tall) * 0.3) / maxf(scale, 0.0001)
 	if piece.cubierta:
-		cell = minf(cell,2.15)
+		cell = minf(cell, 1.68)
 	var id := [piece.mesh, piece.materials, snappedf(cell, 0.0001)]
 	if not known.has(id):
 		known[id] = _simplificar(piece.mesh, piece.materials, cell)

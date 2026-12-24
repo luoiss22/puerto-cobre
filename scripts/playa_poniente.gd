@@ -70,8 +70,6 @@ func build() -> void:
 	preload("res://scripts/frentes.gd").new(m, planner).costa()
 	_faroles()
 	preload("res://scripts/patios_ensanche.gd").jardines(m, planner)
-	b._sign(Vector2(-640, 383), PI, "PLAYA PONIENTE", "1f6f78")
-	b._sign(Vector2(-778, 370), PI * 0.75, "PLAYA PONIENTE", "1f6f78")
 
 
 func _libre(p: Vector2, radio: float) -> bool:

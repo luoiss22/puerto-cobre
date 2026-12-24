@@ -1,7 +1,7 @@
 extends RefCounted
 
 ## Qué va en cada barrio de la isla grande con el catálogo colonial. barrios_nuevos.gd conserva lo que ya
-## tenía (escalinatas, dren, faro, letreros) y le pide a este archivo las casas, las plazas y las calles.
+## tenía (escalinatas, dren y faro) y le pide a este archivo las casas, las plazas y las calles.
 
 const ARBOLES := ["fresno_3", "fresno_5", "fresno_4", "fresno_5", "fresno_2"]
 
@@ -84,8 +84,6 @@ func historico() -> void:
 	_calles(area, planner, 2.9, 0.45, Vector3(c.x, c.y, h * 1.5))
 	_patios(planner, area, 70)
 	_jardin(c, h)
-	b._sign(c + Vector2(h + 1.5, h + 1.5), PI * 0.25, "JARDÍN DE LOS PORTALES", "3f4a42")
-	b._sign(Vector2(66, -71), PI * 0.5, "CALLEJÓN DEL BESO", "3f4a42")
 
 
 ## Jardín de los Portales: losa de cantera, cuatro prados con su bordillo, kiosco, fuentes, laureles y bancas
@@ -323,13 +321,17 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 		_callejon(planner, flight)
 	preload("res://scripts/huertos_altos.gd").interiores(m,planner)
 	# En los huecos que dejan las hileras, patios con sombra y casitas de teja
-	planner.fill_interior(["patio_huerta", "patio_enramada", "g_portalito", "patio_lavadero", "g_teja", "patio_huerta", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
+	planner.fill_interior(["patio_huerta", "patio_enramada", "g_portalito", "patio_lavadero", "g_teja", "patio_huerta", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> bool:
 		if Ensanche.shore(p) > 34.0 and Ensanche._canada(p) < 150.0 and _llano(id, p, yaw):
-			m.edificio(id, p, yaw, "canada"), 9.0)
+			m.edificio(id, p, yaw, "canada")
+			return true
+		return false, 9.0)
 	# Más arriba las casas se van soltando entre huertas
-	planner.fill_interior(["patio_huerta", "g_patio", "g_portalito", "g_terrazas", "patio_huerta", "g_lamina", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> void:
+	planner.fill_interior(["patio_huerta", "g_patio", "g_portalito", "g_terrazas", "patio_huerta", "g_lamina", "g_hastial"], Colonial.planta, func(id: String, p: Vector2, yaw: float, _size: Vector2) -> bool:
 		if Ensanche.shore(p) > 40.0 and _llano(id, p, yaw):
-			m.edificio(id, p, yaw, "canada"), 17.0)
+			m.edificio(id, p, yaw, "canada")
+			return true
+		return false, 17.0)
 	preload("res://scripts/huertos_altos.gd").plantar(m,planner)
 	# La ladera que se ve desde la entrada es muy parada para casas: ahí va la huerta del barrio
 	_arboleda(planner, Rect2(-338, -590, 112, 80), 54, ["fresno_4", "tabachin_3", "nopal_alto"], true)
@@ -341,7 +343,8 @@ func canada(reservas: Array[PackedVector2Array] = []) -> void:
 	m.farolas(area, 19.0)
 	preload("res://scripts/patios_ensanche.gd").san_roque(m)
 	b._scatter(planner, area, 230, ["fresno_4", "fresno_5", "tabachin_3", "nopal_alto", "arbusto_grande", "tabachin_1", "arbusto_grande_flores"])
-	b._sign(Vector2(-118, -474), 0.0, "CALLE DEL AGUA", "3f4a42")
+	planner.liberar_vacantes()
+	preload("res://scripts/huertos_altos.gd").interiores(m, planner, true)
 
 
 ## El pedazo más parejo de una zona que quede junto a una calle: [centro, giro, planta] o nada
@@ -399,7 +402,6 @@ func _cruz(planner: LotPlanner) -> void:
 		var way := Vector2.from_angle(k * PI * 0.5)
 		m.suelto("banca", cima + way * 5.0, atan2(-way.x, -way.y) + PI, 1.0, true, 0.13)
 		m.suelto("farola", cima + way.rotated(PI * 0.25) * 6.6, 0.0, 1.0, false, 0.1)
-	b._sign(cima + Vector2(0, 8.0), 0.0, "CERRO DE LA CRUZ", "3f4a42")
 
 
 func _arbolitos(planner: LotPlanner, c: Vector2) -> void:
@@ -437,7 +439,6 @@ func _placita(planner: LotPlanner) -> void:
 		m.suelto("banca", patio + lado * s * 5.4, yaw + PI * 0.5 * s, 1.0, true, 0.04)
 		m.suelto("banca", patio + lado * s * 3.2 + frente * 6.6, yaw + PI, 1.0, true, 0.04)
 		m.suelto("farola", patio + lado * s * 4.6 - frente * 5.0, yaw, 1.0, false, 0.02)
-	b._sign(patio + frente * 7.6 + lado * 8.0, yaw, "PLACITA DE SAN ROQUE", "3f4a42")
 
 
 ## La casa que se recorre va donde el terreno queda más parejo con la calle

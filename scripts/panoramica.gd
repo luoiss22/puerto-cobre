@@ -196,7 +196,6 @@ func _autocinema() -> void:
 		for s: float in [-1.0, 1.0]:
 			var p := c + Vector2(s * PATIO_CINE.x, -PATIO_CINE.y + 1.5 + k * 3.0)
 			b._box(Vector3(0.12, 1.5, 2.9), b._at(p, 0.6), "a8764a" if k % 2 else "986a42", true)
-	b._sign(Vector2(-280, -537), 0.0, "AUTOCINEMA EL FARO", "8a3f2f")
 
 
 static func _aparca(modelo: String, p: Vector2, yaw: float) -> void:
@@ -236,10 +235,7 @@ func _golf() -> void:
 		b._g.cyl(0.04, 0.04, 0.9, b._at(tee + lado * 4.4, 0.4), b._g.material(Color("2f5a3a")), 5)
 		b._g.text(str(numero), 0.36, 0.02, b._at(tee + lado * 4.4, 0.92).translated_local(Vector3(0, 0, 0.05)), asta)
 	_cierra_golf()
-	var club := _busca("casa_club", Rect2(-412, -588, 60, 50), 5.0)
-	if not club.is_empty():
-		var frente := Vector2(sin(club[1]), cos(club[1]))
-		b._sign((club[0] as Vector2) + frente * 14.5, club[1], "CLUB DE GOLF LOS RISCOS", "2f5a3a")
+	_busca("casa_club", Rect2(-412, -588, 60, 50), 5.0)
 	for x: float in [-452.0, -431.0]:
 		_pone("tenis", Vector2(x, -463.5), 0.0, "plaza", 1.0)
 		(_alumbra as Callable).call_deferred(b, [[CityGrid.lift(Vector3(x, 7.0, -472.0)), Color(0.96, 0.97, 1.0), 17.0, 3.2], [CityGrid.lift(Vector3(x, 7.0, -455.0)), Color(0.96, 0.97, 1.0), 17.0, 3.2]])
@@ -284,7 +280,6 @@ func _cierra_golf() -> void:
 func _carretera() -> void:
 	m.edificio("restaurante", RESTAURANTE, PI, "plaza", 0.25)
 	_claim(RESTAURANTE + Vector2(0, 5), Colonial.planta("restaurante") + Vector2(4, 16), PI)
-	b._sign(Vector2(-322, -764), PI, "RESTAURANTE EL MIRADOR", "1f6f78")
 	_estacionamiento()
 	# Sobre su explanada de ensanche.gd, con los dos accesos de Ensanche.ACCESOS
 	var gas := [Vector2(-560, -764), -0.18764797]

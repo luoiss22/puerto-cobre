@@ -75,9 +75,6 @@ func _ready() -> void:
 	fixtures.name = "CityFixtures"
 	add_child(fixtures)
 	fixtures.build(street_lots, _blocks, border)
-	var ramps := preload("res://scripts/stunt_ramps.gd").new()
-	add_child(ramps)
-	ramps.build()
 	_border_wall(border)
 	var palm_z := -border + 12.0
 	while palm_z < border - 10.0 and not Costa.activa():
@@ -148,20 +145,6 @@ func _ready() -> void:
 		cardenillo.name = "Cardenillo"
 		add_child(cardenillo)
 		cardenillo.build()
-	var welcome := Label3D.new()
-	welcome.text = "PUERTO COBRE\nEL MALECÓN"
-	welcome.font_size = 64
-	welcome.pixel_size = 0.018
-	welcome.modulate = Color("fff0d4")
-	welcome.outline_modulate = Color("203e49")
-	welcome.outline_size = 12
-	var sign_ground := CityGrid.ground_y(0.0, -border + 5.8)
-	welcome.position = Vector3(0.0, sign_ground + 5.5, -border + 5.95)
-	add_child(welcome)
-	# El letrero va pintado en un tablero sobre dos postes, no flotando en el aire
-	_box(Vector3(10.4, 3.0, 0.25), Vector3(0.0, sign_ground + 5.5, -border + 5.8), Color("2f5d68"))
-	for side in [-1.0, 1.0]:
-		_solid_box(Vector3(0.35, 7.6, 0.35), Vector3(side * 5.4, CityGrid.ground_y(side * 5.4, -border + 5.8) + 3.5, -border + 5.8), Color("8d8676"))
 	_flush_surfaces()
 	_flush_geometry()
 	_solid_boxes.clear()

@@ -282,7 +282,6 @@ func _tianguis() -> void:
 		_box(lona, Vector3(x, 0.74, 0), Vector3(1.0, 0.06, 5.0), "f0b63a", true)
 		for s: float in [-0.95, 0.95]:
 			_box(lona, Vector3(x + s, 0.44, 0), Vector3(0.34, 0.06, 5.0), MADERA, true)
-	b._sign(c + Vector2(-37.0, -13.4), PI, "TIANGUIS DE LA RIBERA", "a8402c")
 	# Focos en guirnalda sobre el pasillo
 	for k in 7:
 		var x := -33.0 + k * 11.0
@@ -379,7 +378,6 @@ func _esculturas() -> void:
 		if k % 4 == 0:
 			_farol(c + Vector2(x + 2.0, onda - lado * 2.4), "fff0c8")
 	Matas.sembrar(b, "agave", agaves)
-	b._sign(c + Vector2(-60.0, -13.0), PI, "JARDÍN DE LAS OLAS", "1f6f78")
 
 
 # --- Patios de Aduana: la espuela del tren y el trabajo del patio --------------------------------------

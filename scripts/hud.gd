@@ -747,8 +747,7 @@ class Radar extends Control:
 # Mapa de toda la ciudad en la pantalla de pausa, con el norte arriba
 class CityMap extends Control:
 	const LABELS := {"EL MALECÓN": Vector2(0.78, 0.5), "LA LOMA": Vector2(-0.78, 0.5), "LA ADUANA": Vector2(0.0, -0.72), "BARRIO COBRE": Vector2(0.0, 0.72), "CENTRO": Vector2(0.0, 0.0)}
-	const RAMPS := preload("res://scripts/stunt_ramps.gd")
-	const LEGEND := [["paint", "Taller de pintura"], ["shop", "Armería Cobre"], ["race", "Salida de carrera"], ["helipad", "Helicóptero"], ["ramp", "Rampa de salto"], ["delivery", "Destino"], ["suspect", "Sospechoso"], ["me", "Tú"]]
+	const LEGEND := [["paint", "Taller de pintura"], ["shop", "Armería Cobre"], ["race", "Salida de carrera"], ["helipad", "Helicóptero"], ["delivery", "Destino"], ["suspect", "Sospechoso"], ["me", "Tú"]]
 	var player := Vector3.ZERO
 	var heading := Vector2(0.0, -1.0)
 	var blips: Array = []
@@ -774,7 +773,6 @@ class CityMap extends Control:
 	var _pen_scale := 1.0
 	var _names: Array = []
 	var _names_zoom := 0.0
-	var _ramps: Array = []
 	var _pan := Vector2.ZERO
 	## Píxeles por segundo al recorrerlo con las flechas o la palanca, recién empujadas y a fondo
 	const PAN_START := 900.0
@@ -970,12 +968,6 @@ class CityMap extends Control:
 		_clamp_focus()
 		queue_redraw()
 
-	func _draw_ramp(spot: Vector2, out: Vector2) -> void:
-		var along := out.normalized()
-		var across := Vector2(-along.y, along.x)
-		draw_colored_polygon(PackedVector2Array([spot + along * 9.0, spot - along * 7.0 + across * 8.0, spot - along * 7.0 - across * 8.0]), Color("243136"))
-		draw_colored_polygon(PackedVector2Array([spot + along * 6.0, spot - along * 5.0 + across * 5.5, spot - along * 5.0 - across * 5.5]), Color("f2c230"))
-
 	func _draw_icon(kind: String, spot: Vector2) -> void:
 		match kind:
 			"paint":
@@ -987,8 +979,6 @@ class CityMap extends Control:
 				GameHud.draw_flag(self, spot)
 			"helipad":
 				GameHud.draw_helipad(self, spot)
-			"ramp":
-				_draw_ramp(spot, Vector2(0.0, -1.0))
 			"delivery":
 				draw_circle(spot, 7.0, Color("243136"))
 				draw_circle(spot, 5.0, Color("ffd36c"))
@@ -1618,15 +1608,6 @@ class CityMap extends Control:
 			var kind := String(blip["kind"])
 			if kind in ["delivery", "race", "helipad", "shop", "suspect", "paint"]:
 				_draw_icon(kind, spot)
-		if Ajustes.valor("mapa", "rampas"):
-			if _ramps.is_empty():
-				_ramps = RAMPS.spots()
-			for spot: Array in _ramps:
-				var start: Vector3 = spot[0]
-				var out: Vector3 = spot[1]
-				var at: Vector2 = to_map.call(start.x - out.x * 4.5, start.z - out.z * 4.5)
-				if view.has_point(at):
-					_draw_ramp(at, Vector2(out.x, out.z))
 		_places(to_map, view, font)
 		# Tú, con un halo para encontrarte rápido
 		var direction := heading.normalized() if heading.length_squared() > 0.01 else Vector2(0.0, -1.0)

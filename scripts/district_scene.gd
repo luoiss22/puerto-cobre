@@ -267,18 +267,14 @@ func _marina() -> void:
 			_box(pier,Vector3(0,0.41,2.5),Vector3(3.6,0.82,37),"956342",true)
 		else:
 			_box(pier,Vector3(0,0.41,0),Vector3(3.6,0.82,43),"956342",true)
+		preload("res://scripts/flota_marina.gd").pantalan(g, pier, abierta)
 		# De la dársena se sube a la calle; en el estanque se subía al muelle
 		var access := _part(pier, 0, 1.2 if abierta else 0.34, -17.4 if abierta else -24.0)
 		access.basis *= Basis(Vector3.RIGHT, 0.21 if abierta else -0.17)
 		g.box(Vector3(3.6,0.18,5.4),access,g.material(Color("bc8354")),true)
 		for j in 4:
 			var boat := _part(pier,6.3,0.0,-13 + j*9.4)
-			_box(boat,Vector3(0,0.65,0),Vector3(3.1,1.12,7.5),"eee8ce",true)
-			_box(boat,Vector3(0,1.24,0),Vector3(2.28,0.9,3.55),"34627a")
-			_box(boat,Vector3(0,4.6,0),Vector3(0.11,9.2,0.11),"f4efd5")
-			var sail := _part(boat,0,5.1,1.45)
-			sail.basis *= Basis(Vector3.UP,PI/2.0)
-			g.prism(Vector3(3,6.6,0.1),sail,g.material(Color("f9edcb" if j%2 else "e98257")))
+			preload("res://scripts/flota_marina.gd").amarre(self, g, boat, i, j)
 	var beacon := _at(Costa.FARO if abierta else Vector2(382,78))
 	for i in 6:
 		g.cyl(5.1-i*0.47,5.57-i*0.47,4,_part(beacon,0,2+i*4,0),g.material(Color("de4c3d" if i%2 else "f5e9ca")),18,true)

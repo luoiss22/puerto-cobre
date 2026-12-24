@@ -165,7 +165,7 @@ func _ready() -> void:
 		elif _home != PLAYER_SPAWN:
 			_notice("La Caleta   ·   Autódromo por la costera del oriente, río de lava al poniente   ·   Pausa para ver el mapa", 6.0)
 		else:
-			_notice("Pausa para ver el mapa: taller, armería, carrera, rampas y helipuerto", 6.0))
+			_notice("Pausa para ver el mapa: taller, armería, carrera y helipuerto", 6.0))
 
 
 func _unhandled_input(event: InputEvent) -> void:
