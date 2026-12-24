@@ -141,7 +141,8 @@ func resumen() -> Dictionary:
 	var cuerpos := {}
 	for k: Vector2i in kits._bodies:
 		cuerpos[k] = (kits._bodies[k] as Array).map(func(c: Array) -> Array: return [(c[0] as BoxShape3D).size, c[1]])
-	return {"puestas": puestas, "plantas": kits._items, "cuerpos": cuerpos, "suelos": suelos, "otras": otras}
+	# Copia: commit() vacía la lista de plantas antes de que esto llegue al disco
+	return {"puestas": puestas, "plantas": kits._items.duplicate(), "cuerpos": cuerpos, "suelos": suelos, "otras": otras}
 
 
 func recupera(datos: Dictionary) -> void:

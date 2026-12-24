@@ -571,7 +571,13 @@ func banquetas(area: Rect2, ancho := ANCHO, saltar := Callable()) -> void:
 				tools[key] = _nueva_banqueta()
 			var cell := [Vector3(at.x, q[0], at.y), Vector3(at.x + 1, q[1], at.y), Vector3(at.x + 1, q[2], at.y + 1), Vector3(at.x, q[3], at.y + 1)]
 			var slope := Vector2(q[1] - q[0] + q[2] - q[3], q[3] - q[0] + q[2] - q[1])
-			_celda(tools[key], cell, lo, hi, slope.normalized() if slope.length() > 0.01 else Vector2.RIGHT)
+			# Lados donde la banqueta se corta porque la celda vecina no lleva
+			var cortes: Array[Vector2] = []
+			for lado: Vector2 in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+				var junto := at + Vector2(0.5, 0.5) + lado
+				if not area.has_point(junto) or (saltar.is_valid() and saltar.call(junto)):
+					cortes.append(lado)
+			_celda(tools[key], cell, lo, hi, slope.normalized() if slope.length() > 0.01 else Vector2.RIGHT, cortes)
 	for key: Vector2i in tools:
 		var st: SurfaceTool = tools[key]
 		st.index()
@@ -616,7 +622,7 @@ static func _corta(points: Array, limit: float, keep_above: bool) -> Array:
 	return out
 
 
-func _celda(st: SurfaceTool, cell: Array, lo: float, hi: float, away: Vector2) -> void:
+func _celda(st: SurfaceTool, cell: Array, lo: float, hi: float, away: Vector2, cortes: Array[Vector2] = []) -> void:
 	var points := _corta(_corta(cell, lo, true), hi, false)
 	if points.size() < 3:
 		return
@@ -646,8 +652,35 @@ func _celda(st: SurfaceTool, cell: Array, lo: float, hi: float, away: Vector2) -
 			qa.y = CityGrid.ground_y(qa.x, qa.z) + 0.02
 			qb.y = CityGrid.ground_y(qb.x, qb.z) + 0.02
 			CityTerrain.quad(st, ta, tb, qb, qa, Vector3.UP * 0.6 - out, Vector2(1.0, 0.0))
-		elif a.y == hi and b.y == hi:
-			CityTerrain.quad(st, ta, tb, tb - Vector3.UP * 0.35, ta - Vector3.UP * 0.35, out, Vector2.ZERO)
+		elif is_equal_approx(a.y, hi) and is_equal_approx(b.y, hi):  # con == nunca se cumplía: el vértice guarda 2.3 con menos decimales
+			# Del lado de los patios también baja en rampa: nadie sube un canto a plomo, ni a pie ni en coche
+			_orilla(st, ta, tb, _hacia_adentro(ta, out), _hacia_adentro(tb, out))
+		else:
+			for lado in cortes:
+				var borde := Vector2(cell[0].x, cell[0].z) + Vector2(0.5, 0.5) + lado * 0.5
+				if absf((Vector2(a.x, a.z) - borde).dot(lado)) < 0.001 and absf((Vector2(b.x, b.z) - borde).dot(lado)) < 0.001:
+					var fuera := Vector3(lado.x, 0.0, lado.y)
+					_orilla(st, ta, tb, fuera, fuera)
+
+
+## Rampa del canto de la banqueta al suelo. `da` y `db` dicen hacia dónde baja en cada punta
+static func _orilla(st: SurfaceTool, a: Vector3, b: Vector3, da: Vector3, db: Vector3) -> void:
+	var qa := a + da * 0.32
+	var qb := b + db * 0.32
+	qa.y = CityGrid.ground_y(qa.x, qa.z) + 0.02
+	qb.y = CityGrid.ground_y(qb.x, qb.z) + 0.02
+	CityTerrain.quad(st, a, b, qb, qa, Vector3.UP * 0.6 + da + db, Vector2.ZERO)
+
+
+## Hacia dónde se aleja la calle en ese punto. Se mide en el vértice y no por celda: así dos paños
+## vecinos comparten su orilla y no queda una rendija en las curvas
+static func _hacia_adentro(p: Vector3, si_no: Vector3) -> Vector3:
+	var q := Vector2(p.x, p.z)
+	var x := Vector2(0.42, 0.0)
+	var z := Vector2(0.0, 0.42)
+	var alza := Vector3(StreetPlan.street_distance(q + x) - StreetPlan.street_distance(q - x), 0.0,
+		StreetPlan.street_distance(q + z) - StreetPlan.street_distance(q - z))
+	return alza.normalized() if alza.length() > 0.12 else si_no
 
 
 ## Losa de cantera de una plaza
