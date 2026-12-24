@@ -250,27 +250,6 @@ func _at(p: Vector2, y := 0.0, yaw := 0.0) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, yaw), CityGrid.lift(Vector3(p.x, y, p.y)))
 
 
-func _sign(p: Vector2, yaw: float, caption: String, color := "2f5d68") -> void:
-	# Los dos postes quedan en la banqueta o el jardín: si alguno pisa el arroyo, el letrero
-	# se recorre hacia afuera de la calle más cercana
-	var span := Vector2(cos(yaw), -sin(yaw)) * 1.6
-	for step in 24:
-		var worst := minf(StreetPlan.street_distance(p - span), minf(StreetPlan.street_distance(p), StreetPlan.street_distance(p + span)))
-		if worst >= StreetPlan.AVENIDA + 1.2:
-			break
-		var near := StreetPlan.nearest_street(p, 20.0, 0)
-		if int(near[0]) < 0:
-			break
-		var away := (p - (near[2] as Vector2))
-		p += (away.normalized() if away.length() > 0.01 else Vector2.RIGHT) * 0.5
-	var base := _at(p, 0.0, yaw)
-	_box(Vector3(0.12, 2.6, 0.12), base.translated_local(Vector3(-1.6, 1.3, 0)), "6d6a63")
-	_box(Vector3(0.12, 2.6, 0.12), base.translated_local(Vector3(1.6, 1.3, 0)), "6d6a63")
-	_box(Vector3(3.8, 0.9, 0.1), base.translated_local(Vector3(0, 2.4, 0)), color)
-	var size := minf(0.42, 3.4 / maxf(1.0, caption.length() * 0.62))
-	_g.text(caption, size, 0.02, base.translated_local(Vector3(0, 2.4, 0.06)), _g.material(Color("fff1cb")))
-
-
 ## Árboles y objetos en los patios y huecos que quedaron entre las casas
 func _scatter(planner: LotPlanner, area: Rect2, count: int, ids: Array) -> void:
 	for i in count:
@@ -334,8 +313,6 @@ func _historico() -> void:
 	_bench_ring(c, h - 3.4, 12)
 	_along_streets(area, 13.0, 1.1, func(p: Vector2, yaw: float) -> void:
 		_prop("farol_colonial", p, yaw))
-	_sign(c + Vector2(h + 1.5, h + 1.5), PI * 0.25, "JARDÍN DE LOS PORTALES", "6d2a1f")
-	_sign(Vector2(66, -71), PI * 0.5, "CALLEJÓN DEL BESO", "6d2a1f")
 
 
 ## Kiosco de herrería con base octagonal de cantera y techo de lámina
@@ -416,7 +393,6 @@ func _cerro() -> void:
 	if _colonial == null:
 		_along_streets(area, 18.0, 0.9, func(p: Vector2, yaw: float) -> void:
 			_prop("farol_colonial", p, yaw), StreetPlan.CALLE)
-	_sign(StreetLayouts.polar(peak, 118, 62), 0.4, "SUBIDA DE LA CRUZ", "395333")
 
 
 ## Escalinata entre dos calles. El relieve debajo ya es una rampa recta
@@ -536,7 +512,6 @@ func _mirador(peak: Vector2) -> void:
 		_box(Vector3(2.2, 0.12, 0.6), bench.translated_local(Vector3(0, 0.48, 0)), "8c5a36", true)
 	for i in 4:
 		_prop("farol_colonial", peak + Vector2.from_angle(TAU * i / 4.0 + PI / 4.0) * 13.5)
-	_sign(peak + Vector2(0, 13), PI, "MIRADOR DE LA CRUZ", "395333")
 
 
 # --- Barrio Cobre ----------------------------------------------------------------------------
@@ -548,7 +523,6 @@ func _popular() -> void:
 	planner.reserve_circle(market, 25.0)
 	if _colonial != null:
 		_colonial.popular(planner, area, market)
-		_sign(m_letrero(market), PI * 0.25, "MERCADO DEL MINERO", "4a3a30")
 		return
 	# El tianguis ocupa las banquetas de su calle
 	var tianguis_area := Rect2(-210, 180, 110, 40)
@@ -575,15 +549,10 @@ func _popular() -> void:
 	_along_streets(tianguis_area, 4.2, 1.6, func(p: Vector2, yaw: float) -> void:
 		if StreetPlan.street_distance(p) >= StreetPlan.AVENIDA + 1.5:
 			_prop(colors[_rng.randi() % colors.size()], p, yaw + PI * 0.5, 1.0, true), 0.0)
-	_sign(Vector2(-136, 222), 0.0, "TIANGUIS DEL COBRE", "87253d")
 	for i in 60:
 		var p := Vector2(_rng.randf_range(area.position.x + 8, area.end.x - 8), _rng.randf_range(area.position.y + 8, area.end.y - 8))
 		if _free_ground(p, 2.0) and planner.fits(LotPlanner.rect_polygon(p, Vector2(4, 4), 0.0), 2.0, 2.0):
 			_prop(["tabachin_4", "fresno_5", "nopal_alto", "arbusto"][_rng.randi() % 4], p, _rng.randf() * TAU)
-
-
-func m_letrero(market: Vector2) -> Vector2:
-	return market + Vector2(-20, -18)
 
 
 ## Plaza del mercado: lonas en hileras, la fuente al centro y carretas de frutas
@@ -603,7 +572,6 @@ func _mercado(m: Vector2) -> void:
 		# Una carreta junto al arroyo sacaba la lanza a la calle
 		if StreetPlan.street_distance(p) >= StreetPlan.AVENIDA + 2.5:
 			_prop("carreta", p, _rng.randf() * TAU, 1.0, true)
-	_sign(m + Vector2(-20, -18), PI * 0.25, "MERCADO DEL MINERO", "87253d")
 
 
 # --- Zona Fabril -----------------------------------------------------------------------------
@@ -651,7 +619,6 @@ func _fabril() -> void:
 			planner.claim(LotPlanner.rect_polygon(p, Vector2(13, 4.5), 0.0))
 	_along_streets(area, 22.0, 1.0, func(p: Vector2, yaw: float) -> void:
 		_prop("luminaria", p, yaw + PI), StreetPlan.CALLE)
-	_sign(Vector2(124, -308), PI * 0.5, "DREN DEL COBRE", "283746")
 	if _colonial != null:
 		_colonial.fabril(area, planner)
 
@@ -812,7 +779,6 @@ func _lomas() -> void:
 	for i in 4:
 		var at := Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 4.0 + PI / 4.0) * 9.0
 		_kits.add("canon_grande", tower.translated_local(at + Vector3(0, 0.05, 0)).rotated_local(Vector3.UP, TAU * i / 4.0 + PI / 4.0 + PI), Color(0, 0, 0), true)
-	_sign(point + Vector2(-9.5, 0), -PI * 0.5, "MIRADOR DEL FARO", "1f5a57")
 	# Palmeras y rocas por la costera
 	_along_streets(area, 12.0, 1.4, func(p: Vector2, _yaw: float) -> void:
 		_palm(p), StreetPlan.CALLE)
@@ -882,17 +848,8 @@ func _malecon() -> void:
 	# La boca del canal queda libre: el galeón se amarra al poniente
 	var abierta := Costa.activa()
 	var water_y := Isla.SEA_Y if abierta else CityGrid.ground_y(lagoon.x, lagoon.y) + 0.105
-	var ship := Transform3D(Basis(Vector3.UP, PI * 0.5).scaled(Vector3.ONE * 0.85), Vector3(lagoon.x + (-18.0 if abierta else 23.0), water_y - 1.6, lagoon.y + (8.0 if abierta else 12.0)))
-	_kits.add("galeon", ship)
-	_kits.collider(Vector3(8.5, 6.0, 24.0), Transform3D(Basis(Vector3.UP, PI * 0.5), ship.origin + Vector3(0, 3.0, 0)))
-	var boats := ["barco_008", "barco_010", "barco_015", "barco_018", "barco_022", "barco_028", "barco_012", "barco_020"]
-	for i in 3:
-		for j in 3:
-			var at := Vector3(lagoon.x - 23 + i * 22 - 3.2, water_y - 0.35, lagoon.y - 32 + j * 9.4)
-			if i == 2 and j > 0:
-				continue
-			_kits.add(boats[(i * 3 + j) % boats.size()], Transform3D(Basis(Vector3.UP, PI * (0.5 if j % 2 else -0.5) + _rng.randf_range(-0.1, 0.1)), at))
-	_kits.add("barco_005", Transform3D(Basis(Vector3.UP, 0.3), Vector3(lagoon.x + (9.0 if abierta else -8.0), water_y - 0.6, lagoon.y + (2.0 if abierta else 5.0))))
+	preload("res://scripts/flota_marina.gd").galeon(self, _kits, lagoon, water_y, abierta)
+	preload("res://scripts/flota_marina.gd").lanchas(self, lagoon, water_y, _rng, abierta)
 	# Sombrillas de los restaurantes del paseo
 	for z in range(-110, 130, 26):
 		var p := Vector2(326, z)

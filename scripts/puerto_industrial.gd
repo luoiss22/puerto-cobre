@@ -84,54 +84,9 @@ func refinery(parent: Node3D) -> Node3D:
 func ship(parent: Node3D) -> void:
 	var p := StreetLayouts.CRUISE
 	site(parent, "Reina del Cobre", p, Isla.SEA_Y - 0.25 if Costa.activa() else CityGrid.ground_y(p.x, p.y) + 0.15)
-	# El casco se estrecha hacia la proa. La cubierta superior lleva alberca a popa.
-	var sections := [Vector2(-30, 4), Vector2(-27, 6.7), Vector2(19, 6.7), Vector2(26, 4.3), Vector2(31, 0.05)]
-	for i in sections.size() - 1:
-		var a: Vector2 = sections[i]
-		var b: Vector2 = sections[i + 1]
-		var a_top := Vector3(a.x, 5.2, a.y)
-		var b_top := Vector3(b.x, 5.2, b.y)
-		var mirror := Vector3(1, 1, -1)
-		g.quad(a_top, b_top, b_top * mirror, a_top * mirror, Vector3.UP, paint("c9915f"))
-		for s: float in [-1, 1]:
-			var side := Vector3(1, 1, s)
-			var base_a := Vector3(a.x * 0.94, -0.6, a.y * 0.79) * side
-			var base_b := Vector3(b.x * 0.94, -0.6, b.y * 0.79) * side
-			var upper_a := a_top * side
-			var upper_b := b_top * side
-			g.quad(base_a, base_b, upper_b, upper_a, Vector3.BACK * s, paint(INK))
-			beam(upper_a, upper_b, 0.32, WARM)
-			beam(upper_a + Vector3.UP, upper_b + Vector3.UP, 0.12, IVORY)
-			for j in 7:
-				var post := upper_a.lerp(upper_b, j / 7.0)
-				trim(post + Vector3.UP * 0.5, Vector3(0.09, 1, 0.09), IVORY)
-	g.quad(Vector3(-30, 5.2, -4), Vector3(-30, 5.2, 4), Vector3(-28.2, -0.6, 3.16), Vector3(-28.2, -0.6, -3.16), Vector3.LEFT, paint(INK))
-	g.collider_box(Vector3(51, 5.2, 12.7), at(Vector3(-2, 2.6, 0)))
-	g.collider_box(Vector3(6.5, 5.2, 6), at(Vector3(26, 2.6, 0)))
-	for i in 4:
-		var y := 6.4 + 2.45 * i
-		var length := 43.0 - i * 4.5
-		var width := 11.7 - i * 0.55
-		box(Vector3(2, y, 0), Vector3(length, 2.42, width), IVORY, true)
-		box(Vector3(2, y + 0.2, 0), Vector3(length + 0.08, 1.25, width + 0.08), GLASS)
-		box(Vector3(2, y + 1.14, 0), Vector3(length + 0.95, 0.28, width + 0.92), IVORY)
-		for s: float in [-1, 1]:
-			for j in range(-8 + i, 9 - i):
-				trim(Vector3(2 + j * 2.46, y, s * (width / 2 + 0.1)), Vector3(0.13, 2.2, 0.18), IVORY)
+	preload("res://scripts/flota_marina.gd").crucero(root, g)
 	for s: float in [-1, 1]:
-		signboard("REINA DEL COBRE", Vector3(7, 3.58, 6.63 * s), 1.42, IVORY, 0 if s > 0 else PI)
-		for x in range(-17, 18, 5):
-			box(Vector3(x, 6.04, s * 6.38), Vector3(4.1, 0.94, 1.1), "f46a29")
-			trim(Vector3(x, 6.58, s * 6.38), Vector3(3.55, 0.22, 1.1), IVORY)
-		g.sphere(1.58, at(Vector3(10, 16.1, s * 2.6)), paint(IVORY), 12)
-	box(Vector3(-24, 5.48, 0), Vector3(7, 0.6, 8.5), IVORY)
-	box(Vector3(-24, 5.8, 0), Vector3(6, 0.08, 7.6), "1bc4cc")
-	box(Vector3(-4, 16.7, 0), Vector3(6, 3.9, 4.5), COPPER, true)
-	box(Vector3(-4, 18.72, 0), Vector3(6.3, 0.54, 4.7), INK)
-	for x in [-6, -4, -2]:
-		drum(Vector3(x, 19.4, 0), 0.77, 0.77, 1.25, STEEL)
-	beam(Vector3(5, 14, 0), Vector3(5, 21.2, 0), 0.28, IVORY)
-	box(Vector3(5, 20.8, 0), Vector3(0.4, 0.32, 5.3), IVORY)
+		signboard("REINA DEL COBRE", Vector3(5, 3.69, 6.79 * s), 1.08, IVORY, 0 if s > 0 else PI)
 	finish(540)
 
 

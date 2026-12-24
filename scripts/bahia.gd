@@ -24,7 +24,7 @@ func build() -> void:
 	_turn()
 
 
-func _process(delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	_angle = fposmod(_angle + delta * TAU / PERIOD, TAU)
 	_elapsed += delta
 	var camera := get_viewport().get_camera_3d()

@@ -59,7 +59,7 @@ Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
 | Centro Histórico | Al oriente del inicio, antes del malecón | Calles empedradas que llegan torcidas al Jardín de los Portales, con kiosco, fuentes y el templo de dos torres. La Calle Real entra en diagonal y se bifurca al noreste. El Callejón del Beso apenas deja pasar un coche. |
 | La Loma | Esquina noroeste | La Subida de la Cruz trepa el cerro en tres tramos con dos horquillas hasta el mirador. Tres escalinatas cortan las curvas a pie y un callejón baja por la falda este hacia el Camino del Panteón. |
 | Barrio Cobre | Esquina suroeste | La Calzada de los Mineros baja en diagonal hacia el estadio. Callejones entre casas de obra negra, talleres, el Mercado del Minero y la Calle del Tianguis con puestos a los dos lados. |
-| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto por el que se maneja, con un hilo de agua que baja de los colectores y sube por el Cárcamo de Bombeo 3. Entra por las rampas de los extremos, pasa bajo los dos puentes de las avenidas y usa las dos rampas de salto del fondo. |
+| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto por el que se maneja, con un hilo de agua que baja de los colectores y sube por el Cárcamo de Bombeo 3. Entra por las rampas de los extremos, pasa bajo los dos puentes de las avenidas. |
 | Lomas del Mar | Esquina sureste | Mansiones con alberca en la punta. El Camino del Faro sube en curvas hasta el mirador con la torre y los cañones. La costera bordea el mar. |
 
 En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris oscuro y las escalinatas en línea punteada. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales. El trazo de los barrios nuevos está en `scripts/street_layouts.gd`.
@@ -69,7 +69,7 @@ En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris 
 | Lado | Qué buscar |
 | --- | --- |
 | Oriente | Malecón de mosaico con ciclovía, canchas de voleibol y básquet, pista de patinaje, puestos de mariscos y playa con palapas. La marina es una dársena con canal al mar; el Puente de la Marina se levanta cuando no hay nadie cerca y deja pasar una lancha. El faro está en la punta de la escollera sur. Más al sur sale Punta Lomas. |
-| Norte | Muelle de carga con dos grúas pórtico, patio de contenedores, el carguero Estrella del Norte y una rampa de salto. |
+| Norte | Muelle de carga con dos grúas pórtico, patio de contenedores y el carguero Estrella del Norte. |
 | Poniente | Con `ensanche=false`, cinco miradores sobre el acantilado y tres salidas a las puntas de tierra. Con la tierra nueva, los miradores están en su costa. |
 
 El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo construido, en `scripts/borde_mundo.gd` y `scripts/puente_levadizo.gd`. El sur conserva su orilla recta porque comparte relieve con Isla Brasa.
@@ -453,7 +453,7 @@ Ejecuta `Editar.cmd` para abrir el proyecto en el editor de Godot
 | `scripts/armory.gd` | Armería Cobre: puesto, tapetes de compra y precios |
 | `scripts/vigilante.gd` | Misión de vigilante: sospechoso que huye, niveles, pago y récord |
 | `scripts/street_race.gd` | Carrera contra reloj: salida, circuito, cronómetro y récord |
-| `scripts/stunt_ramps.gd` | Rampas de salto en la arena |
+| `scripts/flota_marina.gd` | Amarres, veleros, lanchas, galeón y crucero de la dársena |
 | `scripts/wallet.gd` | Dinero del jugador: cobros, pagos y guardado |
 | `scripts/delivery.gd` | Rutas por niveles, cronómetro por tramo, marcas de entrega, récord y reparación al terminar |
 | `scripts/taxi_job.gd` | Turno de taxi: pasajeros en la banqueta, destino, tarifa y propina |
@@ -781,12 +781,14 @@ Frena dentro con cualquier coche, espera la cuenta de 3 y pasa por los anillos a
 El circuito siempre es el mismo para la misma semilla. Vencer el tiempo paga `premio_carrera` más $10 por segundo de sobra y el mejor tiempo queda en `user://puerto_cobre_record.cfg`
 Num 8 o bajarte del coche cancelan la carrera
 
-## Rampas
+## Marina
 
-En la franja de arena alrededor de la ciudad hay cuatro rampas de salto con un letrero SALTO, una en cada lado
-Llega rápido y en línea recta: a unos 95 km/h el coche vuela unos 24 m
-Un salto de 10 m o más paga `pago_por_metro_salto` por metro (sección `[cartera]`) y el más largo queda como récord en `user://puerto_cobre_record.cfg`
-Se desactivan con `rampas=false` en `[mapa]`
+Los ocho modelos de `assets/flota` se generan desde la raíz del proyecto con Blender y Godot. Usa una carpeta temporal vacía para los archivos intermedios y la escena editable.
+
+```sh
+blender --background --factory-startup --python tools/astillero.py -- CARPETA_TEMPORAL
+godot --headless --script res://tools/hornear_flota.gd -- CARPETA_TEMPORAL
+```
 
 ## Barricadas
 

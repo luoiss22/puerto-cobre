@@ -38,20 +38,29 @@ static func plantar(m: ColonialMundo, plan: LotPlanner, cerro := false) -> void:
 
 
 ## Viviendas cortas en los lotes intermedios frente a una vereda existente.
-static func interiores(m: ColonialMundo, plan: LotPlanner) -> void:
+static func interiores(m: ColonialMundo, plan: LotPlanner, completar := false) -> void:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 3811
+	rng.seed = 8742 if completar else 3811
 	var estado := m._rng.state
 	var contador := 0
 	var ids := ["pc_alta_taller","pc_alta_neveria","g_lamina","pc_arqueria","pc_taller","pc_neveria"]
+	# El segundo pase ocupa únicamente sobrantes tras situar los patios y su arbolado.
+	# Se conserva el orden del generador compartido con el Valle.
+	if completar:
+		ids.append_array(["g_portalito", "g_teja", "g_hastial"])
+	var intentos := 700 if completar else 160
 	for camino: Array in Ensanche.CALLEJONES:
 		var a: Vector2 = camino[0]
 		var b: Vector2 = camino[1]
 		var eje := (b-a).normalized()
 		var en_tramo := 0
-		for i in 160:
+		for i in intentos:
 			var frente := eje.orthogonal() * (-1.0 if i%2 else 1.0)
-			var centro := a.lerp(b,rng.randf_range(.08,.92))-frente*rng.randf_range(8.0,18.0)
+			var centro: Vector2
+			if completar:
+				centro = a.lerp(b, rng.randf_range(.03, .97)) - frente * rng.randf_range(6.7, 24.0)
+			else:
+				centro = a.lerp(b,rng.randf_range(.08,.92))-frente*rng.randf_range(8.0,18.0)
 			var giro := atan2(frente.x,frente.y)
 			var id: String = ids[rng.randi()%ids.size()]
 			var tam := Colonial.planta(id)
@@ -70,4 +79,4 @@ static func interiores(m: ColonialMundo, plan: LotPlanner) -> void:
 			if en_tramo==4:
 				break
 	m._rng.state = estado
-	print("Viviendas de los andadores ",contador)
+	print("Casas de patio " if completar else "Viviendas de los andadores ", contador)

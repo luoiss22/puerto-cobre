@@ -119,15 +119,6 @@ func _soltar_pisos() -> void:
 	_pisos.clear()
 
 
-func _letrero(base: Transform3D, texto: String, color := TINTA) -> void:
-	var ancho := maxf(3.0, texto.length() * 0.34 + 0.8)
-	for s: float in [-1.0, 1.0]:
-		_box(base, Vector3(s * (ancho * 0.5 - 0.2), 1.2, 0), Vector3(0.12, 2.4, 0.12), "6d6a63", true)
-	_box(base, Vector3(0, 2.2, 0), Vector3(ancho, 0.8, 0.1), color)
-	for s: float in [0.0, PI]:
-		_g.text(texto, 0.4, 0.02, base.translated_local(Vector3(0, 2.2, 0)).rotated_local(Vector3.UP, s).translated_local(Vector3(0, 0, 0.06)), _g.material(Color("fff1cb")))
-
-
 func _banca(base: Transform3D) -> void:
 	_box(base, Vector3(0, 0.45, 0), Vector3(2.0, 0.08, 0.5), MADERA, true)
 	_box(base, Vector3(0, 0.85, -0.24), Vector3(2.0, 0.45, 0.07), MADERA)
@@ -220,7 +211,6 @@ func _marina() -> void:
 			while x <= tramo.y:
 				_box(Transform3D(Basis.IDENTITY, Vector3(x, 0, z)), Vector3(0, 0.5, 0), Vector3(0.12, 1.0, 0.12), "f0e8d2")
 				x += 2.5
-	_letrero(_at(403.0, 48.0, 0.0, PI * 0.5), "MARINA DEL COBRE")
 	var puente := Levadizo.new()
 	puente.name = "PuenteLevadizo"
 	add_child(puente)
@@ -464,7 +454,6 @@ func _muelle() -> void:
 						for s: float in [-1.27, 1.27]:
 							_box(base, Vector3(-5.2 + r * 1.3, 1.35, s), Vector3(0.14, 2.45, 0.07), pintura)
 	_carguero(Vector3(278.0, Isla.SEA_Y, orilla - 13.5))
-	_letrero(_at(172.0, -428.0, 0.0, PI * 0.5), "MUELLE NORTE · CARGA")
 	for x: float in [190.0, 262.0, 292.0, 366.0, 398.0]:
 		_farol(x, orilla + 23.0)
 
@@ -531,7 +520,6 @@ func _miradores() -> void:
 	var nombres := Costa.MIRADORES if not Ensanche.enabled else {}
 	for z: float in nombres:
 		_mirador(Transform3D(Basis.IDENTITY, Vector3(-_b + 0.6, CityGrid.ground_y(-_b + 1.0, z) + 0.1, z)))
-		_letrero(_at(-438.0, z + 9.0, 0.0, PI * 0.5), nombres[z])
 		_farol(-446.0, z - 9.0)
 		_piso("arena", Vector2(-436.0, z), Vector2(12.0, 2.4), 0.09)
 		_cerrar(300.0)
@@ -541,8 +529,6 @@ func _miradores() -> void:
 		var tierra := Vector2.RIGHT.rotated(-float(lugar[1]))
 		var adentro := at + tierra * 6.0
 		_mirador(Transform3D(Basis(Vector3.UP, lugar[1]), Vector3(at.x, CityGrid.ground_y(adentro.x, adentro.y) + 0.1, at.y)))
-		var poste := at + tierra * 15.0 + tierra.orthogonal() * 9.0
-		_letrero(_at(poste.x, poste.y, 0.0, float(lugar[1]) + PI * 0.5), nombre)
 		_cerrar(300.0)
 	# Andador de grava a lo largo de la franja
 	var a := -432.0
@@ -773,10 +759,6 @@ func _estorba(p: Vector2) -> bool:
 		return true
 	if Ensanche.shaping(p) > 0.6 or (Ensanche.enabled and ALAMEDA.has_point(p)):
 		return true
-	for spot: Array in preload("res://scripts/stunt_ramps.gd").spots():
-		var at: Vector3 = spot[0]
-		if p.distance_to(Vector2(at.x, at.z)) < 20.0:
-			return true
 	if p.x < 0.0 and p.x < -absf(p.y):
 		for z: float in Costa.MIRADORES:
 			if absf(p.y - z) < 13.0:
@@ -822,7 +804,6 @@ func _vegetacion() -> void:
 				_palma(p.x, p.y)
 			else:
 				_planta(PINOS[_rng.randi() % 3], p.x, p.y, _rng.randf_range(0.8, 1.25))
-	_letrero(_at(462.0, 322.0, 0.0, PI * 0.5), "PUNTA LOMAS")
 
 
 ## `metros` es el lado mayor de la piedra; un tercio queda enterrado

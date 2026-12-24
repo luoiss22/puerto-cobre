@@ -12,6 +12,7 @@ var area: Rect2
 var rng := RandomNumberGenerator.new()
 ## Zonas que no se construyen: [centro, radio]
 var keep_out: Array[Array] = []
+var _vacantes: Array[PackedVector2Array] = []
 var _cells := {}  # celda -> Array de polígonos ocupados
 
 
@@ -135,12 +136,24 @@ func fill_interior(pool: Array, size_of: Callable, place: Callable, step := 8.0)
 				var size: Vector2 = size_of.call(id)
 				var polygon := rect_polygon(p, size + Vector2.ONE * 0.4, yaw)
 				if fits(polygon, SIDEWALK - 0.4):
-					place.call(id, p, yaw, size)
+					var resultado: Variant = place.call(id, p, yaw, size)
 					claim(polygon)
-					placed += 1
+					if resultado is bool and not resultado:
+						_vacantes.append(polygon)
+					else:
+						placed += 1
 					break
 		x += step
 	return placed
+
+
+## Las reservas fallidas se mantienen hasta terminar el reparto para que las
+## decisiones de una ladera no alteren el orden de generación de otros barrios.
+func liberar_vacantes() -> void:
+	for polygon in _vacantes:
+		for key in _keys(_bounds(polygon)):
+			(_cells[key] as Array).erase(polygon)
+	_vacantes.clear()
 
 
 ## Busca cerca de `target` un lugar libre para una planta que mire hacia `face`

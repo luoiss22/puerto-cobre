@@ -68,7 +68,6 @@ func build() -> void:
 	for z: float in [219.0, 231.0, 242.0]:
 		for s: float in [-1.0, 1.0]:
 			m.suelto("farola", Vector2(HACIENDA.x + 6.0 + s * 3.4, z + s), 0.0, 1.0, false, 0.02)
-	b._sign(Vector2(HACIENDA.x + 14.0, 214.6), PI, "HACIENDA DEL VALLE", "6b3f2a")
 	_pone("troje", HACIENDA + Vector2(-2, 32), PI, "loma", 3.0)
 	_pone("establo", HACIENDA + Vector2(-36, -2), PI * 0.5, "loma", 2.0)
 	_pone("silos", HACIENDA + Vector2(-17, 27), 0.0, "loma", 2.0)
