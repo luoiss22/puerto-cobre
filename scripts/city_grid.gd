@@ -104,7 +104,7 @@ static func prepare_terrain() -> void:
 	# cambian los scripts del terreno o los ajustes del mapa
 	Horneado.sellar([_shapers, _shaper_offsets, _shaper_profiles, _pads, _arena_ramps, _pad, _pad_height, border(),
 		Isla.enabled, Volcan.enabled, Volcan.sites, Volcan.pad_center, Volcan.pad_half, Volcan.pad_angle, Volcan.pad_level,
-		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels, Cardenillo.enabled, Ensanche.enabled, GranPlata.enabled])
+		Volcan.tunnel_from, Volcan.tunnel_dir, Volcan.tunnel_len, Volcan.tunnel_mouths, Volcan.tunnel_levels, Cardenillo.enabled, Ensanche.enabled, GranPlata.enabled, Costa.feria])
 	var saved := Horneado.leer("relieve")
 	if saved.size() == 12:
 		_cache_origin = saved[0]

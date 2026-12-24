@@ -32,8 +32,14 @@ func build(palms: Array[Vector3]) -> void:
 	_rng.seed = 2612
 	_marina()
 	_cerrar(420.0)
-	_malecon()
-	_cerrar(260.0)
+	if Costa.feria:
+		var malecon := preload("res://scripts/malecon.gd").new()
+		malecon.name = "Malecon"
+		add_child(malecon)
+		malecon.build(palms)
+	else:
+		_malecon()
+		_cerrar(260.0)
 	_muelle()
 	_cerrar(520.0)
 	_miradores()
@@ -792,7 +798,7 @@ func _vegetacion() -> void:
 	# Pinos en las puntas de tierra y palmeras en las del oriente
 	for punta: Array in Costa.PUNTAS:
 		var at: Vector2 = punta[0]
-		if Ensanche.contains(at + at.normalized() * 6.0):
+		if Ensanche.contains(at + at.normalized() * 6.0) or (Costa.feria and at.x >= _b):
 			continue
 		var afuera := Vector2(signf(at.x), 0) if absf(at.x) >= _b else Vector2(0, signf(at.y))
 		for i in 26:

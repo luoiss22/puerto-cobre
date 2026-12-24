@@ -59,7 +59,7 @@ Cinco barrios más rompen la cuadrícula en los bordes de la ciudad:
 | Centro Histórico | Al oriente del inicio, antes del malecón | Calles empedradas que llegan torcidas al Jardín de los Portales, con kiosco, fuentes y el templo de dos torres. La Calle Real entra en diagonal y se bifurca al noreste. El Callejón del Beso apenas deja pasar un coche. |
 | La Loma | Esquina noroeste | La Subida de la Cruz trepa el cerro en tres tramos con dos horquillas hasta el mirador. Tres escalinatas cortan las curvas a pie y un callejón baja por la falda este hacia el Camino del Panteón. |
 | Barrio Cobre | Esquina suroeste | La Calzada de los Mineros baja en diagonal hacia el estadio. Callejones entre casas de obra negra, talleres, el Mercado del Minero y la Calle del Tianguis con puestos a los dos lados. |
-| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto por el que se maneja, con un hilo de agua que baja de los colectores y sube por el Cárcamo de Bombeo 3. Entra por las rampas de los extremos, pasa bajo los dos puentes de las avenidas. |
+| Zona Fabril | Esquina noreste | El Dren del Cobre es un canal de concreto por el que se maneja, con un hilo de agua que baja de los colectores y sube por el Cárcamo de Bombeo 3. Entra por las rampas de los extremos y pasa bajo los dos puentes de las avenidas. |
 | Lomas del Mar | Esquina sureste | Mansiones con alberca en la punta. El Camino del Faro sube en curvas hasta el mirador con la torre y los cañones. La costera bordea el mar. |
 
 En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris oscuro y las escalinatas en línea punteada. En mapas más pequeños solo se generan las zonas que caben enteras dentro de los límites. En `scripts/street_plan.gd` se definen las vías que comparten el pavimento, el radar, el mapa y las rutas policiales. El trazo de los barrios nuevos está en `scripts/street_layouts.gd`.
@@ -68,11 +68,11 @@ En el mapa de pausa los callejones se dibujan más delgados, el dren va en gris 
 
 | Lado | Qué buscar |
 | --- | --- |
-| Oriente | Malecón de mosaico con ciclovía, canchas de voleibol y básquet, pista de patinaje, puestos de mariscos y playa con palapas. La marina es una dársena con canal al mar; el Puente de la Marina se levanta cuando no hay nadie cerca y deja pasar una lancha. El faro está en la punta de la escollera sur. Más al sur sale Punta Lomas. |
+| Oriente | De norte a sur: Playa La Fundidora con dunas, la Feria del Mar con la montaña rusa La Sierpe, la Concha del Estrecho, el Barrio del Cangrejo sobre pilotes, el Parque de la Ballena y Punta Lomas, unidos por una ciclovía. La marina es una dársena con canal al mar; el Puente de la Marina se levanta cuando no hay nadie cerca y deja pasar una lancha. El faro está en la punta de la escollera sur. Más al sur sale Punta Lomas. |
 | Norte | Muelle de carga con dos grúas pórtico, patio de contenedores y el carguero Estrella del Norte. |
 | Poniente | Con `ensanche=false`, cinco miradores sobre el acantilado y tres salidas a las puntas de tierra. Con la tierra nueva, los miradores están en su costa. |
 
-El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo construido, en `scripts/borde_mundo.gd` y `scripts/puente_levadizo.gd`. El sur conserva su orilla recta porque comparte relieve con Isla Brasa.
+El relieve de la costa, la dársena y el muelle está en `scripts/costa.gd`; lo construido, en `scripts/borde_mundo.gd`, `scripts/malecon.gd`, `scripts/montana_rusa.gd` y `scripts/puente_levadizo.gd`. Con `feria=false` en `[mapa]` de `ajustes.cfg`, el oriente vuelve al malecón de mosaico con canchas y pista de patinaje. El sur conserva su orilla recta porque comparte relieve con Isla Brasa.
 
 ### La tierra del poniente y el norte
 

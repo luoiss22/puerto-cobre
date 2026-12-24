@@ -7,6 +7,7 @@ uniform sampler2D paving : source_color, filter_linear_mipmap_anisotropic, repea
 uniform sampler2D relief : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D matte : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
 uniform float tile_meters = 0.0;
+uniform vec3 tono = vec3(1.0);
 // Tiñe la textura: el pasto regado de los parques es más verde que el del campo
 uniform vec3 tinte = vec3(1.0);
 #include "res://shaders/colonial_suelo.gdshaderinc"
@@ -66,7 +67,7 @@ void fragment() {
 	ROUGHNESS = 0.87;
 	if (tile_meters > 0.0) {
 		vec2 uv = world_position.xz / tile_meters;
-		tint = texture(paving, uv).rgb;
+		tint = texture(paving, uv).rgb * tono;
 		vec2 slope = texture(relief, uv).xy * 2.0 - 1.0;
 		NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(slope.x, 0.0, -slope.y) * 0.52);
 		ROUGHNESS = clamp(texture(matte, uv).r, 0.46, 0.96);
