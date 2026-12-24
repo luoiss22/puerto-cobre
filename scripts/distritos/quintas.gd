@@ -166,6 +166,7 @@ func _suma(nombre: String, t: Transform3D, color := Color.WHITE) -> void:
 	var apodo := "%s:%d" % [nombre, _cuantas[nombre]]
 	modelos[apodo] = modelos[nombre]
 	puestas.append([apodo, t, color])
+	asiento(nombre, t)
 
 
 func _mueble(nombre: String, p: Vector2, f := Vector2.ZERO, escala := 1.0, y := NAN) -> void:

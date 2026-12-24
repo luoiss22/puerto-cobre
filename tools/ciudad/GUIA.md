@@ -43,6 +43,7 @@ ec.dos_aguas_frente, ec.dos_aguas_lado, ec.silueta, ec.viga, ec.chimenea, ec.tol
   Los muros con `clase=kit.MURO` toman un tinte distinto en cada casa. Si activas otra letra, sus nombres pisan a los anteriores.
 - La función que arma un modelo se llama tres veces y debe dar lo mismo: su propio `random.Random(semilla)`.
 - `grupo='unico'` para lo que se ve por todos lados (torres, fuentes, kioscos). `choque='malla'` para arcos, puentes y escaleras.
+- Copas, arbustos y flores: `kit.follaje(...)`, nunca cajas ni bolas de pocas caras.
 - Presupuesto: casas hasta 4,000 triángulos de cerca y 250 de lejos; un lugar único, hasta 12,000 y 900.
 - Exportar: `bash tools/ciudad/turno.sh modelos <id>` (segundos; imprime medidas y triángulos).
 
@@ -52,6 +53,9 @@ Lee completo `scripts/ciudad_obra.gd`: `pon, hilera, rellena, piso, banda, barda
 - `media` es del eje de la calle a la fachada: media calzada + banqueta (AVENIDA 7, CALLE 5, ANGOSTA 4.2, CALLEJON 3.2). Pon
   banquetas con `banda`. Los callejones de losa pueden ir sin banqueta.
 - Plantas y muebles del juego con `mata`/`arbol`: pino_1..3, fresno_3..5, tabachin_3, tabachin_5 (busca más en `scripts/kit_catalog.gd` y `scripts/verdor.gd`).
+- La gente y los coches estacionados salen solos: `piso` y `banda` anotan plazas y banquetas, y `pon` anota las bancas. Si pones
+  bancas sin `pon`, llama a `asiento`. El carácter del distrito (cuánta gente, qué ropa, qué coches) va en `CARACTER`, en
+  `scripts/ciudad_vida.gd`.
 - Densidad: de 500 a 1,500 piezas por distrito urbano. `vivir(mundo)` es para letreros, agua que se mueve y pocas luces.
 
 ## Trazo (`<id>_trazo.gd`)

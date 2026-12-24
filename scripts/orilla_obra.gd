@@ -103,6 +103,7 @@ func _soltar_pisos() -> void:
 
 
 func _banca(base: Transform3D) -> void:
+	preload("res://scripts/asientos.gd").banca(base)
 	_box(base, Vector3(0, 0.45, 0), Vector3(2.0, 0.08, 0.5), MADERA, true)
 	_box(base, Vector3(0, 0.85, -0.24), Vector3(2.0, 0.45, 0.07), MADERA)
 	for s: float in [-0.8, 0.8]:

@@ -6,6 +6,7 @@ extends Node3D
 ## son casas de colores que rodean el cerro a tres niveles y el Cerro del Mirador es bosque
 ## con el observatorio en la cumbre y el faro en el acantilado.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const JuntaLejos := preload("res://scripts/junta_lejos.gd")
 const TERRAIN_SHADER: Shader = preload("res://shaders/isla_terreno.gdshader")
 const SEA_SHADER: Shader = preload("res://shaders/isla_mar.gdshader")
@@ -91,13 +92,13 @@ var _water_check := 0.0
 func _spawn_life() -> void:
 	var world := get_parent()
 	_plata.park(world)
-	# Uno o dos coches por recorrido, repartidos a lo largo de la ruta
+	# Dos o tres coches por recorrido, repartidos a lo largo de la ruta
 	for index in Isla.traffic.size():
 		var ring: PackedVector2Array = Isla.traffic[index]
 		var route := PackedVector3Array()
 		for at in ring:
 			route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
-		var count := 2 if index in [0, 1, 4] else 1
+		var count := 3 if index in [0, 1, 2, 4] else 2
 		for k in count:
 			var start := (ring.size() * (k * 2 + 1)) / (count * 2)
 			var previous := route[(start - 1 + route.size()) % route.size()]
@@ -107,7 +108,9 @@ func _spawn_life() -> void:
 			var middle := previous.lerp(route[start], 0.5)
 			var car := CAR_SCENE.instantiate() as DriveableCar
 			car.definition = CIVILIAN_CARS[(index + k) % CIVILIAN_CARS.size()]
-			if index == Isla.traffic.size() - 1:
+			if k > 0:
+				pass
+			elif index == Isla.traffic.size() - 1:
 				car.definition = preload("res://assets/vehicles/cobre_gt.tres")
 			elif index == 2 or index == 3:
 				car.definition = preload("res://assets/vehicles/grand-tourer.tres") if index == 2 else preload("res://assets/vehicles/muscle-coupe.tres")
@@ -311,6 +314,8 @@ func _mesh(path: String) -> ArrayMesh:
 func _place(key: String, mesh: Mesh, xform: Transform3D, draw := 160.0, shadow := true) -> void:
 	if mesh == null:
 		return
+	if key.begins_with("banca_"):
+		Asientos.banca(xform)
 	# Los edificios armados con piezas comparten materiales: se juntan en una malla por sector
 	# Las oficinas, más altas y con más marcos, van aparte con niveles de detalle
 	if key.begins_with("casa") or key.begins_with("hotel") or key.begins_with("bodega"):

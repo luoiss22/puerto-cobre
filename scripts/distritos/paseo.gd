@@ -687,6 +687,7 @@ func mueble(nombre: String, p: Vector2, frente := Vector2.DOWN, escala := 1.0, c
 	if not muebles.has(nombre):
 		muebles[nombre] = []
 	(muebles[nombre] as Array).append(Transform3D(Basis(Vector3(f.y, 0, -f.x), Vector3.UP, Vector3(f.x, 0, f.y)).scaled(Vector3.ONE * escala), Vector3(p.x, y, p.y)))
+	asiento(nombre, (muebles[nombre] as Array)[-1])
 	if choque != Vector3.ZERO:
 		kits.collider(choque, Transform3D(Basis(Vector3(f.y, 0, -f.x), Vector3.UP, Vector3(f.x, 0, f.y)), Vector3(p.x, y + choque.y * 0.5, p.y)))
 

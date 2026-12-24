@@ -324,18 +324,20 @@ func _trafico() -> void:
 		var route := PackedVector3Array()
 		for at in Ensanche.recorridos[index]:
 			route.append(CityGrid.lift(Vector3(at.x, 0.05, at.y)))
-		var start := route.size() / 3
-		var previous := route[start - 1]
-		var direction := route[start] - previous
-		direction.y = 0.0
-		direction = direction.normalized()
-		var middle := previous.lerp(route[start], 0.5)
-		var car := CAR_SCENE.instantiate() as DriveableCar
-		car.definition = COCHES[index % COCHES.size()]
-		car.traffic_route = route
-		car.route_start_index = start
-		car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
-		get_parent().add_child(car)
+		# Uno en cada mitad del recorrido
+		for k in 2:
+			var start := route.size() * (k * 3 + 2) / 6
+			var previous := route[start - 1]
+			var direction := route[start] - previous
+			direction.y = 0.0
+			direction = direction.normalized()
+			var middle := previous.lerp(route[start], 0.5)
+			var car := CAR_SCENE.instantiate() as DriveableCar
+			car.definition = COCHES[(index + k * 2) % COCHES.size()]
+			car.traffic_route = route
+			car.route_start_index = start
+			car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))
+			get_parent().add_child(car)
 
 
 ## Gente paseando por las dos banquetas de la corona y hasta las casetas del lago

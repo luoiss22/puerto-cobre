@@ -339,49 +339,11 @@ def pergola(P, u0, u1, o0, o1, z, h, mat='q_madera', flor=None, r=None, n=None):
             mata(P, r, r.uniform(u0, u1), r.uniform(o0, o1), z + h + .34, r.uniform(.35, .6), flor if k % 3 else 'h_seto2', .5)
 
 
-def mata(P, r, u, o, z, R, mat, aplasta=.8, n=None, pelos=0):
-    """Bola de hojas abollada; de lejos pierde lados y las chicas desaparecen"""
+def mata(P, r, u, o, z, R, mat, aplasta=.8):
+    """Bola de hojas; de lejos pierde lados y las chicas desaparecen"""
     s = r.randrange(1 << 30)
-    if R < (0, .34, 1.1)[kit.NIVEL]:
-        return
-    q = random.Random(s)
-    n = n or ((5 if R < .7 else 7), 5, 5 if R > 2 else 4)[kit.NIVEL]
-    m = ((3 if R < .7 else 4), 3, 3 if R > 2 else 2)[kit.NIVEL]
-    f = q.uniform(0, TAU)
-    pts, caras = [(u, -o, z - R * aplasta)], []
-    for i in range(1, m):
-        t = math.pi * i / m
-        for k in range(n):
-            a = TAU * k / n + f + i * .5
-            d = R * q.uniform(.78, 1.16)
-            pts.append((u + d * math.sin(t) * math.cos(a), -(o + d * math.sin(t) * math.sin(a)), z - d * aplasta * math.cos(t)))
-    pts.append((u, -o, z + R * aplasta))
-    for k in range(n):
-        j = (k + 1) % n
-        caras.append((0, 1 + j, 1 + k))
-        for i in range(m - 2):
-            caras.append((1 + i * n + k, 1 + i * n + j, 1 + (i + 1) * n + j, 1 + (i + 1) * n + k))
-        caras.append((1 + (m - 2) * n + k, 1 + (m - 2) * n + j, len(pts) - 1))
-    uvs = []
-    for c in caras:
-        # Cada cara toma la textura desde donde mira, para que las hojas no se estiren
-        n = [sum(pts[i][e] for i in c) / len(c) - (u, -o, z)[e] for e in range(3)]
-        e = max(range(3), key=lambda e: abs(n[e]) * (1, 1, 1.15)[e])
-        a, b = ((1, 2), (0, 2), (0, 1))[e]
-        uvs.append([(pts[i][a] * 1.3, pts[i][b] * 1.3) for i in c])
-    P.malla(pts, caras, mat, uvs, True)
-    if kit.NIVEL == 0:
-        # Ramitas sueltas en la orilla para que la copa no parezca piedra
-        for _ in range(pelos):
-            t, h = q.uniform(0, TAU), q.uniform(-.75, 1.)
-            c = math.sqrt(max(0, 1 - h * h))
-            d = (c * math.cos(t), -c * math.sin(t), h * aplasta)
-            b = R * q.uniform(.86, .96)
-            m = (u + b * d[0], -o + b * d[1], z + b * d[2])
-            g, w, l = q.uniform(0, TAU), min(.3, R * q.uniform(.09, .16)), min(.42, R * q.uniform(.13, .25))
-            e = (-math.sin(t) * math.cos(g) * w, -math.cos(t) * math.cos(g) * w, math.sin(g) * w)
-            x = (q.uniform(-.5, .5) * l, q.uniform(-.5, .5) * l, q.uniform(-.5, .3) * l)
-            P.malla([(m[0] - e[0], m[1] - e[1], m[2] - e[2]), (m[0] + e[0], m[1] + e[1], m[2] + e[2]), (m[0] + d[0] * l + x[0], m[1] + d[1] * l + x[1], m[2] + d[2] * l + x[2])], [(0, 1, 2)], mat, [[(0, 0), (w * 2, 0), (w, l)]], False)
+    if R >= (0, .34, 1.1)[kit.NIVEL]:
+        kit.follaje(P, random.Random(s), u, o, z, R * .98, mat, aplasta)
 
 
 def enreda(P, r, u, o, z0, z1, ancho, flor='h_buga', lado='f', n=20):
@@ -1431,11 +1393,11 @@ def porton_7(P, r):
     for s in (-1, 1):
         P.caja(*sorted((s * 2.3, s * 3.4)), -.6, .6, 0, 3., 'h_seto')
         for k in range(5):
-            mata(P, r, s * 2.85, r.uniform(-.3, .3), .5 + .6 * k, .8, 'h_seto2', .8, 6)
+            mata(P, r, s * 2.85, r.uniform(-.3, .3), .5 + .6 * k, .8, 'h_seto2', .8)
         hoja_reja(P, s, 2., 1.5, 'q_blanco', 70)
     for k in range(7):
         t = math.pi * k / 6
-        mata(P, r, 2.7 * math.cos(t), 0, 3.1 + 1.5 * math.sin(t), .8, r.choice(['h_seto2', 'h_seto', 'h_rosal2']), .9, 6)
+        mata(P, r, 2.7 * math.cos(t), 0, 3.1 + 1.5 * math.sin(t), .8, r.choice(['h_seto2', 'h_seto', 'h_rosal2']), .9)
 
 
 for k, f in enumerate((porton_1, porton_2, porton_3, porton_4, porton_5, porton_6, porton_7)):
@@ -1486,7 +1448,7 @@ def tramo_seto(P, r, h=1.7, g=.5, a='h_seto', b='h_seto2'):
     P.cara(pts[:m], a), P.cara(pts[-m:], a)
     if kit.NIVEL == 0:
         for _ in range(9):
-            mata(P, r, r.uniform(-1.8, 1.8), r.choice([-1, 1]) * g * r.uniform(.3, .85), h * r.uniform(.5, .95), r.uniform(.28, .4), b, .7, 5)
+            mata(P, r, r.uniform(-1.8, 1.8), r.choice([-1, 1]) * g * r.uniform(.3, .85), h * r.uniform(.5, .95), r.uniform(.28, .4), b, .7)
 
 
 def tramo_cerca(P, r, mat='q_blanco', h=1.25):
@@ -1666,7 +1628,7 @@ def rosales(P, r, colores, L=4., a=.9):
         u = -L / 2 + L * (k + .5) / n
         mata(P, r, u, r.uniform(-.12, .12), .38, .38, 'h_seto2')
         for _ in range(2 if kit.NIVEL == 0 else 1):
-            mata(P, r, u + r.uniform(-.15, .15), r.uniform(-.25, .25), .62, .24 if kit.NIVEL == 0 else .36, r.choice(colores), .7, 5)
+            mata(P, r, u + r.uniform(-.15, .15), r.uniform(-.25, .25), .62, .24 if kit.NIVEL == 0 else .36, r.choice(colores), .7)
 
 
 def hileras(P, r, mat, L=4., alto=.5, tierra=True):
@@ -1745,7 +1707,7 @@ suelto('obstaculo', obstaculo), suelto('red_tenis', red_tenis, None), suelto('pa
 def copa(P, r, bolas, mats, aplasta=.82):
     """bolas: por nivel, lista de (u, o, z, R)"""
     for k, (u, o, z, R) in enumerate(bolas[kit.NIVEL]):
-        mata(P, r, u, o, z, R, mats[k % len(mats)], aplasta, pelos=30)
+        mata(P, r, u, o, z, R, mats[k % len(mats)], aplasta)
 
 
 def follaje(r, R, z, alto, n, k=.5):
@@ -1811,13 +1773,17 @@ def sauce(P, r, h, R, mats):
     tronco(P, [(0, 0, -.8), (.3, 0, h * .3), (.1, 0, h * .62)], [.38, .28, .14])
     copa(P, r, ([(R * .4 * math.cos(t), R * .4 * math.sin(t), h * .78, R * .55) for t in (0, 1.6, 3.2, 4.7)] + [(0, 0, h * .9, R * .5)], [(0, 0, h * .82, R * .8)], [(0, 0, h * .6, R)]), mats)
     if kit.NIVEL < 2:
-        n = (24, 9)[kit.NIVEL]
+        # Ramas que cuelgan: muchas, delgadas, a distinta distancia del tronco y acabadas en punta
+        n = (84, 18)[kit.NIVEL]
         for k in range(n):
-            t = TAU * k / n + r.uniform(-.1, .1)
-            c, s, z0, w = math.cos(t), math.sin(t), h * r.uniform(.06, .34), R * (.13 if n > 9 else .32)
-            q = [(R * .72, h * .8), (R * .98, h * .62), (R * 1.05, h * .4), (R * 1.0, z0)]
-            for (a, za), (b, zb) in zip(q, q[1:]):
-                P.cara([(a * c - s * w, a * s + c * w, za), (a * c + s * w, a * s - c * w, za), (b * c + s * w * .9, b * s - c * w * .9, zb), (b * c - s * w * .9, b * s + c * w * .9, zb)], mats[k % 2])
+            t, e = TAU * k * .382 + r.uniform(-.15, .15), r.uniform(.62, 1.06)
+            c, s, z0, w = math.cos(t), math.sin(t), h * r.uniform(.08, .42), R * (.052 if n > 18 else .17) * r.uniform(.8, 1.25)
+            q = [(R * e * .72, h * .84, w), (R * e * .98, h * .64, w), (R * e * 1.06, (h * .64 + z0) / 2, w * .8), (R * e * 1.03, z0, 0.)]
+            g = r.uniform(-.7, .7)
+            dx, dy = -math.sin(t + g), math.cos(t + g)
+            for (a, za, wa), (b, zb, wb) in zip(q, q[1:]):
+                f = [(a * c + dx * wa, a * s + dy * wa, za), (a * c - dx * wa, a * s - dy * wa, za), (b * c - dx * wb, b * s - dy * wb, zb)]
+                P.cara(f + ([(b * c + dx * wb, b * s + dy * wb, zb)] if wb else []), mats[k % 2])
 
 
 def naranjo(P, r, h, R, fruta='q_naranja', mats=('h_naranjo', 'h_encino3')):
@@ -1835,7 +1801,7 @@ def recorte(P, r, forma):
     """Boj recortado: bola, cono, espiral"""
     if forma == 'bola':
         tronco(P, [(0, 0, -.4), (0, 0, 1.4)], [.08, .07])
-        mata(P, random.Random(3), 0, 0, 1.75, .72, 'h_seto2', .95, (10, 7, 5)[kit.NIVEL])
+        mata(P, random.Random(3), 0, 0, 1.75, .72, 'h_seto2', .95)
     elif forma == 'cono':
         redondo(P, 0, 0, [(.7, .1), (.82, .35), (.45, 1.8), (.12, 3.), (0, 3.1)], 'h_seto', (10, 7, 4))
     else:
@@ -1858,12 +1824,20 @@ for f in ('bola', 'cono', 'espiral'):
 
 
 def arbusto(P, r, mats, R=.9):
-    for k in range(4):
-        t = TAU * k / 4 + r.uniform(-.4, .4)
-        mata(P, r, R * .5 * math.cos(t), R * .5 * math.sin(t), R * .55, R * r.uniform(.6, .8), mats[k % len(mats)], pelos=14)
+    """Mata verde con las flores salpicadas encima, no una bola de cada color"""
+    for k in range(5):
+        t = TAU * k / 5 + r.uniform(-.4, .4)
+        d = R * (.52 if k else .08)
+        mata(P, r, d * math.cos(t), d * math.sin(t), R * (.5 if k else .72), R * r.uniform(.56, .72), mats[0] if len(mats) > 1 and mats[0] == 'h_seto2' or k % 2 else 'h_seto2')
+    for k in range(15):
+        # Repartidas por arriba, metidas a medias entre las hojas; a media distancia quedan cuatro más grandes
+        t, v = k * 2.4 + r.uniform(-.2, .2), r.uniform(.15, .95)
+        c, q = math.sqrt(1 - v * v) * R * 1.0, R * r.uniform(.17, .27)
+        if kit.NIVEL == 0 or k % 4 == 0:
+            mata(P, r, c * math.cos(t), c * math.sin(t), R * (.42 + .72 * v), q if kit.NIVEL == 0 else R * .42, mats[1 + k % (len(mats) - 1)], .85)
 
 
-for n, m in (('verde', ('h_seto2', 'h_encino')), ('blanco', ('h_seto2', 'h_rosal3', 'h_rosal3')), ('morado', ('h_seto2', 'h_lavanda', 'h_jaca2')), ('rosa', ('h_buga', 'h_seto2', 'h_magno2')), ('amarillo', ('h_seto2', 'h_amarilla'))):
+for n, m in (('verde', ('h_seto2', 'h_encino')), ('blanco', ('h_seto2', 'h_rosal3', 'h_rosal3')), ('morado', ('h_seto2', 'h_lavanda', 'h_jaca2')), ('rosa', ('h_seto2', 'h_buga', 'h_magno2')), ('amarillo', ('h_seto2', 'h_amarilla'))):
     suelto('m_' + n, lambda P, r, m=m: arbusto(P, r, m), None)
 
 

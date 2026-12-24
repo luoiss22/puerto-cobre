@@ -414,7 +414,7 @@ func hotel_caldera() -> void:
 			if (k * 5 + f * 3) % 4 != 0:
 				var leaf: Color = [Color("5f7d3f"), Color("7d8f4a"), Color("8a4a5c"), Color("4c6b45")][(k + f) % 4]
 				for j in 3:
-					shell("hoja", Vector3(mid.x, y + 0.9 - rng.randf() * 0.35, mid.y) + basis * Vector3(rng.randf_range(-0.15, 0.3), 0, (j - 1) * 1.05 + rng.randf_range(-0.3, 0.3)), rng.randf_range(0.4, 0.75), rng.randf_range(0.35, 0.8), leaf.lightened(rng.randf() * 0.15), 6)
+					mata(Vector3(mid.x, y + 0.9 - rng.randf() * 0.35, mid.y) + basis * Vector3(rng.randf_range(-0.15, 0.3), 0, (j - 1) * 1.05 + rng.randf_range(-0.3, 0.3)), rng.randf_range(0.4, 0.75), rng.randf_range(0.35, 0.8), leaf.lightened(rng.randf() * 0.15))
 			if k % 2 == 0:
 				# Muro entre cuartos, en cuña hacia el balcón
 				var wall_mid := edge[k].lerp(room[k], 0.55)

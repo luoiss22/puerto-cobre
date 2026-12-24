@@ -71,6 +71,10 @@ var _stand_query := PhysicsShapeQueryParameters3D.new()
 var errand := false
 var errand_target := Vector3.ZERO
 var errand_face := Vector3.ZERO
+## Se queda en su lugar con esta animación (platica, sentado en una banca) sin gastar física, hasta que algo lo
+## asusta. Después camina por `route`
+var parada := &""
+var rumbo := 0.0
 
 
 func _ready() -> void:
@@ -106,7 +110,7 @@ func _ready() -> void:
 	_model.scale = Vector3.ONE * talla
 	add_child(_model)
 	_animator = _model.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_PHYSICS
+	_animator.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 	for clip in _animator.get_animation_list():
 		if String(clip).ends_with("Man_Walk"):
 			_animator.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
@@ -148,6 +152,11 @@ func _ready() -> void:
 	_shadow_check = randf() * 0.5
 	add_to_group("pedestrians")
 	_place_on_route()
+	if parada != &"":
+		rotation.y = rumbo
+		_animator.play(parada if _animator.has_animation(parada) else _idle_clip)
+		_animator.speed_scale = 1.0
+		_animator.seek(fposmod(outfit * 0.37, _animator.current_animation_length), true)
 	var clearance := SphereShape3D.new()
 	clearance.radius = shape.radius - 0.025
 	_safety.shape = clearance
@@ -172,17 +181,57 @@ func _place_on_route() -> void:
 var _stride := 1
 var _lag := 0.0
 var _glide := Vector3.ZERO
-const LEJOS := 35.0
+## Lo que avanzó sin que nadie lo viera; se le suma junto en el siguiente cálculo completo
+var _owed := Vector3.ZERO
+const LEJOS := 28.0
+## Fuera de cuadro basta con menos
+const LEJOS_SIN_VER := 9.0
 const MUY_LEJOS := 90.0
 
 
+## De lejos el cuerpo se mueve a menos cuadros: a 30 m no se nota y era lo más pesado de una calle llena
+var _anim_cada := 1
+var _anim_lag := 0.0
+
+
+func _anima(delta: float) -> void:
+	_anim_lag += delta
+	if (Engine.get_physics_frames() + get_instance_id()) % _anim_cada == 0:
+		if _animator.active:
+			_animator.advance(_anim_lag)
+		_anim_lag = 0.0
+
+
 func _physics_process(delta: float) -> void:
+	_anima(delta)
+	if parada != &"":
+		if not (is_down or fleeing or errand) and _hit_push.is_zero_approx():
+			_shadow_check -= delta
+			if _shadow_check > 0.0:
+				return
+			_shadow_check = 0.4
+			_update_shadow()
+			# Un coche que se le viene encima lo levanta
+			var ojo := get_viewport().get_camera_3d()
+			if ojo != null and global_position.distance_squared_to(ojo.global_position) < 1600.0:
+				_check_surroundings()
+				_watch_time = 0.0
+			if not fleeing and _hit_push.is_zero_approx():
+				return
+		parada = &""
 	if _stride > 1:
 		_lag += delta
 		if (Engine.get_physics_frames() + get_instance_id()) % _stride != 0:
-			global_position += _glide * delta
+			if _visibility.is_on_screen():
+				global_position += _glide * delta + _owed
+				_owed = Vector3.ZERO
+			else:
+				_owed += _glide * delta
 			return
 		delta = _lag
+	if not _owed.is_zero_approx():
+		global_position += _owed
+		_owed = Vector3.ZERO
 	_lag = 0.0
 	_step(delta)
 	_stride = _next_stride()
@@ -207,10 +256,17 @@ func _next_stride() -> int:
 	var gap := global_position.distance_squared_to(view.global_position)
 	if gap > MUY_LEJOS * MUY_LEJOS:
 		return 5
-	return 3 if gap > LEJOS * LEJOS else 1
+	var cerca := LEJOS if _visibility.is_on_screen() else LEJOS_SIN_VER
+	return 3 if gap > cerca * cerca else 1
 
 
 func _step(delta: float) -> void:
+	# Quien atraviesa el suelo (pasa si llega antes que la colisión del lugar) vuelve a su recorrido
+	if velocity.y < -6.0 and global_position.y < CityGrid.ground_y(global_position.x, global_position.z) - 1.5:
+		velocity = Vector3.ZERO
+		var regreso := _nearest_route_point(global_position)["point"] as Vector3
+		global_position = regreso + Vector3.UP * 0.3 if raised_walkway else CityGrid.lift(Vector3(regreso.x, CityGrid.SIDEWALK_Y + 0.3, regreso.z))
+		reset_physics_interpolation()
 	_shadow_check -= delta
 	if _shadow_check <= 0.0:
 		_shadow_check = 0.5
@@ -633,6 +689,7 @@ func _update_shadow() -> void:
 	if _model.visible != in_range:
 		_model.visible = in_range
 		_animator.active = in_range and _visibility.is_on_screen()
+	_anim_cada = 1 if distance_sq < 400.0 else 2 if distance_sq < 1600.0 else 4 if distance_sq < 6400.0 else 6
 	var near := distance_sq < SHADOW_RANGE * SHADOW_RANGE
 	if near == _casts_shadow:
 		return

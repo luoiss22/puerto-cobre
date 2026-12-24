@@ -65,6 +65,7 @@ func _unico(nombre: String, p: Vector2, frente: Vector2, op := {}) -> Transform3
 func _suelto(nombre: String, p: Vector2, giro := NAN, alza := 0.05, nivel := 0) -> void:
 	var partes: Array = modelos[nombre]["niveles"][nivel]
 	var t := Transform3D(Basis(Vector3.UP, rng.randf() * TAU if is_nan(giro) else giro), Vector3(p.x, suelo(p) + alza - 0.03, p.y))
+	asiento(nombre, t)
 	var caja := _caja_suelta(p)
 	caja.v.append_array(t * (partes[0] as PackedVector3Array))
 	caja.n.append_array(Transform3D(t.basis, Vector3.ZERO) * (partes[1] as PackedVector3Array))

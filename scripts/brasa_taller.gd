@@ -248,6 +248,57 @@ func shell(m: String, center: Vector3, radius: float, height: float, color: Colo
 	revolve(m, center, profile, color, segments, from, to)
 
 
+## Mata redonda con bultos, hojas que asoman en la orilla y más oscura abajo. Ocupa lo mismo que un `shell` y su azar
+## sale del lugar donde está, así que no mueve el de quien la llama.
+func mata(center: Vector3, radius: float, height: float, color: Color, lados := 7) -> void:
+	var azar := RandomNumberGenerator.new()
+	azar.seed = hash(center.snapped(Vector3.ONE * 0.01)) + int(radius * 1000.0)
+	var st := _st("hoja")
+	var fase := azar.randf() * TAU
+	var en := func(sube: float, a: float, k: float) -> Vector3:
+		var d := k * (1.0 + 0.1 * sin(3.0 * a + fase) + 0.07 * sin(2.0 * a - fase * 2.0 + sube * 3.0))
+		return center + Vector3(cos(a) * cos(sube) * radius * d, sin(sube) * height * (d if sube < 1.3 else 1.0), sin(a) * cos(sube) * radius * d)
+	var tri := func(a: Vector3, b: Vector3, c: Vector3, plana := Vector3.ZERO) -> void:
+		var fuera := (a + b + c) / 3.0 - center
+		var orden := [a, c, b] if (b - a).cross(c - a).dot(fuera if plana.is_zero_approx() else plana) > 0.0 else [a, b, c]
+		for p: Vector3 in orden:
+			var alto := clampf((p.y - center.y) / height, -0.4, 1.0)
+			st.set_color(color.darkened(0.3 * (1.0 - alto)) if alto < 0.55 else color.lightened((alto - 0.55) * 0.28))
+			st.set_normal((frame.basis * ((p - center) / Vector3(radius, height, radius) if plana.is_zero_approx() else plana)).normalized())
+			st.set_uv(Vector2.ZERO)
+			st.add_vertex(frame * p)
+	# Los anillos van corridos medio lado, para que no se noten gajos
+	var anillos := [-0.45, 0.2, 0.75, 1.2]
+	var filas := []
+	for i in anillos.size():
+		var fila := []
+		for k in lados:
+			fila.append(en.call(anillos[i], TAU * (k + 0.5 * (i % 2)) / lados + fase, azar.randf_range(0.93, 1.07)))
+		filas.append(fila)
+	var punta: Vector3 = center + Vector3.UP * height
+	for i in filas.size():
+		for k in lados:
+			var j := (k + 1) % lados
+			if i == filas.size() - 1:
+				tri.call(filas[i][k], filas[i][j], punta)
+			elif i % 2 == 0:
+				tri.call(filas[i][k], filas[i][j], filas[i + 1][k])
+				tri.call(filas[i][j], filas[i + 1][j], filas[i + 1][k])
+			else:
+				tri.call(filas[i][k], filas[i][j], filas[i + 1][j])
+				tri.call(filas[i][k], filas[i + 1][j], filas[i + 1][k])
+	var largo := clampf(radius * 0.42, 0.09, 0.34)
+	for k in lados * 2:
+		var sube := azar.randf_range(-0.2, 1.25)
+		var a := azar.randf() * TAU
+		var pie: Vector3 = en.call(sube, a, 0.94)
+		var sale := ((pie - center) / Vector3(radius, height, radius)).normalized()
+		var lado := sale.cross(Vector3(azar.randf_range(-1, 1), azar.randf_range(-1, 1), azar.randf_range(-1, 1))).normalized()
+		var hacia := (sale * 0.7 + lado * 0.8 + Vector3.UP * 0.25).normalized() * largo * azar.randf_range(0.8, 1.25)
+		var ancho := hacia.cross(sale).normalized() * largo * 0.36
+		tri.call(pie + ancho, pie + hacia, pie - ancho, sale)
+
+
 ## Tubo que sigue un camino de puntos
 func tube(m: String, path: Array, radius: float, color: Color, sides := 8) -> void:
 	var rows := []

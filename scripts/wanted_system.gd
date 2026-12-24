@@ -149,7 +149,6 @@ func _witnessed(kind: String, where: Vector3) -> bool:
 	if is_instance_valid(target):
 		points_to_check.append(target.global_position + Vector3.UP)
 	var sight := Ajustes.num("busqueda", "distancia_vista")
-	var heli_sight := Ajustes.num("busqueda", "distancia_vista_helicoptero")
 	for point: Vector3 in points_to_check:
 		for car in police_cars():
 			if not car.is_destroyed and _sees(car.global_position + Vector3.UP * 1.5, point, sight):
@@ -158,8 +157,7 @@ func _witnessed(kind: String, where: Vector3) -> bool:
 			if not officer.is_down and _sees(officer.global_position + Vector3.UP * 1.5, point, sight):
 				return true
 		for heli in helis():
-			var eye := heli.global_position + Vector3.DOWN * 1.5
-			if not heli.leaving and Vector2(eye.x - point.x, eye.z - point.z).length() <= heli_sight and has_clear_shot(eye, point):
+			if _heli_ve(heli, point):
 				return true
 	return false
 
@@ -180,7 +178,6 @@ func _update_vision(target: Node3D) -> void:
 	_vision_timer = 0.25
 	var target_point := target.global_position + Vector3.UP
 	var sight := Ajustes.num("busqueda", "distancia_vista")
-	var heli_sight := Ajustes.num("busqueda", "distancia_vista_helicoptero")
 	is_seen = false
 	for car in police_cars():
 		if not car.is_destroyed and _sees(car.global_position + Vector3.UP * 1.5, target_point, sight):
@@ -193,11 +190,7 @@ func _update_vision(target: Node3D) -> void:
 				break
 	if not is_seen:
 		for heli in helis():
-			if heli.leaving:
-				continue
-			var eye := heli.global_position + Vector3.DOWN * 1.5
-			var flat := Vector2(eye.x - target_point.x, eye.z - target_point.z).length()
-			if flat <= heli_sight and has_clear_shot(eye, target_point):
+			if _heli_ve(heli, target_point):
 				is_seen = true
 				break
 	if is_seen:
@@ -401,10 +394,29 @@ func _update_helis(delta: float, target: Node3D) -> void:
 		heli.orbit_angle = bearing - 0.5 + float(flying.size()) * 0.3
 		heli.orbit_radius = clampf(Ajustes.num("helicopteros", "radio_orbita") + float(flying.size()) * 2.0, 45.0, 70.0)
 		heli.altitude = clampf(Ajustes.num("helicopteros", "altura") + float(flying.size()) * 1.5, 20.0, 26.0)
-		heli.position = target.global_position + Vector3(cos(heli.orbit_angle) * 120.0, 32.0, sin(heli.orbit_angle) * 120.0)
+		heli.position = _llegada(target.global_position, heli.orbit_angle)
 		add_child(heli)
 	elif flying.size() > desired and not flying.is_empty():
 		flying[0].leaving = true
+
+
+## El helicóptero llega volando bajo, no a tu altura: si estás en lo alto de una torre tiene que subir
+func _llegada(center: Vector3, angle: float) -> Vector3:
+	var at := center + Vector3(cos(angle), 0.0, sin(angle)) * 120.0
+	var ground := CityGrid.ground_y(at.x, at.z)
+	_ray.from = Vector3(at.x, 1000.0, at.z)
+	_ray.to = Vector3(at.x, ground, at.z)
+	var roof := get_world_3d().direct_space_state.intersect_ray(_ray)
+	at.y = maxf(minf(center.y + 32.0, ground + 90.0), (roof["position"].y if not roof.is_empty() else ground) + 12.0)
+	return at
+
+
+## El helicóptero te alcanza a ver: cerca, a una altura parecida y con línea libre
+func _heli_ve(heli: PoliceHelicopter, point: Vector3) -> bool:
+	var eye := heli.global_position + Vector3.DOWN * 1.5
+	var sight := Ajustes.num("busqueda", "distancia_vista_helicoptero")
+	return (not heli.leaving and Vector2(eye.x - point.x, eye.z - point.z).length() <= sight
+		and absf(eye.y - point.y) <= sight and has_clear_shot(eye, point))
 
 
 func arrest_duration(driving: bool) -> float:
@@ -455,7 +467,8 @@ func _cleanup(target: Node3D) -> void:
 		elif not on_screen and not guarding and (stars == 0 or distance > 90.0 or officer.returning):
 			officer.queue_free()
 	for heli in helis():
-		if heli.global_position.distance_to(center) > 260.0:
+		# En horizontal: puede venir subiendo desde muy abajo
+		if Vector2(heli.global_position.x - center.x, heli.global_position.z - center.z).length() > 260.0:
 			heli.queue_free()
 
 

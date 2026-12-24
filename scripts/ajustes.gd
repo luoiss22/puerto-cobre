@@ -129,6 +129,7 @@ const DEFAULTS := {
 		"altura": 20.0,
 		# Radio base de la órbita en metros
 		"radio_orbita": 68.0,
+		"subida": 14.0,
 	},
 	"armas": {
 		"municion_infinita": false,
@@ -210,6 +211,8 @@ const DEFAULTS := {
 		"gran_plata": true,
 		"muralla": true,
 		"ciudad": true,
+		"gente_ciudad": 1.0,
+		"estacionados_ciudad": 1.0,
 		"volcan": 1,
 		"cardenillo": 1,
 		"brasa_en_segundo_plano": true,
@@ -221,6 +224,8 @@ const DEFAULTS := {
 		"velocidad": 62.0,
 		"subida": 15.0,
 		"bajada": 26.0,
+		# Metros sobre el mar. La policía tampoco pasa de aquí
+		"techo": 850.0,
 		"regresa_a_metros": 300.0,
 	},
 }

@@ -296,6 +296,34 @@ static func surface_y(x: float, z: float, near_y: float) -> float:
 	return ground
 
 
+## Los puentes que tocan cada cuadro de 24 m. Coches y peatones preguntan por la losa decenas de veces por paso, y
+## recorrer los puentes de todo el mapa cada vez era lo más pesado del juego
+const DECK_CELL := 24.0
+static var _deck_cells := {}
+static var _deck_count := -1
+
+
+static func _index_decks() -> void:
+	var cells := {}
+	var count := StreetPlan.decks.size()
+	for i in count:
+		var deck: Array = StreetPlan.decks[i]
+		var a: Vector2 = deck[0]
+		var b: Vector2 = deck[1]
+		var reach := Vector2.ONE * (float(deck[2]) + 0.01)
+		var from := ((a.min(b) - reach) / DECK_CELL).floor()
+		var to := ((a.max(b) + reach) / DECK_CELL).floor()
+		for x in range(int(from.x), int(to.x) + 1):
+			for z in range(int(from.y), int(to.y) + 1):
+				var key := Vector2i(x, z)
+				if not cells.has(key):
+					cells[key] = []
+				(cells[key] as Array).append(deck)
+	# Se arma aparte y se cambia de un jalón: también preguntan los hilos que arman las islas
+	_deck_cells = cells
+	_deck_count = count
+
+
 ## Altura de la losa del puente que pasa por (x, z), o -INF si no hay
 static func deck_y(x: float, z: float) -> float:
 	if Isla.enabled and x >= Isla.BRIDGE_START.x:
@@ -309,7 +337,9 @@ static func deck_y(x: float, z: float) -> float:
 	# primero cuyo extremo quede cerca
 	var fallback := -INF
 	var nearest := INF
-	for deck: Array in StreetPlan.decks:
+	if _deck_count != StreetPlan.decks.size():
+		_index_decks()
+	for deck: Array in _deck_cells.get(Vector2i(floori(x / DECK_CELL), floori(z / DECK_CELL)), []):
 		var a: Vector2 = deck[0]
 		var b: Vector2 = deck[1]
 		var at := Geometry2D.get_closest_point_to_segment(p, a, b)

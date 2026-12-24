@@ -1761,17 +1761,14 @@ def arbol(k):
             t = TAU * i / 3 + r.random()
             P.tubo([(0, 0, bajo - .4), (math.cos(t) * R * .45, math.sin(t) * R * .45, bajo + 1.3)], [.1, .05], 'tronco', 4)
     s = random.Random(900 + k)
-    P.torno(0, 0, [(.2, bajo + .3), (R * .72, (bajo + h) * .47), (R * .6, h * .8), (0, h * .9)], mat, 6, liso=True)
-    n = 26 if kit.NIVEL == 0 else 8
+    kit.follaje(P, s, 0, 0, (bajo + h) / 2, R * .78, mat, (h - bajo) * .5 / (R * .86))
+    n = 11 if kit.NIVEL == 0 else 5
     for i in range(n):
-        # Bolas repartidas en espiral, chicas y encimadas para que la orilla salga rizada
-        q = (i + .5) / n
-        fi, t = math.acos(1 - 2 * q), i * 2.4
-        x, y, z = math.sin(fi) * math.cos(t), math.sin(fi) * math.sin(t), math.cos(fi)
-        b = R * (s.uniform(.3, .46) if kit.NIVEL == 0 else .52)
-        fuera = s.uniform(.72, .86)
-        cx, cy, cz = x * R * fuera, y * R * fuera, (bajo + h) / 2 + z * (h - bajo) * .41
-        P.torno(cx, cy, [(0, cz - b * .8), (b * .8, cz - b * .42), (b, cz + b * .1), (b * .66, cz + b * .62), (0, cz + b * .86)] if kit.NIVEL == 0 else [(0, cz - b * .8), (b, cz), (0, cz + b * .8)], mat, 6 if kit.NIVEL == 0 else 5, giro=s.random() * 3, liso=True)
+        # Bultos repartidos en espiral alrededor del corazón
+        z = 1 - 2 * (i + .5) / n
+        c, t = math.sqrt(1 - z * z), i * 2.4
+        b = R * (s.uniform(.42, .56) if kit.NIVEL == 0 else .62)
+        kit.follaje(P, s, c * math.cos(t) * R * .66, c * math.sin(t) * R * .66, (bajo + h) / 2 + z * (h - bajo) * .33, b, mat, .85)
     return P
 
 

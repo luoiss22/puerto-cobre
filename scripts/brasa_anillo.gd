@@ -263,7 +263,7 @@ func _pisos(w: float, y0: float, y1: float, estilo: int, marco: Color, muro: Col
 			box("pintura", Vector3(x, y - paso * 0.5 + 0.66, 1.2), Vector3(largo, 0.86, 0.09), marco, Basis.IDENTITY, false)
 			if rng.randf() < 0.6:
 				for k in 3:
-					shell("hoja", Vector3(x + rng.randf_range(-0.4, 0.4) * largo, y - paso * 0.5 + 0.95, 1.18), rng.randf_range(0.3, 0.55), rng.randf_range(0.3, 0.6), _pick([Color("5f7d3f"), Color("7d8f4a"), Color("ba3060"), Color("4c6b45")]), 6)
+					mata(Vector3(x + rng.randf_range(-0.4, 0.4) * largo, y - paso * 0.5 + 0.95, 1.18), rng.randf_range(0.3, 0.55), rng.randf_range(0.3, 0.6), _pick([Color("5f7d3f"), Color("7d8f4a"), Color("ba3060"), Color("4c6b45")]))
 
 
 func _hueco(at: Vector3, w: float, h: float, marco: Color) -> void:
@@ -362,7 +362,7 @@ func _remate(w: float, y: float, i: int) -> void:
 		_:
 			for k in 3:
 				box("tezontle", c + Vector3((k - 1) * w * 0.28, 0.35, 1.8), Vector3(w * 0.22, 0.7, 1.2), W)
-				shell("hoja", c + Vector3((k - 1) * w * 0.28, 0.6, 1.8), 0.95, 1.1, _pick([Color("5f7d3f"), Color("7d8f4a"), Color("4c6b45")]), 7)
+				mata(c + Vector3((k - 1) * w * 0.28, 0.6, 1.8), 0.95, 1.1, _pick([Color("5f7d3f"), Color("7d8f4a"), Color("4c6b45")]))
 
 
 ## Casa que cruza la ronda de banqueta a banqueta sobre un arco de piedra

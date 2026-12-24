@@ -464,6 +464,7 @@ var _stride := 1
 var _lag := 0.0
 var _glide := Vector3.ZERO
 const LEJOS := 100.0
+const LEJOS_SIN_VER := 45.0
 const MUY_LEJOS := 220.0
 
 
@@ -497,7 +498,9 @@ func _next_stride() -> int:
 	var gap := global_position.distance_squared_to(view.global_position)
 	if gap > MUY_LEJOS * MUY_LEJOS:
 		return 5
-	return 3 if gap > LEJOS * LEJOS else 1
+	if gap > LEJOS * LEJOS:
+		return 3
+	return 3 if gap > LEJOS_SIN_VER * LEJOS_SIN_VER and not view.is_position_in_frustum(global_position + Vector3.UP) else 1
 
 
 ## Un estacionado quieto deja de gastar física. Lo despiertan un golpe, un daño o quien se suba;

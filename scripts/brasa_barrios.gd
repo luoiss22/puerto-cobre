@@ -188,7 +188,7 @@ func _lagar() -> void:
 			beam("tablas_viejas", Vector3(x, 0, z), Vector3(x, 2, z), 0.13, MADERA)
 		for k in 15:
 			var p := Vector3(x, rng.randf_range(1.55, 1.9), -k * 0.7)
-			shell("hoja", p, 0.72, rng.randf_range(0.32, 0.8), VERDE.lightened(rng.randf_range(0, 0.14)), 6)
+			mata(p, 0.72, rng.randf_range(0.32, 0.8), VERDE.lightened(rng.randf_range(0, 0.14)))
 			shell("pintura", p + Vector3(0.4, -0.18, 0), 0.16, 0.26, UVA, 6)
 		beam("metal", Vector3(x, 1.57, 0), Vector3(x, 1.57, -10), 0.08, HIERRO)
 	_puesto(Vector3(19, 0, 5), "EL LAGAR", "JUGO DE UVA Y QUESO", 21, UVA)
@@ -421,8 +421,8 @@ func pie_de_ladera(c: Caldera) -> void:
 		for j in 12:
 			var p := Vector3(x + (j % 4 - 1.5) * 1.04, 0.65, (j / 4 - 1) * 0.83)
 			revolve("tezontle", p, [Vector2(0.23, 0), Vector2(0.38, 0.49), Vector2(0.29, 0.54)], W, 7)
-			shell("hoja", p + Vector3.UP * 0.45, 0.42, 0.65, VERDE, 7)
-			shell("hoja", p + Vector3.UP * 0.86, 0.3, 0.37, [MIEL, BARRO, UVA, CAL][(i * 3 + j) % 4], 7)
+			mata(p + Vector3.UP * 0.45, 0.42, 0.65, VERDE)
+			mata(p + Vector3.UP * 0.86, 0.3, 0.37, [MIEL, BARRO, UVA, CAL][(i * 3 + j) % 4])
 	pergola(-7.8, 7.8, -1.6, 3.5, 3.9, MADERA)
 	sign_text("LAS  FLORES", Vector3(0, 3.41, 1.96), 0.81, "luz_ambar", W)
 	# Un antojo al final de la subida al barrio del reloj.

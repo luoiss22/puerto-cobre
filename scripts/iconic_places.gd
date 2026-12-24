@@ -4,6 +4,7 @@ extends Node3D
 ## la parroquia frente a este y el mercado municipal.
 ## Todo está hecho con piezas simples juntadas en pocas mallas para que pese poco.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const TOP := CityGrid.CENTER_HEIGHT + CityGrid.SIDEWALK_Y
 const FAR := 460.0
 
@@ -90,6 +91,8 @@ func _laurel(base: Vector3, size: float) -> void:
 
 
 func _iron_bench(where: Transform3D) -> void:
+	# El respaldo está del lado +Z
+	Asientos.banca(where.rotated_local(Vector3.UP, PI))
 	var iron := _g.material(Color("2c3a33"), 0.6, 0.5)
 	var wood := _g.material(Color("8a5a35"), 0.8)
 	for side in [-0.75, 0.75]:

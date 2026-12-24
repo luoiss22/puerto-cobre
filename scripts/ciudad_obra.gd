@@ -36,6 +36,16 @@ var sueltas := {}
 var rechazos := {}
 ## Líneas libres de estorbos por donde camina la gente
 var paseantes: Array[PackedVector2Array] = []
+## Cuántos caminan por cada una
+var cuantos: Array[int] = []
+## Quien no camina: [punto, hacia dónde mira, qué hace (ciudad_vida.gd), altura o NAN]
+var parados: Array[Array] = []
+## [punto, rumbo]
+var estacionados: Array[Array] = []
+## Pasajes, andadores y malecones: [línea, media anchura]; y plazas. Se anotan solos en banda() y piso()
+var veredas: Array[Array] = []
+var plazas: Array[PackedVector2Array] = []
+var bancas: Array[Transform3D] = []
 var _usos := {}
 var _pisos := 0
 ## Lo que ya está ocupado, de todos los distritos: celda -> [centro, eje, medidas medias]
@@ -113,7 +123,7 @@ func despeja() -> void:
 
 # --- Acomodo guardado -----------------------------------------------------------------------
 
-const NO_SE_GUARDA := ["id", "trazo", "rng", "modelos", "puestas", "kits", "sueltas", "rechazos", "_usos", "_pisos"]
+const NO_SE_GUARDA := ["id", "trazo", "rng", "modelos", "puestas", "kits", "sueltas", "rechazos", "_usos", "_pisos", "veredas", "plazas", "bancas"]
 
 
 ## Todo lo que dejó armar(), en datos sueltos, para no repetirlo en cada carga
@@ -172,39 +182,9 @@ static func _simple(valor: Variant) -> bool:
 	return true
 
 
-## Busca tramos de banqueta sin estorbos a los lados de las calles del distrito
+## Reparte a la gente y los coches estacionados; ver ciudad_vida.gd
 func paseos() -> void:
-	var lineas := []
-	for item: Array in trazo.calles():
-		lineas.append([GranPlata.calles.get(item[0], PackedVector2Array()), float(item[2])])
-	for nombre in ["Ronda de la Ciudad", "Ronda Real", "Ronda de la Ribera", "Ronda de los Campos", "Calzada del Puente", "Calzada del Norte", "Calzada del Sur", "Calzada del Oriente"]:
-		lineas.append([calle(nombre), StreetPlan.CALLE if nombre in ["Ronda de la Ribera", "Ronda de los Campos"] else StreetPlan.AVENIDA])
-	var gajos: Array[PackedVector2Array] = []
-	for item: Array in lineas:
-		var linea: PackedVector2Array = item[0]
-		if linea.size() < 2:
-			continue
-		var total := largo(linea)
-		for lado: float in [-1.0, 1.0]:
-			var tramo := PackedVector2Array()
-			var s := 4.0
-			while s < total:
-				var q := en(linea, s)
-				var p := q[0] - q[1].orthogonal() * lado * (float(item[1]) + 1.3)
-				s += 5.0
-				if trazo.contiene(p) and not es_agua(p) and not pisa_muro(p) and StreetPlan.street_distance(p) > 7.5 and not ocupado(p, q[1], Vector2(2.7, 0.45)):
-					tramo.append(p)
-					if tramo.size() < 22:
-						continue
-				if tramo.size() >= 7:
-					gajos.append(tramo)
-				tramo = PackedVector2Array()
-			if tramo.size() >= 7:
-				gajos.append(tramo)
-	# Repartidos por todo el distrito, no los primeros que salieron
-	var cuantos := mini(gajos.size(), 26 if gajos.size() > 40 else 14)
-	for i in cuantos:
-		paseantes.append(gajos[i * gajos.size() / cuantos])
+	load("res://scripts/ciudad_vida.gd").reparte(self)
 
 
 # --- Catálogo -----------------------------------------------------------------------------
@@ -334,10 +314,17 @@ func pon(nombre: String, p: Vector2, frente: Vector2, op := {}) -> bool:
 	var y: float = op.get("y", enfrente) - float(op.get("hundir", 0.0))
 	var base := Basis(Vector3(u.x, 0, u.y), Vector3.UP, Vector3(f.x, 0, f.y)).scaled(Vector3.ONE * e)
 	puestas.append([nombre, Transform3D(base, Vector3(p.x, y, p.y)), op.get("tinte", tinte())])
+	asiento(nombre, puestas[-1][1])
 	if not _usos.has(nombre):
 		_usos[nombre] = []
 	(_usos[nombre] as Array).append(p)
 	return true
+
+
+## Anota las bancas para que alguien se siente
+func asiento(nombre: String, t: Transform3D) -> void:
+	if nombre.trim_prefix("o_").begins_with("banca") and nombre != "banca_puesto":
+		bancas.append(t)
 
 
 func _rechaza(porque: String) -> bool:
@@ -552,6 +539,8 @@ func piso(poligono: PackedVector2Array, capa := "losa", color := Color("a8a296")
 	var uv := PackedVector2Array()
 	# Cada piso un poco más arriba que el anterior, para que dos encimados no parpadeen
 	_pisos += 1
+	if clase == Clase.NORMAL and capa != "hojas":
+		plazas.append(poligono)
 	var sube := alza + 0.004 * (_pisos % 6)
 	var indices := Geometry2D.triangulate_polygon(poligono)
 	var cola: Array[PackedVector2Array] = []
@@ -588,6 +577,8 @@ func banda(linea: PackedVector2Array, desde: float, hasta: float, capa := "losa"
 	var uv := PackedVector2Array()
 	var total := largo(linea)
 	var n := maxi(1, ceili(total / 4.0))
+	if total > 14.0 and hasta - desde > 1.4 and hasta - desde < 12.0 and absf(desde + hasta) < 0.5:
+		veredas.append([linea, (hasta - desde) * 0.5])
 	var filas: Array[PackedVector2Array] = []
 	for i in n + 1:
 		var q := en(linea, total * i / n)

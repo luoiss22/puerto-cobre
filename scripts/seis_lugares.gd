@@ -4,6 +4,7 @@ extends RefCounted
 ## Patios de Aduana, el varadero de La Lonja, el paseo de los planetas de la Glorieta del Sol y el
 ## jardín de lavanda de Las Curvas. Lo llama barrios_nuevos.gd.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const Matas := preload("res://scripts/matas.gd")
 
 const LLANO := Vector2(-300, 440)
@@ -168,6 +169,7 @@ func _farol(p: Vector2, color := "ffdd8c") -> void:
 
 func _banca(p: Vector2, yaw: float, color := MADERA) -> void:
 	var base := _at(p, yaw)
+	Asientos.banca(base)
 	_box(base, Vector3(0, 0.45, 0), Vector3(1.9, 0.08, 0.5), color, true)
 	_box(base, Vector3(0, 0.82, -0.24), Vector3(1.9, 0.42, 0.06), color)
 	for s: float in [-0.75, 0.75]:
@@ -768,6 +770,7 @@ func _lavanda() -> void:
 	# Surcos que siguen la curva de la ladera
 	var tonos := ["7048c0", "8a5cd6", "6540ac", "a070e4"]
 	var centro := c + Vector2(0, 44)
+	var cenizas: Array[Transform3D] = []
 	for fila in 9:
 		var r := 34.0 + fila * 3.6
 		_anillo(centro, r - 0.75, r + 0.75, "6f8a4a", 0.05, -PI * 0.5 - 17.0 / r, -PI * 0.5 + 17.0 / r, 18)
@@ -779,10 +782,11 @@ func _lavanda() -> void:
 				continue
 			# Mata cenicienta abajo y espigas moradas encima; juntas hacen un seto corrido
 			var mata := _at(p, -a - PI * 0.5 + _rng.randf_range(-0.2, 0.2))
-			g.sphere(0.62, mata.translated_local(Vector3(0, 0.05, 0)).scaled_local(Vector3(1.2, 0.62, 0.9)), _m("566b3c"), 6)
+			cenizas.append(mata.scaled_local(Vector3(0.74, 0.42, 0.56)))
 			for e in 9:
 				var brote := Vector3(-0.6 + (e % 5) * 0.3, 0.5 + _rng.randf_range(-0.06, 0.12), (-0.24 if e < 5 else 0.2) + _rng.randf_range(-0.12, 0.12))
-				g.cyl(0.05, 0.13, 0.6, mata.translated_local(brote).rotated_local(Vector3.BACK, (2 - e % 5) * 0.12), _m(tonos[(i + fila * 2 + e) % 4]), 4)
+				g.cyl(0.015, 0.085, 0.62, mata.translated_local(brote).rotated_local(Vector3.BACK, (2 - e % 5) * 0.12), _m(tonos[(i + fila * 2 + e) % 4]), 6)
+	Matas.sembrar(b, "mata_566b3c", cenizas, 130.0)
 	_raya(c + Vector2(0, -24), c + Vector2(0, 14), 2.2, "d9c6a0", 0.07)
 	# Invernadero de fierro y vidrio
 	var nave := _at(c + Vector2(0, -3), 0.0, 0.1)

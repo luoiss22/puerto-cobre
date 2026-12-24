@@ -93,22 +93,7 @@ CIMIENTO = 'L_piedra'
 
 
 # ---------------------------------------------------------------- ayudas
-_bola = ec.bola
-
-
-def bola(P, r, x, o, z, R, mat, n=10):
-    """La bola de hojas de siempre, con la textura envuelta alrededor en vez de proyectada (se veía rayada)"""
-    k, q = len(P.f), len(P.uv)
-    _bola(P, r, x, o, z, R, mat, n)
-    uv = []
-    for f in P.f[k:]:
-        a = [math.atan2(P.v[i][1] + o, P.v[i][0] - x) for i in f]
-        a = [t + TAU if max(a) - t > math.pi else t for t in a]
-        uv += [(t * R, math.atan2(P.v[i][2] - z, math.hypot(P.v[i][0] - x, P.v[i][1] + o)) * R) for t, i in zip(a, f)]
-    P.uv[q:] = uv
-
-
-ec.bola = bola
+bola = ec.bola
 
 
 def gira(P, Q, ang, u=0., o=0., z=0.):

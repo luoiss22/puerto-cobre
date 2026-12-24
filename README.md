@@ -214,9 +214,13 @@ La costa, el relieve, las calles y los nombres están en `scripts/gran_plata.gd`
 
 Cada distrito tiene sus modelos en `tools/ciudad/<id>.py` (Blender), que arma `assets/ciudad/<id>.bin`; su acomodo en `scripts/distritos/<id>.gd` y sus calles y terreno en `scripts/distritos/<id>_trazo.gd`. `scripts/ciudad_obra.gd` trae lo que usan todos para poner casas sin que choquen, tapen una calle o se repitan cerca, y `scripts/ciudad_mundo.gd` las carga por cercanía. Cómo hacer uno nuevo está en `tools/ciudad/GUIA.md`. `ciudad=false` en `[mapa]` de `ajustes.cfg` quita los distritos.
 
+Cada distrito tiene su gente y sus coches: El Zoco es el más lleno, con clientes en los puestos; en el Paseo hay limusinas y deportivos, en La Fundición obreros y camiones, y en Las Quintas y los pueblos poca gente. Unos caminan y otros platican en rueda, compran, se sientan en las bancas o bailan en las plazas. Si los asustas corren y ya no regresan a su lugar. En Puerto Cobre, Isla Plata, Isla Brasa e Isla Cardenillo pasa lo mismo: `scripts/islas_vida.gd` reparte la gente y los estacionados por banquetas, plazas, playas, puestos y bancas, según la tabla `CARACTER` y el barrio de `BARRIOS`. Una banca nueva se llena sola si quien la dibuja llama a `Asientos.banca()` (`scripts/asientos.gd`), con el frente hacia +Z. El carácter de cada distrito está en la tabla `CARACTER` de `scripts/ciudad_vida.gd`, que reparte los lugares al acomodar las casas, y `scripts/ciudad_gente.gd` crea a los que quedan cerca de la cámara y quita a los que dejas atrás. Los coches que circulan están en `TRANSITO`, en `scripts/gran_plata.gd`. `gente_ciudad` y `estacionados_ciudad`, en `[mapa]`, suben o bajan la cantidad.
+
+Los arbustos y las copas salen de `kit.follaje()`: bolas con bultos suaves, y `shaders/ciudad.gdshader` les cala la orilla para que no se vean lisas.
+
 El acomodo se guarda en la carpeta de datos del juego la primera vez, que por eso tarda más en cargar, y se rehace solo si cambia un distrito.
 
-`_perf/distrito.tscn` con `--choques` pasa un coche fantasma por todas las calles y los elevadores buscando estorbos. `_perf/ciudad_viva.tscn` prueba el juego completo: `--maneja` recorre calles en coche, `--nada` revisa que se salga del agua, `--trafico` que nadie se atore y `--fotos=` mide cuadros y guarda capturas. Hay capturas en `docs/capturas/ciudad`.
+`_perf/distrito.tscn` con `--choques` pasa un coche fantasma por todas las calles y los elevadores buscando estorbos. `_perf/ciudad_viva.tscn` prueba el juego completo: `--maneja` recorre calles en coche, `--nada` revisa que se salga del agua, `--trafico` que nadie se atore, `--tirones` compara los cuadros más lentos con la gente y sin ella y `--fotos=` mide cuadros y guarda capturas. `_perf/distrito.tscn -- --distrito=todos --retratos --out=carpeta` retrata a la gente de cada distrito sin cargar el juego entero. `_perf/heli_muros.tscn` cruza los tres muros en helicóptero y sube a la policía a lo alto de la Torre Cobre, y `_perf/heli_luz.tscn` revisa que su reflector no pase por techos ni muros. Hay capturas en `docs/capturas/ciudad`.
 
 ## Isla Brasa
 
@@ -367,7 +371,7 @@ No se han copiado los atajos del emulador para acelerar la emulación, rebobinar
 
 La parroquia, el zócalo y el mercado comparten una explanada a 12 m sobre el Malecón. El asfalto y su colisión usan la misma cuadrícula de alturas de 2 m. El mobiliario se carga por sectores desde el centro hacia las orillas.
 
-**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Avanza a 62 m/s, sube a 15 y baja a 26, y frena solo antes de tocar el piso o una azotea. Se ajusta en `[helicoptero_cobre]` de `ajustes.cfg`. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. La Torre Cobre se pierde entre las nubes, así que tampoco vale subir a buscarle la punta.
+**Helicóptero**. El Helicóptero Cobre espera en el helipuerto de la franja sur, marcado en el radar y en el mapa con una H amarilla. Pulsa S junto a él para subir y espera a que arranque el rotor. Z sube, A baja, flecha arriba o abajo avanza o retrocede, izquierda o derecha gira y con W mantenida se desplaza de lado. Avanza a 62 m/s, sube a 15 y baja a 26, y frena solo antes de tocar el piso o una azotea. Se ajusta en `[helicoptero_cobre]` de `ajustes.cfg`. Puedes posarte en azoteas. Pulsa S ya en el suelo para bajar. Un choque fuerte o posarse en el mar lo hace explotar; vuelve a su helipuerto a los 20 segundos. Desde el helicóptero no se dispara. Sube hasta 850 m (`techo`), suficiente para pasar sobre los tres muros de la Isla Amurallada y rebasar la punta de la Torre Cobre.
 
 Atajos adicionales: ratón para mirar, clic izquierdo para disparar, clic derecho para apuntar libremente, rueda para cambiar arma, 1–5 para elegir arma, V para agacharte a pie o bucear al nadar (stick izquierdo hundido en el control) y para mirar atrás al conducir, R para recuperar, + / - para estrellas, F3 para FPS, F4 para gráficos y F6 para alternar la noche con Isla Plata activa
 Esc y P también abren la pausa; Z o Enter confirman los botones del menú
@@ -431,6 +435,8 @@ Las balas que te dan mientras vas en coche dañan el coche. Con poca vida el coc
 Hay botiquines y chalecos en banquetas y parques. Aparecen en el radar y reaparecen después de un rato
 
 Los helicópteros orbitan a 45–70 metros, con una altura base de 20–26 metros y al menos cinco metros libres entre los patines y los techos
+Llegan volando bajo y suben a 14 m/s (`subida`), así que en lo alto de una torre tardan en alcanzarte. No atraviesan muros ni edificios: los rodean o los pasan por arriba. Para verte también tienen que estar a menos de 75 m de tu altura
+El reflector se corta en lo primero que toca, sea techo, muro o piso
 Se demoran en el sector frontal de la cámara y alternan pasadas adelantadas cuando conduces rápido
 Tienen cabina redondeada, vidrio azul, patines, franja y letreros POLICÍA, con rotores principal y de cola independientes
 Las luces roja, verde y blanca parpadean; el reflector conserva su SpotLight3D y añade un cono aditivo y un círculo suave sobre el suelo, compatibles con GL Compatibility
@@ -613,6 +619,8 @@ Las animaciones de peatones fuera de pantalla se suspenden mientras continúan s
 | `assets/city/palms/distant.png` | Dieciséis vistas de la palmera para los sectores lejanos |
 | `tools/bake_palms.gd` | Generación de las vistas a partir de `palm_tree.glb` |
 | `scripts/pedestrian.gd` | Recorridos y cuerpos de peatones |
+| `scripts/ciudad_gente.gd` | Crea cerca de la cámara a la gente y los estacionados de todas las islas, y los quita al alejarte |
+| `scripts/islas_vida.gd` | Dónde va cada quien en Puerto Cobre, Isla Plata, Isla Brasa e Isla Cardenillo |
 | `art/urban_modules.blend` | Piezas de fachadas editables |
 | `assets/city/sources.json` | Fuentes y licencia de las descargas |
 
@@ -772,7 +780,7 @@ El relieve, las máscaras del suelo de Isla Brasa y la profundidad del mar se ca
 Lo que se ve de lejos son maquetas (`scripts/maqueta.gd`, `shaders/maqueta.gdshader`): una versión de pocas caras de cada edificio, hecha a partir de sus propias mallas, que aparece a la distancia en que el edificio de verdad se apaga. De noche llevan ventanas prendidas. También se guardan en `user://horneado/` y, si la ciudad cambia, se rehacen en segundo plano mientras juegas; tarda unos 15 segundos. La cámara ve hasta 4.5 km y los coches y objetos sueltos se dejan de dibujar a 480 m
 Las texturas de color de calles y banquetas están disponibles desde el inicio. El relieve y la rugosidad se cargan en segundo plano
 Se mantiene un solo mapa de sombras direccionales
-Los coches estacionados se duermen y no gastan física hasta que algo los toca. El tráfico a más de 100 m y los peatones a más de 35 m hacen su cálculo completo cada 3 o 5 pasos y en los demás solo avanzan. A más de 500 m los coches se congelan, y la gente a más de 175 m
+Los coches estacionados se duermen y no gastan física hasta que algo los toca. El tráfico a más de 100 m y los peatones a más de 28 m (45 y 9 m si quedan fuera de cuadro) hacen su cálculo completo cada 3 o 5 pasos y en los demás solo avanzan. A más de 500 m los coches se congelan, y la gente a más de 175 m
 
 ### Reglas para lugares nuevos
 

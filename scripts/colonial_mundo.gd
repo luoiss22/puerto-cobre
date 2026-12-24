@@ -6,6 +6,7 @@ extends Node3D
 ## Colonial (tools/build_colonial.py); lo que depende de la calle se arma aquí con ColonialObra.
 ## neighborhoods.gd, barrios_nuevos.gd, district_scene.gd e iconic_places.gd llaman a este nodo.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const ANCHO := 2.3  # banqueta de los barrios
 const Empalme := preload("res://scripts/empalme.gd")
 const ALTO := 0.15
@@ -756,6 +757,8 @@ func lote(model: String, p: Vector2, yaw: float, title := "") -> void:
 
 func suelto(id: String, p: Vector2, yaw := 0.0, size := 1.0, solid := false, banqueta := 0.0) -> void:
 	var xform := Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * size), CityGrid.lift(Vector3(p.x, banqueta, p.y)))
+	if id == "banca":
+		Asientos.banca(xform)
 	var sector := 104.0 if p.x < -580.0 and p.y > 320.0 else SECTOR
 	var key := [Vector2i((p / sector).floor()), id, sector]
 	if not _sueltos.has(key):

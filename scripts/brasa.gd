@@ -1031,14 +1031,14 @@ func _tabaiba(seed_value: int, tint: Color) -> ArrayMesh:
 		var r := 0.0 if k == 0 else _rng.randf_range(0.45, 0.8)
 		var at := Vector3(cos(a) * r, _rng.randf_range(0.4, 0.62) - r * 0.3, sin(a) * r)
 		var size := _rng.randf_range(0.34, 0.5)
-		t.revolve("hoja", at, [Vector2(0.0, -size * 0.8), Vector2(size * 0.75, -size * 0.45), Vector2(size, 0.0), Vector2(size * 0.72, size * 0.5), Vector2(0.0, size * 0.75)], tint.lightened(_rng.randf() * 0.15), 7)
+		t.mata(at, size, size * 0.75, tint.lightened(_rng.randf() * 0.15))
 	return t.commit()
 
 
 func _cafeto() -> ArrayMesh:
 	var t := Taller.new()
 	for item: Array in [[Vector3(0, 0.5, 0), 0.85, 1.0], [Vector3(0.25, 1.1, 0.1), 0.62, 0.8], [Vector3(-0.2, 1.3, -0.15), 0.5, 0.75]]:
-		t.shell("hoja", item[0], item[1], item[2], Color("33552c").lightened(float(item[2]) * 0.06), 9)
+		t.mata(item[0], item[1], item[2], Color("33552c").lightened(float(item[2]) * 0.06))
 	for k in 14:
 		var a := k * 2.4
 		t.box("pintura", Vector3(cos(a) * 0.72, 0.65 + (k % 5) * 0.22, sin(a) * 0.72) * Vector3(1.0 - (k % 5) * 0.1, 1, 1.0 - (k % 5) * 0.1), Vector3.ONE * 0.09, Color("b5281f"))
@@ -1051,7 +1051,7 @@ func _zoco() -> ArrayMesh:
 	t.revolve("basalto", Vector3.ZERO, [Vector2(0.0, 0.02), Vector2(2.2, 0.05), Vector2(4.4, 0.16), Vector2(5.4, 0.02), Vector2(5.8, -0.3)], Color(0.42, 0.4, 0.4), 20)
 	t.extrude("seco", Taller.sector(-1.75, 1.75, 3.7, 4.35, 14), -0.3, 0.95, Color(0.8, 0.8, 0.82), "seco", Color(0.9, 0.9, 0.9))
 	for item: Array in [[Vector3(0.2, 0, 0.1), 1.05, 0.7], [Vector3(-0.7, 0, 0.6), 0.7, 0.5], [Vector3(0.6, 0, -0.7), 0.75, 0.55]]:
-		t.shell("hoja", item[0], item[1], item[2], Color("7c9a3e"), 9)
+		t.mata(item[0], item[1], item[2], Color("7c9a3e"))
 	return t.commit()
 
 
@@ -1516,15 +1516,15 @@ func _vida() -> void:
 	trip.append_array(Isla.lane(circle, 2.6).slice(1))
 	trip.append_array(Isla.lane(down, 2.6, false))
 	var index := 0
-	var trips := [[Isla.lane(ring), 5], [Isla.lane(reverse), 5], [trip, 5], [Isla.there_and_back(Volcan.coffee_road), 2]]
-	# Un coche de cada barrio entra por un extremo y vuelve por la costera.
+	var trips := [[Isla.lane(ring), 7], [Isla.lane(reverse), 7], [trip, 7], [Isla.there_and_back(Volcan.coffee_road), 3]]
+	# Dos coches de cada barrio entran por un extremo y vuelven por la costera.
 	for title: String in Volcan.ramales:
 		var branch: Dictionary = Volcan.ramales[title]
 		var tour := (branch.camino as PackedVector2Array).duplicate()
 		var coast_length := posmod(int(branch.fin) - int(branch.inicio), ring.size())
 		for step in range(1, coast_length):
 			tour.append(ring[posmod(int(branch.fin) - step, ring.size())])
-		trips.append([Isla.lane(tour, 2.15), 1])
+		trips.append([Isla.lane(tour, 2.15), 2])
 	# Lado sur: vuelta al pueblo, el zigzag, el tubo y tres que no salen de la pista
 	var pueblo := Volcan.caleta_baja.duplicate()
 	for i in range(130, 120, -1):
@@ -1533,9 +1533,9 @@ func _vida() -> void:
 	var sale := Volcan.ring.find(parque[0])
 	for i in range(Volcan.ring.find(parque[parque.size() - 1]) - 1, sale, -1):
 		parque.append(Volcan.ring[i])
-	trips.append([Isla.lane(parque, 2.15), 1])
+	trips.append([Isla.lane(parque, 2.15), 2])
 	trips.append([Isla.there_and_back(Volcan.punta_calle), 1])
-	trips.append_array([[Isla.lane(pueblo, 2.15), 2], [Isla.there_and_back(Volcan.caleta_alta), 1], [Isla.there_and_back(Volcan.camino_sur), 2],
+	trips.append_array([[Isla.lane(pueblo, 2.15), 3], [Isla.there_and_back(Volcan.caleta_alta), 2], [Isla.there_and_back(Volcan.camino_sur), 3],
 		[Isla.there_and_back(Volcan.tubo), 1], [Isla.lane(Volcan.pista.slice(0, Volcan.pista.size() - 1), 1.4), 3]])
 	for item: Array in trips:
 		var path: PackedVector2Array = item[0]

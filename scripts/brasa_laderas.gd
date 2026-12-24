@@ -208,9 +208,9 @@ func _jardinera(p: Vector3, w: float) -> void:
 	var flor: Color = _pick([Color("ba3060"), Color("ec7048"), Color("eee0a4")])
 	for j in 5:
 		var at := p + Vector3(w * (j / 5.0 - 0.4), 0.14, 0.1)
-		shell("hoja", at, w * 0.15, rng.randf_range(0.37, 0.62), Color("658047"), 6)
+		mata(at, w * 0.15, rng.randf_range(0.37, 0.62), Color("658047"))
 		if j % 2 == 0:
-			shell("hoja", at + Vector3(0, 0.28, 0.18), 0.22, 0.27, flor, 6)
+			mata(at + Vector3(0, 0.28, 0.18), 0.22, 0.27, flor)
 
 
 func _tendedero(w: float, barrio: int) -> void:
@@ -333,7 +333,7 @@ func _espalda(w: float, h: float, fondo: float, piso: float, huecos: int, i: int
 			if (i + j) % 3 == 0:
 				box("tezontle", at + Vector3(0, -hueco * 0.5 - 0.02, -0.3), Vector3(1.3, 0.24, 0.3), W)
 				for k in 3:
-					shell("hoja", at + Vector3((k - 1) * 0.42, -hueco * 0.5 + 0.08, -0.3), 0.24, 0.32, Color("658047") if k != 1 else Color("ba3060"), 6)
+					mata(at + Vector3((k - 1) * 0.42, -hueco * 0.5 + 0.08, -0.3), 0.24, 0.32, Color("658047") if k != 1 else Color("ba3060"))
 
 
 func _azotea(barrio: int, w: float, h: float, d: float, i: int) -> void:

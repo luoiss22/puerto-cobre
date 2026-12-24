@@ -1033,20 +1033,7 @@ def trajinera(semilla, mat, lona):
 
 # ---------------------------------------------------------------- verde y muebles
 def copa(P, r, x, o, z, R, mat, n=10):
-    """Como ec.bola, pero la textura le da la vuelta: con la proyección plana los costados salían rayados"""
-    m = n // 2 + 1
-    pts, caras, uvs = [], [], []
-    for i in range(m + 1):
-        t = math.pi * i / m
-        for k in range(n):
-            a, q = TAU * k / n, R * r.uniform(.74, 1.16)
-            pts.append((x + q * math.sin(t) * math.cos(a), -(o + q * math.sin(t) * math.sin(a)), z + q * .8 * math.cos(t)))
-    for i in range(m):
-        for k in range(n):
-            caras.append((i * n + k, i * n + (k + 1) % n, (i + 1) * n + (k + 1) % n, (i + 1) * n + k))
-            u, v = TAU * R / n, math.pi * R / m
-            uvs.append([(k * u, -i * v), (k * u + u, -i * v), (k * u + u, -i * v - v), (k * u, -i * v - v)])
-    P.malla(pts, caras, mat, uvs, True)
+    kit.follaje(P, kit.gasta(r, (n // 2 + 2) * n, .74, 1.16), x, o, z, R * .95, mat)
 
 
 def sauce(semilla, h):
@@ -1064,14 +1051,14 @@ def sauce(semilla, h):
     for q in ramas + [(lx, ly, h * .97)]:
         copa(P, r, q[0], -q[1], q[2], h * r.uniform(.13, .17), r.choice(['sauce_a', 'sauce_b', 'sauce_c']), 8)
     # Cortinas de hojas que caen casi hasta el suelo
-    n = 150 if kit.NIVEL == 0 else 70 if kit.NIVEL == 1 else 15
+    n = 210 if kit.NIVEL == 0 else 80 if kit.NIVEL == 1 else 15
     for k in range(n):
         g = random.Random(semilla * 1000 + k)
         a = g.uniform(0, TAU)
         R = h * (.12 + .3 * math.sqrt(g.random()))
         z1 = h * g.uniform(.74, .98) - R * .22
         z0 = max(1.5, z1 - h * g.uniform(.3, .72))
-        w = h * g.uniform(.03, .055) * (1, 1.6, 2.6)[kit.NIVEL]
+        w = h * g.uniform(.014, .028) * (1, 2.2, 4.6)[kit.NIVEL]
         x, y = lx + R * math.cos(a), ly + R * math.sin(a)
         t = a + math.pi / 2 + g.uniform(-.6, .6)
         dx, dy = math.cos(t) * w, math.sin(t) * w

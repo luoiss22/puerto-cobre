@@ -453,20 +453,33 @@ static func deck_y(x: float, z: float) -> float:
 	return puente_y(x)
 
 
+## Coches en cada calle con tráfico (en las rondas, por sentido) y de cuáles, según el rumbo (ver FLOTA en
+## gran_plata_mundo.gd). En las que miden menos de avenida nadie se estaciona
+const TRANSITO := {
+	"Ronda de la Ribera": [5, "campo"], "Ronda de los Campos": [5, "campo"], "Ronda de la Ciudad": [9, "ciudad"], "Ronda Real": [6, "lujo"],
+	"Calzada del Puente": [8, "ciudad"], "Avenida de los Tilos": [3, "lujo"], "Avenida de las Magnolias": [5, "lujo"], "Avenida de los Cisnes": [3, "lujo"],
+	"Paseo de las Magnolias": [3, "lujo"], "Calle del Estaño": [5, "carga"], "Calle de la Laminadora": [4, "carga"], "Calle de los Caldereros": [3, "carga"],
+	"Calle del Caravasar": [3, "ciudad"], "Calle de los Curtidores": [3, "ciudad"], "Camino de la Viña": [2, "lujo"],
+}
+
+
 static func _recorridos() -> void:
-	for item: Array in [["Ronda de la Ribera", 4], ["Ronda de los Campos", 3], ["Ronda de la Ciudad", 4], ["Ronda Real", 3]]:
+	for nombre: String in ["Ronda de la Ribera", "Ronda de los Campos", "Ronda de la Ciudad", "Ronda Real"]:
+		var item := [nombre] + (TRANSITO[nombre] as Array)
 		var ring: PackedVector2Array = (calles[item[0]] as PackedVector2Array).slice(0, -1)
-		recorridos.append([Isla.lane(ring, 2.7), item[1]])
+		recorridos.append([Isla.lane(ring, 2.7), item[1], item[2]])
 		ring.reverse()
-		recorridos.append([Isla.lane(ring, 2.7), item[1]])
+		recorridos.append([Isla.lane(ring, 2.7), item[1], item[2]])
 	# De la ribera al palacio, de ida y vuelta por la calzada del puente
 	var subida: PackedVector2Array = calles["Calzada del Puente"]
-	recorridos.append([Isla.there_and_back(subida.slice(3, -4)), 4])
+	recorridos.append([Isla.there_and_back(subida.slice(3, -4)), TRANSITO["Calzada del Puente"][0], "ciudad"])
 	# Las avenidas de los distritos, de ida y vuelta. No llegan a las puntas para dar la vuelta con espacio
-	for item: Array in [["Avenida de los Tilos", 2], ["Avenida de las Magnolias", 3], ["Avenida de los Cisnes", 2], ["Paseo de las Magnolias", 2], ["Calle del Estaño", 2], ["Calle de la Laminadora", 2]]:
-		var linea: PackedVector2Array = calles.get(item[0], PackedVector2Array())
+	for nombre: String in TRANSITO:
+		if nombre.begins_with("Ronda") or nombre.begins_with("Calzada"):
+			continue
+		var linea: PackedVector2Array = calles.get(nombre, PackedVector2Array())
 		if linea.size() > 8:
-			recorridos.append([Isla.there_and_back(linea.slice(1, -1)), item[1]])
+			recorridos.append([Isla.there_and_back(linea.slice(1, -1)), TRANSITO[nombre][0], TRANSITO[nombre][1]])
 
 
 static func piso(index: int) -> int:

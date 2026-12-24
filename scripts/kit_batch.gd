@@ -5,6 +5,7 @@ extends RefCounted
 ## Un sector tiene 64 m de lado: lejos se apaga entero y de cerca cuesta una
 ## llamada de dibujo por modelo. Las colisiones son cajas de la planta de cada pieza.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const SECTOR := 64.0
 
 ## Lado del sector de este lote; los árboles sueltos de una ladera usan sectores
@@ -19,6 +20,8 @@ var _shapes := {}
 
 ## `paint` en negro deja el color horneado. `solid` agrega la caja de colisión.
 func add(id: String, xform: Transform3D, paint := Color(0, 0, 0), solid := false) -> void:
+	if id.begins_with("puesto_"):
+		Asientos.puesto(xform)
 	var sector := Vector2i(floori(xform.origin.x / sector_size), floori(xform.origin.z / sector_size))
 	var key := [sector, id]
 	if not _items.has(key):

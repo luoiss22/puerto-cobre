@@ -17,7 +17,6 @@ const SIDE_SPEED := 22.0
 const FLARE := 0.8
 const TOUCHDOWN := 3.5
 const TURN_SPEED := 1.5
-const CEILING := 160.0
 const CRASH_SPEED := 14.0
 const RESPAWN_SECONDS := 20.0
 
@@ -30,6 +29,8 @@ var camera_extra := 0.0
 var forward_speed := Ajustes.num("helicoptero_cobre", "velocidad")
 var climb_speed := Ajustes.num("helicoptero_cobre", "subida")
 var descent_speed := Ajustes.num("helicoptero_cobre", "bajada")
+## Hasta dónde sube: libra los muros de la Isla Amurallada, la presa, el volcán y la punta de la Torre Cobre
+var ceiling := Ajustes.num("helicoptero_cobre", "techo")
 var piloted := false
 var wrecked := false
 var ground_speed := 0.0
@@ -185,11 +186,6 @@ func _physics_process(delta: float) -> void:
 		var goal := lift * climb_speed
 		if lift < 0.0:
 			goal = lift * minf(descent_speed, TOUCHDOWN + _clearance() * FLARE)
-		# Sobre Isla Brasa el techo sube para poder librar el filo del volcán y bajar a La Caldera
-		var ceiling := CEILING + (90.0 if Volcan.contains(Vector2(global_position.x, global_position.z)) else 0.0)
-		# Y junto a la presa, para pasar por encima del muro. Sube poco a poco al acercarse
-		if Ensanche.enabled:
-			ceiling += 200.0 * smoothstep(1000.0, 560.0, Vector2(global_position.x, global_position.z).distance_to(Presa.punto(0.0, -200.0)))
 		if global_position.y > ceiling:
 			goal = minf(goal, (ceiling - global_position.y) * 0.5)
 		# Con el rotor a medias no sostiene todo el peso

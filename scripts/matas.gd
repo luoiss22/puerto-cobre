@@ -19,8 +19,13 @@ static func malla(tipo: String) -> Mesh:
 				_mallas[tipo] = _organo()
 			"agave":
 				_mallas[tipo] = load("res://scripts/campo_valle.gd")._malla_agave()
-			_:
+			"pasto":
 				_mallas[tipo] = _pasto()
+			_:
+				# "mata_" y su color: redonda, de un metro de radio
+				var t := preload("res://scripts/brasa_taller.gd").new()
+				t.mata(Vector3.ZERO, 1.0, 1.0, Color(tipo.trim_prefix("mata_")))
+				_mallas[tipo] = t.commit()
 	return _mallas[tipo]
 
 

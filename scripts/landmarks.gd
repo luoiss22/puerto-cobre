@@ -4,6 +4,7 @@ extends Node3D
 ## En el malecón: bancas con botes junto al muro. En cada plaza: fuente redonda, bancas,
 ## botes, macetas, un gabinete de luz y un carrito de café con mesitas.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const ROOT := "res://assets/city/landmarks/%s/%s.gltf"
 const STONE := Color("b9a585")
 
@@ -343,6 +344,7 @@ func _cylinder(base: Vector3, top: float, bottom: float, height: float, material
 
 ## Banca de calle del kit modular, armada con respaldo y dos descansabrazos (2.4 m)
 func _bench(where: Transform3D) -> void:
+	Asientos.banca(where)
 	var parts := ["legs_single", "legs_double", "seat", "seat_back", "back_support_r", "back_support_l", "arm_rest_01", "arm_rest_02", "crossbar"]
 	_kit_mesh("modular_street_seating", parts, Vector3(1.16, 0.0, 0.0), 1.0, where, 55.0)
 	_box_collider_at(Vector3(2.4, 0.9, 0.75), where, Vector3(0.0, 0.45, -0.05))

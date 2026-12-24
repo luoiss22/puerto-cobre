@@ -69,6 +69,7 @@ static func build(lines: Array[float]) -> void:
 	walks.clear()
 	stairs.clear()
 	decks.clear()
+	CityGrid._deck_count = -1
 	_taps.clear()
 	_bins.clear()
 	_graph.clear()

@@ -102,7 +102,7 @@ func escalinata(a: Vector2, b: Vector2, w: float) -> void:
 				block("aplanado", Vector3(q.x, y + 0.12, q.y), Vector3(0.45, 1.3, 2.3), CAL, giro)
 				if i % 16 == 0:
 					revolve("tezontle", Vector3(q.x, y + 0.76, q.y), [Vector2(0.2, 0), Vector2(0.34, 0.4), Vector2(0.28, 0.44)], W, 8)
-					shell("hoja", Vector3(q.x, y + 1.14, q.y), 0.42, 0.5, [Color("ba3060"), VERDE, Color("ec7048")][(i / 16) % 3], 7)
+					mata(Vector3(q.x, y + 1.14, q.y), 0.42, 0.5, [Color("ba3060"), VERDE, Color("ec7048")][(i / 16) % 3])
 		if i % 26 == 13:
 			var q := p + n * (w * 0.5 + 0.25)
 			beam("metal", Vector3(q.x, y, q.y), Vector3(q.x, y + 3.4, q.y), 0.11, HIERRO)
@@ -774,7 +774,7 @@ func base() -> void:
 	for k in 16:
 		var c := Vector3(rng.randf_range(-56, 56), 0.1, rng.randf_range(-15, -5))
 		for j in 4:
-			shell("hoja", c + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)), 0.3, 0.35, Color("8a8f56"), 5)
+			mata(c + Vector3(rng.randf_range(-0.7, 0.7), 0, rng.randf_range(-0.7, 0.7)), 0.3, 0.35, Color("8a8f56"))
 	# Círculo del helicóptero
 	var h := Vector3(-46.0, 0.0, 4.0)
 	extrude("hormigon", disc(h, 7.5, 28), -0.3, 0.12, CENIZA, "hormigon", CENIZA.lightened(0.15))
@@ -1244,7 +1244,7 @@ func panteon() -> void:
 				box("aplanado", c + Vector3(0, 1.3, -0.5), Vector3(0.2, 1.9, 0.2), CAL)
 				box("aplanado", c + Vector3(0, 1.6, -0.5), Vector3(1.0, 0.2, 0.2), CAL)
 			for k in 3:
-				shell("hoja", c + Vector3((k - 1) * 0.35, 0.65, 1.1), 0.2, 0.24, [MIEL, BARRO, UVA][k], 5)
+				mata(c + Vector3((k - 1) * 0.35, 0.65, 1.1), 0.2, 0.24, [MIEL, BARRO, UVA][k])
 			box("luz_ambar", c + Vector3(0.4, 0.75, 0.2), Vector3(0.1, 0.2, 0.1), W)
 	lamp(Vector3(0, 2.6, 0), Color("ffb060"), 13.0, 1.8)
 	_paseo([Vector2(0, -9.5), Vector2(0, -2), Vector2(0, 6)])
@@ -1337,7 +1337,7 @@ func milpa() -> void:
 						var at := Vector3(x, 0.1, z)
 						face("hoja", [at - d * 0.3, at + d * 0.3, at + d * 1.2 + Vector3(0, h * 0.75, 0), at + Vector3(0, h, 0), at - d * 1.2 + Vector3(0, h * 0.7, 0)], c, Vector3(-d.z, 0.2, d.x))
 				else:
-					shell("hoja", Vector3(x, 0.1, z), 0.42, h, c, 6)
+					mata(Vector3(x, 0.1, z), 0.42, h, c)
 			x += 1.15 if maiz else 1.3
 	viga("tablas_viejas", Vector3(0, 0, 0), Vector3(0, 2.3, 0), 0.12, MADERA)
 	beam("tablas_viejas", Vector3(-1.0, 1.7, 0), Vector3(1.0, 1.7, 0), 0.1, MADERA)

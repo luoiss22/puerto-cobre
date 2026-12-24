@@ -3,6 +3,7 @@ extends Node3D
 ## Orilla de Puerto Cobre sobre el relieve de costa.gd: marina con puente levadizo, malecón con
 ## ciclovía y canchas al oriente, muelle de carga al norte, miradores al poniente y roca en las puntas.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const Levadizo := preload("res://scripts/puente_levadizo.gd")
 const SURFACE_SHADER: Shader = preload("res://shaders/surface.gdshader")
 const MALECON_SHADER: Shader = preload("res://shaders/malecon.gdshader")
@@ -126,6 +127,7 @@ func _soltar_pisos() -> void:
 
 
 func _banca(base: Transform3D) -> void:
+	Asientos.banca(base)
 	_box(base, Vector3(0, 0.45, 0), Vector3(2.0, 0.08, 0.5), MADERA, true)
 	_box(base, Vector3(0, 0.85, -0.24), Vector3(2.0, 0.45, 0.07), MADERA)
 	for s: float in [-0.8, 0.8]:

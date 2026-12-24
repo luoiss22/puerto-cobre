@@ -38,6 +38,7 @@ func build() -> void:
 	_material.shader = preload("res://shaders/ciudad.gdshader")
 	_material.set_shader_parameter("capas", _capas())
 	Obra.limpia()
+	preload("res://scripts/ciudad_vida.gd").limpia()
 	for id in Ciudad.ids():
 		var obra: Obra = (load(Ciudad.CARPETA + id + ".gd") as Script).new()
 		obra.id = id
@@ -65,6 +66,7 @@ func build() -> void:
 		for item in obra.puestas:
 			usados[item[0]] = true
 		print("CIUDAD %s: %d piezas de %d modelos en %d ms; no cupieron %s" % [obra.id, obra.puestas.size(), usados.size(), Time.get_ticks_msec() - t, obra.rechazos])
+		print("VIDA %s: %d caminan, %d parados, %d coches estacionados" % [obra.id, obra.cuantos.reduce(func(a: int, b: int) -> int: return a + b, 0), obra.parados.size(), obra.estacionados.size()])
 	if not sirve:
 		Horneado.guardar("acomodo_ciudad", guarda)
 	_repartir()
@@ -79,7 +81,7 @@ func build() -> void:
 ## Cambia cuando cambia cualquier cosa que mueva las casas de lugar; el terreno ya va en el sello de Horneado
 func _firma() -> String:
 	var texto := Ciudad.solo
-	var rutas := ["res://scripts/ciudad_obra.gd", "res://scripts/distritos/base_trazo.gd", "res://scripts/kit_batch.gd", "res://assets/city/kits/kits.res"]
+	var rutas := ["res://scripts/ciudad_obra.gd", "res://scripts/ciudad_vida.gd", "res://scripts/distritos/base_trazo.gd", "res://scripts/kit_batch.gd", "res://assets/city/kits/kits.res"]
 	for id in Ciudad.ids():
 		rutas.append(Ciudad.CARPETA + id + ".gd")
 		rutas.append("res://assets/ciudad/%s.bin" % id)
@@ -88,25 +90,13 @@ func _firma() -> String:
 	return texto
 
 
-## Gente que camina por las banquetas y plazas de los distritos. Lejos se congela (isla_mundo.gd)
+## Gente y coches estacionados; van apareciendo cerca de la cámara (ciudad_gente.gd)
 func poblar(mundo: Node) -> int:
-	var n := 0
-	for obra: Obra in obras:
-		for linea: PackedVector2Array in obra.paseantes:
-			for k in (2 if Obra.largo(linea) > 70.0 else 1):
-				var ruta := PackedVector3Array()
-				for q in linea:
-					ruta.append(Vector3(q.x, obra.suelo(q) + 0.06, q.y))
-				for i in range(linea.size() - 2, 0, -1):
-					ruta.append(ruta[i])
-				var persona := Pedestrian.new()
-				persona.route = ruta
-				persona.raised_walkway = true
-				persona.start_segment = (k * linea.size() + n) % ruta.size()
-				persona.outfit = n * 7 + k
-				mundo.add_child(persona)
-				n += 1
-	return n
+	var gente := preload("res://scripts/ciudad_gente.gd").new()
+	gente.name = "CiudadGente"
+	mundo.add_child(gente)
+	gente.build(obras)
+	return gente.lugares.size()
 
 
 static var _apagadas := {}

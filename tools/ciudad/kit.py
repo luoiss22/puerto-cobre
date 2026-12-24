@@ -161,16 +161,67 @@ class Pieza(dm.Pieza):
 
 
 dm.Pieza = Pieza
-_bola = ec.bola
+def follaje(P, q, x, o, z, R, mat, aplasta=.8, hojas=1.):
+    """Bola de hojas: redonda, con bultos suaves y hojas que asoman para que la orilla no salga recta. q: su propio
+    azar. hojas: 0 sin puntas. Lo que no es de hojas (piedras, frutas) sale liso"""
+    n, m, puntas = next(c[1:] for c in (((.13, 4, 2, 0), (.22, 5, 3, 0), (.4, 7, 4, 5), (.8, 8, 5, 8), (1.5, 9, 6, 8), (99, 10, 7, 10)),
+                                        ((.8, 6, 3, 0), (1.5, 7, 4, 0), (99, 8, 5, 0)), ((99, 6, 4, 0),))[NIVEL] if R < c[0])
+    verde = dm._mats[mat]['clase'] == HOJA if mat in dm._mats else False
+    f = [q.uniform(0, math.tau) for _ in range(5)]
+    c = (x, -o, z)
+
+    def en(t, a, k=1.):
+        d = R * k * (1 + .09 * math.sin(3 * a + f[0]) * math.sin(2 * t + f[1]) + .07 * math.sin(2 * a + f[2]) * math.sin(3 * t + f[3]))
+        return (x + d * math.sin(t) * math.cos(a), -o + d * math.sin(t) * math.sin(a), z + d * aplasta * math.cos(t))
+
+    pts, caras = [en(math.pi, 0.)], []
+    for i in range(1, m):
+        for k in range(n):
+            pts.append(en(math.pi * (1 - i / m), math.tau * (k + .5 * (i % 2)) / n + f[4], q.uniform(.95, 1.05)))
+    pts.append(en(0., 0.))
+    for k in range(n):
+        j = (k + 1) % n
+        caras.append((0, 1 + j, 1 + k))
+        for i in range(m - 2):
+            a, b, s = 1 + i * n, 1 + (i + 1) * n, i % 2
+            # Los anillos van corridos medio lado: triángulos parejos, sin meridianos que se noten
+            caras += [(a + k, a + j, b + k), (a + j, b + j, b + k)] if s else [(a + k, a + j, b + j), (a + k, b + j, b + k)]
+        caras.append((1 + (m - 2) * n + k, 1 + (m - 2) * n + j, len(pts) - 1))
+    if verde:
+        for _ in range(int(puntas * hojas)):
+            t, a = math.acos(q.uniform(-.7, .97)), q.uniform(0, math.tau)
+            b, giro, l = en(t, a, .93), q.uniform(0, math.tau), max(.1, min(.34, R * .34)) * q.uniform(.8, 1.25)
+            d = Vector((math.sin(t) * math.cos(a), math.sin(t) * math.sin(a), math.cos(t)))
+            e = d.orthogonal().normalized()
+            e = e * math.cos(giro) + d.cross(e) * math.sin(giro)
+            w = d.cross(e) * l * .42
+            b, sale = Vector(b), (e * .8 + d * .6) * l
+            k = len(pts)
+            pts += [tuple(b + w), tuple(b + sale * 1.15), tuple(b - w)]
+            caras.append((k, k + 1, k + 2))
+    uvs = []
+    for cara in caras:
+        # Cada cara toma la textura desde donde mira, para que las hojas no se estiren
+        v = [abs(sum(pts[i][e] for i in cara) / len(cara) - c[e]) * (1, 1, 1.15)[e] for e in range(3)]
+        a, b = ((1, 2), (0, 2), (0, 1))[v.index(max(v))]
+        uvs.append([(pts[i][a] * 1.3, pts[i][b] * 1.3) for i in cara])
+    P.malla(pts, caras, mat, uvs, True)
+
+
+def gasta(r, veces, a=.72, b=1.18):
+    """Las bolas de antes sacaban un número por vértice: se sigue sacando para que las casas salgan iguales"""
+    s = 0.
+    for _ in range(veces):
+        s = r.uniform(a, b)
+    return random.Random(int(s * 1e9))
 
 
 def _bola_nivel(P, r, x, o, z, R, mat, n=10):
     """Las matas chicas desaparecen de lejos; las grandes pierden lados. Siempre gasta el mismo azar"""
-    k = len(P.f)
-    marcas = len(P.v), len(P.uv)
-    _bola(P, r, x, o, z, R, mat, 4 if R < .27 else min(n, 8))
-    if NIVEL and R < (0, .3, .9)[NIVEL]:
-        del P.f[k:], P.m[k:], P.liso[k:], P.v[marcas[0]:], P.uv[marcas[1]:]
+    n = 4 if R < .27 else min(n, 8)
+    q = gasta(r, (n // 2 + 2) * n)
+    if R >= (0, .3, .9)[NIVEL]:
+        follaje(P, q, x, o, z, R * .95, mat)
 
 
 ec.bola = _bola_nivel

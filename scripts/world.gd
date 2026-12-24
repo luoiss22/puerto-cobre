@@ -28,6 +28,7 @@ var _parks: Array[Vector2] = []
 func _ready() -> void:
 	_load_paving_detail(get_tree(), _material(ASPHALT), _material(SIDEWALK))
 	_rng.seed = Ajustes.entero("mapa", "semilla")
+	preload("res://scripts/asientos.gd").limpia()
 	var border := CityGrid.border()
 	CityGrid.prepare_terrain()
 	var edge: Array[Material] = [_material(Color("b6a38a")), _material(Color("6d8a55")), _material(PASEO), _material(PATIO)]
@@ -119,6 +120,7 @@ func _ready() -> void:
 		isla.name = "Isla"
 		add_child(isla)
 		isla.build()
+	var distritos: Array = []
 	if GranPlata.enabled:
 		var grande := preload("res://scripts/gran_plata_mundo.gd").new()
 		grande.name = "GranPlata"
@@ -134,7 +136,7 @@ func _ready() -> void:
 			ciudad.name = "Ciudad"
 			add_child(ciudad)
 			ciudad.build()
-			ciudad.poblar(self)
+			distritos = ciudad.obras
 	if Volcan.enabled:
 		var volcan := preload("res://scripts/volcan_mundo.gd").new()
 		volcan.name = "Volcan"
@@ -153,6 +155,12 @@ func _ready() -> void:
 	_spawn_parked()
 	_spawn_parked_in_districts()
 	_spawn_pickups()
+	# Gente y estacionados que van apareciendo cerca de ti, en la ciudad amurallada y en las demás islas
+	var gente := preload("res://scripts/ciudad_gente.gd").new()
+	gente.name = "CiudadGente"
+	add_child(gente)
+	gente.build(distritos)
+	gente.islas()
 	add_child(CityNavigation.new())
 	call_deferred("_mark_parking")
 	var far_view := Maqueta.new()
@@ -537,7 +545,7 @@ func _spawn_parked_in_districts() -> void:
 		if spot.length() < 75.0 or StreetPlan.zone(at) == StreetPlan.GRID or StreetLayouts.dren_depth(at) > 0.2:
 			continue
 		# Lejos de los cruces y de otra calle que pase junto
-		if StreetPlan.street_distance(at + normal * 4.0) < StreetPlan.AVENIDA + 0.5:
+		if StreetPlan.street_distance(at + normal * 4.0) < StreetPlan.AVENIDA + 0.5 or preload("res://scripts/islas_vida.gd").vuelta(at):
 			continue
 		var crowded := false
 		for other in placed:

@@ -442,4 +442,4 @@ func cueva(seed_value: int, w: float, h: float, depth: float) -> void:
 		var px := rng.randf_range(-hw + 0.7, hw - 0.7)
 		if absf(px - dx) > 0.9:
 			revolve("tezontle", Vector3(px, 0, 0.45), [Vector2(0.17, 0), Vector2(0.27, 0.42), Vector2(0.2, 0.44)], W, 8)
-			shell("hoja", Vector3(px, 0.42, 0.45), 0.32, 0.4, _pick([Color("5f7d3f"), Color("7a3f55"), Color("6f8f6a")]), 8)
+			mata(Vector3(px, 0.42, 0.45), 0.32, 0.4, _pick([Color("5f7d3f"), Color("7a3f55"), Color("6f8f6a")]))

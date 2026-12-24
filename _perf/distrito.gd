@@ -13,6 +13,10 @@ var fps := false
 var noche := false
 ## Pasa un coche fantasma por todas las calles y una persona por sus paseos, buscando estorbos
 var choques := false
+## --gente: con su gente y sus coches estacionados. --retratos: además, de cerca a alguien sentado y a alguien
+## bailando o comprando en cada distrito
+var gente := false
+var retratos := false
 var ciudad: Mundo
 var camara: Camera3D
 var fotos: Array[Array] = []
@@ -29,6 +33,8 @@ func _ready() -> void:
 		if a == "--aerea": aerea = true
 		if a == "--fps": fps = true
 		if a == "--noche": noche = true
+		if a == "--gente" or a == "--retratos": gente = true
+		if a == "--retratos": retratos = true
 		if a == "--choques": choques = true
 	Ciudad.solo = "" if ids == "todos" else ids
 	DirAccess.make_dir_recursive_absolute(out)
@@ -78,6 +84,20 @@ func _ready() -> void:
 	camara.far = 4000.0
 	add_child(camara)
 	camara.make_current()
+	if gente:
+		t = Time.get_ticks_msec()
+		print("GENTE %d lugares en %d ms" % [ciudad.poblar(self), Time.get_ticks_msec() - t])
+	if retratos:
+		var vida := preload("res://scripts/ciudad_vida.gd")
+		for obra in ciudad.obras:
+			for hace: int in [vida.SENTADO, vida.BAILA, vida.PLATICA]:
+				var estos: Array = obra.parados.filter(func(g: Array) -> bool: return g[2] == hace)
+				if estos.is_empty() or (hace == vida.PLATICA and obra.parados.any(func(g: Array) -> bool: return g[2] == vida.BAILA)):
+					continue
+				var g: Array = estos[estos.size() / 3]
+				var q: Vector2 = g[0]
+				var ojo := q + Vector2.from_angle(float(g[1]) + 0.6) * (3.2 if hace == vida.SENTADO else 6.0)
+				fotos.append(["%s_%d" % [obra.id, hace], Vector3(ojo.x, CityGrid.ground_y(ojo.x, ojo.y) + 1.5, ojo.y), Vector3(q.x, CityGrid.ground_y(q.x, q.y) + 0.9, q.y)])
 	if vistas != "":
 		for linea: String in FileAccess.get_file_as_string(vistas).split("\n", false):
 			var n := linea.strip_edges().split(" ", false)
@@ -275,7 +295,7 @@ func _process(delta: float) -> void:
 		return
 	if cual >= 0 and espera < 0:
 		# Espera a que termine de cargar lo de cerca
-		espera = (90 if fps else 8) if ciudad.quieta() else -1
+		espera = (300 if gente else 90 if fps else 8) if ciudad.quieta() else -1
 		return
 	cual += 1
 	if cual >= fotos.size():

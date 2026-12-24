@@ -5,6 +5,7 @@ extends Node3D
 ## Los modelos de kit se dibujan con MultiMesh por sector (KitBatch) y comparten un
 ## solo material. Lo hecho por código va junto en un GeoBatch por barrio.
 
+const Asientos := preload("res://scripts/asientos.gd")
 const Neighborhoods := preload("res://scripts/neighborhoods.gd")
 const SURFACE_SHADER: Shader = preload("res://shaders/surface.gdshader")
 
@@ -339,6 +340,7 @@ func _bench_ring(center: Vector2, radius: float, count: int) -> void:
 		var at := center + Vector2.from_angle(angle) * radius
 		var facing := center - at
 		var base := _at(at, 0.0, atan2(facing.x, facing.y))
+		Asientos.banca(base)
 		_box(Vector3(2.2, 0.12, 0.6), base.translated_local(Vector3(0, 0.48, 0)), "8c5a36", true)
 		_box(Vector3(2.2, 0.55, 0.1), base.translated_local(Vector3(0, 0.8, -0.28)), "8c5a36")
 		for side: float in [-0.9, 0.9]:
@@ -508,8 +510,14 @@ func _mirador(peak: Vector2) -> void:
 	for i in 6:
 		var at := peak + Vector2.from_angle(TAU * i / 6.0 + 0.3) * 10.5
 		var facing := at - peak
-		var bench := _at(at, 0.4, atan2(facing.x, facing.y) + PI)
-		_box(Vector3(2.2, 0.12, 0.6), bench.translated_local(Vector3(0, 0.48, 0)), "8c5a36", true)
+		var bench := _at(at, 0.0, atan2(facing.x, facing.y) + PI)
+		# Sobre la losa, no sobre la ladera de abajo
+		bench.origin.y = base.origin.y + 0.05
+		# Sin respaldo: se sientan viendo a la ciudad
+		Asientos.banca(bench.rotated_local(Vector3.UP, PI))
+		_box(Vector3(2.2, 0.1, 0.6), bench.translated_local(Vector3(0, 0.43, 0)), "8c5a36", true)
+		for s: float in [-0.8, 0.8]:
+			_g.box(Vector3(0.24, 0.38, 0.46), bench.translated_local(Vector3(s, 0.19, 0)), cantera)
 	for i in 4:
 		_prop("farol_colonial", peak + Vector2.from_angle(TAU * i / 4.0 + PI / 4.0) * 13.5)
 

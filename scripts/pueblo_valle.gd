@@ -4,6 +4,7 @@ extends RefCounted
 ## el Camino Real cruza el Camino de la Hacienda. Las calles se trazan en scripts/ensanche.gd y los
 ## edificios propios salen de tools/build_pueblo.py.
 
+const Matas := preload("res://scripts/matas.gd")
 const CASAS := ["adobe_larga", "adobe_ele", "adobe_chica", "teja_corredor", "baja_a", "tendajon", "portal_teja"]
 const LAURELES := ["fresno_3", "fresno_5", "fresno_4"]
 
@@ -202,9 +203,11 @@ func _huerta(p: Vector2) -> void:
 		var x := -2.4 + k * 1.2
 		b._box(Vector3(0.62, 0.2, 5.4), b._at(p + Vector2(x, 0), 0.06), "5b412c")
 		var verde: String = ["4f7f35", "7fa040", "3f6f3a", "8a9a3c", "5f8f46"][k]
+		var matas: Array[Transform3D] = []
 		for i in 8:
 			var alto := [0.35, 0.22, 0.75, 0.28, 0.5][k] as float
-			b._g.sphere(0.24, b._at(p + Vector2(x, -2.4 + i * 0.68), 0.14 + alto * 0.5).scaled_local(Vector3(1.0, alto / 0.48, 1.0)), b._g.material(Color(verde)), 6)
+			matas.append(b._at(p + Vector2(x, -2.4 + i * 0.68), 0.16 + alto * 0.15, i * 2.4 + k).scaled_local(Vector3(0.27, alto * 0.95, 0.27)))
+		Matas.sembrar(b, "mata_" + verde, matas, 90.0)
 
 
 func _tendedero(p: Vector2) -> void:

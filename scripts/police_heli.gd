@@ -5,6 +5,11 @@ extends Node3D
 
 const Piezas := preload("res://scripts/heli_piezas.gd")
 const MODEL: PackedScene = preload("res://assets/vehicles/heli/policia.glb")
+## Metros que deja libres sobre los techos
+const LIBRE := 6.5
+const ACELERA := 16.0
+## Radio del haz donde toca el piso
+const ANCHO_HAZ := 3.5
 const GROUND_LIGHT: Shader = preload("res://shaders/heli_ground_light.gdshader")
 
 var target: Node3D
@@ -24,6 +29,8 @@ var _tail_rotor: Node3D
 var _spot: SpotLight3D
 var _fire_timer: float = 2.0
 var _flight_time: float = 0.0
+## Segundos sin línea libre hacia ti
+var _blind_time: float = 0.0
 var _navigation: Array[MeshInstance3D] = []
 var _beam: MeshInstance3D
 var _ground_light: MeshInstance3D
@@ -59,6 +66,8 @@ func _ready() -> void:
 	_spot.spot_angle = 12.0
 	_spot.light_energy = 4.0
 	_spot.light_color = Color(1.0, 0.97, 0.85)
+	# Sin sombra, la luz atravesaba techos y paredes
+	_spot.shadow_enabled = true
 	add_child(_spot)
 	reset_physics_interpolation()
 
@@ -96,18 +105,12 @@ func _physics_process(delta: float) -> void:
 		var radius := orbit_radius * (0.5 if searching else 1.0)
 		goal = center + Vector3(cos(orbit_angle) * radius, 0.0, sin(orbit_angle) * radius)
 		goal += motion.limit_length(30.0) * lead * 0.6
-		goal.y = maxf(center.y + altitude, _roof_height(goal) + 6.5)
+		goal.y = maxf(center.y + altitude, _roof_height(goal) + LIBRE)
 	else:
 		goal = global_position + Vector3(0.0, 12.0, -40.0)
-	var desired := (goal - global_position).limit_length(Ajustes.num("helicopteros", "velocidad_maxima"))
-	_velocity = _velocity.move_toward(desired, 16.0 * delta)
-	global_position += _velocity * delta
-	if has_target:
-		# Comprueba también el trayecto próximo, antes de cruzar el borde de un techo
-		var safe_height := maxf(_roof_height(global_position), _roof_height(global_position + _velocity * 0.8)) + 6.5
-		if global_position.y < safe_height:
-			global_position.y = safe_height
-			_velocity.y = maxf(_velocity.y, 0.0)
+	_blind_time = _blind_time + delta if has_target and not _choca(global_position, center + Vector3.UP).is_empty() else 0.0
+	goal.y = minf(goal.y, Ajustes.num("helicoptero_cobre", "techo"))
+	_vuela(goal, delta)
 	var look := (center - global_position) if has_target else _velocity
 	look.y = 0.0
 	if look.length() > 0.5:
@@ -226,7 +229,7 @@ func _build_lights() -> void:
 	_beam = MeshInstance3D.new()
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.1
-	cone.bottom_radius = 3.5
+	cone.bottom_radius = ANCHO_HAZ
 	cone.height = 1.0
 	cone.radial_segments = 32
 	cone.cap_top = false
@@ -254,17 +257,78 @@ func _build_lights() -> void:
 	add_child(_ground_light)
 
 
+## Vuela hacia el punto sin meterse en nada: si hay un muro o un edificio enfrente, frena y sube por fuera
+func _vuela(goal: Vector3, delta: float) -> void:
+	var climb := Ajustes.num("helicopteros", "subida")
+	var desired := (goal - global_position).limit_length(Ajustes.num("helicopteros", "velocidad_maxima"))
+	desired.y = clampf(desired.y, -climb, climb)
+	var heading := Vector3(desired.x, 0.0, desired.z)
+	if heading.length() > 0.5:
+		# Lo que tarda en frenar, visto a la altura de la cabina y a la que debe dejar libre abajo
+		var pace := maxf(heading.length(), Vector2(_velocity.x, _velocity.z).length())
+		var reach := heading.normalized() * (10.0 + pace * pace / (2.0 * ACELERA))
+		for drop: float in [0.0, LIBRE - 0.5]:
+			var from := global_position + Vector3.DOWN * drop
+			var hit := _choca(from, from + reach)
+			if hit.is_empty():
+				continue
+			var gap := from.distance_to(hit["position"])
+			# Se detiene a unos metros de la pared y sigue de lado
+			var wall := Vector3(hit["normal"].x, 0.0, hit["normal"].z).normalized()
+			var toward := heading.dot(wall)
+			if toward < 0.0:
+				heading += wall * maxf(0.0, -toward - 0.7 * sqrt(2.0 * ACELERA * maxf(0.0, gap - 9.0)))
+			# A una torre muy alta le da la vuelta; si ni así te encuentra, la pasa por arriba
+			var over := from + Vector3.UP * 45.0
+			if goal.y < global_position.y + 10.0 and _blind_time < 5.0 and not _choca(over, over + reach).is_empty():
+				var side := wall.cross(Vector3.UP)
+				heading += side * (10.0 if side.dot(Vector3(-sin(orbit_angle), 0.0, cos(orbit_angle))) > 0.0 else -10.0)
+				desired = Vector3(heading.x, desired.y, heading.z)
+			else:
+				desired = Vector3(heading.x, climb, heading.z)
+	var roof := _roof_height(global_position) + LIBRE
+	if global_position.y < roof:
+		desired.y = climb
+	_velocity = _velocity.move_toward(desired, ACELERA * delta)
+	# Pase lo que pase, no cruza una pared
+	if not _velocity.is_zero_approx():
+		var hit := _choca(global_position, global_position + _velocity.normalized() * (4.0 + _velocity.length() * delta))
+		if not hit.is_empty():
+			_velocity = _velocity.slide(hit["normal"])
+	global_position += _velocity * delta
+
+
+func _choca(from: Vector3, to: Vector3) -> Dictionary:
+	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, 1))
+
+
+## El haz sale de la lámpara y se corta en lo primero que toca: un techo, un muro o el piso junto a ti
 func _update_searchlight(target_point: Vector3) -> void:
-	var query := PhysicsRayQueryParameters3D.create(target_point + Vector3.UP, target_point + Vector3.DOWN * 100.0, 1)
-	var hit := get_world_3d().direct_space_state.intersect_ray(query)
-	if hit.is_empty():
-		_beam.hide()
-		_ground_light.hide()
-		_spot.look_at(target_point, Vector3.FORWARD)
-		return
-	var floor_point: Vector3 = hit["position"]
-	var normal: Vector3 = hit["normal"]
-	_ground_light.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), floor_point + normal * 0.06)
-	_spot.look_at(floor_point, Vector3.FORWARD)
-	var beam_axis := _spot.global_position - floor_point
-	_beam.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, beam_axis.normalized())).scaled_local(Vector3(1.0, beam_axis.length(), 1.0)), (floor_point + _spot.global_position) * 0.5)
+	var lamp := _spot.global_position
+	var below := _choca(target_point + Vector3.UP, target_point + Vector3.DOWN * 8.0)
+	# En el aire no hay piso cerca: apunta al cuerpo
+	var aim: Vector3 = below["position"] if not below.is_empty() else target_point
+	var ray := (aim - lamp).normalized()
+	var length := lamp.distance_to(aim)
+	var hit := _choca(lamp, lamp + ray * (length + (0.5 if not below.is_empty() else 30.0)))
+	var end: Vector3 = hit["position"] if not hit.is_empty() else (aim if not below.is_empty() else lamp + ray * (length + 30.0))
+	var reached := end.distance_to(aim) < 1.0 and not below.is_empty()
+	_spot.look_at(end, Vector3.FORWARD if absf(ray.z) < 0.99 else Vector3.UP)
+	_spot.spot_range = clampf(lamp.distance_to(end) * 1.3, 12.0, 110.0)
+	# La mancha es un disco plano: en la orilla de un techo quedaría flotando
+	_ground_light.visible = reached
+	if reached:
+		var normal: Vector3 = below["normal"]
+		_ground_light.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, normal)), end + normal * 0.06)
+	var ancho := 1.0
+	if not reached and not hit.is_empty():
+		# El haz termina en un corte recto: contra un techo o un muro inclinado, su orilla asomaba del otro lado
+		var de_frente := clampf(absf(ray.dot(hit["normal"])), 0.05, 1.0)
+		var asoma := ANCHO_HAZ * sqrt(1.0 - de_frente * de_frente) / de_frente
+		var largo := lamp.distance_to(end)
+		ancho = minf(1.0, largo * 0.5 / maxf(asoma, 0.01))
+		end -= ray * minf(asoma * ancho + 0.1, largo)
+	var axis := lamp - end
+	_beam.visible = axis.length() > 1.0
+	if _beam.visible:
+		_beam.global_transform = Transform3D(Basis(Quaternion(Vector3.UP, axis.normalized())).scaled_local(Vector3(ancho, axis.length(), ancho)), (end + lamp) * 0.5)

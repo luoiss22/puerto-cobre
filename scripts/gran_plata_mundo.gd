@@ -9,12 +9,13 @@ const Horneado := preload("res://scripts/horneado.gd")
 const SHADER: Shader = preload("res://shaders/ensanche_terreno.gdshader")
 const FUENTE := "res://scripts/gran_plata_mundo.gd"
 const CAR_SCENE: PackedScene = preload("res://scenes/car.tscn")
-const COCHES: Array[VehicleDefinition] = [
-	preload("res://assets/vehicles/blue-sedan-car.tres"),
-	preload("res://assets/vehicles/brown-hatchback-car.tres"),
-	preload("res://assets/vehicles/compact-cargo-van.tres"),
-	preload("res://assets/vehicles/yellow-taxi-cab.tres"),
-]
+## Qué coches andan en cada rumbo (ver TRANSITO en gran_plata.gd)
+const FLOTA := {
+	"ciudad": ["blue-sedan-car", "yellow-taxi-cab", "brown-hatchback-car", "compact-cargo-van", "compacto", "suv", "yellow-taxi-cab", "electrico"],
+	"lujo": ["sedan_sport", "yellow-taxi-cab", "limusina", "grand-tourer", "suv", "electrico", "cobre_gt"],
+	"carga": ["camion", "pickup", "compact-cargo-van", "camion", "brown-hatchback-car", "muscle-coupe"],
+	"campo": ["pickup", "blue-sedan-car", "pickup_todoterreno", "compact-cargo-van", "boxy-off-roader", "camion"],
+}
 const SECTOR := 64
 const LOD_STEPS := [1, 2, 4]
 const LOD_RANGES := [0.0, 420.0, 950.0, 0.0]
@@ -460,7 +461,7 @@ func _trafico() -> void:
 			direction = direction.normalized()
 			var middle := previous.lerp(route[start], 0.5)
 			var car := CAR_SCENE.instantiate() as DriveableCar
-			car.definition = COCHES[n % COCHES.size()]
+			car.definition = load("res://assets/vehicles/%s.tres" % FLOTA[item[2]][n % FLOTA[item[2]].size()])
 			car.traffic_route = route
 			car.route_start_index = start
 			car.transform = Transform3D(Basis(Vector3.UP, atan2(-direction.x, -direction.z)), CityGrid.lift(Vector3(middle.x, 0.3, middle.z)))

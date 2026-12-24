@@ -40,6 +40,13 @@ void fragment() {
 		nm = -nm;
 	}
 	float t = texture(capas, vec3(UV, dato.x)).r * 2.0;
+	if (dato.w == 6.0) {
+		// Copas y matas: hacia la orilla se cala entre hoja y hoja, para que el borde no salga de bola lisa
+		float filo = abs(dot(nm, VIEW));
+		if (t < 1.3 * (1.0 - smoothstep(0.08, 0.62, filo))) {
+			discard;
+		}
+	}
 	vec3 c = tinta;
 	// Manchas grandes y escurrimientos, en el mundo para que no se repitan de casa en casa
 	float mancha = texture(capas, vec3((mundo.xz + mundo.yy * vec2(0.31, 0.17)) * 0.031, 1.0)).r * 2.0;
